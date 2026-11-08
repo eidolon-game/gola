@@ -470,10 +470,27 @@ FIntPoint AGolaGameMode::RandomWalkable() const { for (int i = 0; i < 500; i++) 
 //  Tutto il resto (posizioni, forma, corridoi, loot) cambia ad ogni ingresso.
 // ============================================================================
 void AGolaGameMode::BuildFloorGeometry(int32 F) {
-	Map.Init(0, MapN * MapN); Seen.Init(0, MapN * MapN);
+	Map.Init(0, MapN * MapN); Seen.Init(0, MapN * MapN); VoidMap.Init(0, MapN * MapN); PitC = FIntPoint(MapN / 2, MapN / 2); PitR = 0;
 	const bool bLairFloor = (F % 10 == 0);   // solo i boss hanno la tana; i miniboss (5,15,25...) vagano liberi
+	// FORMA PER BIOMA (Brendon, 8 nov): ogni blocco di 10 piani ha le sue regole. Raggio del baratro (frazione del lato), aree (raggio min/max),
+	// stanze laterali in più o in meno, ponti sul vuoto, colore del fondo. Il dungeon resta procedurale e diverso a ogni discesa.
+	struct FBiomaForma { float PitR; int32 ZMin, ZMax, Stanze, Ponti; FLinearColor Fondo; };
+	static const FBiomaForma GForme[10] = {
+		{ 0.12f, 10, 14, 14, 1, FLinearColor(0.75f, 0.72f, 0.65f) },   // Cripte di Sale: labirinto di cripte e nicchie, aree piccole
+		{ 0.13f, 15, 21, -10, 2, FLinearColor(0.3f, 0.6f, 0.2f) },     // Bosco Rovesciato: grandi caverne organiche
+		{ 0.18f, 12, 17, 0, 4, FLinearColor(0.15f, 0.35f, 0.75f) },    // Lago degli Annegati: un lago al centro, tanti ponti
+		{ 0.16f, 13, 18, 0, 2, FLinearColor(1.f, 0.4f, 0.08f) },       // Caldera Bianca: il baratro brilla di lava
+		{ 0.18f, 12, 17, 0, 3, FLinearColor(0.1f, 0.55f, 0.6f) },      // Mare Sepolto
+		{ 0.13f, 13, 19, 4, 2, FLinearColor(0.5f, 0.5f, 0.45f) },      // Pietra che Respira
+		{ 0.15f, 12, 18, 0, 2, FLinearColor(1.f, 0.85f, 0.3f) },       // Sole Nero
+		{ 0.14f, 12, 18, 6, 3, FLinearColor(0.7f, 0.6f, 0.4f) },       // Tempo Rotto
+		{ 0.14f, 15, 21, -6, 2, FLinearColor(0.8f, 0.1f, 0.12f) },     // Ventre
+		{ 0.2f, 12, 17, 0, 1, FLinearColor(0.05f, 0.02f, 0.05f) } };   // la Bocca
+	const FBiomaForma& BF = GForme[FMath::Clamp((F - 1) / 10, 0, 9)];
+	const bool bAnello = F != 69;   // il Velluto resta com'è (salottini e reception)
+	const int32 PitRT = bAnello ? FMath::RoundToInt(MapN * BF.PitR) : 0;
 	// GENERATORE (mappe 6 volte più grandi, più varie): sale di forme diverse, caverne, grandi saloni con colonnati, corridoi larghi e tortuosi, anelli.
-	TArray<FIntRect> Rooms; const int32 NRooms = 26 + FMath::RandRange(0, 10) + F / 3;   // stanze laterali (nicchie) oltre alle AREE
+	TArray<FIntRect> Rooms; const int32 NRooms = FMath::Max(10, 26 + FMath::RandRange(0, 10) + F / 3 + BF.Stanze);   // stanze laterali (nicchie) oltre alle AREE, più o meno secondo il bioma
 	auto GenIn = [&](int32 x, int32 y) { return x > 0 && y > 0 && x < MapN - 1 && y < MapN - 1; };
 	auto GenSet = [&](int32 x, int32 y, uint8 V = 1) { if (GenIn(x, y)) Map[y * MapN + x] = V; };
 	auto Carve = [&](FIntRect R) { for (int y = R.Min.Y; y < R.Max.Y; y++) for (int x = R.Min.X; x < R.Max.X; x++) GenSet(x, y); };
@@ -489,8 +506,8 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 	{ const int32 NZ = 10 + FMath::RandRange(0, 4); TArray<FIntPoint> Cz;
 	  Cz.Add(FIntPoint(MapN / 2, 18));   // area 1: l'accampamento, in alto al centro
 	  for (int32 t = 0; t < 12000 && Cz.Num() < NZ; t++) { const float Sp = t < 4000 ? 34.f : t < 8000 ? 30.f : 26.f;   // se non ci stanno, le aree si avvicinano un po': mai meno di 10
-		const FIntPoint Q(FMath::RandRange(22, MapN - 23), FMath::RandRange(22, MapN - 23)); bool bOk = true; for (const FIntPoint& O : Cz) if (FVector2D(Q - O).Size() < Sp) { bOk = false; break; } if (bOk) Cz.Add(Q); }
-	  for (int32 z = 0; z < Cz.Num(); z++) { const int32 Rz = z == 0 ? 11 : FMath::RandRange(13, 19); const FIntRect ZR(Cz[z] - FIntPoint(Rz, Rz), Cz[z] + FIntPoint(Rz, Rz)); const int32 Wz = Rz * 2;
+		const FIntPoint Q(FMath::RandRange(22, MapN - 23), FMath::RandRange(22, MapN - 23)); bool bOk = PitRT <= 0 || FVector2D(Q - PitC).Size() > PitRT + BF.ZMin + 3; /* le aree stanno sull'ANELLO, attorno al baratro */ for (const FIntPoint& O : Cz) if (FVector2D(Q - O).Size() < Sp) { bOk = false; break; } if (bOk) Cz.Add(Q); }
+	  for (int32 z = 0; z < Cz.Num(); z++) { const int32 Rz = z == 0 ? 11 : FMath::RandRange(BF.ZMin, BF.ZMax); const FIntRect ZR(Cz[z] - FIntPoint(Rz, Rz), Cz[z] + FIntPoint(Rz, Rz)); const int32 Wz = Rz * 2;
 		TArray<uint8> Cv; Cv.Init(0, Wz * Wz);   // forma organica: ellisse rumorosa + automa cellulare
 		for (int32 y = 0; y < Wz; y++) for (int32 x = 0; x < Wz; x++) { const float Dx = (x - Rz) / (float)Rz, Dy = (y - Rz) / (float)Rz; const float D = FMath::Sqrt(Dx * Dx + Dy * Dy); Cv[y * Wz + x] = (D < 0.62f || (D < 1.f && FMath::FRand() < 0.62f - (D - 0.62f) * 1.2f)) ? 1 : 0; }
 		for (int32 it = 0; it < 4; it++) { TArray<uint8> Nx = Cv; for (int32 y = 1; y < Wz - 1; y++) for (int32 x = 1; x < Wz - 1; x++) { int32 Nn = 0; for (int32 dy = -1; dy <= 1; dy++) for (int32 dx = -1; dx <= 1; dx++) Nn += Cv[(y + dy) * Wz + x + dx]; Nx[y * Wz + x] = Nn >= 5 ? 1 : 0; } Cv = Nx; }
@@ -539,11 +556,36 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 	// l'ultima stanza (le scale) lontana dall'ingresso: scegli la stanza più lontana e mettila in fondo alla lista
 	{ int32 Far = Rooms.Num() - 1; float Fd = 0.f; for (int32 b = 1; b < FMath::Max(2, NZone); b++) {   // il nido è l'AREA più lontana dall'accampamento
 		if (!Rooms.IsValidIndex(b)) break; const float D = FVector2D(GenCentro(Rooms[b]) - GenCentro(Rooms[0])).Size(); if (D > Fd) { Fd = D; Far = b; } } Rooms.Swap(Far, Rooms.Num() - 1); }
+	// ---- ANELLO SUL VUOTO (Brendon, 8 nov): al centro di ogni piano il baratro della Gola. Niente muri verso il vuoto: una staccionata,
+	// e giù il buio con le luci dei piani di sotto. Alcuni PONTI lo attraversano da parte a parte (più ponti al Lago). ----
+	if (PitRT > 0) { PitR = PitRT; const FIntRect ArR = bLairFloor ? ArenaRect() : FIntRect(0, 0, 0, 0);
+		for (int32 y = 0; y < MapN; y++) for (int32 x = 0; x < MapN; x++) { if (bLairFloor && x >= ArR.Min.X - 1 && x <= ArR.Max.X && y >= ArR.Min.Y - 1 && y <= ArR.Max.Y) continue;
+			if (FMath::Square(x - PitC.X) + FMath::Square(y - PitC.Y) <= PitR * PitR) { Map[y * MapN + x] = 0; VoidMap[y * MapN + x] = 1; } }
+		const float A0 = FMath::FRandRange(0.f, PI);
+		for (int32 p = 0; p < BF.Ponti; p++) { const float A = A0 + p * PI / FMath::Max(1, BF.Ponti) + FMath::FRandRange(-0.15f, 0.15f); const FVector2D Dv(FMath::Cos(A), FMath::Sin(A)), Pv(-Dv.Y, Dv.X);
+			for (int32 t = -(PitR + 14); t <= PitR + 14; t++) for (int32 w = -1; w <= 1; w++) { const int32 x = FMath::RoundToInt(PitC.X + Dv.X * t + Pv.X * w), y = FMath::RoundToInt(PitC.Y + Dv.Y * t + Pv.Y * w);
+				if (x <= 0 || y <= 0 || x >= MapN - 1 || y >= MapN - 1) continue; Map[y * MapN + x] = 1; VoidMap[y * MapN + x] = 0; } } }   // il ponte (e il suo imbocco nella roccia)
 	if (bLairFloor) {
 		// ARENA DEL BOSS FATTA A MANO: stessa forma per tutti (niente caso), una per blocco. I buchi diventano pilastri/acqua/lava (muri del kit per ora).
 		const FIntRect LairR = ArenaRect(); Lair = LairR.Min + FIntPoint(8, 8); const int32 Blk = FMath::Clamp((F - 1) / 10, 0, 9);
 		for (int dy = -8; dy < 8; dy++) for (int dx = -8; dx < 8; dx++) { const FIntPoint T = Lair + FIntPoint(dx, dy); if (T.X <= 0 || T.Y <= 0 || T.X >= MapN - 1 || T.Y >= MapN - 1) continue; if (ArenaFloor(Blk, dx, dy)) Map[T.Y * MapN + T.X] = 1; }
 		FIntPoint A = Rooms.Last().Min + (Rooms.Last().Max - Rooms.Last().Min)/2; for (int y = FMath::Min(A.Y, Lair.Y); y <= FMath::Max(A.Y, Lair.Y); y++) Map[y*MapN+A.X] = 1; for (int x = FMath::Min(A.X, Lair.X); x <= FMath::Max(A.X, Lair.X); x++) Map[Lair.Y*MapN+x] = 1; }
+	// COLLEGAMENTI attorno al baratro: ogni zona calpestabile deve essere raggiungibile dall'accampamento. Se il vuoto ne ha isolata una,
+	// si scava un passaggio nella roccia (mai attraverso il vuoto) fino alla parte già collegata.
+	if (PitR > 0 && Rooms.Num()) {
+		FIntPoint S0 = Rooms[0].Min + (Rooms[0].Max - Rooms[0].Min) / 2; for (int32 t = 0; t < 200 && !Walk(S0); t++) S0 = Rooms[0].Min + FIntPoint(FMath::RandRange(0, Rooms[0].Width() - 1), FMath::RandRange(0, Rooms[0].Height() - 1));
+		TArray<uint8> Raggiunto; const int32 NN = MapN * MapN; static const int32 Dx4[4] = { 1, -1, 0, 0 }, Dy4[4] = { 0, 0, 1, -1 };
+		auto Riempi = [&]() { Raggiunto.Init(0, NN); if (!Walk(S0)) return; TArray<int32> Q; Q.Add(S0.Y * MapN + S0.X); Raggiunto[Q[0]] = 1;
+			for (int32 h = 0; h < Q.Num(); h++) { const int32 Cc = Q[h], Cx2 = Cc % MapN, Cy2 = Cc / MapN; for (int32 k = 0; k < 4; k++) { const int32 Nx = Cx2 + Dx4[k], Ny = Cy2 + Dy4[k]; if (!Walk(FIntPoint(Nx, Ny))) continue; const int32 Ni = Ny * MapN + Nx; if (Raggiunto[Ni]) continue; Raggiunto[Ni] = 1; Q.Add(Ni); } } };
+		Riempi();
+		for (int32 Giro = 0; Giro < 40; Giro++) { int32 Iso = -1; for (int32 k = 0; k < NN && Iso < 0; k++) if (Map[k] != 0 && !Raggiunto[k]) Iso = k; if (Iso < 0) break;
+			TArray<int32> Prev; Prev.Init(-1, NN); TArray<int32> Q; Q.Add(Iso); Prev[Iso] = Iso; int32 Arrivo = -1;   // dalla zona isolata attraverso la roccia (non il vuoto) fino alla parte collegata
+			for (int32 h = 0; h < Q.Num() && Arrivo < 0; h++) { const int32 Cc = Q[h], Cx2 = Cc % MapN, Cy2 = Cc / MapN;
+				for (int32 k = 0; k < 4; k++) { const int32 Nx = Cx2 + Dx4[k], Ny = Cy2 + Dy4[k]; if (Nx <= 0 || Ny <= 0 || Nx >= MapN - 1 || Ny >= MapN - 1) continue; const int32 Ni = Ny * MapN + Nx;
+					if (Prev[Ni] >= 0 || VoidMap[Ni]) continue; Prev[Ni] = Cc; if (Raggiunto[Ni]) { Arrivo = Ni; break; } Q.Add(Ni); } }
+			if (Arrivo < 0) { for (int32 k = 0; k < NN; k++) if (Map[k] != 0 && !Raggiunto[k]) { Map[k] = 0; } break; }   // non collegabile: quella parte si chiude
+			for (int32 Cc = Arrivo; Cc != Iso; Cc = Prev[Cc]) Map[Cc] = 1; Map[Iso] = 1;
+			Riempi(); } }
 	// LUCI: una lampada per stanza (le lontane le spegne LuciTick), così il dungeon è illuminato ma costa poco
 	FloorLights.Empty();
 	for (const FIntRect& R : Rooms) { const FIntPoint Cc = R.Min + (R.Max - R.Min) / 2; if (!Walk(Cc)) continue;
@@ -552,6 +594,11 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 			L->PointLightComponent->SetCastShadows(false); L->PointLightComponent->SetLightColor(FLinearColor(1.f, 0.82f, 0.62f)); FloorActors.Add(L); FloorLights.Add(L); } }
 	StairsUp = Rooms[0].Min + (Rooms[0].Max - Rooms[0].Min)/2;
 	StairsDown = bLairFloor ? Lair + FIntPoint(0, 4) : Rooms.Last().Min + (Rooms.Last().Max - Rooms.Last().Min)/2;
+	// le porte NON stanno in mezzo alla stanza: l'ingresso addossato a un muro, l'uscita scavata nella roccia (buco con la scala che scende).
+	// Nei piani della Bocca resta la bocca di carne nel pavimento con l'argano: ci si cala dentro.
+	NicchiaUscita = FIntPoint(-1, -1); NicchiaDir = FIntPoint(0, 1); IngressoDir = FIntPoint(0, 1);
+	{ FIntPoint Dd; const FIntPoint U = CasellaAlMuro(StairsUp, 14, false, Dd); if (U.X >= 0) { StairsUp = U; IngressoDir = Dd; } }
+	if (F < BoccaStart) { FIntPoint Dd; const FIntPoint Dn2 = CasellaAlMuro(StairsDown, bLairFloor ? 6 : 16, true, Dd); if (Dn2.X >= 0) { StairsDown = Dn2; NicchiaDir = Dd; NicchiaUscita = Dn2 + Dd; } }
 
 	// biome palette
 	FLinearColor Wall, Floor;
@@ -583,10 +630,11 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 		C->AddInstance(T);
 	};
 	const bool bKit = KWall != nullptr;
+	UStaticMesh* Staccionata = Env(TEXT("Soglia_Staccionata")); if (!Staccionata) Staccionata = Env(TEXT("Borgo_Prop_WoodenFence_Single"));   // l'orlo del baratro, come in città
 	TArray<FVector> Torce;   // dove stanno le torce a muro: ognuna avrà la sua luce calda che trema
-	AActor* FloorCube = Prop(CubeMesh, FVector(0,0,-50), FVector(MapN * Tile / 100.f, MapN * Tile / 100.f, 1), Floor);
-	if (KFloor) if (UStaticMeshComponent* C = FloorCube->FindComponentByClass<UStaticMeshComponent>()) C->SetVisibility(false);
-	if (!GolaCieloAperto(F)) Prop(CubeMesh, FVector(0,0, 420), FVector(MapN * Tile / 100.f, MapN * Tile / 100.f, 1), Wall * 0.6f); // ceiling (non nei piani a cielo rubato)
+	for (AActor* FloorCube : LastraConBuco(-50.f, 1.f, Floor, true, false, true))   // pavimento (collisione) intero, anche sotto i ponti, tranne il buco della scala d'uscita
+		if (KFloor || PitR > 0) if (UStaticMeshComponent* C = FloorCube->FindComponentByClass<UStaticMeshComponent>()) C->SetVisibility(false);
+	if (!GolaCieloAperto(F)) LastraConBuco(420.f, 1.f, Wall * 0.6f, true); // soffitto, aperto sopra il baratro (non nei piani a cielo rubato)
 	// la SELVA DI BRACE: su alcuni piani (11-60) una stanza è invasa da vegetazione di fiamma e alberi di fuoco
 	FIntRect Brace(0,0,0,0);
 	if (F >= 11 && F <= 60 && Rooms.Num() > 4 && FMath::FRand() < 0.35f) { Brace = Rooms[FMath::RandRange(2, Rooms.Num() - 2)]; Flags.Add(FString::Printf(TEXT("brace_%d"), F)); }
@@ -602,6 +650,8 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 		const FIntPoint D4[4] = { {1,0}, {-1,0}, {0,1}, {0,-1} };
 		for (const FIntPoint& D : D4) if (!Walk(FIntPoint(x + D.X, y + D.Y))) {
 			const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(-(float)D.X, (float)D.Y)) + GKitYaw;
+			if (IsNicchia(FIntPoint(x + D.X, y + D.Y))) continue;   // lì si apre il buco con la scala: niente muro
+			if (IsVoid(FIntPoint(x + D.X, y + D.Y))) { Inst(Staccionata, FTransform(FRotator(0, Yaw + 90.f, 0), C + FVector(D.X, D.Y, 0) * (Tile * 0.5f - 10.f), FVector(0.9f))); continue; }   // verso il baratro: la staccionata dell'orlo, non un muro (né torce)
 			Inst(KWall, FTransform(FRotator(0, Yaw, 0), C + FVector(D.X, D.Y, 0) * (Tile * 0.5f + 25.f), FVector(1)));
 			if (FMath::FRand() < 0.09f) if (UStaticMesh* T = Env(TEXT("Torcia_Muro"))) { Inst(T, FTransform(FRotator(0, Yaw, 0), C + FVector(D.X, D.Y, 0) * (Tile * 0.5f - 15.f) + FVector(0, 0, 0), FVector(1))); Torce.Add(C + FVector(D.X, D.Y, 0) * (Tile * 0.5f - 60.f) + FVector(0, 0, 230)); }
 		}
@@ -617,7 +667,7 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 	    case 2: Dec = {TEXT("Campana_Annegata"), TEXT("Ponte_Rotto"), TEXT("Barca_Affondata"), TEXT("Canneto"), TEXT("Canneto"), TEXT("Pontile_Marcio")}; break; case 3: Dec = {TEXT("Guglia_Ghiaccio"), TEXT("Fuoco_Freddo_Fiamme"), TEXT("Cristalli_Ghiaccio"), TEXT("Esploratore_Congelato"), TEXT("Stalattiti_Ghiaccio")}; break; case 4: Dec = {TEXT("Relitto_Appeso"), TEXT("Mare_Scoglio"), TEXT("Ancora_Gigante"), TEXT("Costole_Balena"), TEXT("Conchiglia_Gigante")}; break;
 	    case 5: Dec = {TEXT("Pietra_Statua_1"), TEXT("Pietra_Statua_2"), TEXT("Pietra_Statua_3"), TEXT("Sale_Pilastro")}; break; case 6: Dec = {TEXT("Sole_Obelisco"), TEXT("Sole_Specchio"), TEXT("Sale_Arco")}; break; case 7: Dec = {TEXT("Clessidra"), TEXT("Tempo_Ingranaggio"), TEXT("Tempo_Orologio_Rotto")}; break; case 8: Dec = {TEXT("Ventre_Costola_Arco"), TEXT("Ventre_Sacche"), TEXT("Villi"), TEXT("Villi"), TEXT("Pozza_Acida"), TEXT("Cuore_nel_Muro")}; break; default: Dec = {TEXT("Bocca_Dente_Colonna"), TEXT("Ugola"), TEXT("Dente_Cariato"), TEXT("Inghiottiti"), TEXT("Fili_di_Saliva")}; }
 	  for (const FIntRect& R : Rooms) { if (R.Area() < 30) continue; const int32 n = FMath::RandRange(1, 3);
-	    for (int i = 0; i < n; i++) { const FIntPoint T(FMath::RandRange(R.Min.X + 1, R.Max.X - 2), FMath::RandRange(R.Min.Y + 1, R.Max.Y - 2)); if (InBraceTile(T.X, T.Y) || T == StairsDown) continue;
+	    for (int i = 0; i < n; i++) { const FIntPoint T(FMath::RandRange(R.Min.X + 1, R.Max.X - 2), FMath::RandRange(R.Min.Y + 1, R.Max.Y - 2)); if (InBraceTile(T.X, T.Y) || T == StairsDown || !Walk(T)) continue;   /* niente arredi sospesi sopra il baratro */
 	      const FString DN = Dec[FMath::RandRange(0, Dec.Num() - 1)]; const float Z = (DN.Contains(TEXT("Radici")) || DN.Contains(TEXT("Stalattiti")) || DN == TEXT("Ugola") || DN.Contains(TEXT("Saliva"))) ? 370.f : 0.f;   // radici, stalattiti, ugola e saliva pendono dal soffitto
 	      if (UStaticMesh* M = Env(DN)) Inst(M, FTransform(FRotator(0, FMath::FRandRange(0.f, 360.f), 0), TileToWorld(T, Z), FVector(FMath::FRandRange(0.85f, 1.2f)))); } } }
 	// Selva di Brace: alberi di fuoco, felci ed erba di brace, rocce di lava, luce arancione
@@ -660,8 +710,20 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 	BuildTraps(F, Rooms);
 	if (F == 69) BuildVelluto(Rooms);   // il piano delle succubi: reception all'ingresso, salottini, tende di velluto, divanetti
 	// walls as runs
-	for (int y = 0; y < MapN; y++) { int run = -1; for (int x = 0; x <= MapN; x++) { const bool W = (x < MapN) && Map[y*MapN+x] == 0 && [&]{ for (int dy=-1; dy<=1; dy++) for (int dx=-1; dx<=1; dx++) { FIntPoint N(x+dx, y+dy); if (Walk(N)) return true; } return false; }();
+	// l'ORLO del baratro: collisione invisibile alta (non si cade) che non blocca la camera (si vede giù); i muri veri non vanno sul vuoto
+	if (PitR > 0) for (int y = 0; y < MapN; y++) { int run = -1; for (int x = 0; x <= MapN; x++) { const bool W = (x < MapN) && VoidMap[y*MapN+x] != 0 && [&]{ for (int dy=-1; dy<=1; dy++) for (int dx=-1; dx<=1; dx++) if (Walk(FIntPoint(x+dx, y+dy))) return true; return false; }();
+		if (W && run < 0) run = x; if (!W && run >= 0) { const float cx = (run + x - 1) / 2.f; AActor* OA = Prop(CubeMesh, FVector((cx - MapN/2) * Tile, (y - MapN/2) * Tile, 180), FVector((x - run) * Tile / 100.f, Tile / 100.f, 4.6f), Wall);
+			if (UStaticMeshComponent* OC = OA->FindComponentByClass<UStaticMeshComponent>()) { OC->SetVisibility(false); OC->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore); OC->SetCanEverAffectNavigation(true); } run = -1; } } }
+	for (int y = 0; y < MapN; y++) { int run = -1; for (int x = 0; x <= MapN; x++) { const bool W = (x < MapN) && Map[y*MapN+x] == 0 && VoidMap[y*MapN+x] == 0 && !IsNicchia(FIntPoint(x, y)) && [&]{ for (int dy=-1; dy<=1; dy++) for (int dx=-1; dx<=1; dx++) { FIntPoint N(x+dx, y+dy); if (Walk(N)) return true; } return false; }();
 		if (W && run < 0) run = x; if (!W && run >= 0) { const float cx = (run + x - 1) / 2.f; AActor* WA = Prop(CubeMesh, FVector((cx - MapN/2) * Tile, (y - MapN/2) * Tile, 180), FVector((x - run) * Tile / 100.f, Tile / 100.f, 4.6f), Wall); if (bKit) if (UStaticMeshComponent* WC = WA->FindComponentByClass<UStaticMeshComponent>()) WC->SetVisibility(false); run = -1; } } }
+	// il FONDO del baratro: buio, molto più giù, con qualche luce dei piani di sotto (del colore del bioma) e, in alto, quelle dei piani di sopra
+	if (PitR > 0) { const FVector Cw = TileToWorld(PitC); const float Lato = (2 * PitR + 2) * Tile;
+		Prop(CubeMesh, Cw + FVector(0, 0, -7000.f), FVector(Lato / 100.f, Lato / 100.f, 1.f), FLinearColor(0.004f, 0.004f, 0.006f), false);
+		for (int32 k = 0; k < 22; k++) { const bool bSotto = k < 13; const float Ra = FMath::Sqrt(FMath::FRand()) * PitR * Tile * 0.85f, An = FMath::FRandRange(0.f, 2.f * PI);
+			const FVector L = Cw + FVector(FMath::Cos(An) * Ra, FMath::Sin(An) * Ra, bSotto ? -FMath::FRandRange(1500.f, 6000.f) : FMath::FRandRange(1800.f, 7000.f));
+			Prop(SphereMesh, L, FVector(FMath::FRandRange(0.15f, 0.45f)), bSotto ? BF.Fondo : FLinearColor(1.f, 0.72f, 0.32f), false); }
+		for (int32 k = 0; k < 4; k++) if (APointLight* Pl = GetWorld()->SpawnActor<APointLight>(Cw + FVector(FMath::FRandRange(-1.f, 1.f) * PitR * Tile * 0.5f, FMath::FRandRange(-1.f, 1.f) * PitR * Tile * 0.5f, k < 3 ? -3500.f : 4500.f), FRotator::ZeroRotator)) {
+			Pl->PointLightComponent->SetIntensity(k < 3 ? 60000.f : 30000.f); Pl->PointLightComponent->SetAttenuationRadius(6000.f); Pl->PointLightComponent->SetLightColor(k < 3 ? BF.Fondo : FLinearColor(1.f, 0.75f, 0.4f)); Pl->PointLightComponent->SetCastShadows(false); FloorActors.Add(Pl); } }
 	// stairs — or, in the final ten floors (LA BOCCA), a mouth of flesh with a rotten winch to lower yourself into
 	if (F >= BoccaStart && GolaMesh(TEXT("La_Bocca"))) {
 		const FVector M = TileToWorld(StairsDown, 0);
@@ -681,6 +743,8 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 		APointLight* L = GetWorld()->SpawnActor<APointLight>(M + FVector(0,0,120), FRotator::ZeroRotator); L->PointLightComponent->SetIntensity(1500); L->PointLightComponent->SetLightColor(FLinearColor(0.6f,0.3f,0.3f)); FloorActors.Add(L);
 	} else {
 	AActor* Dn = Prop(CubeMesh, TileToWorld(StairsDown, 30), FVector(1.6f, 1.6f, 0.6f), FLinearColor(0.1f,0.1f,0.12f)); Interactables.Add({Dn, TEXT("stairs_down"), FString::Printf(TEXT("Porta d'uscita — Piano %d"), F + 1)});
+	if (Dn) if (UStaticMeshComponent* DnC = Dn->FindComponentByClass<UStaticMeshComponent>()) DnC->SetCollisionEnabled(ECollisionEnabled::QueryOnly);   // il segnaposto non deve far inciampare davanti al buco
+	CostruisciNicchia(F, Wall);
 	}
 	// PORTA DELLA TANA: il piano del boss è un piano come gli altri, ma la Chiave del Piano apre la tana (ogni varco attorno all'arena ha la sua porta)
 	bLairOpen = false;
@@ -691,10 +755,9 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 	AActor* Up = Prop(CubeMesh, TileToWorld(StairsUp, 30), FVector(1.6f, 1.6f, 0.6f), FLinearColor(0.7f,0.7f,0.75f));
 	// porte del piano modellate in Blender: l'arco con le scale che scendono (uscita) e l'arco con la porta (ingresso),
 	// addossati a un muro della loro casella come i pezzi del kit (stessa rotazione, quindi gola.KitYaw corregge anche loro)
-	{ auto Arch = [&](const FIntPoint& ArT, const TCHAR* ArN, AActor* ArMarker) {
+	{ auto Arch = [&](const FIntPoint& ArT, const TCHAR* ArN, AActor* ArMarker, FIntPoint ArD) {
 		UStaticMesh* ArM = Env(ArN); if (!ArM || !ArMarker) return;
-		static const FIntPoint ArDirs[4] = { FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1) };
-		FIntPoint ArD(0, 1); for (const FIntPoint& ArDd : ArDirs) if (!Walk(ArT + ArDd)) { ArD = ArDd; break; }
+		if (Walk(ArT + ArD)) { static const FIntPoint ArDirs[4] = { FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1) }; for (const FIntPoint& ArDd : ArDirs) if (!Walk(ArT + ArDd) && !IsVoid(ArT + ArDd)) { ArD = ArDd; break; } }
 		const float ArYaw = FMath::RadiansToDegrees(FMath::Atan2(-(float)ArD.X, (float)ArD.Y)) + GKitYaw;
 		AActor* ArA = Prop(ArM, TileToWorld(ArT, 0.f) + FVector(ArD.X, ArD.Y, 0) * (Tile * 0.5f - 30.f), FVector(1.f), FLinearColor(1, 1, 1, 0), false);
 		if (ArA) ArA->SetActorRotation(FRotator(0.f, ArYaw, 0.f));
@@ -703,13 +766,14 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 			if (Lf) { Lf->SetActorRotation(FRotator(0.f, ArYaw, 0.f)); ExitLeaf = Lf; ExitLeaf0 = Lf->GetActorLocation(); } }
 		if (UStaticMeshComponent* ArC = ArMarker->FindComponentByClass<UStaticMeshComponent>()) ArC->SetVisibility(false);
 	  };
-	  Arch(StairsUp, TEXT("Porta_Ingresso"), Up);
-	  for (const FInteractable& ArI : Interactables) if (ArI.Kind == TEXT("stairs_down") && ArI.Actor && FVector::Dist2D(ArI.Actor->GetActorLocation(), TileToWorld(StairsDown)) < 50.f) { Arch(StairsDown, TEXT("Scale_Uscita"), ArI.Actor); break; }
+	  Arch(StairsUp, TEXT("Porta_Ingresso"), Up, IngressoDir);
+	  for (const FInteractable& ArI : Interactables) if (ArI.Kind == TEXT("stairs_down") && ArI.Actor && FVector::Dist2D(ArI.Actor->GetActorLocation(), TileToWorld(StairsDown)) < 50.f) { Arch(StairsDown, TEXT("Scale_Uscita"), ArI.Actor, NicchiaDir); break; }
 	} Interactables.Add({Up, (F % 5 == 0 || F == 1) ? TEXT("return") : TEXT("stairs_up"), (F % 5 == 0 || F == 1) ? TEXT("Pietra del Ritorno — Torna a Soglia") : FString::Printf(TEXT("Porta d'ingresso — Piano %d"), F - 1)});
 	// bivacco ogni 5 piani
 	// ACCAMPAMENTO (area 1): tenda e cassa di rifornimenti; PUNTI DI RACCOLTA in ogni area (erbe, minerali, ossa), una volta per piano
-	{ AActor* Tenda = Prop(CubeMesh, TileToWorld(StairsUp + FIntPoint(-3, 2), 110), FVector(3.f, 2.2f, 2.2f), FLinearColor(0.55f, 0.48f, 0.35f)); (void)Tenda;
-	  AActor* Cassa = Prop(CubeMesh, TileToWorld(StairsUp + FIntPoint(-2, -2), 40), FVector(1.f, 0.7f, 0.7f), FLinearColor(0.45f, 0.32f, 0.16f)); if (Cassa) Interactables.Add({Cassa, TEXT("rifornimenti"), TEXT("Cassa di rifornimenti della Gilda")});
+	{ auto Vicino = [&](FIntPoint Q) { for (int32 Rr = 0; Rr <= 4; Rr++) for (int32 dy = -Rr; dy <= Rr; dy++) for (int32 dx = -Rr; dx <= Rr; dx++) { const FIntPoint Z = Q + FIntPoint(dx, dy); if (Walk(Z) && Z != StairsUp && Z != StairsUp - IngressoDir) return Z; } return Q; };
+	  Prop(CubeMesh, TileToWorld(Vicino(StairsUp + FIntPoint(-3, 2)), 110), FVector(3.f, 2.2f, 2.2f), FLinearColor(0.55f, 0.48f, 0.35f));
+	  AActor* Cassa = Prop(CubeMesh, TileToWorld(Vicino(StairsUp + FIntPoint(-2, -2)), 40), FVector(1.f, 0.7f, 0.7f), FLinearColor(0.45f, 0.32f, 0.16f)); if (Cassa) Interactables.Add({Cassa, TEXT("rifornimenti"), TEXT("Cassa di rifornimenti della Gilda")});
 	  static const TCHAR* Tipi[3] = { TEXT("erbe"), TEXT("minerale"), TEXT("ossa") }; static const TCHAR* Lab[3] = { TEXT("Erbe della Gola — Raccogli"), TEXT("Vena di minerale — Scava"), TEXT("Ossa antiche — Raccogli") };
 	  static const FLinearColor Cl[3] = { FLinearColor(0.3f, 0.7f, 0.3f), FLinearColor(0.5f, 0.55f, 0.65f), FLinearColor(0.85f, 0.82f, 0.72f) };
 	  for (int32 z = 1; z < ZoneRects.Num(); z++) for (int32 k = 0; k < FMath::RandRange(2, 3); k++) { const FIntRect& ZR = ZoneRects[z]; FIntPoint T(FMath::RandRange(ZR.Min.X, ZR.Max.X - 1), FMath::RandRange(ZR.Min.Y, ZR.Max.Y - 1));
@@ -762,10 +826,10 @@ void AGolaGameMode::EnterFloor(int32 F) {
 	if (InInterior()) { for (int32 i = Interactables.Num() - 1; i >= 0; i--) if (InteriorActors.Contains(Interactables[i].Actor)) Interactables.RemoveAt(i); for (AActor* A : InteriorActors) if (IsValid(A)) A->Destroy(); InteriorActors.Empty(); InteriorKind.Empty(); }
 	if (AGolaCharacter* Pr = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) Pr->bUltimoRespiroUsato = false; DaysAwayToday = true;   // l'amuleto si ricarica a ogni piano
 	if (F > DeepestFloor && DeepestFloor > 0) { FamilyDay(); ChaosStep(); }   // la famiglia cambia a ogni passo avanti nella Gola (non coi giorni: quelli servono solo alle routine)
-	ClearFloor(); bKeyOnMob = false; IntroFloor = -1; HuntHintT = FMath::FRandRange(HuntFirstMin, HuntFirstMax); bHuntNear = false; CurrentFloor = F; TimeOnFloor = 0; KillsByTier.Empty(); EcoT = 0; FungoT = 30.f; DeepestFloor = FMath::Max(DeepestFloor, F);
+	ClearFloor(); bKeyOnMob = false; bMappaPiano = false; KeyHintT = 0.f; IntroFloor = -1; HuntHintT = FMath::FRandRange(HuntFirstMin, HuntFirstMax); bHuntNear = false; CurrentFloor = F; TimeOnFloor = 0; KillsByTier.Empty(); EcoT = 0; FungoT = 30.f; DeepestFloor = FMath::Max(DeepestFloor, F);
 	BuildFloorGeometry(F); QuestFloor(F); SettaPiano(F); SuccubiPiano(F);
 	// lastra scura sotto tutto il piano: tra le mattonelle si vedevano righe bianche (il cielo sotto il pavimento)
-	Prop(CubeMesh, FVector(0, 0, -45), FVector(MapN * Tile / 100.f + 20.f, MapN * Tile / 100.f + 20.f, 0.5f), FLinearColor(0.02f, 0.018f, 0.016f), false);
+	LastraConBuco(-45.f, 0.5f, FLinearColor(0.02f, 0.018f, 0.016f), false, true, true);   // aperta sotto il baratro (lì si vede il fondo) e sotto la scala d'uscita
 	GolaMood(GetWorld(), F, Flags.Contains(TEXT("coppia_morta")));
 	BuildFauna(F);
 	GolaSfx2D(this, TEXT("Porta"), 0.8f);
@@ -799,7 +863,13 @@ void AGolaGameMode::EnterFloor(int32 F) {
 		if (Walk(VlBt)) { Prop(CubeMesh, TileToWorld(VlBt, 55), FVector(2.4f, 0.8f, 1.1f), FLinearColor(0.28f, 0.03f, 0.08f));
 			for (int32 VlBv = 0; VlBv < 3; VlBv++) { AActor* VlBo = Prop(CubeMesh, TileToWorld(VlBt, 130) + FVector(-70.f + VlBv * 70.f, 0, 0), FVector(0.14f, 0.14f, 0.4f), VlBv == 2 ? FLinearColor(0.45f, 0.02f, 0.1f) : FLinearColor(0.6f, 0.55f, 0.65f), false);
 				Interactables.Add({ VlBo, FString::Printf(TEXT("bevi:%d"), VlBv), FString::Printf(TEXT("Il bancone del Velluto — %s"), VlBv == 0 ? TEXT("birra (5)") : VlBv == 1 ? TEXT("grappa (12)") : TEXT("vino rosso come le labbra (15)")) }); } } }
-	if (bKeyOnMob) { TArray<AGolaFoe*> Can; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bBoss && !It->bMini && It->bHostile && !It->bGuard) Can.Add(*It); const int32 Pick = Can.Num() ? FMath::RandRange(0, Can.Num() - 1) : -1; int32 k = 0; for (AGolaFoe* It : Can) { if (k++ == Pick) { It->bCarriesKey = true; break; } } }   // nessun segno visibile: lo scopri solo quando muore e lascia la chiave
+	if (bKeyOnMob) {   // IL PORTACHIAVI (richiesta di Brendon): un mostro "un po' più speciale", più forte di quelli base, lontano dall'arrivo; lo trovi con le orme o con la mappa del piano
+		TArray<AGolaFoe*> Can; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bBoss && !It->bMini && It->bHostile && !It->bGuard && !It->bPhantom && FVector::Dist2D(It->GetActorLocation(), TileToWorld(StairsUp)) > 4000.f) Can.Add(*It);
+		if (Can.Num() == 0) for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bBoss && !It->bMini && It->bHostile && !It->bGuard) Can.Add(*It);
+		Can.Sort([](const AGolaFoe& A, const AGolaFoe& B) { return A.Def.Tier > B.Def.Tier; }); const int32 Top = FMath::Max(1, Can.Num() / 4);   // tra i più forti del piano
+		if (Can.Num()) { AGolaFoe* Pc = Can[FMath::RandRange(0, Top - 1)]; Pc->bCarriesKey = true; Pc->bPortaChiave = true;
+			Pc->MaxHP *= 3.f; Pc->HP = Pc->MaxHP; for (auto& A : Pc->Def.Attacks) A.Damage *= 1.3f; Pc->Def.Scale *= 1.25f; Pc->Def.Aura = FLinearColor(1.f, 0.78f, 0.22f); Pc->Ricostruisci(); } }
+	PianoMappaEIndizi();
 	for (int b = 0; b < Brains.Num(); b++) if (Brains[b].bAlive && Brains[b].Floor == F && !Brains[b].bTraveling) SpawnBossActor(b);
 	SpawnNemeses(F); PrincipeSpawn(F);
 	if (F % 10 == 0) { const int32 B = MajorBrainOf(F); if (B >= 0 && Brains[B].bAlive && Brains[B].Floor != F) Msg(FString::Printf(TEXT("La tana è vuota: %s è a caccia nel blocco. Aprila con la Chiave del Piano e tornerà — oppure trovalo prima tu (Bussola di Sangue: B)."), *Bosses[B].Name)); }
@@ -891,7 +961,7 @@ void AGolaGameMode::OnKill(AGolaFoe* F) {
 	if (F->bCarriesKey) { F->bCarriesKey = false; DropKey(F->GetActorLocation()); }   // la chiave cade a terra: raccoglila
 	else if (bKeyOnMob && !KeyDrop.IsValid()) {   // pietà: dopo 12 uccisioni sul piano senza chiave, il portatore l'ha persa nella mischia e la lascia cadere questo mostro
 		int32 FK = 0; for (auto& Kv : KillsByTier) FK += Kv.Value; AGolaCharacter* PK = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
-		if (FK >= 12 && PK && !PK->bHasFloorKey) { for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) It->bCarriesKey = false; DropKey(F->GetActorLocation()); Msg(TEXT("Qualcosa tintinna tra i resti: la chiave del piano.")); } }
+		if (FK >= 40 && PK && !PK->bHasFloorKey) {   /* pietà più tardi (prima 12): ora il portachiavi si trova con le orme e la mappa del piano */ for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) It->bCarriesKey = false; DropKey(F->GetActorLocation()); Msg(TEXT("Qualcosa tintinna tra i resti: la chiave del piano.")); } }
 	const int32 B = MajorBrainOf(CurrentFloor); if (B >= 0) { Brains[B].Restless += F->bElite ? 15 : 6; Brains[B].KillsBlock++; }   // la caccia del padrone parte dopo SogliaCaccia() uccisioni nel suo blocco
 	// drops
 	static const TCHAR* Mats[] = { TEXT("Sale nero"), TEXT("Osso cavo"), TEXT("Zanna"), TEXT("Spora"), TEXT("Seta"), TEXT("Campana rotta"), TEXT("Brina eterna"), TEXT("Rame del mare"), TEXT("Pelle di pietra"), TEXT("Lanterna nera"), TEXT("Cenere di tempo"), TEXT("Carne del Ventre"), TEXT("Grigio della Bocca") };
@@ -1186,6 +1256,14 @@ void AGolaGameMode::Interact(AGolaCharacter* P) {
 	if (K == TEXT("avamposto_scendi")) { const int32 F = AvampostoN * 20 + 1; ExitInterior(); EnterFloor(F); return; }
 	if (K == TEXT("avamposto_ritorno")) { SaveGame(TEXT("avamposto")); ExitInterior(); EnterCity(); return; }
 	if (K == TEXT("fabbri") || K == TEXT("frecciaio") || K == TEXT("armaiolo") || K == TEXT("sarto") || K == TEXT("gioielliere") || K == TEXT("accessori") || K == TEXT("alchimista") || K == TEXT("canne")) { NegozioApri(K); return; }
+	if (K == TEXT("mappa_piano")) { for (int32 k = 0; k < Seen.Num(); k++) Seen[k] = 1; bMappaPiano = true; Msg(TEXT("Srotoli la pergamena: qualcuno ha disegnato tutto il piano, fino all'ultima nicchia. Scale, padrone, casse: ora li vedi sulla mappa.")); GolaSfx2D(this, TEXT("Cassa"), 0.5f, 1.3f); if (Best->Actor) Best->Actor->Destroy(); Best->Actor = nullptr; Best->Kind = TEXT("raccolto"); return; }
+	if (K == TEXT("indizio_chiave")) {   // dove sta il portachiavi: direzione e distanza, e un segnalino dorato sulla minimappa per un po'
+		AGolaFoe* Pc = nullptr; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (It->bCarriesKey && !It->bDead) { Pc = *It; break; }
+		if (!Pc) { Msg(KeyDrop.IsValid() ? TEXT("Le orme finiscono in una pozza di sangue: la chiave è già per terra, da qualche parte.") : TEXT("Le orme non portano da nessuna parte: chi aveva la chiave non c'è più.")); return; }
+		const FVector D = Pc->GetActorLocation() - P->GetActorLocation(); const float Ang = FMath::RadiansToDegrees(FMath::Atan2(D.X, -D.Y));   // 0 = nord (-Y), 90 = est (+X)
+		static const TCHAR* Dir[8] = { TEXT("nord"), TEXT("nord-est"), TEXT("est"), TEXT("sud-est"), TEXT("sud"), TEXT("sud-ovest"), TEXT("ovest"), TEXT("nord-ovest") };
+		const int32 Di = ((FMath::RoundToInt(Ang / 45.f) % 8) + 8) % 8; KeyHintT = 120.f;
+		Msg(FString::Printf(TEXT("Orme pesanti, artigli, e un campanello spezzato: chi ha la chiave è passato di qui. È a %s, a circa %.0f metri. È più grosso degli altri: lo riconoscerai."), Dir[Di], D.Size2D() / 100.f)); return; }
 	if (K.StartsWith(TEXT("tossico:"))) { TossicoParla(FCString::Atoi(*K.Mid(8))); return; }
 	if (K == TEXT("medico_citta")) { MedicoCitta(P); return; }
 	if (K == TEXT("medico_gola")) { AGolaFoe* Mg = MedicoGola.Get(); if (!Mg || Mg->bDead) { Msg(TEXT("Il medico è morto. La borsa delle cure è sparsa per terra, rotta.")); return; } NegozioApri(TEXT("medico_gola")); return; }
@@ -1912,4 +1990,110 @@ FString AGolaGameMode::NomeZona(int32 Z) const {
 	static const TCHAR* Luogo[] = { TEXT("la Radura"), TEXT("il Pozzo"), TEXT("la Cattedrale"), TEXT("il Guado"), TEXT("la Spaccatura"), TEXT("la Conca"), TEXT("il Colonnato"), TEXT("la Gola Stretta"), TEXT("il Salone"), TEXT("la Piana"), TEXT("la Grotta"), TEXT("il Catino"), TEXT("la Terrazza"), TEXT("il Nido") };
 	static const TCHAR* Di[] = { TEXT("dei Sussurri"), TEXT("delle Ossa"), TEXT("del Sale Nero"), TEXT("degli Annegati"), TEXT("delle Radici"), TEXT("dei Denti"), TEXT("della Brina"), TEXT("delle Campane"), TEXT("del Vuoto"), TEXT("dei Pellegrini"), TEXT("delle Lanterne"), TEXT("del Respiro") };
 	const uint32 H = GetTypeHash(CurrentFloor * 131 + Z * 17); return FString::Printf(TEXT("%s %s"), Luogo[H % UE_ARRAY_COUNT(Luogo)], Di[(H / 13) % UE_ARRAY_COUNT(Di)]);
+}
+
+// ============================================================================
+//  MAPPA DEL PIANO e ORME DEL PORTATORE (richiesta di Brendon, 8 nov): nel piano si trova una mappa che mostra tutto
+//  (punti, padroni, casse) e un indizio su dove sta chi ha la chiave. Così non serve uccidere mille mostri per passare.
+// ============================================================================
+void AGolaGameMode::PianoMappaEIndizi() {
+	if (CurrentFloor <= 0 || CurrentFloor == 69 || ZoneRects.Num() < 3) return;
+	auto Posa = [&](int32 Zona, const TCHAR* Kind, const TCHAR* Lab, FLinearColor C, FVector Sc) {
+		const FIntRect& R = ZoneRects[Zona]; FIntPoint T = R.Min + (R.Max - R.Min) / 2;
+		for (int32 t = 0; t < 40 && !Walk(T); t++) T = FIntPoint(FMath::RandRange(R.Min.X, R.Max.X - 1), FMath::RandRange(R.Min.Y, R.Max.Y - 1)); if (!Walk(T)) return;
+		Prop(CylMesh, TileToWorld(T, 45.f), FVector(0.45f, 0.45f, 0.9f), FLinearColor(0.35f, 0.32f, 0.28f));   // il piedistallo
+		if (AActor* X = Prop(CubeMesh, TileToWorld(T, 100.f), Sc, C, false)) { X->Tags.Add("fluttuante"); Interactables.Add({ X, Kind, Lab }); }
+		if (APointLight* L = GetWorld()->SpawnActor<APointLight>(TileToWorld(T, 160.f), FRotator::ZeroRotator)) { L->PointLightComponent->SetIntensity(1200.f); L->PointLightComponent->SetLightColor(C); L->PointLightComponent->SetAttenuationRadius(500.f); FloorActors.Add(L); } };
+	const int32 Za = FMath::RandRange(2, ZoneRects.Num() - 1); int32 Zb = FMath::RandRange(1, ZoneRects.Num() - 1); if (Zb == Za) Zb = Za > 1 ? Za - 1 : Za + 1; Zb = FMath::Clamp(Zb, 1, ZoneRects.Num() - 1);
+	Posa(Za, TEXT("mappa_piano"), TEXT("Mappa del piano — Prendi (mostra tutto: scale, padrone, casse)"), FLinearColor(0.85f, 0.75f, 0.5f), FVector(0.5f, 0.35f, 0.04f));
+	Posa(Zb, TEXT("indizio_chiave"), TEXT("Orme fresche e un campanello rotto — Esamina (chi ha la chiave?)"), FLinearColor(1.f, 0.8f, 0.25f), FVector(0.18f, 0.18f, 0.18f));
+}
+// lastra (o soffitto) su tutto il piano tranne il quadrato del baratro: 4 strisce attorno al buco (o una lastra intera se non c'è il baratro)
+TArray<AActor*> AGolaGameMode::LastraConBuco(float Z, float SzZ, FLinearColor C, bool bCollisione, bool bBaratro, bool bNicchie) {
+	const float Mezzo = MapN * Tile * 0.5f + 1000.f;
+	// si parte dalla lastra intera e si sottraggono i buchi (il quadrato del baratro, la casella della scala d'uscita): ogni buco spezza i rettangoli in al più 4
+	TArray<FBox2D> Pezzi; Pezzi.Add(FBox2D(FVector2D(-Mezzo, -Mezzo), FVector2D(Mezzo, Mezzo)));
+	TArray<FBox2D> Buchi;
+	if (bBaratro && PitR > 0) { const FVector Cw = TileToWorld(PitC); const float H = (PitR + 0.5f) * Tile; Buchi.Add(FBox2D(FVector2D(Cw.X - H, Cw.Y - H), FVector2D(Cw.X + H, Cw.Y + H))); }
+	if (bNicchie && NicchiaUscita.X >= 0) { const FVector Nw = TileToWorld(NicchiaUscita); const float H = Tile * 0.5f; Buchi.Add(FBox2D(FVector2D(Nw.X - H, Nw.Y - H), FVector2D(Nw.X + H, Nw.Y + H))); }
+	for (const FBox2D& Bu : Buchi) { TArray<FBox2D> Nuovi;
+		for (const FBox2D& Pz : Pezzi) {
+			if (Bu.Min.X >= Pz.Max.X || Bu.Max.X <= Pz.Min.X || Bu.Min.Y >= Pz.Max.Y || Bu.Max.Y <= Pz.Min.Y) { Nuovi.Add(Pz); continue; }
+			const float Iy0 = FMath::Max(Pz.Min.Y, Bu.Min.Y), Iy1 = FMath::Min(Pz.Max.Y, Bu.Max.Y);
+			Nuovi.Add(FBox2D(Pz.Min, FVector2D(Pz.Max.X, Iy0)));                                   // sotto il buco
+			Nuovi.Add(FBox2D(FVector2D(Pz.Min.X, Iy1), Pz.Max));                                   // sopra
+			Nuovi.Add(FBox2D(FVector2D(Pz.Min.X, Iy0), FVector2D(FMath::Max(Pz.Min.X, Bu.Min.X), Iy1)));   // a sinistra
+			Nuovi.Add(FBox2D(FVector2D(FMath::Min(Pz.Max.X, Bu.Max.X), Iy0), FVector2D(Pz.Max.X, Iy1)));   // a destra
+		}
+		Pezzi = MoveTemp(Nuovi); }
+	TArray<AActor*> Out;
+	for (const FBox2D& Pz : Pezzi) { if (Pz.Max.X - Pz.Min.X < 1.f || Pz.Max.Y - Pz.Min.Y < 1.f) continue;
+		if (AActor* A = Prop(CubeMesh, FVector((Pz.Min.X + Pz.Max.X) * 0.5f, (Pz.Min.Y + Pz.Max.Y) * 0.5f, Z), FVector((Pz.Max.X - Pz.Min.X) / 100.f, (Pz.Max.Y - Pz.Min.Y) / 100.f, SzZ), C, bCollisione)) Out.Add(A); }
+	return Out;
+}
+// una casella calpestabile vicino a Pref che tocca la roccia (non il vuoto) su un lato. Con bNicchia la roccia dietro deve poter
+// ospitare un buco largo una casella: roccia anche ai suoi due fianchi e in fondo (così la scala scende dentro la parete)
+FIntPoint AGolaGameMode::CasellaAlMuro(FIntPoint Pref, int32 Raggio, bool bNicchia, FIntPoint& OutDir) const {
+	static const FIntPoint D4[4] = { FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1) };
+	auto Roccia = [&](FIntPoint Q) { return Q.X > 0 && Q.Y > 0 && Q.X < MapN - 1 && Q.Y < MapN - 1 && Map[Q.Y * MapN + Q.X] == 0 && !IsVoid(Q); };
+	FIntPoint Best(-1, -1); int32 BestD = MAX_int32;
+	for (int32 dy = -Raggio; dy <= Raggio; dy++) for (int32 dx = -Raggio; dx <= Raggio; dx++) { const FIntPoint T = Pref + FIntPoint(dx, dy); if (!Walk(T)) continue;
+		const int32 Dd = dx * dx + dy * dy; if (Dd >= BestD) continue;
+		for (const FIntPoint& D : D4) { const FIntPoint N = T + D, P(-D.Y, D.X);
+			if (!Roccia(N) || !Walk(T - D)) continue;   // davanti alla porta ci si deve poter stare
+			if (bNicchia && (!Roccia(N + D) || !Roccia(N + P) || !Roccia(N - P))) continue;
+			if (!Walk(T + P) && !Walk(T - P)) continue;   // non in fondo a un budello largo una casella
+			Best = T; BestD = Dd; OutDir = D; break; } }
+	return Best;
+}
+// IL BUCO NELLA ROCCIA: la scala scende dentro la parete, nel buio; attorno, la bocca della grotta ha l'aspetto del bioma
+void AGolaGameMode::CostruisciNicchia(int32 F, FLinearColor Wall) {
+	if (NicchiaUscita.X < 0) return;
+	const FIntPoint D = NicchiaDir, P(-D.Y, D.X);
+	const FVector Nw = TileToWorld(NicchiaUscita, 0.f), Dv(D.X, D.Y, 0), Pv(P.X, P.Y, 0);
+	const FVector Faccia = Nw - Dv * Tile * 0.5f;   // il filo della parete, dove si apre il buco
+	const float Yaw = FMath::RadiansToDegrees(FMath::Atan2((float)D.Y, (float)D.X));
+	const FLinearColor Scuro = Wall * 0.35f;
+	auto Box = [&](const FVector& L, const FVector& HalfAlong /* lungo D, lungo P, alto */, FLinearColor Cc, bool bColl) {
+		AActor* A = Prop(CubeMesh, L, FVector(HalfAlong.X * 2.f / 100.f, HalfAlong.Y * 2.f / 100.f, HalfAlong.Z * 2.f / 100.f), Cc, bColl);
+		if (A) A->SetActorRotation(FRotator(0.f, Yaw, 0.f)); return A; };
+	// fianchi e fondo del pozzo della scala: scendono ben sotto il pavimento (lì non c'è lastra)
+	Box(Nw + Pv * (Tile * 0.5f + 20.f) + FVector(0, 0, 60.f), FVector(Tile * 0.5f, 20.f, 480.f), Wall, true);
+	Box(Nw - Pv * (Tile * 0.5f + 20.f) + FVector(0, 0, 60.f), FVector(Tile * 0.5f, 20.f, 480.f), Wall, true);
+	Box(Nw + Dv * (Tile * 0.5f + 20.f) + FVector(0, 0, 60.f), FVector(20.f, Tile * 0.5f + 40.f, 480.f), FLinearColor(0.01f, 0.01f, 0.012f), true);
+	Box(Nw + FVector(0, 0, -440.f), FVector(Tile * 0.5f + 40.f, Tile * 0.5f + 40.f, 20.f), FLinearColor(0.005f, 0.005f, 0.006f), true);   // il fondo, nero
+	// gli scalini: se c'è il pezzo di Blender (arco + scala) lo mette Arch(); altrimenti scalini di pietra
+	if (!LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LaGola/Env/SM_Scale_Uscita.SM_Scale_Uscita"))) for (int32 k = 0; k < 9; k++) {
+		const float Av = -Tile * 0.5f + 14.f + k * 28.f, Zs = -18.f - k * 34.f;
+		Box(Nw + Dv * Av + FVector(0, 0, Zs), FVector(14.f, Tile * 0.5f - 6.f, 17.f), FMath::Lerp(Wall * 0.8f, FLinearColor(0.01f, 0.01f, 0.01f), k / 8.f), false); }
+	// il passaggio è chiuso da una collisione invisibile: si scende solo con la chiave (la porta), non ci si butta
+	if (AActor* Blk = Box(Faccia + Dv * 30.f + FVector(0, 0, 180.f), FVector(20.f, Tile * 0.5f, 240.f), Wall, true))
+		if (UStaticMeshComponent* Bc = Blk->FindComponentByClass<UStaticMeshComponent>()) { Bc->SetVisibility(false); Bc->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore); }
+	// architrave sopra il buco (la roccia sopra l'apertura)
+	Box(Faccia + Dv * 40.f + FVector(0, 0, 360.f), FVector(40.f, Tile * 0.5f + 30.f, 60.f), Wall * 0.85f, false);
+	// luce fioca che sale dal fondo, del colore del bioma
+	const int32 Blk10 = FMath::Clamp((F - 1) / 10, 0, 9);
+	static const FLinearColor LuceB[10] = { FLinearColor(1.f, 0.85f, 0.6f), FLinearColor(0.5f, 1.f, 0.4f), FLinearColor(0.3f, 0.6f, 1.f), FLinearColor(1.f, 0.35f, 0.1f), FLinearColor(0.2f, 0.5f, 1.f),
+		FLinearColor(0.6f, 0.9f, 0.5f), FLinearColor(1.f, 1.f, 0.9f), FLinearColor(0.8f, 0.75f, 0.7f), FLinearColor(1.f, 0.25f, 0.2f), FLinearColor(0.8f, 0.2f, 0.4f) };
+	if (APointLight* Pl = GetWorld()->SpawnActor<APointLight>(Nw + Dv * 60.f + FVector(0, 0, -250.f), FRotator::ZeroRotator)) {
+		Pl->PointLightComponent->SetIntensity(2500.f); Pl->PointLightComponent->SetAttenuationRadius(700.f); Pl->PointLightComponent->SetLightColor(LuceB[Blk10]); Pl->PointLightComponent->SetCastShadows(false); FloorActors.Add(Pl); }
+	// LA BOCCA DELLA GROTTA, diversa per bioma: massi attorno all'apertura + il dettaglio del luogo
+	FRandomStream Rs(F * 7919 + NicchiaUscita.X * 31 + NicchiaUscita.Y);
+	for (int32 k = 0; k < 9; k++) { const float A = PI * (k / 8.f); const FVector Off = Pv * FMath::Cos(A) * (Tile * 0.55f) + FVector(0, 0, FMath::Sin(A) * 330.f + 10.f);
+		AActor* M = Prop(SphereMesh, Faccia - Dv * 25.f + Off, FVector(Rs.FRandRange(0.7f, 1.2f), Rs.FRandRange(0.6f, 1.f), Rs.FRandRange(0.7f, 1.3f)), Wall * Rs.FRandRange(0.6f, 0.9f), false);
+		if (M) M->SetActorRotation(FRotator(Rs.FRandRange(-30.f, 30.f), Rs.FRandRange(0.f, 360.f), 0.f)); }
+	auto Dettaglio = [&](UStaticMesh* Ms, const FVector& Off, const FVector& Sc, FLinearColor Cc, const FRotator& R) { if (AActor* A = Prop(Ms, Faccia - Dv * 40.f + Off, Sc, Cc, false)) A->SetActorRotation(R); };
+	for (int32 k = 0; k < 7; k++) { const float S = Rs.FRandRange(-1.f, 1.f); const FVector Lato = Pv * S * Tile * 0.6f; const float Zr = Rs.FRandRange(0.f, 300.f);
+		switch (Blk10) {
+		case 0: Dettaglio(CubeMesh, Lato + FVector(0, 0, Zr), FVector(0.25f, 0.25f, Rs.FRandRange(0.6f, 1.2f)), FLinearColor(0.92f, 0.92f, 0.88f), FRotator(Rs.FRandRange(-35.f, 35.f), Rs.FRandRange(0.f, 90.f), Rs.FRandRange(-35.f, 35.f))); break;   // cristalli di sale
+		case 1: Dettaglio(CylMesh, Lato + FVector(0, 0, 330.f - Rs.FRandRange(0.f, 120.f)), FVector(0.08f, 0.08f, Rs.FRandRange(1.f, 2.2f)), FLinearColor(0.12f, 0.08f, 0.04f), FRotator(Rs.FRandRange(-20.f, 20.f), 0.f, Rs.FRandRange(-20.f, 20.f))); break;   // radici che pendono
+		case 2: Dettaglio(SphereMesh, Lato + FVector(0, 0, Zr * 0.4f), FVector(0.3f, 0.3f, 0.08f), FLinearColor(0.05f, 0.12f, 0.16f), FRotator::ZeroRotator); break;   // pozze d'acqua scura
+		case 3: Dettaglio(CubeMesh, Lato + FVector(0, 0, Zr), FVector(0.18f, 0.18f, Rs.FRandRange(0.8f, 1.6f)), FLinearColor(0.85f, 0.92f, 1.f), FRotator(Rs.FRandRange(-25.f, 25.f), Rs.FRandRange(0.f, 90.f), Rs.FRandRange(-25.f, 25.f))); break;   // schegge di ghiaccio bianco
+		case 4: Dettaglio(SphereMesh, Lato + FVector(0, 0, Zr), FVector(0.25f, 0.18f, 0.35f), FLinearColor(0.75f, 0.35f, 0.3f), FRotator::ZeroRotator); break;   // coralli del mare pensile
+		case 5: Dettaglio(CubeMesh, Lato + FVector(0, 0, 330.f), FVector(0.2f, 0.2f, Rs.FRandRange(0.6f, 1.1f)), Wall * 0.7f, FRotator(180.f, 0.f, 0.f)); break;   // denti di pietra viva
+		case 6: Dettaglio(CubeMesh, Lato + FVector(0, 0, Zr), FVector(0.3f, 0.06f, 0.5f), FLinearColor(0.02f, 0.02f, 0.025f), FRotator(Rs.FRandRange(-40.f, 40.f), Yaw, 0.f)); break;   // ossidiana nera
+		case 7: Dettaglio(CylMesh, Lato + FVector(0, 0, Zr), FVector(0.4f, 0.4f, 0.04f), FLinearColor(0.45f, 0.42f, 0.38f), FRotator(90.f, Yaw, 0.f)); break;   // ingranaggi di cenere
+		case 8: Dettaglio(CylMesh, Lato + FVector(0, 0, Zr), FVector(0.12f, 0.12f, 1.4f), FLinearColor(0.85f, 0.75f, 0.65f), FRotator(0.f, Yaw, 70.f)); break;   // costole del ventre
+		default: Dettaglio(CubeMesh, Lato + FVector(0, 0, 330.f), FVector(0.2f, 0.2f, 0.6f), FLinearColor(0.85f, 0.8f, 0.65f), FRotator(180.f, 0.f, 0.f)); break;   // denti
+		} }
 }

@@ -53,6 +53,13 @@ Parla sempre **italiano**. Brendon fa il tester e dà review; il codice lo scriv
 - Luoghi aperti della città con una funzione: mercato alimentare (cibo), Mercato Nero (negozio di notte), arena (ratti), campo d'addestramento (15 monete, abilità dell'arma), cimitero e giardini (Vuoto -15 una volta al giorno).
 - Erborista con la manina come gli altri negozi (`NegozioApri("erborista")`, tipo 5); Gilda e Locanda con sale diverse; etichette della mappa città non più coperte dai punti.
 
+## Fatto il pomeriggio dell'8 nov
+- Dungeon ad anello (baratro al centro tranne al 69, ponti, staccionata sull'orlo, collegamenti scavati nella roccia), mappa del piano da trovare, indizio sul portatore della chiave, portatore più forte.
+- **Porte nella parete** (Brendon: "non in mezzo al cazzo"): ingresso addossato al muro, uscita = buco nella roccia (`CasellaAlMuro`, `CostruisciNicchia`, `NicchiaUscita`) con la scala che scende e la cornice per bioma; la lastra del pavimento ha il buco (`LastraConBuco` sottrae rettangoli). Nella Bocca resta la bocca con l'argano.
+- Cartina del piano su pergamena (`CartaAggiorna`, `SimboloMappa`): terreno del bioma, simboli tondi, padroni con corona e nome, tana, legenda con L/L3.
+- Manina e gemme da PNG resi in Blender (`Content_Raw\UI\*.png`, caricati a runtime con `TexUI`); se mancano resta il disegno vecchio.
+- Fab: 26 asset gratuiti in libreria (vedi `Docs\ASSET_FAB.md`), download in `D:\Fab_Download`. Armi: risposte di Brendon in `Docs\CATALOGO_ARMI.md`, generatore con 8 rami dell'arma base.
+
 ## Lavoro aperto
 - **Da decidere con Brendon** (vedi `Docs\RESOCONTO_NOTTE_8_NOV.md`): spirale di morti al piano 1 per il padrone vagante che evolve a ogni morte (limite di piano o tregua?); struttura del dungeon (proposte A–E); grafica iperrealistica (GPU / PC remoto); installare Piper su D: per le voci mancanti (serve il suo ok per scaricarlo).
 - Icone vere nel negozio (rimandato: estetica; nella bottega di Maud le icone sono ancora sigle). Armatura indossata non visibile sul personaggio (estetica).

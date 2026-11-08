@@ -135,6 +135,8 @@ public:
 	TMap<FString, int32> Materials; // dungeon drops
 	float TimeOnFloor = 0, SpawnT = 0, FlowT = 0;
 	int32 Kills = 0; bool bKeyOnMob = false;
+	bool bMappaPiano = false; float KeyHintT = 0.f;   // mappa del piano trovata (mostra tutto); indizio sul portachiavi (segnalino sul bordo della minimappa)
+	void PianoMappaEIndizi();                         // la mappa del piano e le orme del portatore, in due aree a caso
 	// ---- ECOLOGIA DEL PIANO: equilibrio prede/predatori, vegetazione, funghi ----
 	TMap<int32, int32> KillsByTier;       // tier -> uccisi su questo piano (dal giocatore o da altri mostri)
 	float EcoT = 0; float FungoT = 0;
@@ -149,6 +151,14 @@ public:
 	UPROPERTY() TArray<FInteractable> Interactables;
 	UPROPERTY() AGolaFoe* ActiveBoss = nullptr;
 	TArray<uint8> Map; TArray<uint8> Seen; int32 MapN = 157; float Tile = 260.f;   // 157x157: 6 volte l'area di prima (64x64)
+	TArray<uint8> VoidMap; FIntPoint PitC = FIntPoint(78, 78); int32 PitR = 0;   // ANELLO SUL VUOTO (8 nov): il baratro della Gola al centro di ogni piano (1 = vuoto)
+	bool IsVoid(FIntPoint T) const { return VoidMap.Num() == MapN * MapN && T.X >= 0 && T.Y >= 0 && T.X < MapN && T.Y < MapN && VoidMap[T.Y * MapN + T.X] != 0; }
+	TArray<AActor*> LastraConBuco(float Z, float SzZ, FLinearColor C, bool bCollisione, bool bBaratro = true, bool bNicchie = false);   // lastra/soffitto su tutto il piano tranne il quadrato del baratro (e le nicchie delle scale)
+	// PORTE NELLA PARETE (8 nov): l'uscita è un buco nella roccia con la scala che scende; l'ingresso è addossato a un muro
+	FIntPoint NicchiaUscita = FIntPoint(-1, -1), NicchiaDir = FIntPoint(0, 1); FIntPoint IngressoDir = FIntPoint(0, 1);
+	bool IsNicchia(FIntPoint T) const { return T == NicchiaUscita; }
+	FIntPoint CasellaAlMuro(FIntPoint Pref, int32 Raggio, bool bNicchia, FIntPoint& OutDir) const;
+	void CostruisciNicchia(int32 F, FLinearColor Wall);
 	void RevealAround(const FVector& Loc);
 	FIntPoint StairsDown, StairsUp, Lair;
 

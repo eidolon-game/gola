@@ -617,9 +617,9 @@ void AGolaCharacter::TestTick(float Dt) {
 			Res(TEXT("Piano completo: chiave, porta, piano 2"), bOk, FString::Printf(TEXT("uccisi %d, vivi %d, chiave %d, sigillata senza chiave %d, animazione %d, anta %.0f->%.0f, piano %d"), GT.Acq, GT.Pot, GT.HP > 0.f, GT.Yaw > 0.f, GT.Acq2, GT.Z0, GT.Z1, GM->CurrentFloor));
 			bGodMode = false; Next(); } break;
 	// --- BOSS FIGHT: ogni padrone nella sua tana: appare, sta a terra, ti attacca, si fa male, muore e apre le scale ---
-	case 74: { static int32 Bi = 0; static TArray<FString> Righe; static int32 Buoni = 0; static TArray<FBossBrain> Salva;
-		if (Ph == 0 && TestT < 0.05f && Bi == 0 && GM) { Righe.Empty(); Buoni = 0; Salva = GM->Brains; }
-		if (!GM || Bi >= GM->Bosses.Num()) { if (GM) GM->Brains = Salva; Res(TEXT("Boss fight (tutti i padroni)"), GM && Buoni == GM->Bosses.Num(), FString::Printf(TEXT("%d/%d ok%s%s"), Buoni, GM ? GM->Bosses.Num() : 0, Righe.Num() ? TEXT(" — ") : TEXT(""), *FString::Join(Righe, TEXT("; "))));
+	case 74: { static int32 Bi = 0; static TArray<FString> Righe; static int32 Buoni = 0; static TArray<FBossBrain> Salva; static bool bSalvato = false;
+		if (!bSalvato && Bi == 0 && GM) { Righe.Empty(); Buoni = 0; Salva = GM->Brains; bSalvato = true; }   // prima solo se il primo fotogramma arrivava entro 0,05 s: con un fotogramma lento salvava una lista vuota e alla fine cancellava tutti i padroni
+		if (!GM || Bi >= GM->Bosses.Num()) { if (GM && Salva.Num() == GM->Bosses.Num()) GM->Brains = Salva; bSalvato = false; Res(TEXT("Boss fight (tutti i padroni)"), GM && Buoni == GM->Bosses.Num(), FString::Printf(TEXT("%d/%d ok%s%s"), Buoni, GM ? GM->Bosses.Num() : 0, Righe.Num() ? TEXT(" — ") : TEXT(""), *FString::Join(Righe, TEXT("; "))));
 			Bi = 0; bGodMode = false; Next(); break; }
 		FBossBrain& B = GM->Brains[Bi]; const FGolaBossDef& D = GM->Bosses[Bi];
 		if (Once(0, 0.f)) { bGodMode = true; HP = MaxHP; B.bAlive = true; B.bTraveling = false; B.bRoaming = false; B.Floor = D.LairFloor; B.Restless = 0; B.CheckT = 999.f; GM->EnterFloor(D.LairFloor); GM->bLairOpen = true; }

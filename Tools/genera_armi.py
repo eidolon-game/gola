@@ -10,7 +10,12 @@ Regole di Brendon (Docs/DECISIONI_DUNGEON_E_ARMI.md, Eredita/richieste_per_claud
   - Senza Sacro o Vuoto un'arma non evolve: ogni ramo chiede una soglia di Sacro (benedetta) o Vuoto (maledetta).
   - Diramazioni: ramo A "piu' danno", ramo B "altro" (velocita', vampirismo, ammazza-categoria, magia, difesa...).
   - Gli scudi evolvono come le armi (blocco "scudi", a parte dalle 10.800).
-  - 1 arma base per categoria (statistiche piu' basse del gioco, non vendibile).
+  - 1 arma base per categoria (statistiche piu' basse del gioco, non vendibile), con 8 rami di evoluzione
+    (uno per elemento, verso la linea 1 di quell'elemento): l'elemento portato avanti con le gemme decide il ramo.
+  - Profilo elementale (8 nov pomeriggio): in ogni arma domina l'elemento della linea; ~meta' delle armi ha 1 elemento,
+    ~un terzo 2, il resto 3-4 con la forza divisa. La somma dei punti elementali e' la stessa a parita' di livello/potenza.
+    Le soglie dei rami chiedono gli elementi del profilo del figlio (in proporzione) + Sacro/Vuoto della natura.
+  - Sacro maledetta = "reliquia maledetta", Vuoto benedetta = "reliquia benedetta" (campo 'etichetta').
 
 Deterministico: stesso seed + stessi parametri = stesso file, byte per byte.
 
@@ -150,6 +155,11 @@ NAT_B_VUOTO = ["Redento", "Placato", "Sigillato", "Perdonato", "Assolto", "Vegli
 NAT_M_SACRO = ["Profanato", "Rinnegato", "Spergiuro", "Sconsacrato", "Tradito", "Infranto", "Corrotto", "Spento", "Caduto", "Maledetto"]  # Sacro maledetto
 NAT_LINEE_B = ["Benedetta dal prete di Soglia.", "Porta il segno della Fiamma Vigile.", "Calda come una candela accesa.", "Al suo passaggio i cani smettono di abbaiare."]
 NAT_LINEE_M = ["Il pentacolo l'ha inghiottita e risputata nera.", "Di notte sussurra.", "Pesa di piu' quando hai paura.", "Sull'impugnatura c'e' l'impronta di una mano piccola."]
+# Reliquie: arma Sacra maledetta ("reliquia maledetta") e arma del Vuoto benedetta ("reliquia benedetta")
+NAT_LINEE_RELIQUIA_M = ["Reliquia maledetta: il santo che c'era dentro ora prega al contrario.", "Reliquia maledetta: la sua luce si e' fatta nera, ma brucia ancora i morti.",
+                        "Reliquia maledetta: profanata sul pentacolo, ricorda ancora le preghiere."]
+NAT_LINEE_RELIQUIA_B = ["Reliquia benedetta: il buio che porta dentro ha smesso di avere fame.", "Reliquia benedetta: il prete l'ha vegliata tre notti, e l'abisso si e' quietato.",
+                        "Reliquia benedetta: il Vuoto c'e' ancora, ma obbedisce."]
 
 def accorda(agg, g, n="s"):
     """Accorda un aggettivo dato al maschile singolare."""
@@ -335,6 +345,51 @@ DOTI_SCUDO = ["guardia", "memoria", "fiato", "lume", "passo", "fortuna", "carica
 PIANI_LINEA = [1, 5, 10, 18, 27, 37, 48, 60, 73, 86]
 DOVE_LINEA = ["negozio di Soglia", "negozio di Soglia", "negozio di Soglia", "avamposto 20,5", "avamposto 20,5",
               "avamposto 40,5", "avamposto 40,5", "avamposto 60,5", "avamposto 80,5", "solo forzieri e padroni"]
+# ----------------------------------------------------------------------------- profilo elementale
+# In ogni arma un elemento DOMINA (quello della linea). Il "budget" di punti elementali T e' lo stesso per tutte le armi
+# dello stesso livello/potenza: un'arma a 1 elemento lo mette tutto li', una a 2 lo divide 60/40, una a 3 o 4 lo divide
+# ancora di piu' (il dominante resta sempre il piu' alto). Sacro/Vuoto della natura (natv) e' un asse a parte.
+QUOTE = {1: [1.0], 2: [0.60, 0.40], 3: [0.45, 0.30, 0.25], 4: [0.40, 0.22, 0.20, 0.18]}
+P_PROFILO = [(1, 0.45), (2, 0.38), (3, 0.11), (4, 0.06)]   # estrazione (i rami "elem" spingono verso 1, "arcano" verso 3+)
+
+def pool_secondari(ei):
+    return [e for e in range(8) if e not in (ei, SA, VU)]
+
+def estrai_n(r):
+    return scegli_pesato(r, [n for n, _ in P_PROFILO], [p for _, p in P_PROFILO])
+
+def componi_profilo(r, ei, n, secs, preferito=None):
+    """[ei, sec1, sec2...] lungo n: tiene i secondari ereditati, aggiunge il preferito della linea, poi a caso."""
+    secs = [e for e in secs if e != ei][:n - 1]
+    pool = pool_secondari(ei)
+    if len(secs) < n - 1 and preferito is not None and preferito not in secs and preferito in pool:
+        secs.append(preferito)
+    while len(secs) < n - 1:
+        secs.append(r.choice([e for e in pool if e not in secs]))
+    return [ei] + secs
+
+def profilo_figlio(cat, ei, linea, path, k, lettera, par_prof, preferito):
+    """Profilo del figlio di una diramazione: lo decide il ramo preso."""
+    r = rng_di("prof", cat["cod"], ei, linea, path)
+    n_par = len(par_prof)
+    secs = list(par_prof[1:])
+    if k == "elem":                       # elemento potenziato: tutto sull'elemento della linea
+        n = 1
+    elif k == "arcano":                   # arcano: la forza si apre su piu' elementi
+        n = min(4, max(3, n_par + 1))
+    elif r.random() < (0.6 if lettera == "A" else 0.4):
+        n = n_par
+    else:
+        n = estrai_n(r)
+    if k == "velenoso" and ei != 7:       # veleno: l'Erba entra (o sale) tra i secondari
+        n = max(n, 2)
+        secs = [7] + [e for e in secs if e != 7]
+    elif lettera == "B" and n >= 2 and secs and r.random() < 0.5:
+        # il ramo B cambia il secondo elemento: le gemme del giocatore decidono il ramo
+        nuovo = r.choice([e for e in pool_secondari(ei) if e not in secs])
+        secs = [nuovo] + secs[1:]
+    return componi_profilo(r, ei, n, secs, preferito)
+
 PE_PER_LIVELLO = 6        # ogni livello di evoluzione vale ~6 piani di potenza
 PIANI_PER_LIVELLO = 8     # piano minimo suggerito per le forme evolute (forzieri rari)
 
@@ -399,12 +454,17 @@ def genera_linea(cat, ei, linea, nliv, scudo=False):
     dote = pool_doti[(zlib.crc32(("%s%d%d" % (cat["cod"], ei, linea)).encode()) + linea) % len(pool_doti)]
     piano0 = PIANI_LINEA[linea - 1]
 
+    # profilo elementale della linea (rng a parte: archetipi e nomi restano quelli di prima)
+    rp = rng_di("prof", cat["cod"], ei, linea, "")
+    preferito = sec if sec is not None else rp.choice(pool_secondari(ei))
+    prof0 = componi_profilo(rp, ei, estrai_n(rp), [], preferito)
+
     forme = []
     livello_prec = [dict(path="", arch=[], forma=None)]
     for L in range(1, nliv + 1):
         nuovi = []
         if L == 1:
-            nuovi = [dict(path="", arch=[], padre=None)]
+            nuovi = [dict(path="", arch=[], padre=None, prof=prof0)]
         elif L % 2 == 0:   # diramazione: ogni forma si divide in A (danno) e B (altro)
             usati = set()
             for par in livello_prec:
@@ -415,12 +475,14 @@ def genera_linea(cat, ei, linea, nliv, scudo=False):
                         ops, pesi = pesi_archetipi(cat, ei, gruppo, set(par["arch"][-1:]), scudo)
                     k = scegli_pesato(rng, ops, pesi)
                     usati.add(k)
-                    nuovi.append(dict(path=par["path"] + lettera, arch=par["arch"] + [k], padre=par["forma"]))
+                    pth = par["path"] + lettera
+                    nuovi.append(dict(path=pth, arch=par["arch"] + [k], padre=par["forma"],
+                                      prof=profilo_figlio(cat, ei, linea, pth, k, lettera, par["prof"], preferito)))
         else:              # evoluzione singola: stesso ramo, piu' forte
             for par in livello_prec:
-                nuovi.append(dict(path=par["path"], arch=list(par["arch"]), padre=par["forma"]))
+                nuovi.append(dict(path=par["path"], arch=list(par["arch"]), padre=par["forma"], prof=list(par["prof"])))
         for n in nuovi:
-            f = crea_forma(cat, ei, linea, L, n["path"], n["arch"], n["padre"], skew, sec, dote, piano0, scudo, nliv)
+            f = crea_forma(cat, ei, linea, L, n["path"], n["arch"], n["padre"], skew, n["prof"], dote, piano0, scudo, nliv)
             n["forma"] = f
             forme.append(f)
         livello_prec = nuovi
@@ -429,7 +491,7 @@ def genera_linea(cat, ei, linea, nliv, scudo=False):
 def id_forma(cat, ei, linea, L, path):
     return "%s-%s-%02d-%d%s" % (cat["cod"], EL_COD[ei], linea, L, path)
 
-def crea_forma(cat, ei, linea, L, path, arch, padre, skew, sec, dote, piano0, scudo, nliv):
+def crea_forma(cat, ei, linea, L, path, arch, padre, skew, prof, dote, piano0, scudo, nliv):
     pe = piano0 + PE_PER_LIVELLO * (L - 1)
     # moltiplicatori dei rami: l'ultimo pieno, i precedenti attenuati (esponente 0.5)
     mod = dict(att=1.0, res=1.0, vel=1.0, mag=1.0, el=1.0, whp=1.0)
@@ -442,16 +504,21 @@ def crea_forma(cat, ei, linea, L, path, arch, padre, skew, sec, dote, piano0, sc
     res = c * 0.9 * cat["res"] * skew["res"] * mod["res"]
     vel = min(99.0, (cat["vel"] + 0.12 * pe) * skew["vel"] * mod["vel"])
     mag = c * 0.7 * cat["mag"] * skew["mag"] * mod["mag"]
-    elv = min(99.0, (4 + 0.55 * pe + 3 * (L - 1)) * cat["el"] * mod["el"])
+    elv = min(99.0, (4 + 0.55 * pe + 3 * (L - 1)) * cat["el"] * mod["el"])   # budget T di punti elementali
+    quote = QUOTE[len(prof)]
     el = {}
-    if ei not in (SA, VU):
-        el[ELEMENTI[ei]] = r1(elv)
-    if sec is not None:
-        el[ELEMENTI[sec]] = max(1, r1(elv * 0.3))
+    for e, q in zip(prof, quote):
+        if e in (SA, VU):          # il dominante Sacro/Vuoto delle linee Sacro e Vuoto vive in natv
+            continue
+        el[ELEMENTI[e]] = max(1, r1(elv * q))
+    if ei not in (SA, VU) and len(el) > 1:   # con budget piccoli l'arrotondamento puo' pareggiare: il dominante resta davanti
+        altri = max(v for k, v in el.items() if k != ELEMENTI[ei])
+        if el[ELEMENTI[ei]] <= altri:
+            el[ELEMENTI[ei]] = altri + 1
     # natura: L1 = 3 (incerta, cambia con le pietre), poi cresce
     nat = 3.0 if L == 1 else 4 + 0.22 * pe + 4 * (L - 1)
     # nelle categorie Sacro e Vuoto elemento e natura coincidono: si sommano attenuati (altrimenti 99 gia' a meta' gioco)
-    natv = min(99, r1(0.75 * elv + 0.6 * nat if ei in (SA, VU) else nat))
+    natv = min(99, r1(0.75 * elv * quote[0] + 0.6 * nat if ei in (SA, VU) else nat))
     # anti
     anti = {}
     fam = EL_FAM[ei]
@@ -476,6 +543,7 @@ def crea_forma(cat, ei, linea, L, path, arch, padre, skew, sec, dote, piano0, sc
         whp=r1(whp), slot=slot, prezzo=prezzo,
         v=dict(att=r1(att), res=r1(res), vel=r1(vel), mag=r1(mag), el=el, anti={k: v for k, v in anti.items() if v > 0}),
         natv=natv,
+        dom=ELEMENTI[ei], prof={ELEMENTI[e]: q for e, q in zip(prof, quote)}, pel=r1(elv),
     )
     if scudo:
         par = min(0.92, 0.45 + 0.004 * pe + (0.08 if "ferreo" in arch else 0) + 0.01 * (L - 1))
@@ -588,7 +656,11 @@ def desc_forma(cat, ei, linea, L, arch, natura, scudo):
         frasi = [LEGGENDE[ei][linea - 1]]
     if arch:
         frasi.append(ARCHETIPI[arch[-1]]["desc"])
-    if L >= 2 or r.random() < 0.3:
+    if ei == SA and natura == "M":
+        frasi.append(r.choice(NAT_LINEE_RELIQUIA_M))
+    elif ei == VU and natura == "B":
+        frasi.append(r.choice(NAT_LINEE_RELIQUIA_B))
+    elif L >= 2 or r.random() < 0.3:
         frasi.append(r.choice(NAT_LINEE_B if natura == "B" else NAT_LINEE_M))
     return " ".join(frasi)
 
@@ -630,10 +702,15 @@ def soglie_ramo(par, fig, natura, ei):
     if req == "anti":
         b = ARCHETIPI[nuovo]["bers"]
         s["anti"] = {b: min(99, r1(pv["anti"].get(b, 0) + 6 + 4 * L))}
-    # elemento principale
-    if ei not in (SA, VU):
-        cur = pv["el"].get(ELEMENTI[ei], 0)
-        el_s[ELEMENTI[ei]] = min(99, r1(cur + (10 if req == "el" else 6) + 2 * L))
+    # elementi del profilo del figlio: il dominante pieno, gli altri in proporzione alla loro quota.
+    # E' qui che le gemme decidono il ramo: chi porta avanti l'elemento secondario del ramo B apre il ramo B.
+    inc = (10 if req == "el" else 6) + 2 * L
+    q_dom = max(fig["prof"].values())
+    for nome_e, q in fig["prof"].items():
+        if nome_e in ("Sacro", "Vuoto"):   # dominante delle linee Sacro/Vuoto: va nella soglia di natura
+            continue
+        cur = pv["el"].get(nome_e, 0)
+        el_s[nome_e] = min(99, r1(cur + inc * q / q_dom))
     if req == "erba":
         el_s["Erba"] = max(el_s.get("Erba", 0), min(99, r1(pv["el"].get("Erba", 0) + 4 + 2 * L)))
     # natura: senza Sacro (o Vuoto) non si evolve
@@ -644,10 +721,21 @@ def soglie_ramo(par, fig, natura, ei):
     s["el"] = el_s
     return s
 
+def etichetta(ei, natura, scudo=False):
+    """Etichetta per menu, inventario e negozi. Le armi Sacre maledette e del Vuoto benedette sono reliquie."""
+    if ei == SA and natura == "M":
+        return "reliquia maledetta"
+    if ei == VU and natura == "B":
+        return "reliquia benedetta"
+    if scudo:
+        return "scudo benedetto" if natura == "B" else "scudo maledetto"
+    return "arma benedetta" if natura == "B" else "arma maledetta"
+
 def versione(f, cat, natura, scudo):
     ei = ELEMENTI.index(f["el"])
     return dict(
         id=f["id"] + "-" + natura,
+        etichetta=etichetta(ei, natura, scudo),
         nome=nome_forma(cat, ei, f["linea"], f["liv"], f["arch"], natura),
         desc=desc_forma(cat, ei, f["linea"], f["liv"], f["arch"], natura, scudo),
         ab=abilita_natura(f["liv"], f["pe"], natura),
@@ -661,22 +749,39 @@ NOMI_BASE = {"SPA": "Lama del Discensore", "SPD": "Spadone di Cava", "ASC": "Acc
              "DLA": "Lame Gemelle", "SCU": "Scudo di Tavole"}
 DESC_BASE = {"SPA": "La spada con cui scendono tutti. Non si perde mai.", "SCU": "Quattro tavole e una maniglia. Meglio di niente."}
 
-def arma_base(cat, scudo=False):
+def soglie_base(v, f1, ei, nat):
+    """Soglie dall'arma base alla prima forma (linea 1, livello 1) dell'elemento ei.
+    L'arma base non ha elementi: quello che il giocatore porta avanti con le gemme decide il ramo."""
+    el = {}
+    q_dom = max(f1["prof"].values())
+    for nome_e, q in f1["prof"].items():
+        if nome_e in ("Sacro", "Vuoto"):
+            continue
+        el[nome_e] = max(2, r1(4 * q / q_dom))          # dominante 4, secondari 2-3
+    if ei == SA:      # Sacro: benedetta = Sacro forte; reliquia maledetta = Vuoto forte ma con un po' di Sacro
+        el.update({"Sacro": 6} if nat == "B" else {"Vuoto": 6, "Sacro": 3})
+    elif ei == VU:    # Vuoto: maledetta = Vuoto forte; reliquia benedetta = Sacro forte ma con un po' di Vuoto
+        el.update({"Vuoto": 6} if nat == "M" else {"Sacro": 6, "Vuoto": 3})
+    else:
+        el[NAT_EL[nat]] = 3
+    return dict(att=v["att"] + 4, el=el)
+
+def arma_base(cat, prime, scudo=False):
+    """prime: {indice elemento: forma linea 1 livello 1}. Otto rami (uno per elemento) x 2 nature."""
     c = curva(0) * 0.85
     v = dict(att=max(1, r1(c * cat["att"])), res=max(1, r1(c * 0.9 * cat["res"])), vel=r1(cat["vel"] * 0.95), mag=max(1, r1(c * 0.7 * cat["mag"])), el={}, anti={})
     rami = []
     for ei in range(8):
+        f1 = prime[ei]
         for nat in ("B", "M"):
-            el = {}
-            if ei not in (SA, VU):
-                el[ELEMENTI[ei]] = 3
-            el[NAT_EL[nat]] = 3
-            rami.append(dict(verso=id_forma(cat, ei, 1, 1, "") + "-" + nat, soglie=dict(att=v["att"] + 4, el=el)))
-    d = dict(id=cat["cod"] + "-BASE", nome=NOMI_BASE[cat["cod"]], tipo=cat["tipo"], liv=0, whp=r1(cat["whp"] * 0.9), slot=2, prezzo=0, vendibile=False,
+            rami.append(dict(verso=f1["id"] + "-" + nat, ramo=ELEMENTI[ei], natura=nat, etichetta=etichetta(ei, nat, scudo),
+                             soglie=soglie_base(v, f1, ei, nat)))
+    d = dict(id=cat["cod"] + "-BASE", nome=NOMI_BASE[cat["cod"]], etichetta="arma base", tipo=cat["tipo"], liv=0, whp=r1(cat["whp"] * 0.9), slot=2, prezzo=0, vendibile=False,
              iniziale=True, v=v, natv=0, desc=DESC_BASE.get(cat["cod"], "L'arma con cui hai cominciato. Non vale niente, e non si vende."),
              ab=[], rami=rami)
     if scudo:
         d["parata"] = 0.40
+        d["etichetta"] = "scudo base"
     return d
 
 # ----------------------------------------------------------------------------- testo leggibile di un'abilita'
@@ -720,7 +825,9 @@ def genera(nliv, con_scudi=True):
     for lista in (armi, scudi):
         for f in lista:
             f.pop("_figli", None)
-    base = [arma_base(c) for c in CATEGORIE] + ([arma_base(SCUDO, scudo=True)] if con_scudi else [])
+    def prime(lista, cod):
+        return {ei: next(f for f in lista if f["id"] == id_forma(dict(cod=cod), ei, 1, 1, "")) for ei in range(8)}
+    base = [arma_base(c, prime(armi, c["cod"])) for c in CATEGORIE] + ([arma_base(SCUDO, prime(scudi, "SCU"), scudo=True)] if con_scudi else [])
     return armi, scudi, base
 
 def controlla(armi, scudi, base):
@@ -738,7 +845,33 @@ def controlla(armi, scudi, base):
         visti[b["nome"]] = b["id"]
     ids = [f["id"] for f in armi + scudi]
     assert len(ids) == len(set(ids)), "id doppi"
+    # il dominante deve superare ogni altro elemento (natura a parte, salvo le linee Sacro/Vuoto dove e' natv)
+    for f in armi + scudi:
+        dom_v = f["natv"] if f["dom"] in ("Sacro", "Vuoto") else f["v"]["el"][f["dom"]]
+        altri = [v for k, v in f["v"]["el"].items() if k != f["dom"]]
+        assert all(dom_v > x for x in altri), "dominante non dominante: " + f["id"]
+    for b in base:
+        assert len({r["ramo"] for r in b["rami"]}) == 8, "arma base senza 8 rami: " + b["id"]
     return dup
+
+def statistiche(armi):
+    """Distribuzione dei profili e somma media dei punti elementali per livello (bilanciamento)."""
+    righe = []
+    tot = len(armi)
+    cont = {}
+    for f in armi:
+        n = len(f["prof"])
+        cont[n] = cont.get(n, 0) + 1
+    righe.append("profili: " + ", ".join("%d el. %d (%.0f%%)" % (n, c, 100.0 * c / tot) for n, c in sorted(cont.items())))
+    for L in sorted({f["liv"] for f in armi}):
+        per = {}
+        for f in armi:
+            if f["liv"] != L or f["dom"] in ("Sacro", "Vuoto"):
+                continue
+            per.setdefault(min(3, len(f["prof"])), []).append(sum(f["v"]["el"].values()))
+        righe.append("liv %d, somma media punti elementali: " % L + ", ".join(
+            "%s %.1f" % ({1: "1 el.", 2: "2 el.", 3: "3+ el."}[k], sum(v) / len(v)) for k, v in sorted(per.items())))
+    return righe
 
 def albero_md(armi, cod, el, linea, natura):
     sel = [f for f in armi if f["id"].startswith("%s-%s-%02d-" % (cod, el, linea))]
@@ -753,8 +886,8 @@ def albero_md(armi, cod, el, linea, natura):
         els = ", ".join("%s %d" % kv for kv in v["el"].items())
         natn = "Sacro" if natura == "B" else "Vuoto"
         antis = ", ".join("anti-%s %d" % kv for kv in v["anti"].items())
-        righe.append("%s- **%s** (`%s`, liv. %d%s) — Att %d · Res %d · Vel %d · Mag %d · %s%s %d%s · WHP %d · slot %d · %d monete · piano %d (%s)"
-                     % ("  " * rientro, ver["nome"], ver["id"], f["liv"], (", ramo " + f["ramo"]) if f["ramo"] != "-" else "", v["att"], v["res"], v["vel"], v["mag"],
+        righe.append("%s- **%s** (`%s`, %s, liv. %d%s) — Att %d · Res %d · Vel %d · Mag %d · %s%s %d%s · WHP %d · slot %d · %d monete · piano %d (%s)"
+                     % ("  " * rientro, ver["nome"], ver["id"], ver["etichetta"], f["liv"], (", ramo " + f["ramo"]) if f["ramo"] != "-" else "", v["att"], v["res"], v["vel"], v["mag"],
                         (els + " · ") if els else "", natn, f["natv"], (" · " + antis) if antis else "", f["whp"], f["slot"], f["prezzo"], f["piano"], f["dove"]))
         if sc and "parata" in f:
             righe.append("%s  - parata %d%%" % ("  " * rientro, int(f["parata"] * 100)))
@@ -766,6 +899,33 @@ def albero_md(armi, cod, el, linea, natura):
         for r in ver["rami"]:
             riga(per_id[r["verso"][:-2]], rientro + 1)
     riga(sel[0], 0)
+    return "\n".join(righe)
+
+def testo_profilo(f):
+    n = len(f["prof"])
+    return "domina %s, %s" % (f["dom"], "1 elemento" if n == 1 else ("2 elementi" if n == 2 else "%d elementi (forza divisa)" % n))
+
+def base_md(armi, base, cod):
+    """L'arma base di una categoria con i suoi 8 rami (uno per elemento, ognuno in due nature)."""
+    b = next((x for x in base if x["id"] == cod + "-BASE"), None)
+    if not b:
+        return "(arma base non trovata)"
+    per_id = {f["id"]: f for f in armi}
+    v = b["v"]
+    righe = ["- **%s** (`%s`, %s) — Att %d · Res %d · Vel %d · Mag %d · nessun elemento · WHP %d · slot %d · non si vende"
+             % (b["nome"], b["id"], b["etichetta"], v["att"], v["res"], v["vel"], v["mag"], b["whp"], b["slot"]),
+             "  - _%s_" % b["desc"]]
+    for ei in range(8):
+        righe.append("  - **Ramo %s**" % ELEMENTI[ei])
+        for r in b["rami"]:
+            if r["ramo"] != ELEMENTI[ei]:
+                continue
+            f = per_id[r["verso"][:-2]]
+            ver = f[r["natura"]]
+            els = ", ".join("%s %d" % kv for kv in f["v"]["el"].items())
+            natn = NAT_EL[r["natura"]]
+            righe.append("    - ⟶ **%s** (`%s`, %s) se: %s — Att %d · %s%s %d · %s"
+                         % (ver["nome"], ver["id"], ver["etichetta"], testo_soglie(r["soglie"]), f["v"]["att"], (els + " · ") if els else "", natn, f["natv"], testo_profilo(f)))
     return "\n".join(righe)
 
 def scrivi_csv(path, armi, scudi, base, n_campione):
@@ -795,11 +955,11 @@ def scrivi_csv(path, armi, scudi, base, n_campione):
         for b in base:
             w.writerow([b["id"], b["nome"], "neutra", b["tipo"], "-", 0, 0, "-", b["v"]["att"], b["v"]["res"], b["v"]["vel"], b["v"]["mag"], "", 0, "",
                         b.get("parata", ""), b["whp"], b["slot"], 0, 1, "arma iniziale (non vendibile)", "",
-                        " | ".join("%s (%s)" % (r_["verso"], testo_soglie(r_["soglie"])) for r_ in b["rami"][:4]) + " | ...", b["desc"]])
+                        " | ".join("%s %s (%s)" % (r_["ramo"], r_["verso"], testo_soglie(r_["soglie"])) for r_ in b["rami"]), b["desc"]])
         for f, nat in scelte:
             ver = f[nat]
             sc = f["tipo"] == "Scudo"
-            w.writerow([ver["id"], ver["nome"], "benedetta" if nat == "B" else "maledetta", f["tipo"], f["el"], f["linea"], f["liv"], f["ramo"],
+            w.writerow([ver["id"], ver["nome"], ver["etichetta"], f["tipo"], f["el"], f["linea"], f["liv"], f["ramo"],
                         f["v"]["att"], f["v"]["res"], f["v"]["vel"], f["v"]["mag"],
                         ", ".join("%s %d" % kv for kv in f["v"]["el"].items()), ("Sacro " if nat == "B" else "Vuoto ") + str(f["natv"]),
                         ", ".join("%s %d" % kv for kv in f["v"]["anti"].items()), f.get("parata", ""), f["whp"], f["slot"], f["prezzo"], f["piano"], f["dove"],
@@ -815,6 +975,7 @@ def main():
     ap.add_argument("--senza-scudi", action="store_true")
     ap.add_argument("--campione", type=int, default=200)
     ap.add_argument("--albero", nargs=4, metavar=("COD", "EL", "LINEA", "NAT"))
+    ap.add_argument("--base", metavar="COD", help="stampa in markdown l'arma base di una categoria con i suoi 8 rami")
     ap.add_argument("--out", default=OUT_DIR)
     a = ap.parse_args()
     ARGS_SEED[0] = a.seed
@@ -822,6 +983,10 @@ def main():
         sys.exit("livelli fuori misura")
     armi, scudi, base = genera(a.livelli, not a.senza_scudi)
     dup = controlla(armi, scudi, base)
+    if a.base:
+        sys.stdout.reconfigure(encoding="utf-8")
+        print(base_md(scudi if a.base == "SCU" else armi, base, a.base))
+        return
     if a.albero:
         cod, el, linea, nat = a.albero
         sys.stdout.reconfigure(encoding="utf-8")
@@ -840,14 +1005,18 @@ def main():
     cat_info[10].update(colpi=2, ricarica="lunga", munizioni="proiettili", infinite_con="rune di mana (albero delle abilita')", fonte="pietra magica fissa")
     cat_info[11].update(colpi=12, munizioni="proiettili", infinite_con="rune di mana (albero delle abilita')", fonte="pietra magica fissa")
     doc = dict(
-        versione=1, seed=a.seed, livelli=a.livelli, forme_per_livello=per_liv, forme_per_linea=sum(per_liv),
+        versione=2, seed=a.seed, livelli=a.livelli, forme_per_livello=per_liv, forme_per_linea=sum(per_liv),
         conteggi=dict(armi_forme=len(armi), armi_versioni=2 * len(armi), scudi_forme=len(scudi), scudi_versioni=2 * len(scudi), armi_base=len(base)),
         elementi=ELEMENTI, famiglie=FAMIGLIE + BERSAGLI_NUOVI, categorie=cat_info,
         abilita={k: {kk: vv for kk, vv in v.items()} for k, v in ABILITA.items()},
         note=("Ogni forma ha due versioni: B (benedetta, il valore natv e' Sacro) e M (maledetta, natv e' Vuoto). "
               "Statistiche e abilita' 'ab' sono comuni; B/M hanno nome, descrizione, abilita' di natura e rami propri. "
               "Soglie dei rami come FGolaRamo: valore minimo richiesto, assente = nessun requisito. "
-              "Anti 'Padrone' e 'Scheletro' sono nuovi (Anti[6], Anti[7])."),
+              "Anti 'Padrone' e 'Scheletro' sono nuovi (Anti[6], Anti[7]). "
+              "Profilo elementale: 'dom' = elemento dominante (quello della linea), 'prof' = quote del budget 'pel' per elemento "
+              "(1 elemento 100%, 2 elementi 60/40, 3 elementi 45/30/25, 4 elementi 40/22/20/18); nelle linee Sacro/Vuoto la quota "
+              "dominante e' dentro natv. 'etichetta' = arma benedetta / arma maledetta / reliquia maledetta (Sacro maledetta) / "
+              "reliquia benedetta (Vuoto benedetta). Arma base: 16 rami (8 elementi x 2 nature), campi 'ramo' (elemento) e 'natura'."),
         armi_base=base, armi=armi, scudi=scudi,
     )
     pj = os.path.join(a.out, "armi.json")
@@ -857,6 +1026,8 @@ def main():
     nrighe = scrivi_csv(pc, armi, scudi, base, a.campione)
     print("livelli %d -> forme per linea %s = %d" % (a.livelli, per_liv, sum(per_liv)))
     print("armi: %d forme, %d versioni | scudi: %d forme, %d versioni | base: %d" % (len(armi), 2 * len(armi), len(scudi), 2 * len(scudi), len(base)))
+    for riga_s in statistiche(armi):
+        print(riga_s)
     print("nomi doppi: %d" % len(dup))
     for d in dup[:20]:
         print("  DOPPIO:", d)

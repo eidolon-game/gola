@@ -62,3 +62,7 @@ La home di Fab annuncia **"In arrivo: Quixel Megascans gratuiti"**: se tutta la 
 - Stilizzati / low poly (FANTASTIC Village Pack, Inferno World Free, Stylized Dungeon Pack, Free Pack - Rocks Stylized, Dark Cemetery Props low poly, Apocalypse Free…): non adatti al realismo voluto, andrebbero rifatti.
 - Fantascienza (SciFi Beast06 Bull, gratis del mese) e 3D Platformer Bundle (gratis del mese): fuori tema.
 - Plugin blockchain e strumenti generici comparsi nelle ricerche: inutili.
+
+## Aggiunti alla libreria Fab (8 nov, pomeriggio, dal Launcher)
+Dark Ruins Megascans Sample · Old Mine · Soul: Cave · Grotto Cavern Cave · KHS Billemotdonggul Lava Tube · Medieval Village Megascans Sample · Goddess Temple Megascans Sample · Game Animation Sample (animazioni Epic) · Dolomites Free Rock/Boulder · Rock Pack Vol 01 · Environment Rock Collection 04 · Realistic Rock Set (Limestone) · Maridalen Ruins · Medieval Sword (AGTRI) · Lava Material (Stone Material) · Icelandic Porous Rocks · Free Magma Material · Megaplants Dead Pine · Free Dark Fantasy Stone Statue · Vampire e Monster (Khornes) · **Underground Tunnel (ordine a 0 €, offerta fino al 17 nov)** · Free Torch Fire · Medieval Torch · Perfect Fire VFX · Free Flame Vfx Pack · Human Skeleton · Medieval Dungeon (Infuse, UE 5.4) · Hanseatic Barrel · Medieval Burlap Sack Pack (da ricontrollare).
+EULA di Fab accettata con il permesso di Brendon. Cartella dei download: `D:\Fab_Download`. Il Launcher non trova LaGola in "Aggiungi al progetto": si scarica nella VaultCache e si copia in `Content`.

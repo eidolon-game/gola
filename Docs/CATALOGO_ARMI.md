@@ -1,15 +1,31 @@
 # La Gola — Catalogo delle armi
 
-Dati generati da `Tools\genera_armi.py` (deterministico, seed 20261108) in `Content_Raw\Dati\armi.json` (~13 MB, compatto) e `Content_Raw\Dati\armi_campione.csv` (216 righe leggibili: le 16 armi base, due alberi completi in entrambe le nature e un campione per categoria e livello; si apre con Excel, separatore `;`).
+Dati generati da `Tools\genera_armi.py` (deterministico, seed 20261108) in `Content_Raw\Dati\armi.json` (versione 2, ~14,7 MB, compatto) e `Content_Raw\Dati\armi_campione.csv` (216 righe leggibili: le 16 armi base, due alberi completi in entrambe le nature e un campione per categoria e livello; si apre con Excel, separatore `;`).
 **Il gioco non usa ancora questi dati**: il collegamento al codice è descritto in fondo (lo farà la sessione principale).
 
 Rigenerare:
 ```bash
 "D:\Epic Games\UE_5.8\Engine\Binaries\ThirdParty\Python3\Win64\python.exe" -I D:\LaGola\Tools\genera_armi.py --livelli 4
 ```
-Opzioni: `--livelli N` (numero di livelli dell'albero), `--seed`, `--senza-scudi`, `--campione 200`, `--albero SPA FU 1 B` (stampa in markdown l'albero di una linea: codice categoria, elemento, linea 1–10, natura B/M).
+Opzioni: `--livelli N` (numero di livelli dell'albero), `--seed`, `--senza-scudi`, `--campione 200`, `--albero SPA FU 1 B` (stampa in markdown l'albero di una linea: codice categoria, elemento, linea 1–10, natura B/M), `--base SPA` (stampa l'arma base di una categoria con i suoi 8 rami).
+
+**Conteggi attuali (4 livelli)**: 16 armi base (15 + lo scudo), ognuna con **8 rami** (uno per elemento) × 2 nature = 16 passaggi; **10.800 forme di armi = 21.600 armi** (benedette + maledette); 720 forme di scudi = 1.440 scudi. Totale 23.056 voci. Profili elementali delle armi: **1 elemento 50%** (5.373), **2 elementi 33%** (3.584), **3 elementi 12%** (1.270), **4 elementi 5%** (573). Nomi doppi: 0.
 
 ---
+
+## Risposte di Brendon (8 nov, pomeriggio)
+
+1. **4 livelli** (10 → 20 → 20 → 40): resta il catalogo generato (21.600 armi).
+2. **Sacro/Vuoto invertite**: si chiamano **"reliquia maledetta"** (arma Sacra maledetta) e **"reliquia benedetta"** (arma del Vuoto benedetta).
+3. **Armi base**: l'arma base di ogni categoria ha un **ramo di evoluzione in più, uno per elemento** (otto rami). In tutte le armi **un elemento conta più degli altri**, deciso dall'elemento più forte della base e dal ramo preso; alcune armi ne hanno 2, ma la somma media dei punti è simile per tutte: ci sono armi concentrate su 1 elemento, armi su 2, armi su più elementi (in quel caso la forza si divide tra gli elementi). **Come metti le gemme**, cioè quale elemento porti avanti, decide in quale ramo può evolvere l'arma.
+4. **Costo del rito** (prete o Mercato Nero): **il 50% del prezzo dell'arma e il 50% della vita per un piano**. Il piano lo scegli tu, ma dev'essere **un piano del bioma in cui sei adesso** (se sei al 39 non puoi scegliere il 5, che è più facile).
+
+Restano aperte le domande 3, 5, 6, 8 e 9 qui sotto (la 1, la 2, la 4 e la 7 hanno risposta).
+
+**Applicato nel generatore (8 nov, sera)**: punti 2 e 3 sopra. Vedi "Arma base: gli otto rami" e "Profilo elementale" nelle regole. Scelte da confermare con Brendon:
+- L'arma base evolve nella **prima arma della linea 1** di ogni elemento (non in una linea dedicata "dell'arma base": sarebbero altre 1.080 forme con nomi nuovi). Se la vuoi, si può aggiungere una "linea 0" per elemento che parte dall'arma base e ne tiene il nome.
+- Il valore Sacro/Vuoto della **natura** è un asse a parte: non conta nella somma dei punti elementali e può superare il dominante (es. Brando Tenace: Fuoco 7, Gelo 4, Sacro 10). Il dominante è sempre il più alto tra gli **altri** elementi.
+- I nomi delle reliquie restano quelli di prima (es. "Spada della Campana Spergiura", "Spada dell'Abisso Vegliato"): "reliquia maledetta" / "reliquia benedetta" è l'**etichetta** (come "arma benedetta") e c'è una frase apposta nella descrizione. Se vuoi la parola "Reliquia" anche nel nome, si cambia una riga.
 
 ## Domande aperte per Brendon
 
@@ -38,8 +54,15 @@ Opzioni: `--livelli N` (numero di livelli dell'albero), `--seed`, `--senza-scudi
   - **Senza Sacro o Vuoto un'arma non evolve**: ogni ramo chiede una soglia di Sacro (benedetta) o di Vuoto (maledetta).
   - Alla prima evoluzione la natura **si fissa**: le pietre non possono più ribaltarla (una pietra che farebbe passare il Sacro sotto zero non si può incastonare).
   - Solo il **prete** (benedice) e il **tizio losco del Mercato Nero** (maledice, rituale del pentacolo) la invertono: **Sacro +20 ↔ Vuoto +20**; l'arma diventa la sua versione specchiata (stessa forma, id `…-B` ↔ `…-M`).
-  - Menu armi, inventario e negozi mostrano "**arma benedetta**" o "**arma maledetta**".
+  - Menu armi, inventario e negozi mostrano l'**etichetta** (campo `etichetta` di ogni versione): "**arma benedetta**" o "**arma maledetta**"; le armi di Sacro maledette sono "**reliquia maledetta**", le armi del Vuoto benedette "**reliquia benedetta**" (gli scudi: "scudo benedetto/maledetto", stesse reliquie).
 - **1 arma base per categoria** a inizio gioco, con le statistiche più basse del gioco; **non si vende** (neanche al medico del dungeon). Nemmeno i vestiti base.
+- **Arma base: gli otto rami.** Ha un ramo per elemento (8), ognuno in due nature (16 passaggi nel json: `rami[]` con `ramo` = elemento, `natura` = B/M, `etichetta`). Ogni ramo porta alla **prima arma della linea 1** di quell'elemento (`SPA-FU-01-1-B`, …). L'arma base non ha elementi: **quello che porti avanti con le gemme decide il ramo**. Soglie: Attacco base + 4; l'elemento dominante della forma di arrivo a 4, i suoi secondari a 2–3 (in proporzione); Sacro 3 (benedetta) o Vuoto 3 (maledetta). Rami Sacro e Vuoto: benedetta di Sacro = Sacro 6; **reliquia maledetta** = Vuoto 6 + Sacro 3; maledetta del Vuoto = Vuoto 6; **reliquia benedetta** = Sacro 6 + Vuoto 3 (il segno di Sacro−Vuoto dà la natura, il resto la stirpe).
+- **Profilo elementale.** In ogni arma **domina l'elemento della linea** (campo `dom`): è il più alto tra gli elementi (Sacro/Vuoto della natura a parte). Ogni forma ha un budget di punti elementali `pel` (= il vecchio valore dell'elemento: 4 + 0,55·pe + 3 per livello, × categoria, × ramo "elemento potenziato" o "arcano") diviso secondo il profilo `prof`:
+  - **1 elemento** (100%) ~50% delle armi; **2 elementi** (60/40, "due forti") ~33%; **3 elementi** (45/30/25) e **4** (40/22/20/18, forza divisa) ~17%.
+  - Gli elementi secondari sono tra Fuoco, Gelo, Tuono, Vento, Acqua, Erba (Sacro e Vuoto sono la natura). Ogni linea ha un secondario "preferito" che torna spesso.
+  - **Il ramo preso cambia il profilo**: "elemento potenziato" → tutto su 1 elemento; "arcano" → 3–4 elementi; "velenoso" → entra l'Erba; il ramo A tende a tenere il profilo del genitore, il ramo B la metà delle volte **cambia il secondo elemento**. L'evoluzione singola non lo cambia.
+  - Bilanciamento: a parità di livello la somma media dei punti è la stessa, salvo il bonus dei rami "elemento potenziato" (che finiscono quasi tutti a 1 elemento): liv. 1 = 24,3 / 24,4 / 25,5 (1 / 2 / 3+ elementi), liv. 2 = 33,6 / 30,6 / 31,5, liv. 3 = 40,5 / 37,2 / 38,0, liv. 4 = 47,6 / 44,1 / 46,3. Il generatore stampa queste medie a ogni giro e controlla che il dominante sia sempre davanti.
+  - Linee Sacro e Vuoto: la quota del dominante sta dentro `natv` (come prima); i secondari stanno in `el`.
 - **Rami diversi = armi diverse**: il ramo **A** dà più danno (Furia, Crudeltà/critici, Barcollamento, Sanguinamento, elemento potenziato); il ramo **B** dà altro: velocità, **vampirismo** (vita, mana, vigore), **danni maggiorati contro una categoria** (bestie, non morti, **solo scheletri**, spiriti, demoni, draghi, erranti, **padroni/boss**), difesa e spine, magia, furto, ABS, veleno, rigenerazione.
 - **Ogni arma ha abilità proprie**: un'innata dell'elemento (che cresce di nome e forza a ogni livello), una **dote della linea** (con il nome della linea, es. "Presagio della Brace"), un'abilità per ogni ramo attraversato, e quelle della natura (benedetta: Grazia, poi Voto; maledetta: Fame, poi Patto di Sangue).
 - **Arco**: niente parry, ma +15% rotolate e +10% corsa. **Pistole**: magiche, a pietra fissa; proiettili limitati, infiniti solo con le **rune di mana** dell'albero delle abilità. **Frecce**: limitate, infinite solo con la **faretra magica** dell'albero delle abilità. Questi dati stanno nel blocco `categorie` del json.
@@ -61,18 +84,18 @@ Opzioni: `--livelli N` (numero di livelli dell'albero), `--seed`, `--senza-scudi
 ### Requisiti di evoluzione (come `FGolaRamo::Soglie`)
 Dal genitore al figlio servono (valori dell'arma con gli accessori incastonati):
 - **Attacco**: genitore + max(6, 22% + 3) per il ramo A e per le evoluzioni singole; genitore + max(3, 10%) per il ramo B.
-- **Elemento della categoria**: genitore + 6 + 2×livello (+10 se il ramo è "elemento potenziato").
+- **Elementi del profilo del figlio** (tutti, in proporzione): per ognuno, valore del genitore + (6 + 2×livello, +10 se il ramo è "elemento potenziato") × quota dell'elemento / quota del dominante. Esempio: ramo B di una spada di Fuoco che diventa Fuoco 60% + Gelo 40% chiede Fuoco 11 e Gelo 7; il ramo A (solo Fuoco) chiede Fuoco 15. **Chi porta avanti il Gelo con le gemme apre il ramo B, chi porta solo il Fuoco il ramo A.**
 - **Sacro (benedetta) / Vuoto (maledetta)**: genitore + 3 al primo passaggio (basta una pietra), poi + 4 + 2×livello (+4 per il vampirismo di vita).
 - **La statistica del ramo B**: Velocità +5 (lesto, ladro, critici), Resistenza +22% (ferreo, tenace, vigore), Magia +25% (arcano, mana, sapiente), anti-categoria +6+4×livello (sigilli), Erba (veleno).
 
-Così si sceglie il ramo con le pietre: chi mette Attacco va verso il ramo A, chi mette sigilli, Velocità o Magia verso il ramo B.
+Così si sceglie il ramo con le pietre: chi mette Attacco va verso il ramo A, chi mette sigilli, Velocità o Magia verso il ramo B, e l'elemento delle gemme decide tra rami con profili elementali diversi.
 
 ## Bilanciamento
 
 **Potenza** = `pe` (piano equivalente) = piano della linea + 6 × (livello − 1). Linee: compaiono ai piani 1, 5, 10, 18, 27, 37, 48, 60, 73, 86.
 **Curva** = 10 + 1,1·pe + 0,002·pe² (10 al piano 0, ~70 al 50, ~140 al 100), moltiplicata per il profilo della categoria e del ramo; ogni linea ha un piccolo carattere suo (±8% attacco, ±10% resistenza, ±15% magia, e una linea su tre un elemento secondario).
 - Attacco = curva × categoria; Resistenza = curva × 0,9 × categoria; Magia = curva × 0,7 × categoria; Velocità = base della categoria + 0,12·pe (max 99).
-- Elemento = 4 + 0,55·pe + 3 per livello (max 99). Natura: 3 al livello 1, poi 4 + 0,22·pe + 4 per livello.
+- Punti elementali (budget `pel`) = 4 + 0,55·pe + 3 per livello (max 99), divisi secondo il profilo. Natura: 3 al livello 1, poi 4 + 0,22·pe + 4 per livello.
 - Rami: il modificatore del ramo più recente vale pieno, quelli precedenti attenuati (radice quadrata), es. Furia ×1,22 attacco e ×0,92 velocità; Lesto ×1,22 velocità; Ferreo ×1,35 resistenza e ×1,3 WHP; Arcano ×1,35 magia.
 - WHP = base categoria × (1 + 1,2%·pe) + 2 per livello. Slot: 2 (linee 6–10: 3) + 1 ogni due livelli, max 5 (più lo slot blu della sfera).
 - **Prezzo** = (150 + 55·pe^1,45) × (1 + 15% per livello); gli scudi −20%. Vendita al 50% (al medico del dungeon la metà di quello).
@@ -100,23 +123,54 @@ Due mani = più danno e portata ma scoperti; doppie pistole = le più veloci; un
 | doppie lame | 2 | — | 0.9 m | 7 / 70 | 10 | 66 | 168 | 64–99 | 76 | Una lama per mano: colpi rapidi, niente scudo. |
 | scudo | 1 | (è l'altra mano) | 0.8 m | 3 / 28 | 4 | 29 | 68 | 26–53 | 45 | Evolve come le armi. Piu' forte dello scudo magico a parita' di investimento (regola di Brendon). |
 
+## Arma base con gli otto rami (dal generatore: `--base SPA`)
+
+Dall'arma base si va nella prima arma della linea 1 dell'elemento che hai portato avanti con le gemme (ogni ramo in due nature; la natura la decide il segno di Sacro − Vuoto).
+
+- **Lama del Discensore** (`SPA-BASE`, arma base) — Att 8 · Res 8 · Vel 48 · Mag 4 · nessun elemento · WHP 36 · slot 2 · non si vende
+  - _La spada con cui scendono tutti. Non si perde mai._
+  - **Ramo Fuoco**
+    - ⟶ **Spada della Brace Votiva** (`SPA-FU-01-1-B`, arma benedetta) se: Attacco 12, Fuoco 4, Gelo 3, Sacro 3 — Att 11 · Fuoco 3, Gelo 2 · Sacro 3 · domina Fuoco, 2 elementi
+    - ⟶ **Spada della Brace Empia** (`SPA-FU-01-1-M`, arma maledetta) se: Attacco 12, Fuoco 4, Gelo 3, Vuoto 3 — Att 11 · Fuoco 3, Gelo 2 · Vuoto 3 · domina Fuoco, 2 elementi
+  - **Ramo Gelo**
+    - ⟶ **Spada della Brina Benedetta** (`SPA-GE-01-1-B`, arma benedetta) se: Attacco 12, Gelo 4, Vento 3, Sacro 3 — Att 11 · Gelo 3, Vento 2 · Sacro 3 · domina Gelo, 2 elementi
+    - ⟶ **Spada della Brina Maledetta** (`SPA-GE-01-1-M`, arma maledetta) se: Attacco 12, Gelo 4, Vento 3, Vuoto 3 — Att 11 · Gelo 3, Vento 2 · Vuoto 3 · domina Gelo, 2 elementi
+  - **Ramo Tuono**
+    - ⟶ **Spada del Tuono Puro** (`SPA-TU-01-1-B`, arma benedetta) se: Attacco 12, Tuono 4, Sacro 3 — Att 12 · Tuono 5 · Sacro 3 · domina Tuono, 1 elemento
+    - ⟶ **Spada del Tuono Torvo** (`SPA-TU-01-1-M`, arma maledetta) se: Attacco 12, Tuono 4, Vuoto 3 — Att 12 · Tuono 5 · Vuoto 3 · domina Tuono, 1 elemento
+  - **Ramo Vento**
+    - ⟶ **Spada del Vento Mondo** (`SPA-VE-01-1-B`, arma benedetta) se: Attacco 12, Vento 4, Tuono 3, Sacro 3 — Att 11 · Vento 3, Tuono 2 · Sacro 3 · domina Vento, 2 elementi
+    - ⟶ **Spada del Vento Sordo** (`SPA-VE-01-1-M`, arma maledetta) se: Attacco 12, Vento 4, Tuono 3, Vuoto 3 — Att 11 · Vento 3, Tuono 2 · Vuoto 3 · domina Vento, 2 elementi
+  - **Ramo Sacro**
+    - ⟶ **Spada della Campana Pia** (`SPA-SA-01-1-B`, arma benedetta) se: Attacco 12, Sacro 6 — Att 12 · Sacro 5 · domina Sacro, 1 elemento
+    - ⟶ **Spada della Campana Spergiura** (`SPA-SA-01-1-M`, reliquia maledetta) se: Attacco 12, Vuoto 6, Sacro 3 — Att 12 · Vuoto 5 · domina Sacro, 1 elemento
+  - **Ramo Vuoto**
+    - ⟶ **Spada dell'Abisso Vegliato** (`SPA-VU-01-1-B`, reliquia benedetta) se: Attacco 12, Tuono 3, Sacro 6, Vuoto 3 — Att 11 · Tuono 2 · Sacro 4 · domina Vuoto, 2 elementi
+    - ⟶ **Spada dell'Abisso Profanato** (`SPA-VU-01-1-M`, arma maledetta) se: Attacco 12, Tuono 3, Vuoto 6 — Att 11 · Tuono 2 · Vuoto 4 · domina Vuoto, 2 elementi
+  - **Ramo Acqua**
+    - ⟶ **Spada della Marea Pietosa** (`SPA-AC-01-1-B`, arma benedetta) se: Attacco 12, Acqua 4, Sacro 3 — Att 12 · Acqua 5 · Sacro 3 · domina Acqua, 1 elemento
+    - ⟶ **Spada della Marea Dannata** (`SPA-AC-01-1-M`, arma maledetta) se: Attacco 12, Acqua 4, Vuoto 3 — Att 12 · Acqua 5 · Vuoto 3 · domina Acqua, 1 elemento
+  - **Ramo Erba**
+    - ⟶ **Spada del Rovo Santo** (`SPA-ER-01-1-B`, arma benedetta) se: Attacco 12, Erba 4, Vento 3, Tuono 2, Sacro 3 — Att 11 · Erba 2, Vento 1, Tuono 1 · Sacro 3 · domina Erba, 3 elementi (forza divisa)
+    - ⟶ **Spada del Rovo Nero** (`SPA-ER-01-1-M`, arma maledetta) se: Attacco 12, Erba 4, Vento 3, Tuono 2, Vuoto 3 — Att 11 · Erba 2, Vento 1, Tuono 1 · Vuoto 3 · domina Erba, 3 elementi (forza divisa)
+
 ## Tre alberi completi (dal generatore)
 
-### 1. Spada di Fuoco, linea 1, benedetta
-- **Spada della Brace Votiva** (`SPA-FU-01-1-B`, liv. 1) — Att 11 · Res 9 · Vel 52 · Mag 5 · Fuoco 5 · Sacro 3 · anti-Bestia 2 · WHP 40 · slot 2 · 200 monete · piano 1 (negozio di Soglia)
+### 1. Spada di Fuoco, linea 1, benedetta (profilo: Fuoco + Gelo; il ramo A torna a solo Fuoco, il ramo B tiene il Gelo)
+- **Spada della Brace Votiva** (`SPA-FU-01-1-B`, arma benedetta, liv. 1) — Att 11 · Res 9 · Vel 52 · Mag 5 · Fuoco 3, Gelo 2 · Sacro 3 · anti-Bestia 2 · WHP 40 · slot 2 · 200 monete · piano 1 (negozio di Soglia)
   - _Resta calda anche nell'acqua._
   - Scintilla: 6% di incendiare: 1 danni di Fuoco al secondo per 3 s
   - Memoria della Brace: si consuma il 10% piu' piano (WHP)
-  - ⟶ evolve in Brando Rovente della Brace Votiva se: Attacco 17, Fuoco 17, Sacro 6
-  - ⟶ evolve in Brando Tenace della Brace Votiva se: Attacco 14, Resistenza 15, Fuoco 13, Sacro 6
-  - **Brando Rovente della Brace Votiva** (`SPA-FU-01-2A-B`, liv. 2, ramo A) — Att 19 · Res 14 · Vel 53 · Mag 7 · Fuoco 15 · Sacro 10 · anti-Bestia 3 · WHP 45 · slot 3 · 1240 monete · piano 9 (forzieri rari)
+  - ⟶ evolve in Brando Rovente della Brace Votiva se: Attacco 17, Fuoco 15, Sacro 6
+  - ⟶ evolve in Brando Tenace della Brace Votiva se: Attacco 14, Resistenza 15, Fuoco 11, Gelo 7, Sacro 6
+  - **Brando Rovente della Brace Votiva** (`SPA-FU-01-2A-B`, arma benedetta, liv. 2, ramo A) — Att 19 · Res 14 · Vel 53 · Mag 7 · Fuoco 15 · Sacro 10 · anti-Bestia 3 · WHP 45 · slot 3 · 1240 monete · piano 9 (forzieri rari)
     - _Resta calda anche nell'acqua. Il suo elemento e' piu' forte che in qualunque altra. Al suo passaggio i cani smettono di abbaiare._
     - Scottatura: 9% di incendiare: 3 danni di Fuoco al secondo per 4 s
     - Memoria della Brace: si consuma il 17% piu' piano (WHP)
     - Cuore di Fuoco: +10% danni di Fuoco
     - Grazia: (benedetta) ogni uccisione ti cura di 5 vita
     - ⟶ evolve in Ferro Rovente della Brace Votiva se: Attacco 26, Fuoco 25, Sacro 18
-    - **Ferro Rovente della Brace Votiva** (`SPA-FU-01-3A-B`, liv. 3, ramo A) — Att 26 · Res 20 · Vel 54 · Mag 10 · Fuoco 23 · Sacro 15 · anti-Bestia 3 · WHP 50 · slot 3 · 3140 monete · piano 17 (forzieri rari)
+    - **Ferro Rovente della Brace Votiva** (`SPA-FU-01-3A-B`, arma benedetta, liv. 3, ramo A) — Att 26 · Res 20 · Vel 54 · Mag 10 · Fuoco 23 · Sacro 15 · anti-Bestia 3 · WHP 50 · slot 3 · 3140 monete · piano 17 (forzieri rari)
       - _Resta calda anche nell'acqua. Il suo elemento e' piu' forte che in qualunque altra. Calda come una candela accesa._
       - Ustione: 12% di incendiare: 4 danni di Fuoco al secondo per 4 s
       - Memoria della Brace: si consuma il 25% piu' piano (WHP)
@@ -124,7 +178,7 @@ Due mani = più danno e portata ma scoperti; doppie pistole = le più veloci; un
       - Grazia: (benedetta) ogni uccisione ti cura di 7 vita
       - ⟶ evolve in Gladio Tremendo della Brace Votiva se: Attacco 35, Resistenza 26, Fuoco 35, Sacro 25
       - ⟶ evolve in Gladio Instancabile della Brace Votiva se: Attacco 29, Resistenza 26, Fuoco 35, Sacro 25
-      - **Gladio Tremendo della Brace Votiva** (`SPA-FU-01-4AA-B`, liv. 4, ramo AA) — Att 37 · Res 27 · Vel 49 · Mag 13 · Fuoco 27 · Sacro 20 · anti-Bestia 4 · WHP 55 · slot 4 · 5920 monete · piano 25 (solo evoluzione)
+      - **Gladio Tremendo della Brace Votiva** (`SPA-FU-01-4AA-B`, arma benedetta, liv. 4, ramo AA) — Att 37 · Res 27 · Vel 49 · Mag 13 · Fuoco 27 · Sacro 20 · anti-Bestia 4 · WHP 55 · slot 4 · 5920 monete · piano 25 (solo evoluzione)
         - _Resta calda anche nell'acqua. Chi la prende in pieno non si rialza in fretta. Benedetta dal prete di Soglia._
         - Vampata: 14% di incendiare: 6 danni di Fuoco al secondo per 5 s
         - Memoria della Brace: si consuma il 32% piu' piano (WHP)
@@ -132,7 +186,7 @@ Due mani = più danno e portata ma scoperti; doppie pistole = le più veloci; un
         - Frana: +13% barcollamento: i nemici si fermano piu' spesso
         - Grazia: (benedetta) ogni uccisione ti cura di 9 vita
         - Voto: (benedetta) -10% danni di Vuoto subiti; +10% danni a chi porta il Vuoto
-      - **Gladio Instancabile della Brace Votiva** (`SPA-FU-01-4AB-B`, liv. 4, ramo AB) — Att 32 · Res 28 · Vel 55 · Mag 13 · Fuoco 27 · Sacro 20 · anti-Bestia 4 · WHP 55 · slot 4 · 5920 monete · piano 25 (solo evoluzione)
+      - **Gladio Instancabile della Brace Votiva** (`SPA-FU-01-4AB-B`, arma benedetta, liv. 4, ramo AB) — Att 32 · Res 28 · Vel 55 · Mag 13 · Fuoco 27 · Sacro 20 · anti-Bestia 4 · WHP 55 · slot 4 · 5920 monete · piano 25 (solo evoluzione)
         - _Resta calda anche nell'acqua. Ti ridà il fiato che toglie agli altri. Calda come una candela accesa._
         - Vampata: 14% di incendiare: 6 danni di Fuoco al secondo per 5 s
         - Memoria della Brace: si consuma il 32% piu' piano (WHP)
@@ -140,22 +194,22 @@ Due mani = più danno e portata ma scoperti; doppie pistole = le più veloci; un
         - Secondo Respiro: assorbe il 2.7% dei danni inflitti come vigore (stamina)
         - Grazia: (benedetta) ogni uccisione ti cura di 9 vita
         - Voto: (benedetta) -10% danni di Vuoto subiti; +10% danni a chi porta il Vuoto
-  - **Brando Tenace della Brace Votiva** (`SPA-FU-01-2B-B`, liv. 2, ramo B) — Att 18 · Res 17 · Vel 53 · Mag 7 · Fuoco 11 · Sacro 10 · anti-Bestia 3 · WHP 52 · slot 3 · 1240 monete · piano 9 (forzieri rari)
+  - **Brando Tenace della Brace Votiva** (`SPA-FU-01-2B-B`, arma benedetta, liv. 2, ramo B) — Att 18 · Res 17 · Vel 53 · Mag 7 · Fuoco 7, Gelo 4 · Sacro 10 · anti-Bestia 3 · WHP 52 · slot 3 · 1240 monete · piano 9 (forzieri rari)
     - _Resta calda anche nell'acqua. Ti tiene in piedi quando dovresti cadere. Benedetta dal prete di Soglia._
     - Scottatura: 9% di incendiare: 3 danni di Fuoco al secondo per 4 s
     - Memoria della Brace: si consuma il 17% piu' piano (WHP)
     - Tenacia: rigenera 1 vita ogni 5 s
     - Grazia: (benedetta) ogni uccisione ti cura di 5 vita
-    - ⟶ evolve in Ferro Tenace della Brace Votiva se: Attacco 25, Fuoco 21, Sacro 18
-    - **Ferro Tenace della Brace Votiva** (`SPA-FU-01-3B-B`, liv. 3, ramo B) — Att 24 · Res 23 · Vel 54 · Mag 10 · Fuoco 17 · Sacro 15 · anti-Bestia 3 · WHP 57 · slot 3 · 3140 monete · piano 17 (forzieri rari)
+    - ⟶ evolve in Ferro Tenace della Brace Votiva se: Attacco 25, Fuoco 17, Gelo 11, Sacro 18
+    - **Ferro Tenace della Brace Votiva** (`SPA-FU-01-3B-B`, arma benedetta, liv. 3, ramo B) — Att 24 · Res 23 · Vel 54 · Mag 10 · Fuoco 10, Gelo 7 · Sacro 15 · anti-Bestia 3 · WHP 57 · slot 3 · 3140 monete · piano 17 (forzieri rari)
       - _Resta calda anche nell'acqua. Ti tiene in piedi quando dovresti cadere. Calda come una candela accesa._
       - Ustione: 12% di incendiare: 4 danni di Fuoco al secondo per 4 s
       - Memoria della Brace: si consuma il 25% piu' piano (WHP)
       - Tenacia: rigenera 3 vita ogni 5 s
       - Grazia: (benedetta) ogni uccisione ti cura di 7 vita
-      - ⟶ evolve in Gladio Rovente della Brace Votiva se: Attacco 32, Fuoco 33, Sacro 25
-      - ⟶ evolve in Gladio Cacciatore della Brace Votiva se: Attacco 27, Fuoco 29, Sacro 25, anti-Bestia 21
-      - **Gladio Rovente della Brace Votiva** (`SPA-FU-01-4BA-B`, liv. 4, ramo BA) — Att 33 · Res 28 · Vel 55 · Mag 13 · Fuoco 32 · Sacro 20 · anti-Bestia 4 · WHP 59 · slot 4 · 5920 monete · piano 25 (solo evoluzione)
+      - ⟶ evolve in Gladio Rovente della Brace Votiva se: Attacco 32, Fuoco 26, Sacro 25
+      - ⟶ evolve in Gladio Cacciatore della Brace Votiva se: Attacco 27, Fuoco 22, Sacro 25, anti-Bestia 21
+      - **Gladio Rovente della Brace Votiva** (`SPA-FU-01-4BA-B`, arma benedetta, liv. 4, ramo BA) — Att 33 · Res 28 · Vel 55 · Mag 13 · Fuoco 32 · Sacro 20 · anti-Bestia 4 · WHP 59 · slot 4 · 5920 monete · piano 25 (solo evoluzione)
         - _Resta calda anche nell'acqua. Il suo elemento e' piu' forte che in qualunque altra. Calda come una candela accesa._
         - Vampata: 14% di incendiare: 6 danni di Fuoco al secondo per 5 s
         - Memoria della Brace: si consuma il 32% piu' piano (WHP)
@@ -163,7 +217,7 @@ Due mani = più danno e portata ma scoperti; doppie pistole = le più veloci; un
         - Anima di Fuoco: +11% danni di Fuoco
         - Grazia: (benedetta) ogni uccisione ti cura di 9 vita
         - Voto: (benedetta) -10% danni di Vuoto subiti; +10% danni a chi porta il Vuoto
-      - **Gladio Cacciatore della Brace Votiva** (`SPA-FU-01-4BB-B`, liv. 4, ramo BB) — Att 31 · Res 28 · Vel 55 · Mag 13 · Fuoco 23 · Sacro 20 · anti-Bestia 36 · WHP 59 · slot 4 · 5920 monete · piano 25 (solo evoluzione)
+      - **Gladio Cacciatore della Brace Votiva** (`SPA-FU-01-4BB-B`, arma benedetta, liv. 4, ramo BB) — Att 31 · Res 28 · Vel 55 · Mag 13 · Fuoco 23 · Sacro 20 · anti-Bestia 36 · WHP 59 · slot 4 · 5920 monete · piano 25 (solo evoluzione)
         - _Resta calda anche nell'acqua. Le bestie la fiutano e scappano. Calda come una candela accesa._
         - Vampata: 14% di incendiare: 6 danni di Fuoco al secondo per 5 s
         - Memoria della Brace: si consuma il 32% piu' piano (WHP)
@@ -173,20 +227,20 @@ Due mani = più danno e portata ma scoperti; doppie pistole = le più veloci; un
         - Voto: (benedetta) -10% danni di Vuoto subiti; +10% danni a chi porta il Vuoto
 
 ### 2. Arco di Vento, linea 4, maledetta (arco: niente parry, +15% rotolate, +10% corsa)
-- **Arco del Libeccio Marcio** (`ARC-VE-04-1-M`, liv. 1) — Att 29 · Res 21 · Vel 55 · Mag 10 · Vento 15 · Vuoto 3 · anti-Spirito 4 · WHP 46 · slot 2 · 3790 monete · piano 18 (avamposto 20,5)
+- **Arco del Libeccio Marcio** (`ARC-VE-04-1-M`, arma maledetta, liv. 1) — Att 29 · Res 21 · Vel 55 · Mag 10 · Vento 15 · Vuoto 3 · anti-Spirito 4 · WHP 46 · slot 2 · 3790 monete · piano 18 (avamposto 20,5)
   - _Sa di sale e di naufragi. Il pentacolo l'ha inghiottita e risputata nera._
   - Spinta: 8% di respingere il nemico di 2.5 m e sbilanciarlo per 1 s
   - Sete del Libeccio: ogni uccisione ti toglie 3 di sete
   - ⟶ evolve in Corno Crudele del Libeccio Marcio se: Attacco 38, Velocita' 60, Vento 23, Vuoto 6
-  - ⟶ evolve in Corno Scacciaspiriti del Libeccio Marcio se: Attacco 32, Vento 23, Vuoto 6, anti-Spirito 14
-  - **Corno Crudele del Libeccio Marcio** (`ARC-VE-04-2A-M`, liv. 2, ramo A) — Att 38 · Res 26 · Vel 58 · Mag 13 · Vento 21 · Vuoto 13 · anti-Spirito 4 · WHP 51 · slot 3 · 6520 monete · piano 26 (forzieri rari)
+  - ⟶ evolve in Corno Scacciaspiriti del Libeccio Marcio se: Attacco 32, Vento 23, Acqua 5, Vuoto 6, anti-Spirito 14
+  - **Corno Crudele del Libeccio Marcio** (`ARC-VE-04-2A-M`, arma maledetta, liv. 2, ramo A) — Att 38 · Res 26 · Vel 58 · Mag 13 · Vento 21 · Vuoto 13 · anti-Spirito 4 · WHP 51 · slot 3 · 6520 monete · piano 26 (forzieri rari)
     - _Sa di sale e di naufragi. Cerca il punto debole da sola. Sull'impugnatura c'e' l'impronta di una mano piccola._
     - Folata: 11% di respingere il nemico di 2.7 m e sbilanciarlo per 1 s
     - Sete del Libeccio: ogni uccisione ti toglie 4 di sete
     - Occhio Crudele: +6% probabilita' di critico; i critici fanno x1.5
     - Fame: (maledetta) +8% danni, ma ogni uccisione fa salire la disperazione di 2
     - ⟶ evolve in Falco Crudele del Libeccio Marcio se: Attacco 49, Vento 31, Vuoto 21
-    - **Falco Crudele del Libeccio Marcio** (`ARC-VE-04-3A-M`, liv. 3, ramo A) — Att 46 · Res 31 · Vel 59 · Mag 15 · Vento 28 · Vuoto 19 · anti-Spirito 5 · WHP 56 · slot 3 · 10110 monete · piano 34 (forzieri rari)
+    - **Falco Crudele del Libeccio Marcio** (`ARC-VE-04-3A-M`, arma maledetta, liv. 3, ramo A) — Att 46 · Res 31 · Vel 59 · Mag 15 · Vento 28 · Vuoto 19 · anti-Spirito 5 · WHP 56 · slot 3 · 10110 monete · piano 34 (forzieri rari)
       - _Sa di sale e di naufragi. Cerca il punto debole da sola. Sull'impugnatura c'e' l'impronta di una mano piccola._
       - Raffica: 14% di respingere il nemico di 2.9 m e sbilanciarlo per 2 s
       - Sete del Libeccio: ogni uccisione ti toglie 6 di sete
@@ -194,7 +248,7 @@ Due mani = più danno e portata ma scoperti; doppie pistole = le più veloci; un
       - Fame: (maledetta) +10% danni, ma ogni uccisione fa salire la disperazione di 2
       - ⟶ evolve in Arpa Lacerante del Libeccio Marcio se: Attacco 59, Vento 40, Vuoto 29
       - ⟶ evolve in Arpa Cacciatrice del Libeccio Marcio se: Attacco 51, Vento 40, Vuoto 29, anti-Bestia 18
-      - **Arpa Lacerante del Libeccio Marcio** (`ARC-VE-04-4AA-M`, liv. 4, ramo AA) — Att 56 · Res 36 · Vel 58 · Mag 17 · Vento 34 · Vuoto 24 · anti-Spirito 6 · WHP 60 · slot 4 · 14620 monete · piano 42 (solo evoluzione)
+      - **Arpa Lacerante del Libeccio Marcio** (`ARC-VE-04-4AA-M`, arma maledetta, liv. 4, ramo AA) — Att 56 · Res 36 · Vel 58 · Mag 17 · Vento 34 · Vuoto 24 · anti-Spirito 6 · WHP 60 · slot 4 · 14620 monete · piano 42 (solo evoluzione)
         - _Sa di sale e di naufragi. Le ferite che apre non si chiudono. Di notte sussurra._
         - Turbine: 16% di respingere il nemico di 3.1 m e sbilanciarlo per 2 s
         - Sete del Libeccio: ogni uccisione ti toglie 7 di sete
@@ -202,7 +256,7 @@ Due mani = più danno e portata ma scoperti; doppie pistole = le più veloci; un
         - Emorragia: 12% di far sanguinare: 8 danni al secondo per 4 s
         - Fame: (maledetta) +11% danni, ma ogni uccisione fa salire la disperazione di 2
         - Patto di Sangue: (maledetta) sotto meta' vita +14% danni di Vuoto e il 14% delle uccisioni ti ridà mana
-      - **Arpa Cacciatrice del Libeccio Marcio** (`ARC-VE-04-4AB-M`, liv. 4, ramo AB) — Att 51 · Res 36 · Vel 58 · Mag 17 · Vento 34 · Vuoto 24 · anti-Spirito 6, anti-Bestia 38 · WHP 60 · slot 4 · 14620 monete · piano 42 (solo evoluzione)
+      - **Arpa Cacciatrice del Libeccio Marcio** (`ARC-VE-04-4AB-M`, arma maledetta, liv. 4, ramo AB) — Att 51 · Res 36 · Vel 58 · Mag 17 · Vento 34 · Vuoto 24 · anti-Spirito 6, anti-Bestia 38 · WHP 60 · slot 4 · 14620 monete · piano 42 (solo evoluzione)
         - _Sa di sale e di naufragi. Le bestie la fiutano e scappano. Pesa di piu' quando hai paura._
         - Turbine: 16% di respingere il nemico di 3.1 m e sbilanciarlo per 2 s
         - Sete del Libeccio: ogni uccisione ti toglie 7 di sete
@@ -210,22 +264,22 @@ Due mani = più danno e portata ma scoperti; doppie pistole = le più veloci; un
         - Battuta delle Bestie: +18% danni contro le bestie
         - Fame: (maledetta) +11% danni, ma ogni uccisione fa salire la disperazione di 2
         - Patto di Sangue: (maledetta) sotto meta' vita +14% danni di Vuoto e il 14% delle uccisioni ti ridà mana
-  - **Corno Scacciaspiriti del Libeccio Marcio** (`ARC-VE-04-2B-M`, liv. 2, ramo B) — Att 35 · Res 26 · Vel 56 · Mag 13 · Vento 21 · Vuoto 13 · anti-Spirito 27 · WHP 51 · slot 3 · 6520 monete · piano 26 (forzieri rari)
+  - **Corno Scacciaspiriti del Libeccio Marcio** (`ARC-VE-04-2B-M`, arma maledetta, liv. 2, ramo B) — Att 35 · Res 26 · Vel 56 · Mag 13 · Vento 13, Acqua 8 · Vuoto 13 · anti-Spirito 27 · WHP 51 · slot 3 · 6520 monete · piano 26 (forzieri rari)
     - _Sa di sale e di naufragi. Taglia anche quello che non ha corpo. Il pentacolo l'ha inghiottita e risputata nera._
     - Folata: 11% di respingere il nemico di 2.7 m e sbilanciarlo per 1 s
     - Sete del Libeccio: ogni uccisione ti toglie 4 di sete
     - Scongiuro degli Spiriti: +17% danni contro gli spiriti
     - Fame: (maledetta) +8% danni, ma ogni uccisione fa salire la disperazione di 2
-    - ⟶ evolve in Falco Scacciaspiriti del Libeccio Marcio se: Attacco 46, Vento 31, Vuoto 21
-    - **Falco Scacciaspiriti del Libeccio Marcio** (`ARC-VE-04-3B-M`, liv. 3, ramo B) — Att 42 · Res 31 · Vel 56 · Mag 15 · Vento 28 · Vuoto 19 · anti-Spirito 35 · WHP 56 · slot 3 · 10110 monete · piano 34 (forzieri rari)
+    - ⟶ evolve in Falco Scacciaspiriti del Libeccio Marcio se: Attacco 46, Vento 23, Acqua 15, Vuoto 21
+    - **Falco Scacciaspiriti del Libeccio Marcio** (`ARC-VE-04-3B-M`, arma maledetta, liv. 3, ramo B) — Att 42 · Res 31 · Vel 56 · Mag 15 · Vento 17, Acqua 11 · Vuoto 19 · anti-Spirito 35 · WHP 56 · slot 3 · 10110 monete · piano 34 (forzieri rari)
       - _Sa di sale e di naufragi. Taglia anche quello che non ha corpo. Pesa di piu' quando hai paura._
       - Raffica: 14% di respingere il nemico di 2.9 m e sbilanciarlo per 2 s
       - Sete del Libeccio: ogni uccisione ti toglie 6 di sete
       - Scongiuro degli Spiriti: +21% danni contro gli spiriti
       - Fame: (maledetta) +10% danni, ma ogni uccisione fa salire la disperazione di 2
-      - ⟶ evolve in Arpa Crudele del Libeccio Marcio se: Attacco 54, Velocita' 61, Vento 40, Vuoto 29
-      - ⟶ evolve in Arpa Tenace del Libeccio Marcio se: Attacco 46, Resistenza 38, Vento 40, Vuoto 29
-      - **Arpa Crudele del Libeccio Marcio** (`ARC-VE-04-4BA-M`, liv. 4, ramo BA) — Att 53 · Res 36 · Vel 59 · Mag 17 · Vento 34 · Vuoto 24 · anti-Spirito 25 · WHP 60 · slot 4 · 14620 monete · piano 42 (solo evoluzione)
+      - ⟶ evolve in Arpa Crudele del Libeccio Marcio se: Attacco 54, Velocita' 61, Vento 29, Acqua 19, Vuoto 29
+      - ⟶ evolve in Arpa Tenace del Libeccio Marcio se: Attacco 46, Resistenza 38, Vento 29, Acqua 19, Vuoto 29
+      - **Arpa Crudele del Libeccio Marcio** (`ARC-VE-04-4BA-M`, arma maledetta, liv. 4, ramo BA) — Att 53 · Res 36 · Vel 59 · Mag 17 · Vento 21, Acqua 14 · Vuoto 24 · anti-Spirito 25 · WHP 60 · slot 4 · 14620 monete · piano 42 (solo evoluzione)
         - _Sa di sale e di naufragi. Cerca il punto debole da sola. Sull'impugnatura c'e' l'impronta di una mano piccola._
         - Turbine: 16% di respingere il nemico di 3.1 m e sbilanciarlo per 2 s
         - Sete del Libeccio: ogni uccisione ti toglie 7 di sete
@@ -233,7 +287,7 @@ Due mani = più danno e portata ma scoperti; doppie pistole = le più veloci; un
         - Punto Debole: +6% probabilita' di critico; i critici fanno x1.6
         - Fame: (maledetta) +11% danni, ma ogni uccisione fa salire la disperazione di 2
         - Patto di Sangue: (maledetta) sotto meta' vita +14% danni di Vuoto e il 14% delle uccisioni ti ridà mana
-      - **Arpa Tenace del Libeccio Marcio** (`ARC-VE-04-4BB-M`, liv. 4, ramo BB) — Att 49 · Res 41 · Vel 57 · Mag 17 · Vento 34 · Vuoto 24 · anti-Spirito 25 · WHP 69 · slot 4 · 14620 monete · piano 42 (solo evoluzione)
+      - **Arpa Tenace del Libeccio Marcio** (`ARC-VE-04-4BB-M`, arma maledetta, liv. 4, ramo BB) — Att 49 · Res 41 · Vel 57 · Mag 17 · Vento 21, Acqua 14 · Vuoto 24 · anti-Spirito 25 · WHP 69 · slot 4 · 14620 monete · piano 42 (solo evoluzione)
         - _Sa di sale e di naufragi. Ti tiene in piedi quando dovresti cadere. Il pentacolo l'ha inghiottita e risputata nera._
         - Turbine: 16% di respingere il nemico di 3.1 m e sbilanciarlo per 2 s
         - Sete del Libeccio: ogni uccisione ti toglie 7 di sete
@@ -244,14 +298,14 @@ Due mani = più danno e portata ma scoperti; doppie pistole = le più veloci; un
         - Patto di Sangue: (maledetta) sotto meta' vita +14% danni di Vuoto e il 14% delle uccisioni ti ridà mana
 
 ### 3. Scudo Sacro, linea 2, benedetto
-- **Scudo del Cero Benedetto** (`SCU-SA-02-1-B`, liv. 1) — Att 5 · Res 25 · Vel 31 · Mag 5 · Sacro 6 · anti-NonMorto 2 · WHP 74 · slot 2 · 570 monete · piano 5 (negozio di Soglia)
+- **Scudo del Cero Benedetto** (`SCU-SA-02-1-B`, scudo benedetto, liv. 1) — Att 5 · Res 25 · Vel 31 · Mag 5 · Sacro 6 · anti-NonMorto 2 · WHP 74 · slot 2 · 570 monete · piano 5 (negozio di Soglia)
   - parata 47%
   - _Porta il segno della Fiamma Vigile._
   - Scudo di Sacro: -14% danni di Sacro subiti; chi colpisce lo scudo prende 3 danni di Sacro
   - Lume del Cero: fa luce attorno a te nel buio (raggio 3 m)
   - ⟶ evolve in Brocchiero Radioso del Cero Benedetto se: Attacco 11, Sacro 19
   - ⟶ evolve in Brocchiero Ferreo del Cero Benedetto se: Attacco 8, Resistenza 31, Sacro 11
-  - **Brocchiero Radioso del Cero Benedetto** (`SCU-SA-02-2A-B`, liv. 2, ramo A) — Att 8 · Res 36 · Vel 32 · Mag 7 · Sacro 17 · anti-NonMorto 3 · WHP 81 · slot 3 · 1780 monete · piano 13 (forzieri rari)
+  - **Brocchiero Radioso del Cero Benedetto** (`SCU-SA-02-2A-B`, scudo benedetto, liv. 2, ramo A) — Att 8 · Res 36 · Vel 32 · Mag 7 · Sacro 17 · anti-NonMorto 3 · WHP 81 · slot 3 · 1780 monete · piano 13 (forzieri rari)
     - parata 50%
     - _Porta il segno della Fiamma Vigile. Il suo elemento e' piu' forte che in qualunque altra. Al suo passaggio i cani smettono di abbaiare._
     - Scudo di Sacro: -19% danni di Sacro subiti; chi colpisce lo scudo prende 4 danni di Sacro
@@ -259,16 +313,16 @@ Due mani = più danno e portata ma scoperti; doppie pistole = le più veloci; un
     - Cuore di Sacro: +11% resistenza a Sacro
     - Grazia: (benedetta) ogni uccisione ti cura di 6 vita
     - ⟶ evolve in Rotella Radiosa del Cero Benedetto se: Attacco 14, Sacro 29
-    - **Rotella Radiosa del Cero Benedetto** (`SCU-SA-02-3A-B`, liv. 3, ramo A) — Att 10 · Res 47 · Vel 32 · Mag 9 · Sacro 25 · anti-NonMorto 4 · WHP 88 · slot 3 · 3640 monete · piano 21 (forzieri rari)
+    - **Rotella Radiosa del Cero Benedetto** (`SCU-SA-02-3A-B`, scudo benedetto, liv. 3, ramo A) — Att 10 · Res 47 · Vel 32 · Mag 9 · Sacro 25 · anti-NonMorto 4 · WHP 88 · slot 3 · 3640 monete · piano 21 (forzieri rari)
       - parata 54%
       - _Porta il segno della Fiamma Vigile. Il suo elemento e' piu' forte che in qualunque altra. Benedetta dal prete di Soglia._
       - Scudo di Sacro: -24% danni di Sacro subiti; chi colpisce lo scudo prende 5 danni di Sacro
       - Lume del Cero: fa luce attorno a te nel buio (raggio 6 m)
       - Cuore di Sacro: +14% resistenza a Sacro
       - Grazia: (benedetta) ogni uccisione ti cura di 8 vita
-      - ⟶ evolve in Targa Tremenda del Cero Benedetto se: Attacco 16, Resistenza 57, Sacro 41
+      - ⟶ evolve in Targa Tremenda del Cero Benedetto se: Attacco 16, Resistenza 57, Tuono 8, Gelo 7, Sacro 41
       - ⟶ evolve in Targa Ammazzadraghi del Cero Benedetto se: Attacco 13, Sacro 41, anti-Drago 18
-      - **Targa Tremenda del Cero Benedetto** (`SCU-SA-02-4AA-B`, liv. 4, ramo AA) — Att 14 · Res 62 · Vel 30 · Mag 11 · Sacro 31 · anti-NonMorto 4 · WHP 95 · slot 4 · 6190 monete · piano 29 (solo evoluzione)
+      - **Targa Tremenda del Cero Benedetto** (`SCU-SA-02-4AA-B`, scudo benedetto, liv. 4, ramo AA) — Att 14 · Res 62 · Vel 30 · Mag 11 · Tuono 7, Gelo 6 · Sacro 21 · anti-NonMorto 4 · WHP 95 · slot 4 · 6190 monete · piano 29 (solo evoluzione)
         - parata 56%
         - _Porta il segno della Fiamma Vigile. Chi la prende in pieno non si rialza in fretta. Al suo passaggio i cani smettono di abbaiare._
         - Scudo di Sacro: -29% danni di Sacro subiti; chi colpisce lo scudo prende 7 danni di Sacro
@@ -277,7 +331,7 @@ Due mani = più danno e portata ma scoperti; doppie pistole = le più veloci; un
         - Frana: la parata fa barcollare chi colpisce (+14%)
         - Grazia: (benedetta) ogni uccisione ti cura di 9 vita
         - Voto: (benedetta) -10% danni di Vuoto subiti; +10% danni a chi porta il Vuoto
-      - **Targa Ammazzadraghi del Cero Benedetto** (`SCU-SA-02-4AB-B`, liv. 4, ramo AB) — Att 12 · Res 59 · Vel 33 · Mag 11 · Sacro 31 · anti-NonMorto 4, anti-Drago 33 · WHP 95 · slot 4 · 6190 monete · piano 29 (solo evoluzione)
+      - **Targa Ammazzadraghi del Cero Benedetto** (`SCU-SA-02-4AB-B`, scudo benedetto, liv. 4, ramo AB) — Att 12 · Res 59 · Vel 33 · Mag 11 · Sacro 31 · anti-NonMorto 4, anti-Drago 33 · WHP 95 · slot 4 · 6190 monete · piano 29 (solo evoluzione)
         - parata 56%
         - _Porta il segno della Fiamma Vigile. I draghi giovani la temono per istinto. Benedetta dal prete di Soglia._
         - Scudo di Sacro: -29% danni di Sacro subiti; chi colpisce lo scudo prende 7 danni di Sacro
@@ -286,7 +340,7 @@ Due mani = più danno e portata ma scoperti; doppie pistole = le più veloci; un
         - Caduta del Drago: -17% danni subiti da i draghi
         - Grazia: (benedetta) ogni uccisione ti cura di 9 vita
         - Voto: (benedetta) -10% danni di Vuoto subiti; +10% danni a chi porta il Vuoto
-  - **Brocchiero Ferreo del Cero Benedetto** (`SCU-SA-02-2B-B`, liv. 2, ramo B) — Att 7 · Res 49 · Vel 32 · Mag 7 · Sacro 14 · anti-NonMorto 3 · WHP 105 · slot 3 · 1780 monete · piano 13 (forzieri rari)
+  - **Brocchiero Ferreo del Cero Benedetto** (`SCU-SA-02-2B-B`, scudo benedetto, liv. 2, ramo B) — Att 7 · Res 49 · Vel 32 · Mag 7 · Sacro 14 · anti-NonMorto 3 · WHP 105 · slot 3 · 1780 monete · piano 13 (forzieri rari)
     - parata 57%
     - _Porta il segno della Fiamma Vigile. Non si piega e non si spezza. Calda come una candela accesa._
     - Scudo di Sacro: -19% danni di Sacro subiti; chi colpisce lo scudo prende 4 danni di Sacro
@@ -294,7 +348,7 @@ Due mani = più danno e portata ma scoperti; doppie pistole = le più veloci; un
     - Tempra: +16% parata; spine 5%
     - Grazia: (benedetta) ogni uccisione ti cura di 6 vita
     - ⟶ evolve in Rotella Ferrea del Cero Benedetto se: Attacco 13, Sacro 26
-    - **Rotella Ferrea del Cero Benedetto** (`SCU-SA-02-3B-B`, liv. 3, ramo B) — Att 10 · Res 64 · Vel 32 · Mag 9 · Sacro 21 · anti-NonMorto 4 · WHP 114 · slot 3 · 3640 monete · piano 21 (forzieri rari)
+    - **Rotella Ferrea del Cero Benedetto** (`SCU-SA-02-3B-B`, scudo benedetto, liv. 3, ramo B) — Att 10 · Res 64 · Vel 32 · Mag 9 · Sacro 21 · anti-NonMorto 4 · WHP 114 · slot 3 · 3640 monete · piano 21 (forzieri rari)
       - parata 62%
       - _Porta il segno della Fiamma Vigile. Non si piega e non si spezza. Calda come una candela accesa._
       - Scudo di Sacro: -24% danni di Sacro subiti; chi colpisce lo scudo prende 5 danni di Sacro
@@ -303,7 +357,7 @@ Due mani = più danno e portata ma scoperti; doppie pistole = le più veloci; un
       - Grazia: (benedetta) ogni uccisione ti cura di 8 vita
       - ⟶ evolve in Targa Affamata del Cero Benedetto se: Attacco 16, Sacro 37
       - ⟶ evolve in Targa Esorcista del Cero Benedetto se: Attacco 13, Sacro 37, anti-Demone 18
-      - **Targa Affamata del Cero Benedetto** (`SCU-SA-02-4BA-B`, liv. 4, ramo BA) — Att 15 · Res 68 · Vel 30 · Mag 11 · Sacro 28 · anti-NonMorto 4 · WHP 108 · slot 4 · 6190 monete · piano 29 (solo evoluzione)
+      - **Targa Affamata del Cero Benedetto** (`SCU-SA-02-4BA-B`, scudo benedetto, liv. 4, ramo BA) — Att 15 · Res 68 · Vel 30 · Mag 11 · Sacro 28 · anti-NonMorto 4 · WHP 108 · slot 4 · 6190 monete · piano 29 (solo evoluzione)
         - parata 65%
         - _Porta il segno della Fiamma Vigile. Ha fame, e non di pane. Calda come una candela accesa._
         - Scudo di Sacro: -29% danni di Sacro subiti; chi colpisce lo scudo prende 7 danni di Sacro
@@ -312,7 +366,7 @@ Due mani = più danno e portata ma scoperti; doppie pistole = le più veloci; un
         - Furia: +9% danni della carica di scudo
         - Grazia: (benedetta) ogni uccisione ti cura di 9 vita
         - Voto: (benedetta) -10% danni di Vuoto subiti; +10% danni a chi porta il Vuoto
-      - **Targa Esorcista del Cero Benedetto** (`SCU-SA-02-4BB-B`, liv. 4, ramo BB) — Att 12 · Res 68 · Vel 33 · Mag 11 · Sacro 28 · anti-NonMorto 4, anti-Demone 33 · WHP 108 · slot 4 · 6190 monete · piano 29 (solo evoluzione)
+      - **Targa Esorcista del Cero Benedetto** (`SCU-SA-02-4BB-B`, scudo benedetto, liv. 4, ramo BB) — Att 12 · Res 68 · Vel 33 · Mag 11 · Sacro 28 · anti-NonMorto 4, anti-Demone 33 · WHP 108 · slot 4 · 6190 monete · piano 29 (solo evoluzione)
         - parata 65%
         - _Porta il segno della Fiamma Vigile. I demoni ne pronunciano il nome a bassa voce. Porta il segno della Fiamma Vigile._
         - Scudo di Sacro: -29% danni di Sacro subiti; chi colpisce lo scudo prende 7 danni di Sacro
@@ -331,7 +385,7 @@ Niente di questo è fatto: `Source\` non è stato toccato.
 ### Dati
 - Copiare `armi.json` in `Content\Dati\armi.json` e aggiungere in `Config\DefaultGame.ini` `+DirectoriesToAlwaysStageAsUFS=(Path="Dati")` (Content_Raw non viene impacchettato).
 - Caricarlo **una volta** (FFileHelper::LoadFileToString + FJsonSerializer, ~13 MB: 1–2 s, meglio su un thread o alla prima apertura del menu) e costruire `TMap<FString,int32>` per **id** e per **nome**. Oggi `FGolaGear::Arma(Nome)` scorre l'array: con 22.000 voci serve la mappa.
-- Struttura del json: `armi_base[]`, `armi[]`, `scudi[]`; ogni forma ha `id, tipo, el, linea, liv, ramo, padre, arch[], pe, piano, dove, whp, slot, prezzo, v{att,res,vel,mag,el{},anti{}}, natv, ab[], B{id,nome,desc,ab[],rami[]}, M{…}`; gli scudi hanno anche `parata`. Un ramo è `{verso: id versione, soglie: {att,res,vel,mag,el{},anti{}}}`. I testi delle abilità sono modelli in `abilita` (`{p}` probabilità, `{v}` valore, `{d}` durata, `{b}` bersaglio, `{e}` elemento).
+- Struttura del json: `armi_base[]`, `armi[]`, `scudi[]`; ogni forma ha `id, tipo, el, linea, liv, ramo, padre, arch[], pe, piano, dove, whp, slot, prezzo, v{att,res,vel,mag,el{},anti{}}, natv, dom, prof{elemento: quota}, pel, ab[], B{id,etichetta,nome,desc,ab[],rami[]}, M{…}`; gli scudi hanno anche `parata`. Le armi base hanno `etichetta: "arma base"` e `rami[]` con anche `ramo` (elemento), `natura`, `etichetta`. Un ramo è `{verso: id versione, soglie: {att,res,vel,mag,el{},anti{}}}`. I testi delle abilità sono modelli in `abilita` (`{p}` probabilità, `{v}` valore, `{d}` durata, `{b}` bersaglio, `{e}` elemento).
 - Le 15 armi base hanno **gli stessi nomi** delle armi iniziali di oggi (Lama del Discensore, Spadone di Cava, …): i salvataggi le ritrovano. Le evolute di oggi (Lama di Brace, Fiamma Nera, …), la Lama dello Stagno e la Spada Reale di Ardovan conviene tenerle nel codice come **armi uniche** fuori dal catalogo.
 
 ### `GolaGear.h / .cpp`
@@ -348,7 +402,8 @@ Niente di questo è fatto: `Source\` non è stato toccato.
 - Mai in vendita le armi base (`vendibile: false`), né comprate né vendute; prezzo di vendita 50%; medico del dungeon ×5 / ×0,5.
 
 ### Menu armi (`GolaHUD`)
-- Etichetta "**arma benedetta**" / "**arma maledetta**" (e "natura incerta" al livello 1) accanto al nome, anche in inventario e negozi.
+- Etichetta della versione (campo `etichetta`: "**arma benedetta**" / "**arma maledetta**" / "**reliquia maledetta**" / "**reliquia benedetta**"; e "natura incerta" al livello 1) accanto al nome, anche in inventario e negozi. Nella pagina dell'arma mostrare anche l'elemento dominante (`dom`) e il profilo (`prof`).
+- Arma base: la pagina dell'albero mostra gli **8 rami** (uno per elemento) con le barre delle soglie: si illumina quello dell'elemento che il giocatore sta caricando con le gemme.
 - Pagina dell'albero: il ramo o i due rami possibili con le barre di `ProgressoRamo` per ogni soglia, e il nome della forma successiva; elenco abilità con i testi dei modelli. Riferimento grafico: `Docs\RIFERIMENTO_MENU_NEGOZIO.md`.
 
 ### Salvataggio (`GolaSave`)

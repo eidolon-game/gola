@@ -57,8 +57,13 @@ private:
 	void DrawEquip(float W, float H); int32 EqSel = 0, EqCol = 0, EqListSel = 0;
 	void DrawMappa(float W, float H); void MappaCattura(); UPROPERTY() class UTextureRenderTarget2D* MappaRT = nullptr; UPROPERTY() class ASceneCapture2D* MappaCap = nullptr;
 	float MappaEta = 999.f; int32 MappaPiano = -999; float MappaZoom = 1.f; FVector2D MappaPan = FVector2D::ZeroVector;
+	// LA CARTINA DEL PIANO (8 nov): pergamena disegnata col colore e la forma del bioma, legenda a richiesta, simboli veri
+	UPROPERTY() class UTexture2D* CartaTex = nullptr; int32 CartaVisti = -1, CartaPiano = -1; float CartaT = 0.f; bool bLegenda = false;
+	void CartaAggiorna(); void SimboloMappa(int32 Tipo, float X, float Y, float R, float Pulse = 0.f);
 	FVector2D MappaUV(const FVector& L) const; void MiniCitta(float W, float H);
 	void Manina(float X, float Y, bool bPresa, float Sz);
+	UPROPERTY() TMap<FString, class UTexture2D*> UITex; TSet<FString> UITexMancanti;   // PNG resi in Blender (Content_Raw/UI): manina, gemme, sfere
+	class UTexture2D* TexUI(const FString& Nome); FVector2D ManinaPunta = FVector2D(0.06f, 0.5f);   // dove sta la punta dell'indice nel PNG (0..1)
 	int32 ManoDa = -1, ManoIdx = -1; FString ManoNome; FLinearColor ManoCol = FLinearColor::White;
 	FVector2D CellaDC(float X, float Y, int32 Cols, int32 Rows, int32 N, int32 Sel) const;
 	// --- schermate ---
