@@ -40,5 +40,8 @@ public:
 	UPROPERTY() TMap<FString, int32> Materials;
 	UPROPERTY() int32 Checkpoint = 1, DeepestFloor = 0, SaleCollected = 0;
 	UPROPERTY() TArray<bool> BossAlive;
+	UPROPERTY() TArray<int32> BossKills;
+	UPROPERTY() TArray<int32> BossStato;   // padroni (8 nov): bit 0 evoluto in giro, 1 mostri, 2 minerali, 3 in tana, 4 caccia; 8-11 comparse al sesto piano; 12-15 cristalli; 16+ umani divorati
+	UPROPERTY() float MediaMostri = 200.f;
 	UPROPERTY() FDateTime SavedAt;
 };

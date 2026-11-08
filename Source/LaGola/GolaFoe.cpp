@@ -50,6 +50,7 @@ void AGolaFoe::BeginPlay() { Super::BeginPlay(); GetMesh()->SetCanEverAffectNavi
 static UStaticMesh* MeshFor(const FString& Name) {
 	static const TMap<FString, FString> M = {
 		// blocco 1 — cripte di sale
+		{TEXT("Medico della Peste"),TEXT("Cittadino_3")},   // il medico che scende nella Gola: corpo da cittadino, vestito di nero con becco e cappello (MedicoVesti)
 		{TEXT("Ratto di sale"),TEXT("Ratto_Sale")}, {TEXT("Berretto Rosso"),TEXT("Berretto_Rosso")}, {TEXT("Ghoul"),TEXT("Ghoul")}, {TEXT("Scheletro di sale"),TEXT("Scheletro_Sale")}, {TEXT("Barghest"),TEXT("Barghest")}, {TEXT("Esploratore Smarrito"),TEXT("Esploratore_Smarrito")}, {TEXT("Soldato di Aurenne"),TEXT("Soldato_Aurenne")}, {TEXT("Mimic"),TEXT("Mimic")},
 		{TEXT("Annis Faccia Blu"),TEXT("Annis_Faccia_Blu")}, {TEXT("Gashadokuro"),TEXT("Gashadokuro")}, {TEXT("Re delle Ossa Cave"),TEXT("Gashadokuro")},
 		// blocco 2 — bosco rovesciato
@@ -230,7 +231,11 @@ void AGolaFoe::Hurt(float Dmg, AGolaCharacter* By) {
 		if (By) GMv->VellutoGuerra(); if (HP - Dmg <= 0.f) { HP = 1.f; GMv->VellutoArresa(this); return; } }   // immortali: non muoiono, si arrendono
 	if (bPhantom) { bDead = true; Destroy(); return; } // hallucination vanishes
 	if (ExhaustT > 0.f) Dmg *= 1.5f;   // boss esausto: la finestra per punirlo
+	if (bInEvoluzione) return;   // durante la cutscene di evoluzione non si tocca
 	HP -= Dmg; VoiceT = FMath::Min(VoiceT, 1.5f); if (HP > 0) PlayAnim(TEXT("Hurt"), false, 0.35f);
+	if (bBoss && BrainIdx >= 0) if (AGolaGameMode* GMb = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) {   // FASI DEI PADRONI: 2 barre
+		if (Barra == 1 && HP <= 0.f) { HP = 1.f; GMb->BossFineBarra(this); return; }   // fine della prima barra: cutscene di evoluzione o furia
+		if (Barra == 2 && !bMetaFatta && HP > 0.f && HP <= MaxHP * 0.5f) { bMetaFatta = true; GMb->BossMetaBarra(this); } }   // metà della seconda: la fase 3
 	GolaSfx(this, (Def.Name.Contains(TEXT("Statua")) || Def.Name.Contains(TEXT("Pietra")) || Def.Name.Contains(TEXT("Golem")) || Def.Name.Contains(TEXT("Scheletro")) || Def.Name.Contains(TEXT("Ossa"))) ? TEXT("Colpo_Metallo") : TEXT("Colpo_Carne"), GetActorLocation(), 0.9f);
 	if (HP <= 0) GolaSfx(this, TEXT("Morte_Mostro"), GetActorLocation(), bBoss ? 1.2f : 0.8f, bBoss ? 0.7f : (Def.Scale > 1.6f ? 0.85f : 1.1f));
 	else if (Def.Name.Contains(TEXT("Goblin")) && FMath::FRand() < 0.35f) GolaSfx(this, TEXT("Urlo_Goblin"), GetActorLocation(), 0.6f);
@@ -475,7 +480,9 @@ void AGolaFoe::HurtBy(AGolaFoe* Other, float Dmg) {
 		if (auto* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) { GM->Shout(Other, TEXT("Il re è morto. Inchinatevi.")); GM->Msg(TEXT("La banda ha un nuovo re.")); }
 		for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead && *It != Other && It->Def.Clan == Def.Clan && (It->Leader == this || It->Leader == nullptr)) It->Leader = Other;
 	}
-	HP -= Dmg; if (HP <= 0) { bDead = true; if (auto* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) { GM->OnFoeDied(this); GM->KillsByTier.FindOrAdd(Def.Tier)++; } SetLifeSpan(25.f); GetCharacterMovement()->DisableMovement(); if (!bRigged) SetActorRotation(FRotator(0, GetActorRotation().Yaw, 80)); if (BodyMID) BodyMID->SetVectorParameterValue("Color", Def.Tint * 0.35f); Ring->SetVisibility(false); }
+	if (bInEvoluzione) return;
+	HP -= Dmg; if (bBoss && BrainIdx >= 0 && Barra == 1 && HP <= 0) { HP = 1.f; if (auto* GMb = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GMb->BossFineBarra(this); return; }   // anche se lo ferisce un altro mostro: 2 barre
+	if (HP <= 0) { bDead = true; if (auto* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) { GM->OnFoeDied(this); GM->KillsByTier.FindOrAdd(Def.Tier)++; } SetLifeSpan(25.f); GetCharacterMovement()->DisableMovement(); if (!bRigged) SetActorRotation(FRotator(0, GetActorRotation().Yaw, 80)); if (BodyMID) BodyMID->SetVectorParameterValue("Color", Def.Tint * 0.35f); Ring->SetVisibility(false); }
 	if (Def.bPack && Other) for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (It->Def.Name == Def.Name && !It->bDead && FVector::Dist(It->GetActorLocation(), GetActorLocation()) < 1200.f) { It->LastAttacker = Other; It->Grudge = 10.f; }  // il branco risponde
 }
 void AGolaFoe::FellOutOfWorld(const UDamageType& DmgType) {
@@ -489,6 +496,8 @@ void AGolaFoe::FellOutOfWorld(const UDamageType& DmgType) {
 }
 void AGolaFoe::Eat(AGolaFoe* Corpse) {
 	if (!Corpse || !Corpse->bDead) return;
+	if ((bBoss || bMini) && (Corpse->Def.Fam == EGolaFam::Errante || Corpse->Def.Name.Contains(TEXT("Esplorator")) || Corpse->Def.Name.Contains(TEXT("Soldat")) || Corpse->Def.Name.Contains(TEXT("Discensor"))))
+		if (AGolaGameMode* GMu = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GMu->BossMangiaUmano(this);   // un padrone che divora un umano: sale il suo Vuoto
 	Fed += 1.f; HP = FMath::Min(MaxHP, HP + MaxHP * 0.25f); Corpse->Destroy();
 	if (auto* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GM->Shout(this, FString::Printf(TEXT("%s divora %s."), *Def.Name, *Corpse->Def.Name));
 	if (Fed >= 3.f && !bElite && !bBoss && !bMini) { bElite = true; MaxHP *= 2.2f; HP = MaxHP; for (auto& A : Def.Attacks) A.Damage *= 1.4f; Def.Tint = FLinearColor(1.f, 0.85f, 0.2f); Def.XP *= 3; Build(); if (auto* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GM->Msg(FString::Printf(TEXT("%s ha mangiato abbastanza: è diventato ÉLITE."), *Def.Name)); }

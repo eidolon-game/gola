@@ -2,6 +2,13 @@
 
 Brendon le ha dette nella chat di claude.ai dopo il passaggio a Claude Code. Applicale e, quando una è fatta, segnala qui con [FATTO] e la data.
 
+## Stato (aggiornato da Claude Code, 8 nov 2026 mattina)
+- 1 mappa città: patch applicata in GolaHUD.cpp — da verificare nella foto 09g.
+- 2 cappello negli interni: camera più lontana e di lato — da verificare nelle foto 09c/09d.
+- 5 + 7 padroni: scritto (GolaBossVita.cpp): restano nella tana fino a 12 piani di uccisioni nel blocco, 2 comparse al sesto piano (la prima fissa), una sola caccia poi tornano nella tana e ci restano, 3 evoluzioni (in giro / mostri divorati / cristalli di minerale nella tana, raccoglibili dal giocatore), umani divorati → Vuoto; compaiono ad almeno 250 m. Prova 95 nel collaudo.
+- Struttura dei piani e armi: decisioni in `Docs\DECISIONI_DUNGEON_E_ARMI.md`. Menu negozio/armi: riferimento del video in `Docs\RIFERIMENTO_MENU_NEGOZIO.md`.
+- Da fare: 3 minimappa rotonda, 4 iperrealismo (proposte), 6 Kelpie/Coro, 8 alcol, 9–11 tossici/medici, 12–13 armi e armature.
+
 ## 8 novembre 2026
 1. **Mappa della città: la foto dall'alto è vuota** (si vede solo il colore del terreno). Correzione pronta in `patch_mappa_hud.patch`: cattura in prospettiva da 200 m invece che ortografica, colori finali (SCS_FinalColorLDR) invece del solo colore base. Da verificare nella foto 09g_mappa_citta.
 2. **Interni: il cappello del personaggio copre il centro in basso** (foto 09c, 09d). Alzare/allontanare la camera negli interni o nascondere il cappello quando la camera è vicina.

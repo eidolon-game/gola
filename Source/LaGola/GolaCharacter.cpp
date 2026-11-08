@@ -220,9 +220,25 @@ void AGolaCharacter::Move(const FInputActionValue& V) {
 	if (bStaggered || bRolling || bSkillsOpen) return;
 	if (auto* GMm = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) if (GMm->MenuKind > 0) { MoveInput = FVector2D::ZeroVector; return; }   // bacheca/negozio aperti
 	if (auto* GMd = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) if (GMd->InDialogue()) { MoveInput = FVector2D::ZeroVector; return; }   // mentre parli resti fermo: le frecce scelgono la risposta
-	const FRotator YawRot(0, GetControlRotation().Yaw, 0);
+	float MzStorto = 0.f; if (auto* GMe = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) MzStorto = FMath::Clamp(GMe->Ebbrezza / 6.f, 0.f, 1.f);
+	const FRotator YawRot(0, GetControlRotation().Yaw + (MzStorto > 0.f ? FMath::Sin(GetWorld()->GetTimeSeconds() * 0.7f) * 22.f * MzStorto : 0.f), 0);   // ubriaco: il passo va un po' dove vuole lui
 	AddMovementInput(FRotationMatrix(YawRot).GetUnitAxis(EAxis::X), MoveInput.Y);
 	AddMovementInput(FRotationMatrix(YawRot).GetUnitAxis(EAxis::Y), MoveInput.X);
+}
+// L'ALCOL SULLA VISTA (richiesta di Brendon, come The Witcher o GTA): la camera ondeggia, immagine un po' sdoppiata e sfocata ai bordi, colori sbavati.
+// Cresce con quanto hai bevuto (Ebbrezza 0..6) e passa col tempo (CiboTick la fa scendere di un'unità al minuto).
+static void GolaEbbrezzaTick(AGolaCharacter* Me) {
+	AGolaGameMode* GMe = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(Me)); const float U = GMe ? FMath::Clamp(GMe->Ebbrezza / 6.f, 0.f, 1.f) : 0.f;
+	static float UPrima = 0.f; if (U <= 0.f && UPrima <= 0.f) return; UPrima = U;   // da sobri non tocca niente
+	const float Tt = Me->GetWorld()->GetTimeSeconds();
+	for (UCameraComponent* C : { Me->Cam, Me->FPCam }) { if (!C) continue;
+		FPostProcessSettings& PP = C->PostProcessSettings; C->PostProcessBlendWeight = 1.f;
+		PP.bOverride_SceneFringeIntensity = U > 0.01f; PP.SceneFringeIntensity = 4.5f * U;   // aberrazione: i bordi si sdoppiano in rosso e blu
+		PP.bOverride_VignetteIntensity = U > 0.01f; PP.VignetteIntensity = 0.4f + 0.6f * U;
+		PP.bOverride_ColorSaturation = U > 0.01f; PP.ColorSaturation = FVector4(1.f + 0.25f * U, 1.f + 0.1f * U, 1.f - 0.1f * U, 1.f);   // colori un po' sbavati e caldi
+		PP.bOverride_MotionBlurAmount = U > 0.01f; PP.MotionBlurAmount = 0.5f + 1.5f * U;
+		C->SetRelativeRotation(FRotator(FMath::Sin(Tt * 1.1f) * 2.5f * U, C->GetRelativeRotation().Yaw, FMath::Sin(Tt * 0.8f) * 6.f * U));   // la testa che gira
+		C->SetFieldOfView(90.f + FMath::Sin(Tt * 0.6f) * 5.f * U); }
 }
 void AGolaCharacter::LookInput(const FInputActionValue& V) { const FVector2D L = V.Get<FVector2D>(); AddControllerYawInput(L.X); AddControllerPitchInput(-L.Y); }
 
@@ -352,7 +368,7 @@ static uint32 GolaElementiDi(const AGolaFoe* From, int32 Fl) {
 			TArray<int32> Bits; for (int32 e = 0; e < GOLA_NELEM; e++) if (M & (1u << e)) Bits.Add(e);
 			const uint32 Hh = GetTypeHash(From->Def.Name); const int32 Quanti = 1 + (int32)(Hh % (uint32)Bits.Num()); M = 0u;
 			for (int32 k = 0; k < Quanti; k++) M |= 1u << Bits[(Hh / 7u + k) % (uint32)Bits.Num()]; }
-	return M;
+	return M | From->ElemExtra;   // padroni che hanno mangiato minerali (loro elemento + Sacro) o umani (Vuoto)
 }
 FGolaBersaglio AGolaCharacter::BersaglioDi(const AGolaFoe* F) {
 	FGolaBersaglio B = FGolaGear::BersaglioFamiglia(F->Def.Fam, F->bBoss ? 30.f : F->bMini ? 15.f : 0.f);
@@ -537,10 +553,10 @@ void AGolaCharacter::DealDamage(AGolaFoe* F, float Dmg, bool bPerfect) {
 		if (C.bCritico) { Say(TEXT("Critico!")); Kick(10.f, 0.12f); if (HasPerk("morso_della_serpe")) ElemC = 7; }   // morso della serpe: il critico avvelena
 		UsaAbilita(AbA, C.Totale / 10.f);
 		if (CoteT > 0.f) Dmg *= 1.15f;   // cote: il filo appena ravvivato taglia di più
+		if (Ar->bIniziale && Ar->WHP <= 0.f) Dmg *= 0.5f;   // arma iniziale rotta: metà danno finché non la ripari
 		const bool bRotta = OlioT > 0.f ? false : FGolaGear::Usura(*Ar, FMath::Max(0.3f, 1.f - 0.02f * StatVita) * (HasPerk("mani_di_fabbro") ? 0.7f : 1.f));   // olio d'arma: per un po' l'arma non si consuma
 		if (bRotta && Ar->WHP <= 0.f) {
-			if (Ar->bIniziale) { Ar->WHP = 1.f; static double AvvisoRottaT = -1000.0; const double OraR = GetWorld()->GetTimeSeconds();   // l'avviso una volta ogni 30 s: prima usciva a OGNI colpo (l'arma iniziale resta a 1 e si "rompe" di nuovo)
-				if (OraR - AvvisoRottaT > 30.0 || OraR < AvvisoRottaT) { AvvisoRottaT = OraR; Say(FString::Printf(TEXT("%s è a pezzi: riparala alla fucina o con la polvere."), *Ar->Def)); } }
+			if (Ar->bIniziale) { Say(FString::Printf(TEXT("%s si è rotta: finché non la ripari (fucina o polvere riparatrice) fa metà danno."), *Ar->Def)); }   // l'avviso SOLO quando si rompe (regola di Brendon): resta a 0, rotta, non si perde
 			else { const FString Nm = Ar->Def; Armi.RemoveAt(ArmaSel); ArmaSel = Armi.Num() ? 0 : -1; Say(FString::Printf(TEXT("%s si è spezzata! L'hai persa."), *Nm)); } }
 	} else {
 	Dmg *= DamageMul(); if (WeaponWHP <= 0) Dmg *= 0.25f;
@@ -808,14 +824,14 @@ void AGolaCharacter::VuotoTick(float Dt) {
 
 void AGolaCharacter::Tick(float Dt) {
 	Super::Tick(Dt);
-	UpdatePlayerAnim(Dt); AuraTick(Dt); AdeguaStileAllArma(); StatiTick(Dt);
+	UpdatePlayerAnim(Dt); AuraTick(Dt); AdeguaStileAllArma(); StatiTick(Dt); GolaEbbrezzaTick(this);
 	if (FuriaT > 0.f) FuriaT -= Dt; if (OlioT > 0.f) { OlioT -= Dt; if (OlioT <= 0.f) Say(TEXT("L'olio sull'arma si è asciugato.")); } if (CoteT > 0.f) CoteT -= Dt;
 	if (HasPerk("arma_viva")) { ArmaVivaT += Dt; if (ArmaVivaT >= 10.f) { ArmaVivaT = 0.f; if (FGolaArma* Av = ArmaInMano()) Av->WHP = FMath::Min(Av->WHPMax, Av->WHP + 1.f); } }   // arma viva: si ricuce da sola
 	if ((AbilArmature() & GolaAbil::Rigenerazione) && HP > 0.f && HP < MaxHP) HP = FMath::Min(MaxHP, HP + 0.6f * Dt);   // rigenerazione da armatura o arma
 	if (LastMsgT > 0.f) { LastMsgT -= Dt; if (LastMsgT <= 0.f) LastMsg.Empty(); }
 	if (UIState == 3) {   // al chiuso la camera sbatteva sul muro dietro e il cappello copriva mezza stanza: si alza e guarda sopra la testa
 		bool bChiuso = false; if (const AGolaGameMode* Gi = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) bChiuso = Gi->InInterior();
-		const FVector Base = bChiuso ? FVector(0, 70, 200) : FVector(0, 60, 70); if (!bMounted) Boom->TargetArmLength = FMath::FInterpTo(Boom->TargetArmLength, bChiuso ? 380.f : 420.f, Dt, 4.f);
+		const FVector Base = bChiuso ? FVector(0, 115, 210) : FVector(0, 60, 70); if (!bMounted) Boom->TargetArmLength = FMath::FInterpTo(Boom->TargetArmLength, bChiuso ? 470.f : 420.f, Dt, 4.f);   // al chiuso più di lato e più lontana: il cappello copriva ancora il centro in basso (richiesta 2 di Brendon, 8 nov)
 		if (ShakeT > 0.f) { ShakeT -= Dt; const float K = ShakeAmp * FGolaOpt::Get().Scossa * FMath::Max(0.f, ShakeT / ShakeDur); Boom->SocketOffset = Base + FVector(0, FMath::FRandRange(-K, K), FMath::FRandRange(-K, K)); } else Boom->SocketOffset = Base; }
 	if (MeleeHoldT >= 0.f && (Cls == EGolaClass::Spadaccino || Cls == EGolaClass::Scudiero)) { MeleeHoldT += Dt; if (MeleeHoldT > 0.25f && MeleeHoldT - Dt <= 0.25f) GolaSfx(this, TEXT("Blocco"), GetActorLocation(), 0.35f, 1.6f); if (MeleeHoldT >= 0.7f) ChargedSpin(); }
 	if (LockTarget.IsValid()) { AGolaFoe* LT = LockTarget.Get(); if (LT->bDead || FVector::Dist(LT->GetActorLocation(), GetActorLocation()) > 2200.f) LockTarget = nullptr;

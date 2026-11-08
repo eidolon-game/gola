@@ -439,7 +439,7 @@ void AGolaGameMode::EnterCity() {
 	if (InInterior()) ExitInterior();
 	ClearFloor(); CurrentFloor = 0; TimeOnFloor = 0; BuildCity();
 	if (AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) { P->SetActorLocation(FVector(0, -200, 120)); CheckRank(P); }
-	ShowArea(TEXT("SOGLIA"), TEXT("la città sull'orlo della Gola")); SettaCitta();
+	ShowArea(TEXT("SOGLIA"), TEXT("la città sull'orlo della Gola")); SettaCitta(); BassifondiCostruisci();   // tossici di cenere, Lenzo, ospedale e carri medici
 	StartAmbient(TEXT("Soglia"), nullptr);
 	GolaMood(GetWorld(), 0);
 }
@@ -791,6 +791,14 @@ void AGolaGameMode::EnterFloor(int32 F) {
 	int32 Calp = 0; for (uint8 c : Map) if (c != 0) Calp++;
 	const int32 N = F == 69 ? FMath::Clamp(FMath::RoundToInt(Calp / 55.f * 0.25f), 40, 90) : FMath::Clamp(FMath::RoundToInt(Calp / 55.f * (1.f + F / 120.f)), 70, 520);   /* il Velluto è affollato ma non troppo: con 886 succubi Unreal si piantava (ognuna ha i suoi gruppetti) */ for (int i = 0; i < N; i++) SpawnMob(F, false);   // il Velluto è affollato
 	UE_LOG(LogTemp, Log, TEXT("[Gola] piano %d: %d caselle calpestabili, %d mostri"), F, Calp, N);
+	if (F != 69) { MediaMostri = (MediaMostri * MediaN + N) / (MediaN + 1); MediaN = FMath::Min(MediaN + 1, 50); }   // la soglia della caccia dei padroni: 12 piani di mostri, in media
+	BossSestoPiano(F); BossTanaCristalli(F);   // il padrone al sesto piano del blocco (regola di Brendon) e i cristalli di minerale nella tana
+	MedicoGolaSpawn(F);   // a volte un medico della peste in una zona tranquilla (1 su 5, 1 su 50 nei piani dei padroni)
+	if (F == 69) {   // il VELLUTO: la tana delle succubi ha il suo bancone, si beve anche qui (richiesta di Brendon)
+		const FIntPoint VlBt0 = StairsUp + FIntPoint(2, 2); FIntPoint VlBt = VlBt0; for (int32 VlT = 0; VlT < 40 && !Walk(VlBt); VlT++) VlBt = StairsUp + FIntPoint(FMath::RandRange(-4, 4), FMath::RandRange(-4, 4));
+		if (Walk(VlBt)) { Prop(CubeMesh, TileToWorld(VlBt, 55), FVector(2.4f, 0.8f, 1.1f), FLinearColor(0.28f, 0.03f, 0.08f));
+			for (int32 VlBv = 0; VlBv < 3; VlBv++) { AActor* VlBo = Prop(CubeMesh, TileToWorld(VlBt, 130) + FVector(-70.f + VlBv * 70.f, 0, 0), FVector(0.14f, 0.14f, 0.4f), VlBv == 2 ? FLinearColor(0.45f, 0.02f, 0.1f) : FLinearColor(0.6f, 0.55f, 0.65f), false);
+				Interactables.Add({ VlBo, FString::Printf(TEXT("bevi:%d"), VlBv), FString::Printf(TEXT("Il bancone del Velluto — %s"), VlBv == 0 ? TEXT("birra (5)") : VlBv == 1 ? TEXT("grappa (12)") : TEXT("vino rosso come le labbra (15)")) }); } } }
 	if (bKeyOnMob) { TArray<AGolaFoe*> Can; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bBoss && !It->bMini && It->bHostile && !It->bGuard) Can.Add(*It); const int32 Pick = Can.Num() ? FMath::RandRange(0, Can.Num() - 1) : -1; int32 k = 0; for (AGolaFoe* It : Can) { if (k++ == Pick) { It->bCarriesKey = true; break; } } }   // nessun segno visibile: lo scopri solo quando muore e lascia la chiave
 	for (int b = 0; b < Brains.Num(); b++) if (Brains[b].bAlive && Brains[b].Floor == F && !Brains[b].bTraveling) SpawnBossActor(b);
 	SpawnNemeses(F); PrincipeSpawn(F);
@@ -829,39 +837,62 @@ void AGolaGameMode::SpawnBossActor(int32 B) {
 	FIntPoint T = (!D.bMini && CurrentFloor == Brains[B].LairFloor) ? Lair : RandomWalkable();
 	if (T != Lair || D.bMini) {   // un padrone in giro per i piani non nasce addosso a te: la partita lunga dell'8 nov moriva 3 volte di fila all'arrivo (Gashadokuro a 3 m dalla porta)
 		const APawn* Pp = UGameplayStatics::GetPlayerPawn(this, 0); const FVector PL = Pp ? Pp->GetActorLocation() : TileToWorld(StairsUp);
-		for (int32 k = 0; k < 30 && (FVector::Dist2D(TileToWorld(T), TileToWorld(StairsUp)) < 3000.f || FVector::Dist2D(TileToWorld(T), PL) < 3000.f); k++) T = RandomWalkable(); }
+		// almeno 250 m da te e dall'arrivo se il piano lo consente (richiesta di Brendon), altrimenti il punto più lontano trovato
+		auto Lontano = [&](FIntPoint Q) { return FMath::Min(FVector::Dist2D(TileToWorld(Q), TileToWorld(StairsUp)), FVector::Dist2D(TileToWorld(Q), PL)); };
+		FIntPoint Best = T; float BestD = Lontano(T);
+		for (int32 k = 0; k < 80 && BestD < 25000.f; k++) { const FIntPoint Q = RandomWalkable(); const float Dq = Lontano(Q); if (Dq > BestD) { BestD = Dq; Best = Q; } }
+		T = Best; UE_LOG(LogTemp, Warning, TEXT("[Gola] padrone %s: comparsa a %.0f m da te e dall'arrivo (tu a %s, arrivo %s)"), *D.Name, BestD / 100.f, *PL.ToCompactString(), *TileToWorld(StairsUp).ToCompactString()); }
 	AGolaFoe* Foe = GetWorld()->SpawnActorDeferred<AGolaFoe>(AGolaFoe::StaticClass(), FTransform(TileToWorld(T, 160)), nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);   // mai dentro la scenografia
-	Foe->InitBoss(D, CurrentFloor); if (Brains[B].bEvolved) Foe->Evolve(D);
-	Foe->FinishSpawning(FTransform(TileToWorld(T, 160))); ActiveBoss = Foe; BossBarName = Foe->BossName;
-	Msg(FString::Printf(TEXT("%s è qui."), *Foe->BossName));
+	Foe->InitBoss(D, CurrentFloor);
+	Foe->FinishSpawning(FTransform(TileToWorld(T, 160))); if (!D.bMini) BossApplicaStadi(Foe, B); ActiveBoss = Foe; BossBarName = Foe->BossName + Foe->BossTitolo;   // gli stadi (fino a 3 evoluzioni) dopo la nascita: Build fuori dal Tick
+	Msg(FString::Printf(TEXT("%s%s è qui."), *Foe->BossName, *Foe->BossTitolo));
+	if (!D.bMini && T == Lair && Brains[B].Stadio() > 0) {   // tornato nella tana già evoluto: lo trovi chino sui resti, a mangiare
+		for (int32 k = 0; k < 3; k++) { const FVector Rl = TileToWorld(T, 0) + FVector(FMath::FRandRange(-260.f, 260.f), FMath::FRandRange(-260.f, 260.f), 2.f);
+			Prop(CubeMesh, Rl, FVector(FMath::FRandRange(1.f, 1.8f), FMath::FRandRange(0.6f, 1.2f), 0.04f), FLinearColor(0.3f, 0.02f, 0.02f), false); Prop(SphereMesh, Rl + FVector(0, 0, 20), FVector(0.45f, 0.35f, 0.3f), FLinearColor(0.78f, 0.74f, 0.66f), false); }
+		Msg(FString::Printf(TEXT("%s è chino sui resti di qualcosa. Mastica. Ti sente, e alza la testa."), *Foe->BossName)); }
 	if (D.LairFloor == 100 && CurrentFloor == 100) CoppiaInizia(Foe, TileToWorld(T, 160));   // con Erebo c'è sempre Nyx
 }
 
 // ---------------- World sim: wandering + evolution ----------------
 int32 AGolaGameMode::MajorBrainOf(int32 F) const { for (int i = 0; i < Brains.Num(); i++) if (!Bosses[i].bMini && F >= Brains[i].BlockMin() && F <= Brains[i].BlockMax()) return i; return -1; }
 int32 AGolaGameMode::MiniBrainOf(int32 F) const { for (int i = 0; i < Brains.Num(); i++) if (Bosses[i].bMini && F >= Bosses[i].LairFloor - 4 && F <= Bosses[i].LairFloor + 5) return i; return -1; }
-void AGolaGameMode::AddEvo(int32 B, float Pts) { if (B < 0 || Brains[B].bEvolved || !Brains[B].bAlive) return; Brains[B].Evo += Pts; if (Brains[B].Evo >= 60) { Brains[B].bEvolved = true; Msg(TEXT("Qualcosa nell'abisso è cambiato.")); if (ActiveBoss && ActiveBoss->BossName == Bosses[B].Name) ActiveBoss->Evolve(Bosses[B]); } }
+void AGolaGameMode::AddEvo(int32 B, float Pts) {   // l'evoluzione IN GIRO (la prima delle tre): solo mentre vaga o è in viaggio, mai dalla tana
+	if (B < 0 || Brains[B].bEvolved || !Brains[B].bAlive) return; FBossBrain& Br = Brains[B];
+	if (!(Br.bRoaming || Br.bTraveling || Br.Floor != Br.LairFloor)) return;
+	Br.Evo += Pts; if (Br.Evo >= 60) { Br.bEvolved = true; Msg(TEXT("Qualcosa nell'abisso è cambiato.")); } }   // requisito raggiunto: l'evoluzione si vedrà in combattimento, a fine barra (BossFineBarra)
 
+// PADRONI (regole di Brendon, 8 nov): restano nella tana finché nel loro blocco non hai ucciso quanti mostri ci sono in 12 piani;
+// poi una sola caccia sul tuo piano; se non lo uccidi torna nella tana e ci resta, e lì evolve mangiando mostri e cristalli di minerale.
+// Al sesto piano del blocco compare comunque due volte (la prima fissa: la prima volta che ci arrivi). Niente di tutto questo per Erebo e Nyx (blocco 91-100).
 void AGolaGameMode::WorldTick(float Dt, AGolaCharacter* P) {
 	for (int b = 0; b < Brains.Num(); b++) {
 		FBossBrain& B = Brains[b]; if (!B.bAlive || Bosses[b].bMini) continue;
 		const bool bPlayerInBlock = CurrentFloor >= B.BlockMin() && CurrentFloor <= B.BlockMax();
-		if (B.bTraveling) { B.TravelT -= Dt; if (B.TravelT <= 0) { B.bTraveling = false; B.Floor = B.Dest; B.bRoaming = (B.Floor != B.LairFloor); B.RoamT = FMath::FRandRange(90.f, 150.f); if (B.Floor == CurrentFloor) { SpawnBossActor(b); } else Msg(TEXT("Un ruggito sale dal basso...")); } continue; }
-		if (B.bRoaming) { B.RoamT -= Dt; if (FMath::FRand() < Dt * 0.1f) AddEvo(b, 5); /* devours mobs */ if (B.RoamT <= 0) { B.bRoaming = false; B.bTraveling = true; B.Dest = B.LairFloor; B.TravelT = 8.f * FMath::Abs(B.Dest - B.Floor); if (B.Floor == CurrentFloor && ActiveBoss && ActiveBoss->BossName == Bosses[b].Name && !ActiveBoss->bDead) { ActiveBoss->Destroy(); ActiveBoss = nullptr; BossBarName.Empty(); Msg(TEXT("...si allontana.")); } } continue; }
-		if (CurrentFloor == B.LairFloor && B.Floor == B.LairFloor && bLairOpen) { B.Restless = 0; continue; }   // tana aperta e tu sei lì: non scappa durante lo scontro
-		if (bPlayerInBlock) B.Restless += Dt * (0.4f + FMath::FRand() * 0.3f) + (TimeOnFloor > 180 ? Dt * 0.3f : 0);
-		if (B.Restless >= 100) B.Evo += Dt / 30.f;
-		B.CheckT -= Dt; if (B.CheckT <= 0) { B.CheckT = 20; if (B.Restless > 100 && FMath::FRand() < 0.6f) { B.Restless = 0; B.bTraveling = true; B.Dest = (FMath::FRand() < 0.6f && bPlayerInBlock) ? CurrentFloor : FMath::RandRange(B.BlockMin(), B.BlockMax()); B.TravelT = 8.f * FMath::Max(1, FMath::Abs(B.Dest - B.Floor)); if (B.Floor == CurrentFloor && ActiveBoss && !ActiveBoss->bDead && ActiveBoss->BossName == Bosses[b].Name) { ActiveBoss->Destroy(); ActiveBoss = nullptr; BossBarName.Empty(); } if (bPlayerInBlock) Msg(TEXT("Qualcosa di grosso si muove nel blocco...")); } }
+		if (B.bTraveling) { B.TravelT -= Dt; if (B.TravelT <= 0) { B.bTraveling = false; B.Floor = B.Dest; B.bRoaming = (B.Floor != B.LairFloor); B.RoamT = FMath::FRandRange(120.f, 180.f);
+				if (B.Floor == B.LairFloor && B.bCaccia) { B.bCaccia = false; B.bInTana = true; }   // la caccia è finita: d'ora in poi resta nella tana
+				if (B.Floor == CurrentFloor) { SpawnBossActor(b); } else if (bPlayerInBlock) Msg(TEXT("Un ruggito sale dal basso...")); } continue; }
+		if (B.bRoaming) { B.RoamT -= Dt; if (FMath::FRand() < Dt * 0.1f) AddEvo(b, 5); /* divora i mostri del piano */
+			if (B.Floor != CurrentFloor && FMath::FRand() < Dt * 0.004f) B.Umani++;   // dove non lo vedi, a volte trova un Discensore smarrito
+			if (B.RoamT <= 0) { B.bRoaming = false; B.bTraveling = true; B.Dest = B.LairFloor; B.TravelT = 8.f * FMath::Max(1, FMath::Abs(B.Dest - B.Floor)); if (B.Floor == CurrentFloor && ActiveBoss && ActiveBoss->BossName == Bosses[b].Name && !ActiveBoss->bDead) { ActiveBoss->Destroy(); ActiveBoss = nullptr; BossBarName.Empty(); Msg(TEXT("...si allontana, verso la sua tana.")); } } continue; }
+		if (CurrentFloor == B.LairFloor && B.Floor == B.LairFloor && bLairOpen) { B.Restless = 0; continue; }   // tana aperta e tu sei lì: niente evoluzioni durante lo scontro
+		// NELLA TANA, dopo la caccia: altre due evoluzioni. Il tempo passa mentre sei nel suo blocco, non mentre sei sul suo piano.
+		if (B.bInTana && B.Floor == B.LairFloor && bPlayerInBlock && CurrentFloor != B.LairFloor) {
+			if (!B.bEvoMostri) { B.Mangiati += Dt / 30.f; if (B.Mangiati >= 25.f) BossEvolviTana(b, false); }
+			if (!B.bEvoMinerali && B.Cristalli > 0) { B.Minerali += Dt / 40.f; if (B.Minerali >= 18.f) BossEvolviTana(b, true); } }
+		if (B.LairFloor > 96) continue;   // Erebo e Nyx non escono dalla loro tana
+		// LA CACCIA: solo dopo SogliaCaccia() uccisioni nel suo blocco, una volta sola
+		if (!B.bInTana && !B.bCaccia && bPlayerInBlock && B.Floor == B.LairFloor && CurrentFloor != B.LairFloor && B.KillsBlock >= SogliaCaccia()) {
+			B.CheckT -= Dt; if (B.CheckT <= 0) { B.CheckT = 20; B.bCaccia = true; B.bTraveling = true; B.Dest = CurrentFloor; B.TravelT = 8.f * FMath::Max(1, FMath::Abs(B.Dest - B.Floor));
+				Msg(FString::Printf(TEXT("Hai sparso troppo sangue in questo blocco. %s ne ha sentito l'odore: sta salendo verso di te."), *Bosses[b].Name)); } }
 	}
 }
-
 void AGolaGameMode::OnKill(AGolaFoe* F) {
 	Kills++; KillsByTier.FindOrAdd(F->Def.Tier)++;
 	if (F->bCarriesKey) { F->bCarriesKey = false; DropKey(F->GetActorLocation()); }   // la chiave cade a terra: raccoglila
 	else if (bKeyOnMob && !KeyDrop.IsValid()) {   // pietà: dopo 12 uccisioni sul piano senza chiave, il portatore l'ha persa nella mischia e la lascia cadere questo mostro
 		int32 FK = 0; for (auto& Kv : KillsByTier) FK += Kv.Value; AGolaCharacter* PK = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
 		if (FK >= 12 && PK && !PK->bHasFloorKey) { for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) It->bCarriesKey = false; DropKey(F->GetActorLocation()); Msg(TEXT("Qualcosa tintinna tra i resti: la chiave del piano.")); } }
-	const int32 B = MajorBrainOf(CurrentFloor); if (B >= 0) Brains[B].Restless += F->bElite ? 15 : 6;
+	const int32 B = MajorBrainOf(CurrentFloor); if (B >= 0) { Brains[B].Restless += F->bElite ? 15 : 6; Brains[B].KillsBlock++; }   // la caccia del padrone parte dopo SogliaCaccia() uccisioni nel suo blocco
 	// drops
 	static const TCHAR* Mats[] = { TEXT("Sale nero"), TEXT("Osso cavo"), TEXT("Zanna"), TEXT("Spora"), TEXT("Seta"), TEXT("Campana rotta"), TEXT("Brina eterna"), TEXT("Rame del mare"), TEXT("Pelle di pietra"), TEXT("Lanterna nera"), TEXT("Cenere di tempo"), TEXT("Carne del Ventre"), TEXT("Grigio della Bocca") };
 	const int32 Mi = CurrentFloor <= 30 ? FMath::Clamp((CurrentFloor - 1) / 5, 0, 5) : FMath::Clamp(6 + (CurrentFloor - 31) / 10, 6, 12); if (FMath::FRand() < 0.45f) { Materials.FindOrAdd(Mats[Mi])++; Msg(FString::Printf(TEXT("+1 %s"), Mats[Mi])); }
@@ -981,6 +1012,10 @@ void AGolaGameMode::EnterInterior(const FString& Kind, const FString& Label, AAc
 		Box(FVector(0, D / 2 - 170, 112), FVector(bTemple ? 280 : 440, 84, 8), Plank, false);
 		const FString CL = bGuild ? FString(TEXT("Bancone della Gilda — Orwen")) : bSmith ? FString(TEXT("Incudine di Brannoc")) : bShop ? FString(TEXT("Bancone dell'erborista")) : bInn ? FString(TEXT("Bancone della locanda — Garin")) : Kind == TEXT("taverna") ? FString(TEXT("Bancone della taverna — ordina")) : bTemple ? FString(TEXT("Altare del Concilio")) : FString(TEXT("Bancone — ")) + Label;
 		Interactables.Add({Ct, Kind, CL});
+		if (bInn || bPiacere) for (int32 Bv = 0; Bv < 3; Bv++) {   // ALCOL solo nei locali dove ha senso bere (Locanda, Casa del Peccato; la taverna ha il suo menu): bottiglie sul bancone
+			static const FLinearColor BvC[3] = { FLinearColor(0.35f, 0.2f, 0.08f), FLinearColor(0.75f, 0.78f, 0.72f), FLinearColor(0.35f, 0.04f, 0.08f) };
+			AActor* Bt = Box(FVector(-170.f + Bv * 55.f + (bPiacere ? 0.f : -40.f), D / 2 - 175, 140), FVector(14, 14, 40), BvC[Bv], false);
+			Interactables.Add({ Bt, FString::Printf(TEXT("bevi:%d"), Bv), FString::Printf(TEXT("Bevi — %s"), Bv == 0 ? TEXT("Birra del Mulo (5)") : Bv == 1 ? TEXT("Grappa di sale nero (12)") : TEXT("Vino delle cave (15)")) }); }
 		// chi lavora qui sta dietro al bancone (figura riggata con l'animazione di riposo)
 		const FString Host = bGuild ? TEXT("orwen") : bSmith ? TEXT("brannoc") : bInn ? TEXT("oste") : bTemple ? TEXT("padre_aldo") : TEXT("maud"); const FString As = NpcRigAsset(Host);
 		if (USkeletalMesh* SK = As.IsEmpty() ? nullptr : LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/SK_%s.SK_%s"), *As, *As, *As)))
@@ -1151,6 +1186,16 @@ void AGolaGameMode::Interact(AGolaCharacter* P) {
 	if (K == TEXT("avamposto_scendi")) { const int32 F = AvampostoN * 20 + 1; ExitInterior(); EnterFloor(F); return; }
 	if (K == TEXT("avamposto_ritorno")) { SaveGame(TEXT("avamposto")); ExitInterior(); EnterCity(); return; }
 	if (K == TEXT("fabbri") || K == TEXT("frecciaio") || K == TEXT("armaiolo") || K == TEXT("sarto") || K == TEXT("gioielliere") || K == TEXT("accessori") || K == TEXT("alchimista") || K == TEXT("canne")) { NegozioApri(K); return; }
+	if (K.StartsWith(TEXT("tossico:"))) { TossicoParla(FCString::Atoi(*K.Mid(8))); return; }
+	if (K == TEXT("medico_citta")) { MedicoCitta(P); return; }
+	if (K == TEXT("medico_gola")) { AGolaFoe* Mg = MedicoGola.Get(); if (!Mg || Mg->bDead) { Msg(TEXT("Il medico è morto. La borsa delle cure è sparsa per terra, rotta.")); return; } NegozioApri(TEXT("medico_gola")); return; }
+	if (K.StartsWith(TEXT("bevi:"))) { TavernaOrdina(FMath::Clamp(FCString::Atoi(*K.Mid(5)), 0, 2), P); return; }   // un bicchiere al bancone (Locanda, Casa del Peccato, il Velluto): la vista ondeggia, il coraggio sale
+	if (K.StartsWith(TEXT("cristallo:"))) {   // cristallo di minerale magico nella tana: se lo prendi tu, il padrone non può mangiarlo (niente evoluzione dei minerali)
+		const int32 Bc = FCString::Atoi(*K.Mid(10)); const int32 Ec = BossElemMinerale(Bc);
+		if (Brains.IsValidIndex(Bc)) Brains[Bc].Cristalli = FMath::Max(0, Brains[Bc].Cristalli - 1);
+		Materials.FindOrAdd(FString::Printf(TEXT("Minerale magico (%s)"), FGolaGear::ElemNome(Ec)))++;
+		Msg(Brains.IsValidIndex(Bc) && Brains[Bc].Cristalli == 0 ? TEXT("Hai preso l'ultimo cristallo: il padrone di questa tana non avrà più niente da mangiare qui.") : TEXT("Stacchi il cristallo: è caldo, vibra. Uno in meno per il padrone."));
+		GolaSfx2D(this, TEXT("Colpo_Metallo"), 0.6f, 1.4f); if (Best->Actor) Best->Actor->Destroy(); Best->Actor = nullptr; Best->Kind = TEXT("raccolto"); return; }
 	// i LUOGHI APERTI della città: prima rispondevano tutti "presto qui ci sarà qualcosa da fare"
 	if (K == TEXT("luogo:alimentari")) { if (World.Hour < 6.f || World.Hour > 20.f) { Msg(TEXT("Il mercato alimentare è chiuso: i banchi riaprono all'alba.")); return; } TavernaApri(); Msg(TEXT("«Pane nero, zuppa, pesce salato. Mangia: laggiù non trovi niente di buono.»")); return; }   // il cibo come alla taverna (coraggio, sazietà)
 	if (K == TEXT("luogo:mercatonero")) { if (World.Hour > 5.f && World.Hour < 21.f) { Msg(TEXT("Di giorno qui ci sono solo casse vuote. Il Mercato Nero apre col buio.")); return; } NegozioApri(TEXT("mercatonero")); return; }
@@ -1292,6 +1337,7 @@ void AGolaGameMode::Choose(int32 Idx) {
 	if (!Ch.RepRace.IsEmpty() && Ch.RepDelta) { Rep.FindOrAdd(Ch.RepRace) += Ch.RepDelta; Log.Insert(FString::Printf(TEXT("Reputazione %s %+d"), *Ch.RepRace, Ch.RepDelta), 0); }
 	if (Ch.Flag.StartsWith("mira_") && CurDlg.Id == TEXT("mira")) { MiraChoose(Ch.Flag); return; }
 	if (Ch.Flag.StartsWith("famd_")) { FamChoose(Ch.Flag); return; }
+	if (Ch.Flag.StartsWith("tossico_") && TossicoScelta(Ch.Flag)) return;   // la storia di Lenzo nei bassifondi
 	if (Ch.Flag.StartsWith("fam_")) if (AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) P->SetFamiliar(Ch.Flag == "fam_corvo" ? 0 : Ch.Flag == "fam_lucciola" ? 1 : Ch.Flag == "fam_salamandra" ? 2 : 3);
 	if (Ch.Flag.StartsWith("guardia_")) { AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)); DlgNode = -1; DlgNpc.Empty();
 		if (Ch.Flag == "guardia_paga") { int32 Tot = 0; for (auto& Kv : Materials) Tot += Kv.Value; if (Tot >= World.Taglia) { float Left = World.Taglia; for (auto& Kv : Materials) { const int32 take = FMath::Min(Kv.Value, (int32)Left); Kv.Value -= take; Left -= take; } World.Wanted = 0; World.Taglia = 0; Msg(TEXT("Paghi. La guardia sputa a terra e se ne va.")); NpcEvent("dorn", "regalo", 0.5f, TEXT("ha pagato la taglia")); } else { Msg(TEXT("Non hai abbastanza materiali. In cella.")); GoToPrison(); } }
@@ -1544,7 +1590,7 @@ void AGolaGameMode::Tick(float Dt) {
 	{ const float T = GetWorld()->GetTimeSeconds(); for (AActor* A : FloorActors) if (A && A->Tags.Contains("fluttuante")) { const float Ph = (float)(GetTypeHash(A) % 628) / 100.f; A->AddActorWorldOffset(FVector(0, 0, FMath::Sin(T * 0.7f + Ph) * 8.f * Dt)); A->AddActorWorldRotation(FRotator(0, 6.f * Dt, 3.f * Dt)); } }
 	if (CurrentFloor > 0) { SpawnT -= Dt; int32 N = 0; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead && !It->bBoss && !It->bMini) N++; if (SpawnT <= 0 && N < 40 + CurrentFloor) { SpawnT = 15.f; SpawnMob(CurrentFloor, true); } }
 	if (CurrentFloor > 0) NemesisTick(Dt, P);
-	if (ActiveBoss && !ActiveBoss->bDead) { BossBarPct = ActiveBoss->HP / ActiveBoss->MaxHP; BossBarName = ActiveBoss->BossName; const int32 B = MajorBrainOf(CurrentFloor); if (B >= 0 && ActiveBoss->HP < ActiveBoss->MaxHP * 0.3f && FMath::FRand() < Dt * 0.02f) AddEvo(B, 15); }
+	if (ActiveBoss && !ActiveBoss->bDead) { BossBarPct = ActiveBoss->HP / ActiveBoss->MaxHP; BossBarName = ActiveBoss->BossName + ActiveBoss->BossTitolo; const int32 B = MajorBrainOf(CurrentFloor); if (B >= 0 && ActiveBoss->HP < ActiveBoss->MaxHP * 0.3f && FMath::FRand() < Dt * 0.02f) AddEvo(B, 15); }
 }
 
 void AGolaGameMode::RevealAround(const FVector& Loc) {
@@ -1736,7 +1782,9 @@ void AGolaGameMode::SaveGame(const FString& Why) {
 	S->Armi = P->Armi; S->ArmaSel = P->ArmaSel; S->Indossa = P->Indossa; S->ArmatureBorsa = P->ArmatureBorsa; S->Borsa = P->Borsa; S->Pg = P->Pg; S->BauleArmi = BauleArmi; S->BauleAcc = BauleAcc; S->PuntiPesca = PuntiPesca; S->ReStagno = ReStagno; S->Esche = Esche; S->RegistroPesca = RegistroPesca;
 	S->WeaponName = P->Weapon.Name; S->WStats = P->WStats; S->WeaponLevel = P->WeaponLevel; S->WeaponABS = P->WeaponABS; S->WeaponWHP = P->WeaponWHP;
 	S->World = World; S->Npcs = Npcs; S->Flags = Flags.Array(); S->BestiaryKills = BestiaryKills; S->BestiaryInfo = BestiaryInfo; S->BestiaryCombos = BestiaryCombos; S->FamDegrado = FamDegrado; S->PrincipeFloor = PrincipeFloor; S->CityChaos = CityChaos; S->FamLegame = FamLegame; S->MiraChieste = MiraChieste; S->VisitaGiorno = VisitaGiorno; S->MiraLegame = MiraLegame; S->MiraFatte = MiraFatte; S->FamPath = FamPath; S->FamPositive = FamPositive; S->FamPosDay = FamPosDay; S->SewerQuest = SewerQuest; S->SewerRats = SewerRats; S->Stalla = Stalla; S->Puledri = Puledri; S->StallaSel = StallaSel; S->StallaBox = StallaBox; S->Rep = Rep; S->Materials = Materials; S->Checkpoint = Checkpoint; S->DeepestFloor = DeepestFloor; S->SaleCollected = SaleCollected;
-	for (auto& B : Brains) S->BossAlive.Add(B.bAlive); S->SavedAt = FDateTime::Now();
+	for (auto& B : Brains) { S->BossAlive.Add(B.bAlive); S->BossKills.Add(B.KillsBlock);
+		S->BossStato.Add((B.bEvolved ? 1 : 0) | (B.bEvoMostri ? 2 : 0) | (B.bEvoMinerali ? 4 : 0) | (B.bInTana ? 8 : 0) | (B.bCaccia ? 16 : 0) | (FMath::Clamp(B.Sesto, 0, 15) << 8) | (FMath::Clamp(B.Cristalli, 0, 15) << 12) | (FMath::Clamp(B.Umani, 0, 0x7FFF) << 16) | (FMath::Clamp(B.StadioVisto, 0, 3) << 5)); }
+	S->MediaMostri = MediaMostri; S->SavedAt = FDateTime::Now();
 	if (UGameplayStatics::SaveGameToSlot(S, SaveSlot(), 0)) Msg(FString::Printf(TEXT("Salvato (%s)."), *Why));
 }
 const TCHAR* AGolaGameMode::SaveSlot() {
@@ -1757,6 +1805,11 @@ bool AGolaGameMode::LoadGame() {
 	if (!S->WeaponName.IsEmpty()) { P->EquipWeapon(S->WeaponName); P->WStats = S->WStats; P->Weapon.Attack = S->WStats.Attacco; } P->WeaponLevel = S->WeaponLevel; P->WeaponABS = S->WeaponABS; P->WeaponWHP = S->WeaponWHP;
 	World = S->World; if (S->Npcs.Num()) Npcs = S->Npcs; BestiaryKills = S->BestiaryKills; BestiaryInfo = S->BestiaryInfo; BestiaryCombos = S->BestiaryCombos; FamDegrado = S->FamDegrado; PrincipeFloor = S->PrincipeFloor; CityChaos = S->CityChaos; FamLegame = S->FamLegame; MiraChieste = S->MiraChieste; VisitaGiorno = S->VisitaGiorno; MiraLegame = S->MiraLegame; MiraFatte = S->MiraFatte; FamPath = S->FamPath; FamPositive = S->FamPositive; FamPosDay = S->FamPosDay; SewerQuest = S->SewerQuest; SewerRats = S->SewerRats; Stalla = S->Stalla; Puledri = S->Puledri; StallaSel = S->StallaSel; StallaBox = FMath::Max(4, S->StallaBox); Flags = TSet<FString>(S->Flags); Rep = S->Rep; Materials = S->Materials; Checkpoint = S->Checkpoint; DeepestFloor = S->DeepestFloor; SaleCollected = S->SaleCollected;
 	for (int32 i = 0; i < Brains.Num() && i < S->BossAlive.Num(); i++) Brains[i].bAlive = S->BossAlive[i];
+	for (int32 i = 0; i < Brains.Num() && i < S->BossStato.Num(); i++) { const int32 V = S->BossStato[i]; FBossBrain& B = Brains[i];   // padroni: stadi, tana, comparse al sesto piano, cristalli, umani
+		B.bEvolved = (V & 1) != 0; B.bEvoMostri = (V & 2) != 0; B.bEvoMinerali = (V & 4) != 0; B.bInTana = (V & 8) != 0; B.bCaccia = false; B.Sesto = (V >> 8) & 15; B.Cristalli = (V >> 12) & 15; B.Umani = (V >> 16) & 0x7FFF; B.StadioVisto = (V >> 5) & 3;
+		if (B.bEvoMinerali) B.ElemMin = BossElemMinerale(i); if (S->BossKills.IsValidIndex(i)) B.KillsBlock = S->BossKills[i]; }
+	if (S->BossStato.Num() == 0) for (FBossBrain& B : Brains) B.Cristalli = 3;   // salvataggio vecchio: cristalli al loro posto
+	MediaMostri = S->MediaMostri > 1.f ? S->MediaMostri : 200.f; MediaN = 10;
 	return true;
 }
 

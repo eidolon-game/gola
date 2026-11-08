@@ -42,6 +42,12 @@ public:
 	UPROPERTY(BlueprintReadOnly) bool bElite = false, bBoss = false, bMini = false, bDead = false, bEvolved = false, bPhantom = false, bCarriesKey = false;
 	UPROPERTY(BlueprintReadOnly) int32 Floor = 1;
 	UPROPERTY(BlueprintReadOnly) FString BossName;
+	FString BossTitolo;          // aggiunto al nome nella barra ("l'Ingordo", "di Brace"): BossName resta quello del catalogo, usato per riconoscerlo
+	uint32 ElemExtra = 0;        // elementi presi mangiando (minerali: il loro elemento + Sacro; umani: Vuoto), sommati a quelli del bioma
+	bool bPortaChiave = false;   // il portatore della chiave: un po' più forte e riconoscibile
+	// FASI DEI PADRONI (8 nov): sempre 2 barre; a fine barra 1 cutscene di evoluzione (se pronta) o furia; a metà barra 2 la fase 3 (se pronta)
+	int32 Barra = 1; bool bMetaFatta = false, bInEvoluzione = false; int32 BrainIdx = -1; int32 FormaInArrivo = 0; bool bVitaPienaInArrivo = true;
+	void Ricostruisci() { Build(); }   // Build è privata: per il GameMode (stadi e fasi dei padroni)
 
 	void Init(const FGolaMobDef& D, int32 InFloor, bool bInElite);
 	void InitBoss(const FGolaBossDef& B, int32 InFloor);

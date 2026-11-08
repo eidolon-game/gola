@@ -22,6 +22,11 @@ void AGolaGameMode::NegozioApri(const FString& Kind) {
 			NegozioVoci.Add({ 0, D.Nome, FMath::RoundToInt(FMath::Max(D.Prezzo, (int32)(D.Base.Attacco * 45.f)) * Mul) });
 		for (const FGolaArmatura& A : FGolaGear::Armature()) if (A.Prezzo >= 300 + 300 * (N - 1)) NegozioVoci.Add({ 1, A.Nome, FMath::RoundToInt(A.Prezzo * Mul) });
 		for (const FGolaAccessorio& X : FGolaGear::Accessori()) if (!X.bSfera && (X.Prezzo >= 2000 || (N == 1 && X.Prezzo >= 300))) { if (N < 3 && X.Prezzo >= 8000) continue; NegozioVoci.Add({ 2, X.Nome, FMath::RoundToInt(X.Prezzo * Mul) }); } }
+	else if (Kind == TEXT("medico") || Kind == TEXT("medico_gola")) {   // i medici della peste: cure; nella Gola costano 5 volte tanto
+		const int32 Mul = Kind == TEXT("medico_gola") ? 5 : 1;
+		NegozioVoci.Add({ 5, TEXT("Erba curativa"), 15 * Mul }); NegozioVoci.Add({ 5, TEXT("Acqua benedetta"), 12 * Mul }); NegozioVoci.Add({ 5, TEXT("Erba amara"), 20 * Mul });
+		for (const auto& C : { TPair<const TCHAR*, int32>(TEXT("Antidoto"), 40), TPair<const TCHAR*, int32>(TEXT("Unguento di malva"), 50), TPair<const TCHAR*, int32>(TEXT("Sale"), 45), TPair<const TCHAR*, int32>(TEXT("Ambra isolante"), 60) }) NegozioVoci.Add({ 3, C.Key, C.Value * Mul });
+		OpenMenu(11); Msg(Mul > 1 ? TEXT("Medico: «Quaggiù le cure costano cinque volte. E pago la metà di quello che porti. Prendere o lasciare.»") : TEXT("Medico: «Cure per il corpo. Per il resto, la Fiamma Vigile.»")); return; }
 	else if (Kind == TEXT("erborista")) {   // la bottega di Maud ora usa la manina come gli altri negozi (tipo 5: erbe, acqua, bussola)
 		NegozioVoci.Add({ 5, TEXT("Erba curativa"), 15 }); NegozioVoci.Add({ 5, TEXT("Acqua benedetta"), 12 }); NegozioVoci.Add({ 5, TEXT("Erba amara"), 20 });
 		if (AGolaCharacter* Pe = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) { if (!Pe->bHasCompass) NegozioVoci.Add({ 5, TEXT("Bussola di sangue"), 120 }); } }
@@ -44,6 +49,7 @@ TArray<FString> AGolaGameMode::NegozioVendibili(AGolaCharacter* P) const {
 }
 int32 AGolaGameMode::NegozioPrezzoVendita(AGolaCharacter* P, const FString& Id) const {
 	if (!P) return 0;
+	if (NegozioKind == TEXT("medico_gola")) { const_cast<AGolaGameMode*>(this)->NegozioKind = TEXT("medico_gola_base"); const int32 Pieno = NegozioPrezzoVendita(P, Id); const_cast<AGolaGameMode*>(this)->NegozioKind = TEXT("medico_gola"); return FMath::Max(1, Pieno / 2); }   // il medico della Gola paga la metà dei negozi di città
 	if (Id.StartsWith(TEXT("a:"))) { const int32 i = FCString::Atoi(*Id.Mid(2)); if (!P->Armi.IsValidIndex(i)) return 0; const FGolaArmaDef* D = FGolaGear::Arma(P->Armi[i].Def); return FMath::Max(20, (D ? FMath::Max(D->Prezzo, 400) : 200) / 2 + P->Armi[i].Livello * 30); }
 	if (Id.StartsWith(TEXT("b:"))) { const int32 i = FCString::Atoi(*Id.Mid(2)); return P->Borsa.IsValidIndex(i) ? FMath::Max(10, P->Borsa[i].bSfera ? 300 : P->Borsa[i].Prezzo / 2) : 0; }
 	if (Id.StartsWith(TEXT("m:"))) return Id.Contains(TEXT("Pesce:")) ? 8 : 5;

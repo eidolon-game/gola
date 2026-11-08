@@ -45,6 +45,9 @@ private:
 	// --- menu stile Dark Cloud: pannelli arrotondati a colori, griglie di icone, box di descrizione ---
 	void PannelloDC(float X, float Y, float W, float H, FLinearColor Base);
 	void IconaDC(const FString& Nome, FLinearColor Col, float X, float Y, float Sz, bool bSel, int32 Num = -1);
+	bool IconaVera(const FString& Nome, FLinearColor Col, float Cx, float Cy, float R);   // sagoma disegnata per tipo di oggetto (armi, armature, gemme, cure...)
+	void DrawMinimappaRotonda(float W, float H);   // minimappa rotonda che ruota con la visuale, cornice per bioma (riferimenti di Brendon)
+	UPROPERTY() class UTexture2D* RotTex = nullptr; float RotT = 0.f, RotYaw = -999.f;
 	int32 GrigliaDC(const TArray<FString>& Nomi, const TArray<FLinearColor>& Col, float X, float Y, int32 Cols, int32 Rows, int32& Sel, bool bAttiva, bool& bHover);
 	void SchedaPersonaggioDC(float X, float Y, float W, float H);
 	void DrawOggetti(float W, float H); int32 OggSel = 0, OggAttSel = -1; float ButtaT = 0.f; FString ButtaNome;   // menu OGGETTI alla Dark Cloud   // scheda alla Dark Cloud: ritratto vivo che cambia con stati e karma

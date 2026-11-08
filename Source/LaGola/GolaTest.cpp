@@ -640,7 +640,7 @@ void AGolaCharacter::TestTick(float Dt) {
 			const bool bAtt = HP < GT.Stam; if (bC && !bAtt) Why += FString::Printf(TEXT("non attacca (a %.0f cm, stato %d, %s) "), FVector::Dist2D(Bo->GetActorLocation(), GetActorLocation()), (int32)Bo->Aware, *Bo->DebugStato());
 			float H0 = bC ? Bo->HP : 0.f; if (bC) { SetActorLocation(Bo->GetActorLocation() + FVector(-160, 0, 40)); DealDamage(Bo, 50.f, false); }
 			const bool bMale = bC && Bo->HP < H0; if (bC && !bMale) Why += TEXT("non si fa male ");
-			if (bC) DealDamage(Bo, 1e8f, false);
+			if (bC) { DealDamage(Bo, 1e8f, false); if (!Bo->bDead && Bo->Barra == 2) { GM->BossFinisciEvoluzione(Bo); DealDamage(Bo, 1e8f, false); if (!Bo->bDead && Bo->bInEvoluzione) { GM->BossFinisciEvoluzione(Bo); DealDamage(Bo, 1e8f, false); } } }   // 2 barre (e la fase 3 a metà)
 			const bool bMorto = bC && Bo->bDead && !B.bAlive; if (bC && !bMorto) Why += TEXT("non muore ");
 			if (Why.IsEmpty()) Buoni++; else Righe.Add(FString::Printf(TEXT("%s: %s"), *D.Name, *Why.TrimEnd()));
 			HP = MaxHP; bGodMode = true; Bi++; Ph = 0; TestT = 0.f; }
@@ -829,6 +829,55 @@ void AGolaCharacter::TestTick(float Dt) {
 			ModoAtt = -1; ModoT = 0.f; HP = MaxHP; if (F) { F->CustomTimeDilation = 1.f; F->HP = F->MaxHP = 50.f; }
 			Res(TEXT("Modalità rare"), bSbl && bTemp && bSang && bEco, FString::Printf(TEXT("sbloccate %d, Tempesta sull'elemento debole %d, Sangue Rubato cura %d, Eco colpisce di nuovo %d"), bSbl, bTemp, bSang, bEco));
 			bGodMode = false; Next(); } } break;
+	// --- PADRONI (regole dell'8 nov): sesto piano, lontano da te, caccia dopo la soglia, evoluzioni nella tana coi cristalli ---
+	case 95: { static FBossBrain Salvo; static int32 Bb = -1; static bool bSesto = false, bCacciaNo = false, bCacciaSi = false; static float DistB = 0.f;
+		if (Once(0, 0.f) && GM) { bGodMode = true; Bb = GM->MajorBrainOf(5); if (Bb < 0) { Res(TEXT("Padroni: regole dell'8 nov"), false, TEXT("nessun padrone per il blocco 1-10")); bGodMode = false; Next(); break; }
+			Salvo = GM->Brains[Bb]; FBossBrain& B = GM->Brains[Bb]; B.bAlive = true; B.Sesto = 0; B.bInTana = B.bCaccia = B.bRoaming = B.bTraveling = false; B.Floor = B.LairFloor; B.KillsBlock = 0;
+			GM->EnterFloor(B.SestoPiano()); }
+		if (Once(1, 2.0f) && GM && Bb >= 0) { FBossBrain& B = GM->Brains[Bb]; bSesto = B.Sesto == 1 && B.Floor == B.SestoPiano() && GM->ActiveBoss && !GM->ActiveBoss->bDead;
+			DistB = GM->ActiveBoss ? FVector::Dist2D(GM->ActiveBoss->GetActorLocation(), GetActorLocation()) : 0.f;
+			UE_LOG(LogTemp, Warning, TEXT("[TEST] padrone attivo %s a %s, io a %s"), GM->ActiveBoss ? *GM->ActiveBoss->BossName : TEXT("-"), GM->ActiveBoss ? *GM->ActiveBoss->GetActorLocation().ToCompactString() : TEXT("-"), *GetActorLocation().ToCompactString());
+			if (GM->ActiveBoss) { GM->ActiveBoss->Destroy(); GM->ActiveBoss = nullptr; } B.bRoaming = false; B.Floor = B.LairFloor;
+			GM->EnterFloor(5); B.CheckT = 0.f; B.KillsBlock = 0; GM->WorldTick(0.1f, this); bCacciaNo = !B.bCaccia;   // sotto la soglia: resta nella tana
+			B.CheckT = 0.f; B.KillsBlock = GM->SogliaCaccia(); GM->WorldTick(0.1f, this); bCacciaSi = B.bCaccia && B.bTraveling && B.Dest == 5; }
+		if (Once(2, 2.5f) && GM && Bb >= 0) { FBossBrain& B = GM->Brains[Bb]; B.bCaccia = false; B.bTraveling = false; B.bInTana = true; B.Floor = B.LairFloor; B.Cristalli = 3;
+			GM->EnterFloor(B.LairFloor); int32 Cr = 0; for (const FInteractable& I : GM->Interactables) if (I.Kind.StartsWith(TEXT("cristallo:"))) Cr++;
+			GM->BossEvolviTana(Bb, false); GM->BossEvolviTana(Bb, true); const bool bStadi = B.bEvoMostri && B.bEvoMinerali && B.ElemMin >= 0 && B.ElemMin != 4 && B.ElemMin != 5;
+			// le 2 barre: a vita 0 la cutscene e la fase 2, a metà della seconda la fase 3, poi muore davvero
+			bool bBarre = false; FString Fasi; B.StadioVisto = 0;
+			if (AGolaFoe* Bo = GM->ActiveBoss) { Bo->BrainIdx = Bb; Bo->Barra = 1; Bo->bMetaFatta = false; SetActorLocation(Bo->GetActorLocation() + FVector(-200, 0, 40));
+				DealDamage(Bo, 1e8f, false); const bool b1 = !Bo->bDead && Bo->Barra == 2 && Bo->bInEvoluzione; GM->BossFinisciEvoluzione(Bo); const int32 V1 = B.StadioVisto;
+				Bo->Hurt(Bo->MaxHP * 0.6f, this); const bool b2 = !Bo->bDead && Bo->bInEvoluzione; GM->BossFinisciEvoluzione(Bo); const int32 V2 = B.StadioVisto;
+				Bo->Hurt(1e9f, this); const bool b3 = Bo->bDead; bBarre = b1 && b2 && b3 && V1 == 1 && V2 == 2;
+				Fasi = FString::Printf(TEXT("barra1->cutscene %d, fase3 a metà %d, morto %d, forme viste %d/%d, nome '%s%s'"), b1, b2, b3, V1, V2, *Bo->BossName, *Bo->BossTitolo); }
+			const FString Tit = GM->BossTitolo(Bb); GM->Brains[Bb] = Salvo; if (GM->ActiveBoss) { GM->ActiveBoss->Destroy(); GM->ActiveBoss = nullptr; }
+			Res(TEXT("Padroni: regole dell'8 nov"), bSesto && DistB > 3000.f && bCacciaNo && bCacciaSi && Cr >= 1 && bStadi && !Tit.IsEmpty(),
+				FString::Printf(TEXT("sesto piano %d (a %.0f m), sotto soglia resta %d, sopra soglia caccia %d (soglia %d), cristalli %d, evoluzioni nella tana %d, titolo '%s'"), bSesto, DistB / 100.f, bCacciaNo, bCacciaSi, GM->SogliaCaccia(), Cr, bStadi, *Tit));
+			Res(TEXT("Padroni: 2 barre e cutscene"), bBarre, Fasi);
+			bGodMode = false; Next(); } } break;
+	// --- BASSIFONDI E MEDICI, ALCOL (richieste 8-11 di Brendon, 8 nov) ---
+	case 96: { static bool bTox = false, bStoria = false, bMed = false, bAlcol = false; static FString Det;
+		if (Once(0, 0.f) && GM) { bGodMode = true; for (const TCHAR* Fl : { TEXT("lenzo_dato"), TEXT("lenzo_alterato"), TEXT("lenzo_medico"), TEXT("lenzo_morto") }) GM->Flags.Remove(Fl); GM->EnterCity(); }
+		if (Once(1, 1.5f) && GM) { int32 Med = 0; for (const FInteractable& I : GM->Interactables) if (I.Kind == TEXT("medico_citta")) Med++;
+			bTox = GM->Tossici.Num() >= 4 && GM->LenzoA.IsValid() && Med >= 1;
+			const int32 M0 = Monete; Monete = FMath::Max(Monete, 50);
+			GM->TossicoParla(0); const bool bChiede = GM->InDialogue() && GM->CurDlg.Nodes.Num() == 1 && GM->CurDlg.Nodes[0].Choices.Num() == 2;
+			GM->TossicoScelta(TEXT("tossico_dai")); const bool bDato = GM->Flags.Contains(TEXT("lenzo_dato"));
+			GM->EnterCity(); const bool bAlterato = GM->Flags.Contains(TEXT("lenzo_alterato"));
+			GM->TossicoParla(0); const bool bTre = GM->InDialogue() && GM->CurDlg.Nodes.Num() == 3;
+			GM->TossicoScelta(TEXT("tossico_medico")); GM->MedicoCitta(this); const bool bMorto = GM->Flags.Contains(TEXT("lenzo_morto")) && GM->LenzoA.IsValid();
+			bStoria = bChiede && bDato && bAlterato && bTre && bMorto; Monete = M0;
+			for (const TCHAR* Fl : { TEXT("lenzo_dato"), TEXT("lenzo_alterato"), TEXT("lenzo_medico"), TEXT("lenzo_morto") }) GM->Flags.Remove(Fl);
+			// alcol: un bicchiere e la camera si storce
+			GM->Ebbrezza = 0.f; Monete += 20; GM->TavernaOrdina(1, this); const float Eb = GM->Ebbrezza;
+			Det = FString::Printf(TEXT("tossici %d, medici in città %d; Lenzo: chiede %d, dato %d, alterato %d, 3 battute %d, morto %d; ebbrezza %.1f"), GM->Tossici.Num(), Med, bChiede, bDato, bAlterato, bTre, bMorto, Eb); }
+		if (Once(2, 2.0f) && GM) { bAlcol = GM->Ebbrezza > 0.f && Cam && Cam->PostProcessSettings.bOverride_SceneFringeIntensity && Cam->PostProcessSettings.SceneFringeIntensity > 0.f;
+			GM->Ebbrezza = 0.f; GM->CiboT = 0.f; GM->CiboEffetto = -1;
+			GM->EnterFloor(3); for (int32 k = 0; k < 80 && !GM->MedicoGola.IsValid(); k++) GM->MedicoGolaSpawn(3);
+			int32 Pr = -1, Vendi = -1; if (GM->MedicoGola.IsValid()) { GM->NegozioApri(TEXT("medico_gola")); if (GM->NegozioVoci.Num()) Pr = GM->NegozioVoci[0].Prezzo; GM->Materials.FindOrAdd(TEXT("Sale nero")) += 1; Vendi = GM->NegozioPrezzoVendita(this, TEXT("m:Sale nero")); GM->CloseMenu(); }
+			bMed = GM->MedicoGola.IsValid() && !GM->MedicoGola->bHostile && Pr == 75 && Vendi == 2;
+			Det += FString::Printf(TEXT("; camera storta %d; medico nella Gola %d (erba curativa %d monete, compra il sale a %d)"), bAlcol, GM->MedicoGola.IsValid(), Pr, Vendi);
+			Res(TEXT("Bassifondi, medici, alcol"), bTox && bStoria && bMed && bAlcol, Det); bGodMode = false; Next(); } } break;
 	default: {
 		TestLog.Add(FString::Printf(TEXT("TOTALE: %d ok, %d ko"), GT.Ok, GT.Ko));
 		FFileHelper::SaveStringArrayToFile(TestLog, *(FPaths::ProjectSavedDir() / TEXT("collaudo.txt")), FFileHelper::EEncodingOptions::ForceUTF8);

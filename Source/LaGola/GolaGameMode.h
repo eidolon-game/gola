@@ -19,7 +19,16 @@ struct FBossBrain {
 	int32 LairFloor = 10;
 	float Restless = 0, Evo = 0, TravelT = 0, RoamT = 0, CheckT = 20;
 	int32 Dest = -1; bool bTraveling = false, bRoaming = false, bEvolved = false, bAlive = true;
-	int32 BlockMin() const { return LairFloor - 9; } int32 BlockMax() const { return LairFloor; }
+	// --- regole di Brendon (8 nov): segue solo dopo tante uccisioni, 2 comparse al sesto piano, 3 evoluzioni (1 in giro, 2 nella tana) ---
+	int32 KillsBlock = 0;                 // nemici uccisi nel suo blocco
+	int32 Sesto = 0;                      // comparse al sesto piano del blocco già fatte (0..2); la prima è fissa: la prima volta che ci arrivi
+	bool bCaccia = false;                 // la caccia (dopo la soglia) è in corso: finita, torna nella tana e ci resta
+	bool bInTana = false;                 // tornato nella tana dopo la caccia: non vaga più
+	bool bEvoMostri = false, bEvoMinerali = false;   // evoluzioni nella tana (bEvolved = quella in giro)
+	float Mangiati = 0.f, Minerali = 0.f; int32 Cristalli = 3, Umani = 0, ElemMin = -1;
+	int32 StadioVisto = 0;                // quante evoluzioni hai già visto in combattimento: la volta dopo riparte da lì (fase 1 = ultima forma vista)
+	int32 Stadio() const { return (bEvolved ? 1 : 0) + (bEvoMostri ? 1 : 0) + (bEvoMinerali ? 1 : 0); }
+	int32 BlockMin() const { return LairFloor - 9; } int32 BlockMax() const { return LairFloor; } int32 SestoPiano() const { return LairFloor - 4; }
 };
 
 // missione della bacheca della Gilda
@@ -196,6 +205,27 @@ public:
 	static void TexturizeCreature(class UMeshComponent* K, UMaterialInterface* Base, FLinearColor Tint, bool bColoriPropri = false);   // bColoriPropri: tiene i colori del modello (abiti e capelli del Velluto)
 	void WorldTick(float Dt, AGolaCharacter* P);
 	void AddEvo(int32 Brain, float Pts);
+	// padroni (regole dell'8 nov, GolaBossVita.cpp)
+	float MediaMostri = 200.f; int32 MediaN = 0;              // mostri per piano, in media: la soglia della caccia è 12 piani di mostri
+	int32 SogliaCaccia() const { return FMath::RoundToInt(MediaMostri * 12.f); }
+	void BossEvolviTana(int32 B, bool bMinerali);              // evoluzione nella tana (mostri divorati o cristalli di minerale)
+	void BossApplicaStadi(class AGolaFoe* Foe, int32 B);       // al momento della comparsa: aspetto, nome e forza dello stadio raggiunto
+	void BossMangiaUmano(class AGolaFoe* Boss);                // un padrone divora un umano: sale il suo Vuoto
+	void BossSestoPiano(int32 F);                              // arrivi al sesto piano del blocco: comparsa fissa (la prima) o casuale (la seconda)
+	void BossTanaCristalli(int32 F);                           // cristalli di minerale magico nella tana (raccoglili prima di lui)
+	FString BossTitolo(int32 B) const;                         // "l'Ingordo", "di Brace"... da aggiungere al nome
+	static int32 BossElemMinerale(int32 B);                    // l'elemento dei cristalli di quella tana (mai Sacro né Vuoto)
+	TArray<int32> BossForme(int32 B) const;                   // evoluzioni pronte in ordine: 1 in giro, 2 mostri, 3 minerali
+	void BossFineBarra(class AGolaFoe* F);                    // barra 1 a zero: cutscene di evoluzione (se pronta) o furia; poi barra 2
+	void BossMetaBarra(class AGolaFoe* F);                    // metà della barra 2: la fase 3, se c'è un'altra evoluzione pronta
+	void BossTrasforma(class AGolaFoe* F, int32 Forma, bool bVitaPiena);   // la cutscene: rallentatore, invulnerabile, colonna d'ombra, nome nuovo
+	void BossFinisciEvoluzione(class AGolaFoe* F);            // fine della cutscene (anche per saltarla nel collaudo)
+	// bassifondi: tossici di cenere, Lenzo, medici della peste (GolaBassifondi.cpp)
+	TArray<TWeakObjectPtr<AActor>> Tossici; TWeakObjectPtr<AActor> LenzoA; FVector BassiC = FVector::ZeroVector; TWeakObjectPtr<class AGolaFoe> MedicoGola;
+	void BassifondiCostruisci(); void TossiciCostruisci(); void OspedaleCostruisci(); void BassifondiRifaiLenzo();
+	void TossicoParla(int32 i); bool TossicoScelta(const FString& Flag); void MedicoCitta(class AGolaCharacter* P); void MedicoGolaSpawn(int32 F);
+	void MedicoVesti(class USkeletalMeshComponent* K, uint32 Seme);
+	AActor* FiguraCitta(const FString& Asset, const FVector& L, float Yaw, const TCHAR* Anim, bool bLoop, FLinearColor Col, uint32 Seme);
 	FIntRect BraceRoom;
 	// ---- VFX dei poteri: mesh emissive di Blender (Content_Raw/VFX) che crescono, ruotano e svaniscono ----
 	TArray<FGolaVfx> Vfx;
