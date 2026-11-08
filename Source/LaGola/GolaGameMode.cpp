@@ -1,0 +1,1862 @@
+#include "GolaGameMode.h"
+#include "GolaCharacter.h"
+#include "GolaFoe.h"
+#include "GolaProjectile.h"
+#include "GolaHUD.h"
+#include "GolaChest.h"
+#include "Engine/Texture.h"
+#include "Components/MeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "GolaFamiliar.h"
+#include "GolaAudio.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Engine/StaticMeshActor.h"
+#include "Components/StaticMeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Kismet/GameplayStatics.h"
+#include "GolaSave.h"
+#include "NavigationSystem.h"
+#include "NavigationData.h"
+#include "Components/BrushComponent.h"
+#include "PhysicsEngine/BodySetup.h"
+#include "NavMesh/NavMeshBoundsVolume.h"
+#include "Components/BrushComponent.h"
+#include "EngineUtils.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/SkyLight.h"
+#include "Components/SkyLightComponent.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Engine/PostProcessVolume.h"
+#include "Engine/PointLight.h"
+#include "Components/PointLightComponent.h"
+#include "Components/LightComponent.h"
+#include "UObject/ConstructorHelpers.h"
+#include "Animation/SkeletalMeshActor.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "HAL/IConsoleManager.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Animation/AnimSequence.h"
+#include "Engine/SkeletalMesh.h"
+#include "Misc/CommandLine.h"
+#include "GolaVellutoColori.h"
+#include "Misc/Parse.h"
+
+// ---------------- Atmosfera: la mappa ha un sole e un cielo veri; in città restano accesi, nel dungeon si spengono
+// (altrimenti i piani sotterranei erano illuminati dal cielo blu). Luce e nebbia prendono il colore del bioma.
+// porta i piedi di un corpo riggato all'altezza del terreno, qualunque sia l'origine del modello esportato da Blender
+void GolaGroundRig(ASkeletalMeshActor* SA, float GroundZ) {
+	if (SA && SA->GetSkeletalMeshComponent()) SA->GetSkeletalMeshComponent()->SetCanEverAffectNavigation(false);
+	if (!SA || !SA->GetSkeletalMeshComponent()) return; USkeletalMesh* SK = Cast<USkeletalMesh>(SA->GetSkeletalMeshComponent()->GetSkinnedAsset()); if (!SK) return;
+	const FBoxSphereBounds B = SK->GetImportedBounds(); const float MinZ = (B.Origin.Z - B.BoxExtent.Z) * SA->GetActorScale3D().Z;
+	FVector L = SA->GetActorLocation(); L.Z = GroundZ - MinZ; SA->SetActorLocation(L);
+}
+// CIELI RUBATI: la Gola non segue le regole. Ha inghiottito città, boschi e mari, e con loro i loro cieli: certi piani si aprono su un cielo che non è il nostro.
+// Il Mare Sepolto ha il mare sopra la testa, il Sole Nero ha il suo sole; gli altri piani a volte (1 su 3, fisso per piano).
+bool GolaCieloAperto(int32 F) { if (F <= 0) return false; const int32 B = (F - 1) / 10; return B == 4 || B == 6 || (GetTypeHash(F * 7919) % 10u) < 3u; }
+// IL BUIO DELLA GOLA è Erebo (l'Oscurità) e Nyx (la Notte), amanti, padroni del piano 100: più scendi verso di loro, più la luce si spegne.
+// I cieli rubati sono la luce che non hanno ancora finito di bere. Quando muoiono entrambi, la Gola torna a vedere (bLuceTornata).
+static void GolaMood(UWorld* W, int32 F, bool bLuceTornata = false) {
+	if (!W) return;
+	const bool bCity = F <= 0; const float Buio = (bCity || bLuceTornata) ? 0.f : FMath::Clamp((F - 1) / 99.f, 0.f, 1.f);
+	FLinearColor FogC(0.45f, 0.5f, 0.6f);
+	if (!bCity) {
+		FogC = F <= 10 ? FLinearColor(0.35f,0.33f,0.3f) : F <= 20 ? FLinearColor(0.12f,0.2f,0.1f) : F <= 30 ? FLinearColor(0.08f,0.14f,0.2f) : F <= 40 ? FLinearColor(0.5f,0.6f,0.7f)
+		     : F <= 50 ? FLinearColor(0.06f,0.15f,0.25f) : F <= 60 ? FLinearColor(0.15f,0.18f,0.12f) : F <= 70 ? FLinearColor(0.02f,0.02f,0.03f) : F <= 80 ? FLinearColor(0.3f,0.27f,0.24f)
+		     : F <= 90 ? FLinearColor(0.3f,0.08f,0.1f) : FLinearColor(0.12f,0.05f,0.1f);
+	}
+	const bool bCielo = GolaCieloAperto(F); const int32 Bm = F > 0 ? (F - 1) / 10 : 0;
+	static const FLinearColor Sole[10] = { FLinearColor(1.f, 0.95f, 0.85f), FLinearColor(0.8f, 1.f, 0.7f), FLinearColor(0.7f, 0.85f, 1.f), FLinearColor(0.85f, 0.95f, 1.f), FLinearColor(0.45f, 0.7f, 1.f),
+		FLinearColor(1.f, 0.9f, 0.75f), FLinearColor(0.55f, 0.35f, 0.8f), FLinearColor(1.f, 0.85f, 0.55f), FLinearColor(1.f, 0.5f, 0.45f), FLinearColor(0.9f, 0.6f, 0.9f) };
+	for (TActorIterator<ADirectionalLight> It(W); It; ++It) if (ULightComponent* C = It->GetLightComponent()) { C->SetIntensity(bCity ? 6.f : bCielo ? (Bm == 6 ? 2.f : 5.f) * (1.f - 0.5f * Buio) : 0.f); C->SetLightColor(bCity ? FLinearColor::White : Sole[FMath::Clamp(Bm, 0, 9)]); }
+	for (TActorIterator<ASkyLight> It(W); It; ++It) if (USkyLightComponent* C = It->GetLightComponent()) { C->SetIntensity(bCity ? 1.f : (bCielo ? 2.1f : 3.f) * (1.f - 0.5f * Buio) + (bLuceTornata ? 0.3f : 0.f));   /* nelle foto i mostri del piano 1 erano invisibili nel nero */ C->SetLightColor(bCity ? FLinearColor::White : FMath::Lerp(FogC * 2.f, FLinearColor::White, 0.6f)); C->bLowerHemisphereIsBlack = false; C->RecaptureSky(); }   // dungeon ILLUMINATO: si vede bene anche sottoterra
+	for (TActorIterator<AExponentialHeightFog> It(W); It; ++It) if (UExponentialHeightFogComponent* C = It->GetComponent()) { C->SetFogDensity(bCity ? 0.006f : 0.009f * (1.f + 1.2f * Buio)); C->SetFogInscatteringColor(bCity ? FLinearColor(0.32f, 0.36f, 0.44f) : FogC * 0.7f); C->SetFogHeightFalloff(bCity ? 0.35f : 0.2f); }
+	// grading: un po' di contrasto, colori caldi e smorzati, vignetta, esposizione meno "slavata"
+	for (TActorIterator<APostProcessVolume> It(W); It; ++It) { FPostProcessSettings& S = It->Settings; It->bUnbound = true;
+		S.bOverride_ColorContrast = true; S.ColorContrast = FVector4(1.12f, 1.12f, 1.12f, 1.f);
+		S.bOverride_ColorSaturation = true; S.ColorSaturation = bCity ? FVector4(1.05f, 1.03f, 1.f, 1.f) : FVector4(1.08f, 1.08f, 1.05f, 1.f);   // più colore: prima tutto sembrava seppia
+		S.bOverride_ColorGamma = true; S.ColorGamma = FVector4(0.96f, 0.96f, 0.98f, 1.f);
+		S.bOverride_VignetteIntensity = true; S.VignetteIntensity = bCity ? 0.45f : 0.4f;
+		S.bOverride_AutoExposureBias = true; S.AutoExposureBias = bCity ? -0.6f : bCielo ? 0.2f : 1.3f;   /* chiuso: più luce (foto ancora nere); cielo aperto: meno (pavimento del Velluto bruciato bianco) */ S.bOverride_AutoExposureMinBrightness = true; S.AutoExposureMinBrightness = bCity ? 0.03f : 0.6f * (1.f - 0.5f * Buio);   // l'occhio non si adatta al buio: niente nero pesto
+		S.bOverride_BloomIntensity = true; S.BloomIntensity = 0.5f;
+		S.bOverride_FilmGrainIntensity = true; S.FilmGrainIntensity = 0.05f; }
+}
+
+
+static FGolaAttackDef Atk(EGolaAtk K, float D, float W, float R, float C) { FGolaAttackDef A; A.Kind = K; A.Damage = D; A.Windup = W; A.Range = R; A.Cooldown = C; return A; }
+static FGolaMobDef Mob(const TCHAR* N, EGolaFam F, int32 Lo, int32 Hi, float W, float G, float HP, float Spd, float Sc, FLinearColor T, int32 Shape, int32 XP, TArray<FGolaAttackDef> A, TArray<FString> V = {}) {
+	FGolaMobDef M; M.Name = N; M.Fam = F; M.MinFloor = Lo; M.MaxFloor = Hi; M.BaseWeight = W; M.Growth = G; M.HP = HP; M.Speed = Spd; M.Scale = Sc; M.Tint = T; M.Shape = Shape; M.XP = XP; M.Attacks = A; M.Voice = V; return M; }
+
+static FGolaMobDef Clan(FGolaMobDef M, const TCHAR* C, int32 Rank, float Lead, FLinearColor Aura, int32 Wits, int32 Tier = -1) { M.Clan = C; M.Rank = Rank; M.Leadership = Lead; M.Aura = Aura; M.Wits = Wits; if (Tier >= 0) M.Tier = Tier; return M; }
+static float GKitYaw = 0.f;
+static FAutoConsoleVariableRef CVarKitYaw(TEXT("gola.KitYaw"), GKitYaw, TEXT("Correzione di rotazione (gradi) dei muri modulari di Blender se all'import guardano dalla parte sbagliata (prova 180)."));
+
+AGolaGameMode::AGolaGameMode() {
+	PrimaryActorTick.bCanEverTick = true;
+	DefaultPawnClass = AGolaCharacter::StaticClass();
+	HUDClass = AGolaHUD::StaticClass();
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> C(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cy(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> S(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> P(TEXT("/Engine/BasicShapes/Plane.Plane"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> M(TEXT("/Game/LaGola/M_Gola.M_Gola"));
+	CubeMesh = C.Object; CylMesh = Cy.Object; SphereMesh = S.Object; PlaneMesh = P.Object; BaseMat = M.Succeeded() ? M.Object : nullptr;
+}
+
+// ---------------- DB ----------------
+void AGolaGameMode::BuildDB() {
+	const FLinearColor Salt(0.85f,0.85f,0.8f), Bone(0.9f,0.88f,0.75f), Red(0.7f,0.1f,0.1f), Grey(0.4f,0.4f,0.42f), Green(0.2f,0.45f,0.15f), Blue(0.15f,0.25f,0.6f), Violet(0.4f,0.15f,0.5f), Black(0.08f,0.08f,0.1f);
+	// Blocco 1: Cripte del Sale
+	Mobs.Add(Clan(Mob(TEXT("Ratto di sale"), EGolaFam::Bestia, 1, 10, 30, 0.02f, 22, 420, 0.6f, Salt, 1, 6, {Atk(EGolaAtk::Normale, 7, 0.45f, 120, 1.1f)}), TEXT("Ratti"), 0, 0, FLinearColor::Black, 1));
+	Mobs.Add(Mob(TEXT("Berretto Rosso"), EGolaFam::Spirito, 1, 10, 16, 0.08f, 45, 380, 0.8f, Red, 0, 12, {Atk(EGolaAtk::Normale, 11, 0.6f, 150, 1.4f), Atk(EGolaAtk::Pesante, 18, 1.0f, 170, 2.5f)}));
+	Mobs.Add(Clan(Mob(TEXT("Ghoul"), EGolaFam::NonMorto, 2, 12, 14, 0.1f, 60, 330, 1.0f, Grey, 0, 14, {Atk(EGolaAtk::Normale, 13, 0.6f, 150, 1.3f), Atk(EGolaAtk::Imparabile, 22, 1.2f, 160, 3.5f)}), TEXT("Ghoul"), 0, 0, FLinearColor::Black, 1));
+	Mobs.Add(Clan(Mob(TEXT("Scheletro di sale"), EGolaFam::NonMorto, 3, 14, 10, 0.12f, 55, 350, 1.0f, Bone, 2, 15, {Atk(EGolaAtk::Normale, 12, 0.5f, 160, 1.2f), Atk(EGolaAtk::Proiettile, 10, 0.9f, 900, 2.6f)}), TEXT("Ossa"), 0, 0, FLinearColor::Black, 1));
+	Mobs.Add(Clan(Mob(TEXT("Barghest"), EGolaFam::Bestia, 5, 16, 5, 0.2f, 110, 520, 1.2f, Black, 1, 26, {Atk(EGolaAtk::Carica, 24, 0.9f, 220, 3.0f), Atk(EGolaAtk::Normale, 14, 0.4f, 160, 1.0f)}), TEXT("Branco"), 0, 0, FLinearColor::Black, 1));
+	Mobs.Add(Mob(TEXT("Esploratore Smarrito"), EGolaFam::Errante, 1, 10, 8, 0.05f, 50, 300, 1.0f, FLinearColor(0.55f,0.55f,0.5f), 0, 10, {Atk(EGolaAtk::Normale, 10, 0.7f, 150, 1.6f)}, {TEXT("Mia figlia mi aspetta su. Come si chiamava?"), TEXT("La luce... era di qua?"), TEXT("Non sono sceso io. Mi hanno portato.")}));
+	Mobs.Add(Mob(TEXT("Soldato di Aurenne"), EGolaFam::Errante, 4, 12, 6, 0.1f, 85, 320, 1.05f, FLinearColor(0.5f,0.45f,0.3f), 0, 18, {Atk(EGolaAtk::Normale, 14, 0.55f, 160, 1.2f), Atk(EGolaAtk::Pesante, 22, 1.0f, 170, 2.8f)}, {TEXT("Per l'Impero. Per... per chi?"), TEXT("Ho ancora gli ordini. Non ricordo cosa dicono."), TEXT("Tu sei grigio. Anche tu.")}));
+	// ---- CLAN E CAPI: goblin -> hobgoblin -> re dei goblin; ossa; branchi; ghoul; ratti ----
+	const FLinearColor GobG(0.25f,0.45f,0.12f);
+	Mobs.Add(Clan(Mob(TEXT("Goblin"), EGolaFam::Bestia, 1, 15, 26, 0.03f, 30, 430, 0.85f, GobG, 0, 8, {Atk(EGolaAtk::Normale, 8, 0.4f, 130, 1.0f), Atk(EGolaAtk::Proiettile, 6, 0.7f, 800, 2.4f)}, {TEXT("Ihihih! Carne fresca!"), TEXT("Il capo ti vuole vivo. O quasi."), TEXT("Tocca a me! No, a me!")}), TEXT("Goblin"), 0, 0, FLinearColor::Black, 1, 1));
+	Mobs.Add(Clan(Mob(TEXT("Hobgoblin"), EGolaFam::Bestia, 3, 18, 7, 0.08f, 140, 360, 1.15f, FLinearColor(0.15f,0.3f,0.1f), 0, 34, {Atk(EGolaAtk::Normale, 18, 0.6f, 230, 1.4f), Atk(EGolaAtk::Pesante, 30, 1.0f, 260, 2.8f), Atk(EGolaAtk::Carica, 26, 0.9f, 240, 3.5f)}, {TEXT("In riga, vermi!"), TEXT("Tu. Combatti bene. Morirai lo stesso.")}), TEXT("Goblin"), 1, 2200.f, FLinearColor(1.f,0.15f,0.05f), 2, 3));
+	Mobs.Add(Clan(Mob(TEXT("Re dei Goblin"), EGolaFam::Bestia, 6, 20, 1.2f, 0.12f, 420, 300, 1.4f, FLinearColor(0.2f,0.35f,0.12f), 0, 120, {Atk(EGolaAtk::Pesante, 40, 1.1f, 280, 2.6f), Atk(EGolaAtk::Onda, 32, 1.4f, 320, 4.5f), Atk(EGolaAtk::Imparabile, 55, 1.5f, 260, 6.f)}, {TEXT("Inginocchiati, e forse ti mangio per ultimo."), TEXT("Il mio popolo ha fame. Tu sei il pasto."), TEXT("Guardatelo. GUARDATELO. E poi uccidetelo.")}), TEXT("Goblin"), 2, 4000.f, FLinearColor(0.75f,1.f,0.2f), 3, 4));
+	Mobs.Add(Clan(Mob(TEXT("Capitano d'Ossa"), EGolaFam::NonMorto, 5, 16, 3, 0.1f, 160, 320, 1.1f, Bone, 2, 40, {Atk(EGolaAtk::Normale, 20, 0.6f, 180, 1.3f), Atk(EGolaAtk::Pesante, 32, 1.1f, 200, 3.0f)}, {TEXT("Ranghi serrati. Anche da morti."), TEXT("Il sale ricorda il giuramento.")}), TEXT("Ossa"), 1, 2400.f, FLinearColor(0.2f,0.5f,1.f), 2, 3));
+	Mobs.Add(Clan(Mob(TEXT("Capobranco"), EGolaFam::Bestia, 7, 18, 2, 0.15f, 220, 560, 1.35f, Black, 1, 48, {Atk(EGolaAtk::Carica, 34, 0.9f, 240, 3.0f), Atk(EGolaAtk::Normale, 20, 0.4f, 170, 1.0f)}), TEXT("Branco"), 1, 2600.f, FLinearColor(1.f,0.25f,0.0f), 2, 3));
+	Mobs.Add(Clan(Mob(TEXT("Ghoul Anziano"), EGolaFam::NonMorto, 6, 14, 2, 0.12f, 200, 300, 1.2f, Grey, 0, 44, {Atk(EGolaAtk::Normale, 20, 0.6f, 180, 1.3f), Atk(EGolaAtk::Imparabile, 34, 1.2f, 200, 3.5f)}), TEXT("Ghoul"), 1, 2000.f, FLinearColor(0.4f,0.9f,0.2f), 1, 3));
+	Mobs.Add(Clan(Mob(TEXT("Ratto Madre"), EGolaFam::Bestia, 3, 10, 2, 0.1f, 120, 300, 1.4f, Salt, 1, 24, {Atk(EGolaAtk::Normale, 14, 0.5f, 170, 1.2f), Atk(EGolaAtk::Onda, 12, 1.2f, 220, 5.f)}), TEXT("Ratti"), 1, 1800.f, FLinearColor(0.9f,0.8f,0.6f), 0, 2));
+	// ---- MOSTRI DEL FOLKLORE (aggiunti 4 nov) ----
+	Mobs.Add(Mob(TEXT("Grootslang"), EGolaFam::Drago, 22, 38, 0.8f, 0.1f, 900, 380, 1.8f, FLinearColor(0.36f,0.37f,0.38f), 1, 260, {Atk(EGolaAtk::Pesante, 70, 1.1f, 320, 2.6f), Atk(EGolaAtk::Carica, 85, 1.0f, 300, 4.f), Atk(EGolaAtk::Imparabile, 120, 1.6f, 280, 7.f)}, {TEXT("(il pavimento trema: diamanti ovunque, e qualcosa che li custodisce)")}));
+	Mobs.Add(Mob(TEXT("Qalupalik"), EGolaFam::Spirito, 31, 40, 9, 0.06f, 260, 380, 1.05f, FLinearColor(0.25f,0.42f,0.3f), 0, 70, {Atk(EGolaAtk::Normale, 34, 0.6f, 190, 1.3f), Atk(EGolaAtk::Carica, 48, 1.0f, 260, 4.f)}, {TEXT("Vieni più vicino al bordo, piccolo..."), TEXT("Il ghiaccio è sottile. Io sono sotto."), TEXT("Chi non ascolta finisce nel mio sacco.")}));
+	Mobs.Add(Mob(TEXT("Pesta"), EGolaFam::Spirito, 41, 90, 0.6f, 0.05f, 700, 220, 1.0f, FLinearColor(0.05f,0.05f,0.045f), 0, 300, {Atk(EGolaAtk::Onda, 40, 1.5f, 500, 6.f)}, {TEXT("Spazzo. Spazzo tutto."), TEXT("Oggi il rastrello. Qualcuno resta."), TEXT("La scopa non lascia nessuno.")}));
+	// Blocco 2: Bosco Rovesciato
+	Mobs.Add(Mob(TEXT("Spiritello di Leshy"), EGolaFam::Spirito, 11, 20, 28, 0.03f, 50, 450, 0.7f, Green, 2, 16, {Atk(EGolaAtk::Normale, 15, 0.45f, 140, 1.1f)}));
+	Mobs.Add(Mob(TEXT("Jorogumo"), EGolaFam::Bestia, 11, 22, 12, 0.1f, 140, 400, 1.3f, Violet, 1, 30, {Atk(EGolaAtk::Proiettile, 16, 0.8f, 1100, 2.2f), Atk(EGolaAtk::Normale, 20, 0.6f, 180, 1.5f)}));
+	Mobs.Add(Mob(TEXT("Peluda"), EGolaFam::Drago, 13, 24, 6, 0.15f, 260, 360, 1.6f, FLinearColor(0.3f,0.5f,0.2f), 4, 45, {Atk(EGolaAtk::Onda, 22, 1.3f, 260, 4.0f), Atk(EGolaAtk::Pesante, 30, 1.0f, 200, 2.5f)}));
+	Mobs.Add(Mob(TEXT("Strzyga"), EGolaFam::NonMorto, 12, 22, 10, 0.1f, 120, 480, 1.0f, FLinearColor(0.6f,0.5f,0.6f), 2, 28, {Atk(EGolaAtk::Normale, 18, 0.4f, 150, 0.9f), Atk(EGolaAtk::Imparabile, 34, 1.3f, 170, 4.0f)}));
+	Mobs.Add(Mob(TEXT("Nue"), EGolaFam::Spirito, 15, 25, 4, 0.2f, 220, 500, 1.4f, FLinearColor(0.2f,0.2f,0.3f), 4, 50, {Atk(EGolaAtk::Proiettile, 20, 0.7f, 1200, 1.8f), Atk(EGolaAtk::Carica, 36, 1.0f, 240, 3.5f)}));
+	Mobs.Add(Mob(TEXT("Pellegrino Senza Volto"), EGolaFam::Errante, 11, 20, 8, 0.1f, 130, 280, 1.2f, FLinearColor(0.45f,0.45f,0.45f), 5, 26, {Atk(EGolaAtk::Pesante, 28, 1.1f, 230, 2.6f)}, {TEXT("...braccia... troppe..."), TEXT("...il volto... l'ho lasciato su..."), TEXT("...ancora... un gradino...")}));
+	// Blocco 3: Lago delle Campane
+	Mobs.Add(Mob(TEXT("Kelpie"), EGolaFam::Spirito, 21, 30, 22, 0.05f, 180, 560, 1.3f, Blue, 1, 36, {Atk(EGolaAtk::Carica, 40, 0.9f, 260, 3.0f), Atk(EGolaAtk::Normale, 24, 0.5f, 170, 1.2f)}));
+	Mobs.Add(Clan(Mob(TEXT("Annegata"), EGolaFam::NonMorto, 21, 30, 20, 0.06f, 150, 360, 1.0f, FLinearColor(0.3f,0.45f,0.5f), 0, 32, {Atk(EGolaAtk::Normale, 22, 0.6f, 150, 1.3f), Atk(EGolaAtk::Onda, 26, 1.4f, 240, 4.5f)}), TEXT("Annegati"), 1, 1800.f, FLinearColor(0.2f,0.7f,0.75f), 1));
+	Mobs.Add(Mob(TEXT("Bukavac"), EGolaFam::Bestia, 23, 32, 8, 0.15f, 320, 420, 1.6f, FLinearColor(0.15f,0.3f,0.25f), 4, 60, {Atk(EGolaAtk::Pesante, 44, 1.0f, 220, 2.4f), Atk(EGolaAtk::Imparabile, 60, 1.5f, 260, 5.0f)}));
+	Mobs.Add(Mob(TEXT("Each-uisge"), EGolaFam::Demone, 25, 34, 5, 0.2f, 380, 520, 1.5f, FLinearColor(0.1f,0.1f,0.2f), 1, 70, {Atk(EGolaAtk::Carica, 55, 0.8f, 280, 3.0f), Atk(EGolaAtk::Normale, 30, 0.45f, 180, 1.0f)}));
+	Mobs.Add(Mob(TEXT("Grootslang giovane"), EGolaFam::Drago, 27, 36, 3, 0.25f, 600, 340, 2.0f, FLinearColor(0.25f,0.2f,0.1f), 4, 110, {Atk(EGolaAtk::Onda, 50, 1.5f, 320, 5.0f), Atk(EGolaAtk::Proiettile, 36, 0.9f, 1300, 2.2f)}));
+	Mobs.Add(Clan(Mob(TEXT("Coro degli Annegati"), EGolaFam::Errante, 21, 30, 7, 0.12f, 300, 260, 1.5f, FLinearColor(0.35f,0.4f,0.42f), 6, 55, {Atk(EGolaAtk::Onda, 40, 1.6f, 300, 4.0f)}, {TEXT("...dooong..."), TEXT("...dooong... dooong..."), TEXT("...")}), TEXT("Annegati"), 0, 0.f, FLinearColor::Black, 1));
+
+	// Blocco 4: Caldera Bianca (criovulcano) — la natura al contrario: il fuoco gela
+	const FLinearColor Ice(0.7f,0.85f,1.f), Cold(0.35f,0.6f,0.9f);
+	Mobs.Add(Clan(Mob(TEXT("Salamandra di Brina"), EGolaFam::Bestia, 31, 40, 24, 0.05f, 260, 440, 1.1f, Cold, 1, 48, {Atk(EGolaAtk::Proiettile, 36, 0.7f, 1100, 1.8f), Atk(EGolaAtk::Normale, 30, 0.5f, 170, 1.2f)}), TEXT("Gelo"), 0, 0.f, FLinearColor::Black, 1));
+	Mobs.Add(Mob(TEXT("Fuoco Freddo"), EGolaFam::Spirito, 31, 40, 20, 0.06f, 180, 520, 0.8f, Ice, 2, 40, {Atk(EGolaAtk::Onda, 34, 1.3f, 260, 3.5f)}, {TEXT("...brucia... freddo..."), TEXT("...vieni a scaldarti...")}));
+	Mobs.Add(Clan(Mob(TEXT("Jotun della Caldera"), EGolaFam::Demone, 33, 42, 5, 0.2f, 700, 320, 2.2f, FLinearColor(0.5f,0.6f,0.7f), 0, 120, {Atk(EGolaAtk::Pesante, 70, 1.2f, 300, 2.6f), Atk(EGolaAtk::Imparabile, 110, 1.6f, 320, 5.0f)}), TEXT("Gelo"), 1, 2000.f, FLinearColor(0.5f,0.8f,1.f), 2));
+	Mobs.Add(Clan(Mob(TEXT("Yuki-onna"), EGolaFam::Spirito, 34, 42, 8, 0.12f, 320, 480, 1.0f, FLinearColor(0.9f,0.95f,1.f), 2, 80, {Atk(EGolaAtk::Proiettile, 44, 0.6f, 1400, 1.6f), Atk(EGolaAtk::Normale, 38, 0.4f, 160, 1.0f)}, {TEXT("...resta..."), TEXT("...dormi nella neve...")}), TEXT("Gelo"), 1, 1600.f, FLinearColor(0.85f,0.95f,1.f), 3));
+	Mobs.Add(Clan(Mob(TEXT("Discensore Gelato"), EGolaFam::Errante, 31, 40, 7, 0.1f, 400, 240, 1.1f, FLinearColor(0.6f,0.7f,0.8f), 0, 70, {Atk(EGolaAtk::Pesante, 60, 1.0f, 200, 2.4f)}, {TEXT("...ero di rango A..."), TEXT("...il vulcano... non scalda..."), TEXT("...ho la zanna... per Orwen...")}), TEXT("Gelo"), 0, 0.f, FLinearColor::Black, 1));
+	auto Boss = [&](const TCHAR* N, const TCHAR* EN, int32 LairF, bool bMini, FGolaMobDef M, TArray<FGolaAttackDef> EA) { FGolaBossDef B; B.Name = N; B.EvolvedName = EN; B.LairFloor = LairF; B.bMini = bMini; B.Mob = M; B.EvolvedAttacks = EA; Bosses.Add(B); };
+	Boss(TEXT("Annis Faccia Blu"), TEXT("Annis dalle Mille Dita"), 5, true, Mob(TEXT("Annis Faccia Blu"), EGolaFam::Spirito, 1, 10, 0, 0, 220, 360, 1.5f, FLinearColor(0.2f,0.3f,0.7f), 3, 120, {Atk(EGolaAtk::Normale, 20, 0.5f, 190, 1.2f), Atk(EGolaAtk::Pesante, 34, 1.0f, 210, 2.6f), Atk(EGolaAtk::Proiettile, 16, 0.8f, 1000, 2.0f)}), {Atk(EGolaAtk::Imparabile, 50, 1.3f, 220, 4.0f)});
+	Boss(TEXT("Gashadokuro"), TEXT("Re delle Ossa Cave"), 10, false, Mob(TEXT("Gashadokuro"), EGolaFam::NonMorto, 1, 10, 0, 0, 500, 300, 2.6f, Bone, 2, 400, {Atk(EGolaAtk::Pesante, 40, 1.1f, 320, 2.5f), Atk(EGolaAtk::Onda, 30, 1.5f, 400, 4.5f), Atk(EGolaAtk::Normale, 26, 0.6f, 280, 1.4f)}), {Atk(EGolaAtk::Imparabile, 70, 1.6f, 340, 5.0f), Atk(EGolaAtk::Proiettile, 28, 0.7f, 1400, 1.5f)});
+	Boss(TEXT("Leshy Antico"), TEXT("Leshy dalle Radici Nere"), 15, true, Mob(TEXT("Leshy Antico"), EGolaFam::Spirito, 11, 20, 0, 0, 450, 380, 2.2f, Green, 2, 260, {Atk(EGolaAtk::Normale, 30, 0.5f, 250, 1.2f), Atk(EGolaAtk::Onda, 36, 1.4f, 350, 4.0f)}), {Atk(EGolaAtk::Imparabile, 66, 1.4f, 280, 4.5f)});
+	Boss(TEXT("Chimera"), TEXT("Chimera dai Tre Cuori"), 20, false, Mob(TEXT("Chimera"), EGolaFam::Bestia, 11, 20, 0, 0, 900, 460, 2.4f, FLinearColor(0.6f,0.4f,0.15f), 4, 800, {Atk(EGolaAtk::Carica, 50, 0.9f, 320, 3.0f), Atk(EGolaAtk::Proiettile, 34, 0.8f, 1300, 2.0f), Atk(EGolaAtk::Pesante, 56, 1.0f, 280, 2.2f)}), {Atk(EGolaAtk::Onda, 60, 1.5f, 420, 4.0f), Atk(EGolaAtk::Imparabile, 90, 1.5f, 300, 5.0f)});
+	Boss(TEXT("Bukavac Urlante"), TEXT("Bukavac delle Sei Corna"), 25, true, Mob(TEXT("Bukavac Urlante"), EGolaFam::Bestia, 21, 30, 0, 0, 800, 440, 2.2f, FLinearColor(0.15f,0.3f,0.25f), 4, 500, {Atk(EGolaAtk::Pesante, 60, 1.0f, 260, 2.2f), Atk(EGolaAtk::Onda, 50, 1.6f, 380, 4.0f)}), {Atk(EGolaAtk::Carica, 80, 0.8f, 320, 3.0f)});
+	Boss(TEXT("Nuckelavee"), TEXT("Nuckelavee Scorticato"), 30, false, Mob(TEXT("Nuckelavee"), EGolaFam::Demone, 21, 30, 0, 0, 1500, 500, 2.8f, FLinearColor(0.5f,0.1f,0.1f), 1, 1500, {Atk(EGolaAtk::Carica, 80, 0.8f, 360, 2.8f), Atk(EGolaAtk::Onda, 70, 1.5f, 480, 4.0f), Atk(EGolaAtk::Normale, 44, 0.5f, 300, 1.2f)}), {Atk(EGolaAtk::Imparabile, 130, 1.4f, 360, 4.5f), Atk(EGolaAtk::Proiettile, 50, 0.6f, 1600, 1.4f)});
+	Boss(TEXT("Cuore di Ghiaccio"), TEXT("Cuore di Ghiaccio Rovente"), 35, true, Mob(TEXT("Cuore di Ghiaccio"), EGolaFam::Spirito, 31, 40, 0, 0, 1200, 400, 2.4f, Ice, 2, 700, {Atk(EGolaAtk::Onda, 70, 1.4f, 420, 3.8f), Atk(EGolaAtk::Proiettile, 50, 0.6f, 1500, 1.4f)}), {Atk(EGolaAtk::Imparabile, 140, 1.4f, 380, 4.5f)});
+	Boss(TEXT("Surtr Capovolto"), TEXT("Surtr dalla Fiamma Nera"), 40, false, Mob(TEXT("Surtr Capovolto"), EGolaFam::Demone, 31, 40, 0, 0, 2400, 420, 3.2f, FLinearColor(0.2f,0.4f,0.9f), 0, 2500, {Atk(EGolaAtk::Pesante, 110, 1.1f, 360, 2.4f), Atk(EGolaAtk::Onda, 90, 1.6f, 520, 4.0f), Atk(EGolaAtk::Carica, 120, 0.9f, 400, 3.0f)}), {Atk(EGolaAtk::Imparabile, 180, 1.5f, 400, 5.0f), Atk(EGolaAtk::Proiettile, 70, 0.5f, 1700, 1.2f)});
+	// =================== 41-50 MARE PENSILE (oceano sul soffitto, pioggia verso l'alto) ===================
+	const FLinearColor Sea(0.1f,0.3f,0.45f), Pearl(0.8f,0.85f,0.9f);
+	Mobs.Add(Clan(Mob(TEXT("Medusa Pendula"), EGolaFam::Spirito, 41, 50, 24, 0.05f, 300, 300, 1.0f, FLinearColor(0.6f,0.4f,0.9f), 2, 60, {Atk(EGolaAtk::Onda, 40, 1.2f, 300, 3.0f)}, {TEXT("...sopra... è giù...")}), TEXT("Mare"), 0, 0.f, FLinearColor::Black, 1));
+	Mobs.Add(Clan(Mob(TEXT("Granchio di Soffitto"), EGolaFam::Bestia, 41, 50, 22, 0.05f, 420, 380, 1.3f, Sea, 1, 70, {Atk(EGolaAtk::Pesante, 55, 0.9f, 220, 2.2f), Atk(EGolaAtk::Normale, 38, 0.5f, 170, 1.2f)}), TEXT("Mare"), 0, 0.f, FLinearColor::Black, 1));
+	Mobs.Add(Clan(Mob(TEXT("Annegato Sospeso"), EGolaFam::NonMorto, 41, 52, 14, 0.1f, 380, 260, 1.1f, Pearl * 0.6f, 2, 65, {Atk(EGolaAtk::Normale, 46, 0.6f, 180, 1.3f)}, {TEXT("...l'acqua sale... no, scende...")}), TEXT("Mare"), 0, 0.f, FLinearColor::Black, 1));
+	Mobs.Add(Clan(Mob(TEXT("Sirena Rovescia"), EGolaFam::Demone, 44, 52, 6, 0.15f, 700, 460, 1.2f, FLinearColor(0.2f,0.5f,0.5f), 2, 130, {Atk(EGolaAtk::Proiettile, 60, 0.6f, 1500, 1.5f), Atk(EGolaAtk::Imparabile, 120, 1.5f, 260, 5.0f)}, {TEXT("...canta con me...")}), TEXT("Mare"), 1, 1900.f, FLinearColor(0.1f,0.6f,0.6f), 2));
+	Boss(TEXT("Kraken Giovane"), TEXT("Kraken dalle Cento Braccia"), 45, true, Mob(TEXT("Kraken Giovane"), EGolaFam::Bestia, 41, 50, 0, 0, 2200, 360, 2.8f, Sea, 1, 1200, {Atk(EGolaAtk::Pesante, 90, 1.2f, 420, 2.6f), Atk(EGolaAtk::Onda, 70, 1.5f, 500, 4.0f)}), {Atk(EGolaAtk::Imparabile, 160, 1.4f, 450, 5.0f)});
+	Boss(TEXT("Hafgufa"), TEXT("Hafgufa l'Arcipelago"), 50, false, Mob(TEXT("Hafgufa"), EGolaFam::Drago, 41, 50, 0, 0, 4200, 400, 3.8f, FLinearColor(0.1f,0.2f,0.35f), 1, 4000, {Atk(EGolaAtk::Carica, 140, 1.0f, 500, 3.0f), Atk(EGolaAtk::Onda, 110, 1.8f, 700, 5.0f), Atk(EGolaAtk::Proiettile, 80, 0.5f, 1800, 1.2f)}), {Atk(EGolaAtk::Imparabile, 240, 1.6f, 520, 6.0f)});
+	// =================== 51-60 SELVA DI PIETRA VIVA (roccia viva, viventi pietrificati) ===================
+	const FLinearColor Basalt(0.2f,0.2f,0.22f), Moss(0.3f,0.45f,0.25f);
+	Mobs.Add(Mob(TEXT("Lupo di Basalto"), EGolaFam::Bestia, 51, 60, 26, 0.05f, 520, 540, 1.2f, Basalt, 1, 90, {Atk(EGolaAtk::Carica, 70, 0.8f, 300, 2.6f), Atk(EGolaAtk::Normale, 50, 0.5f, 180, 1.1f)}));
+	Mobs.Add(Clan(Mob(TEXT("Statua che Respira"), EGolaFam::NonMorto, 51, 62, 16, 0.08f, 900, 200, 1.4f, FLinearColor(0.5f,0.5f,0.48f), 0, 110, {Atk(EGolaAtk::Pesante, 95, 1.3f, 240, 3.0f)}, {TEXT("...ero un Discensore... prima della pietra...")}), TEXT("Pietra"), 0, 0.f, FLinearColor::Black, 1));
+	Mobs.Add(Mob(TEXT("Mantide di Quarzo"), EGolaFam::Bestia, 53, 62, 14, 0.1f, 480, 600, 1.1f, FLinearColor(0.8f,0.7f,0.9f), 1, 100, {Atk(EGolaAtk::Normale, 62, 0.35f, 200, 0.9f), Atk(EGolaAtk::Normale, 62, 0.35f, 200, 0.9f)}));
+	Mobs.Add(Clan(Mob(TEXT("Golem di Muschio"), EGolaFam::Spirito, 51, 60, 10, 0.1f, 1100, 240, 1.8f, Moss, 0, 140, {Atk(EGolaAtk::Onda, 80, 1.5f, 360, 3.8f)}), TEXT("Pietra"), 1, 1700.f, FLinearColor(0.35f,0.7f,0.2f), 1));
+	Boss(TEXT("Il Pastore Pietrificato"), TEXT("Il Pastore che Cammina"), 55, true, Mob(TEXT("Il Pastore Pietrificato"), EGolaFam::Errante, 51, 60, 0, 0, 2800, 300, 2.6f, Basalt, 5, 1600, {Atk(EGolaAtk::Pesante, 120, 1.2f, 300, 2.8f), Atk(EGolaAtk::Onda, 90, 1.6f, 500, 4.2f)}), {Atk(EGolaAtk::Imparabile, 200, 1.5f, 400, 5.5f)});
+	Boss(TEXT("Madre di Pietra"), TEXT("Madre dai Mille Figli"), 60, false, Mob(TEXT("Madre di Pietra"), EGolaFam::Demone, 51, 60, 0, 0, 5200, 320, 4.0f, FLinearColor(0.35f,0.3f,0.3f), 3, 5000, {Atk(EGolaAtk::Pesante, 150, 1.3f, 400, 2.8f), Atk(EGolaAtk::Onda, 120, 2.0f, 800, 5.0f)}), {Atk(EGolaAtk::Imparabile, 260, 1.8f, 520, 6.0f), Atk(EGolaAtk::Proiettile, 90, 0.5f, 1800, 1.0f)});
+	// =================== 61-70 IL SOLE NERO (luce che fa buio, ombre staccate, suono solido) ===================
+	const FLinearColor Shadow(0.05f,0.05f,0.08f), Glare(1.f,1.f,0.9f);
+	Mobs.Add(Clan(Mob(TEXT("Ombra Staccata"), EGolaFam::Spirito, 61, 70, 26, 0.05f, 480, 620, 1.0f, Shadow, 2, 110, {Atk(EGolaAtk::Normale, 70, 0.3f, 180, 0.8f)}, {TEXT("...sono la tua... no, la sua...")}), TEXT("Sole"), 0, 0.f, FLinearColor::Black, 2));
+	Mobs.Add(Clan(Mob(TEXT("Eco Solido"), EGolaFam::Spirito, 61, 70, 18, 0.08f, 600, 0, 1.3f, FLinearColor(0.6f,0.6f,0.7f), 2, 120, {Atk(EGolaAtk::Onda, 95, 1.0f, 420, 2.8f)}), TEXT("Sole"), 0, 0.f, FLinearColor::Black, 1));
+	Mobs.Add(Clan(Mob(TEXT("Cieco Luminoso"), EGolaFam::Demone, 63, 72, 10, 0.12f, 1300, 380, 1.6f, Glare, 0, 180, {Atk(EGolaAtk::Proiettile, 85, 0.5f, 1600, 1.3f), Atk(EGolaAtk::Imparabile, 160, 1.4f, 300, 4.5f)}, {TEXT("...non guardare la luce...")}), TEXT("Sole"), 1, 2200.f, FLinearColor(1.f,0.85f,0.5f), 3));
+	// PIANO 69 — IL VELLUTO: succubi vestite da padrone, cuoio nero e rosso. Frustini, unghie, morsi e baci che rubano la vita. Sono tante.
+	{ const FLinearColor Cuoio(0.06f, 0.02f, 0.035f), Rossetto(0.55f, 0.03f, 0.08f);
+	  Mobs.Add(Clan(Mob(TEXT("Succube"), EGolaFam::Demone, 69, 69, 400, 0.f, 620, 560, 1.0f, Cuoio, 0, 120, {Atk(EGolaAtk::Normale, 60, 0.35f, 330, 0.9f), Atk(EGolaAtk::Normale, 75, 0.3f, 150, 1.0f), Atk(EGolaAtk::Pesante, 90, 0.6f, 140, 2.2f), Atk(EGolaAtk::Imparabile, 70, 0.9f, 150, 4.f), Atk(EGolaAtk::Carica, 80, 0.6f, 520, 3.f)},   // frustino, unghie, morso, bacio, e ogni tanto ti salta addosso
+		{TEXT("Inginocchiati, Discensore."), TEXT("Il frustino ti piace? Peccato."), TEXT("Vieni qui... un bacio solo."), TEXT("Hai prenotato? No? Allora paghi col sangue."), TEXT("Che occhi stanchi... lascia fare a me.")}), TEXT("Velluto"), 0, 0.f, FLinearColor::Black, 2));
+	  Mobs.Add(Clan(Mob(TEXT("Succube Padrona"), EGolaFam::Demone, 69, 69, 90, 0.f, 1100, 520, 1.1f, Rossetto, 0, 220, {Atk(EGolaAtk::Normale, 85, 0.35f, 380, 0.9f), Atk(EGolaAtk::Pesante, 130, 0.7f, 160, 2.4f), Atk(EGolaAtk::Imparabile, 110, 1.0f, 160, 4.f), Atk(EGolaAtk::Carica, 120, 0.6f, 560, 3.f)},
+		{TEXT("Le mie ragazze ti hanno ammorbidito. Ora tocca a me."), TEXT("In ginocchio. Ho detto in ginocchio."), TEXT("Al Velluto si entra gratis. È uscire che costa.")}), TEXT("Velluto"), 1, 1400.f, FLinearColor(0.9f, 0.05f, 0.2f), 3));
+	  Mobs.Add(Clan(Mob(TEXT("Matrona del Velluto"), EGolaFam::Demone, 69, 69, 12, 0.f, 3200, 480, 1.3f, Cuoio, 0, 700, {Atk(EGolaAtk::Normale, 120, 0.4f, 420, 1.0f), Atk(EGolaAtk::Onda, 150, 1.2f, 520, 3.5f), Atk(EGolaAtk::Imparabile, 170, 1.0f, 180, 4.5f)},
+		{TEXT("Benvenuto al Velluto. La reception ti ha dato la chiave?"), TEXT("Ogni stanza ha la sua padrona. Io le ho tutte.")}), TEXT("Velluto"), 2, 2600.f, FLinearColor(0.9f, 0.1f, 0.3f), 3)); }
+	Mobs.Add(Mob(TEXT("Falena Nera"), EGolaFam::Bestia, 61, 70, 20, 0.06f, 380, 700, 0.9f, Shadow, 1, 90, {Atk(EGolaAtk::Carica, 75, 0.7f, 320, 2.2f)}));
+	Boss(TEXT("Camazotz"), TEXT("Camazotz di Xibalba"), 65, true, Mob(TEXT("Camazotz"), EGolaFam::Errante, 61, 70, 0, 0, 3400, 340, 2.4f, Glare * 0.7f, 5, 2200, {Atk(EGolaAtk::Onda, 120, 1.4f, 520, 3.5f), Atk(EGolaAtk::Pesante, 140, 1.1f, 300, 2.5f)}), {Atk(EGolaAtk::Imparabile, 240, 1.4f, 420, 5.0f)});
+	Boss(TEXT("Bakunawa"), TEXT("Bakunawa Mangialune"), 70, false, Mob(TEXT("Bakunawa"), EGolaFam::Demone, 61, 70, 0, 0, 6500, 300, 4.5f, Shadow, 2, 7000, {Atk(EGolaAtk::Onda, 150, 2.0f, 900, 5.0f), Atk(EGolaAtk::Proiettile, 110, 0.4f, 2000, 0.9f)}), {Atk(EGolaAtk::Imparabile, 300, 2.0f, 600, 6.5f)});
+	// =================== 71-80 IL ROVESCIO DEL TEMPO (tempo all'indietro: le cure feriscono, i danni curano) ===================
+	const FLinearColor Ash(0.55f,0.5f,0.45f);
+	Mobs.Add(Mob(TEXT("Vecchio Bambino"), EGolaFam::Errante, 71, 80, 22, 0.05f, 700, 260, 0.8f, Ash, 5, 150, {Atk(EGolaAtk::Normale, 80, 0.6f, 170, 1.3f)}, {TEXT("...domani ero piccolo..."), TEXT("...mamma mi ha sepolto ieri...")}));
+	Mobs.Add(Clan(Mob(TEXT("Soldato di Domani"), EGolaFam::NonMorto, 71, 82, 18, 0.08f, 1100, 400, 1.2f, FLinearColor(0.4f,0.4f,0.5f), 0, 190, {Atk(EGolaAtk::Pesante, 120, 1.0f, 240, 2.4f), Atk(EGolaAtk::Normale, 85, 0.5f, 180, 1.1f)}), TEXT("Tempo"), 1, 2000.f, FLinearColor(0.6f,0.5f,1.f), 3));
+	Mobs.Add(Clan(Mob(TEXT("Clessidra Vivente"), EGolaFam::Spirito, 71, 80, 12, 0.1f, 900, 200, 1.5f, FLinearColor(0.9f,0.8f,0.5f), 2, 200, {Atk(EGolaAtk::Onda, 110, 1.3f, 450, 3.6f)}), TEXT("Tempo"), 0, 0.f, FLinearColor::Black, 2));
+	Mobs.Add(Mob(TEXT("Il Tuo Riflesso"), EGolaFam::Demone, 74, 82, 6, 0.15f, 1600, 520, 1.0f, FLinearColor(0.3f,0.3f,0.35f), 0, 320, {Atk(EGolaAtk::Normale, 100, 0.3f, 180, 0.8f), Atk(EGolaAtk::Pesante, 150, 0.9f, 220, 2.0f)}, {TEXT("...parry... lo so anch'io...")}));
+	Boss(TEXT("Cronomante Cieco"), TEXT("Cronomante che Vede"), 75, true, Mob(TEXT("Cronomante Cieco"), EGolaFam::Spirito, 71, 80, 0, 0, 4200, 320, 2.5f, FLinearColor(0.8f,0.75f,0.6f), 2, 3000, {Atk(EGolaAtk::Onda, 140, 1.5f, 600, 4.0f), Atk(EGolaAtk::Proiettile, 100, 0.5f, 1800, 1.0f)}), {Atk(EGolaAtk::Imparabile, 280, 1.6f, 450, 5.5f)});
+	Boss(TEXT("Ouroboros di Cenere"), TEXT("Ouroboros Spezzato"), 80, false, Mob(TEXT("Ouroboros di Cenere"), EGolaFam::Drago, 71, 80, 0, 0, 8000, 420, 5.0f, Ash, 1, 9000, {Atk(EGolaAtk::Carica, 180, 1.0f, 600, 3.0f), Atk(EGolaAtk::Onda, 160, 2.0f, 900, 5.0f), Atk(EGolaAtk::Pesante, 200, 1.2f, 450, 2.6f)}), {Atk(EGolaAtk::Imparabile, 340, 1.8f, 600, 6.0f)});
+	// =================== 81-90 IL VENTRE (carne, organi, respiro) ===================
+	const FLinearColor Flesh(0.55f,0.25f,0.25f);
+	Mobs.Add(Clan(Mob(TEXT("Polipo di Carne"), EGolaFam::Bestia, 81, 90, 24, 0.05f, 1300, 300, 1.6f, Flesh, 1, 240, {Atk(EGolaAtk::Pesante, 150, 1.1f, 320, 2.5f), Atk(EGolaAtk::Onda, 110, 1.4f, 420, 3.5f)}), TEXT("Ventre"), 0, 0.f, FLinearColor::Black, 1));
+	Mobs.Add(Clan(Mob(TEXT("Denti Erranti"), EGolaFam::Bestia, 81, 90, 28, 0.05f, 600, 700, 0.7f, FLinearColor(0.9f,0.85f,0.7f), 1, 160, {Atk(EGolaAtk::Normale, 110, 0.3f, 150, 0.7f)}), TEXT("Ventre"), 0, 0.f, FLinearColor::Black, 1));
+	Mobs.Add(Clan(Mob(TEXT("Feto di Pietra"), EGolaFam::Demone, 83, 92, 8, 0.15f, 2400, 220, 2.0f, FLinearColor(0.4f,0.3f,0.3f), 3, 400, {Atk(EGolaAtk::Imparabile, 260, 1.6f, 320, 5.0f), Atk(EGolaAtk::Onda, 150, 1.5f, 500, 3.8f)}, {TEXT("...non sono mai nato... tu sì...")}), TEXT("Ventre"), 2, 2600.f, FLinearColor(0.8f,0.15f,0.2f), 2));
+	Mobs.Add(Clan(Mob(TEXT("Coro di Bocche"), EGolaFam::Spirito, 81, 90, 14, 0.1f, 1500, 200, 1.8f, Flesh * 0.8f, 6, 300, {Atk(EGolaAtk::Onda, 140, 1.2f, 600, 3.5f)}, {TEXT("...mangia... mangia con noi...")}), TEXT("Ventre"), 1, 1900.f, FLinearColor(0.7f,0.2f,0.3f), 2));
+	Boss(TEXT("La Lingua"), TEXT("La Lingua che Assaggia"), 85, true, Mob(TEXT("La Lingua"), EGolaFam::Bestia, 81, 90, 0, 0, 5500, 480, 3.5f, Flesh, 1, 4000, {Atk(EGolaAtk::Carica, 200, 0.9f, 600, 2.8f), Atk(EGolaAtk::Pesante, 220, 1.2f, 400, 2.5f)}), {Atk(EGolaAtk::Imparabile, 360, 1.5f, 500, 5.0f)});
+	Boss(TEXT("Falag"), TEXT("Falag che Inghiotte"), 90, false, Mob(TEXT("Falag"), EGolaFam::Demone, 81, 90, 0, 0, 10000, 260, 5.5f, FLinearColor(0.6f,0.1f,0.15f), 0, 12000, {Atk(EGolaAtk::Onda, 220, 2.2f, 1100, 5.5f), Atk(EGolaAtk::Proiettile, 140, 0.4f, 2200, 0.8f)}), {Atk(EGolaAtk::Imparabile, 420, 2.0f, 700, 6.5f)});
+	// =================== 91-100 LA BOCCA (ci si cala con l'argano; il fondo è il Giardino del Patto) ===================
+	const FLinearColor Teeth(0.9f,0.88f,0.8f), Void(0.12f,0.1f,0.14f);
+	Mobs.Add(Clan(Mob(TEXT("Ricordo Mangiato"), EGolaFam::Errante, 91, 100, 26, 0.05f, 1800, 320, 1.0f, Void, 5, 400, {Atk(EGolaAtk::Normale, 160, 0.5f, 180, 1.1f), Atk(EGolaAtk::Pesante, 220, 1.0f, 240, 2.3f)}, {TEXT("...tu mi hai dimenticato..."), TEXT("...avevo un nome, a Soglia...")}), TEXT("Patto"), 0, 0.f, FLinearColor::Black, 2));
+	Mobs.Add(Clan(Mob(TEXT("Dente del Patto"), EGolaFam::Demone, 91, 100, 18, 0.08f, 2600, 440, 1.5f, Teeth, 0, 500, {Atk(EGolaAtk::Imparabile, 300, 1.4f, 300, 4.5f), Atk(EGolaAtk::Normale, 180, 0.4f, 200, 0.9f)}), TEXT("Patto"), 1, 2400.f, FLinearColor(1.f,0.8f,0.4f), 3));
+	Mobs.Add(Mob(TEXT("Fata Spenta"), EGolaFam::Spirito, 91, 100, 16, 0.08f, 2000, 560, 0.9f, FLinearColor(0.5f,0.45f,0.6f), 2, 450, {Atk(EGolaAtk::Proiettile, 170, 0.4f, 2000, 1.0f), Atk(EGolaAtk::Onda, 200, 1.4f, 500, 3.5f)}, {TEXT("...il Patto ci ha rubato la luce... tu l'hai bevuta...")}));
+	Mobs.Add(Mob(TEXT("Discensore di Rango S"), EGolaFam::NonMorto, 93, 100, 8, 0.15f, 4000, 500, 1.1f, FLinearColor(0.3f,0.3f,0.35f), 0, 900, {Atk(EGolaAtk::Normale, 200, 0.3f, 190, 0.7f), Atk(EGolaAtk::Pesante, 320, 0.9f, 240, 2.0f), Atk(EGolaAtk::Carica, 260, 0.8f, 400, 2.6f)}, {TEXT("...anch'io ero il migliore...")}));
+	Boss(TEXT("La Prima Gola"), TEXT("La Prima Gola Sazia"), 95, true, Mob(TEXT("La Prima Gola"), EGolaFam::Errante, 91, 100, 0, 0, 8000, 380, 3.0f, Void, 5, 7000, {Atk(EGolaAtk::Onda, 260, 1.6f, 700, 4.0f), Atk(EGolaAtk::Pesante, 300, 1.1f, 400, 2.4f)}), {Atk(EGolaAtk::Imparabile, 480, 1.6f, 520, 5.0f)});
+	// piano 100: EREBO, l'Oscurità, con NYX, la Notte (amanti, nessun legame di sangue). Sono loro il buio della Gola. Dopo di loro resta solo Abel.
+	Boss(TEXT("Erebo, l'Oscurità"), TEXT("Erebo senza Notte"), 100, false, Mob(TEXT("Erebo"), EGolaFam::Spirito, 91, 100, 0, 0, 16000, 400, 4.0f, FLinearColor(0.04f,0.04f,0.06f), 1, 30000, {Atk(EGolaAtk::Onda, 300, 2.5f, 1400, 6.0f), Atk(EGolaAtk::Proiettile, 200, 0.4f, 2600, 0.7f), Atk(EGolaAtk::Carica, 280, 1.0f, 800, 3.0f), Atk(EGolaAtk::Pesante, 340, 1.3f, 500, 2.5f)}), {Atk(EGolaAtk::Imparabile, 600, 2.0f, 800, 7.0f)});
+	// ---- ecologia: tier nella catena alimentare, carnivori, branchi, codardi ----
+	for (auto& M : Mobs) {
+		M.Tier = M.HP < 60 ? 1 : M.HP < 300 ? 2 : M.HP < 1200 ? 3 : 4; M.bCarnivore = (M.Fam == EGolaFam::Bestia || M.Fam == EGolaFam::Demone || M.Fam == EGolaFam::Drago || M.Fam == EGolaFam::NonMorto);
+		M.bPack = M.Name.Contains(TEXT("Ratto")) || M.Name.Contains(TEXT("Lupo")) || M.Name.Contains(TEXT("Barghest")) || M.Name.Contains(TEXT("Denti")) || M.Name.Contains(TEXT("Falena")) || M.Name.Contains(TEXT("Scheletro"));
+		M.bCraven = (M.Name == TEXT("Goblin")) || M.Name.Contains(TEXT("Ratto")) || M.Name.Contains(TEXT("Spiritello")) || M.Name.Contains(TEXT("Berretto")) || M.Name.Contains(TEXT("Esploratore")) || M.Name.Contains(TEXT("Falena"));
+	}
+	// ---- astuzia: i cacciatori solitari del folklore pensano (imboscate, esche sulle trappole: TacticsTick) ----
+	{
+		static const TCHAR* Furbi[] = { TEXT("Jorogumo"), TEXT("Strzyga"), TEXT("Annis Faccia Blu"), TEXT("Yuki-onna"), TEXT("Pellegrino Senza Volto"), TEXT("Il Tuo Riflesso"),
+			TEXT("Ombra Staccata"), TEXT("Mantide di Quarzo"), TEXT("Discensore Gelato"), TEXT("Discensore di Rango S"), TEXT("Kelpie"), TEXT("Each-uisge"), TEXT("Qalupalik"),
+			TEXT("Soldato di Domani"), TEXT("Sirena Rovescia"), TEXT("Berretto Rosso"), TEXT("Esploratore Smarrito"), TEXT("Granchio di Soffitto") };
+		for (auto& M : Mobs) if (M.Clan.IsEmpty()) for (const TCHAR* N : Furbi) if (M.Name == N) { M.Wits = 3; break; }
+	}
+	for (int32 i = 0; i < Bosses.Num(); i++) { FBossBrain B; B.Index = i; B.Floor = B.LairFloor = Bosses[i].LairFloor; Brains.Add(B); }
+}
+
+// ---------------- Lifecycle ----------------
+void AGolaGameMode::BeginPlay() { Super::BeginPlay(); BuildDB(); Npcs = FGolaNpcDB::Create(); EnterCity(); AreaT = 0.f; Log.Empty(); LogT.Empty(); WorldMsgT = 0.f; }   // il salvataggio si carica da "Continua" nel menù
+
+// TEXTURE VERE sui cubi e cilindri del codice: dal colore (e dalla forma) si capisce cos'è. Verde = erba, marrone = legno o terra,
+// grigio = pietra (lastricato se è un pavimento, mattoni se è un muro), sabbia = ghiaia. I colori vivi (sangue, magia, oro) restano lisci.
+UMaterialInterface* AGolaGameMode::TexMatFor(UObject* Outer, FLinearColor Col, const FVector& Sc, int32 Forza) {
+	// materiale e texture restano in memoria per tutta la partita (AddToRoot): prima il garbage collector le liberava a un cambio di livello
+	// mentre i materiali le usavano ancora -> "Texture not valid" e crash al ritorno in città
+	static UMaterialInterface* MT = nullptr; static bool bTry = false; static TMap<FString, UTexture*> Tx;
+	if (!bTry) { bTry = true; MT = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/Tex/M_Gola_Tex.M_Gola_Tex"), nullptr, LOAD_NoWarn | LOAD_Quiet); if (MT) MT->AddToRoot(); }
+	if (!MT) return nullptr;
+	auto T = [&](const TCHAR* N) -> UTexture* { if (UTexture** F = Tx.Find(N)) return *F; UTexture* X = LoadObject<UTexture>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Tex/T_Gola_%s_C.T_Gola_%s_C"), N, N), nullptr, LOAD_NoWarn | LOAD_Quiet); if (X) X->AddToRoot(); Tx.Add(N, X); return X; };
+	const float Mx = FMath::Max3(Col.R, Col.G, Col.B), Mn = FMath::Min3(Col.R, Col.G, Col.B); const float Sat = Mx > 0.001f ? (Mx - Mn) / Mx : 0.f;
+	const bool bPiatto = Sc.Z < 0.35f && FMath::Max(Sc.X, Sc.Y) > 2.f; const bool bMuro = Sc.Z >= 1.5f && FMath::Max(Sc.X, Sc.Y) >= 2.f;
+	const TCHAR* N = nullptr; float Scala = 300.f;
+	switch (Forza) {
+	case 1: N = TEXT("PavingStones131"); Scala = 260.f; break;   // strada
+	case 2: N = TEXT("Ground054"); break;                        // terra
+	case 3: N = TEXT("Grass004"); Scala = 350.f; break;          // prato
+	case 4: N = TEXT("PavingStones070"); Scala = 220.f; break;   // lastricato
+	case 5: N = TEXT("Planks012"); Scala = 180.f; break;         // legno
+	case 6: N = TEXT("Bricks075A"); Scala = 240.f; break;        // mattoni
+	case 7: N = TEXT("Rock030"); break;                          // roccia
+	case 8: N = TEXT("WoodFloor041"); Scala = 200.f; break;      // pavimento di assi (interni)
+	case 9: N = TEXT("Ground037"); break;                        // terra battuta
+	default:
+		if (Mx > 0.75f && Sat > 0.55f) return nullptr;                     // colori vivi
+		if (Sat > 0.7f && Col.R > 0.35f && Col.G < 0.15f) return nullptr;   // il rosso del sangue
+		if (Mx < 0.03f) return nullptr;                                     // il nero della Gola
+		if (Col.G > Col.R * 1.12f && Col.G > Col.B * 1.15f) { N = TEXT("Grass004"); Scala = 350.f; }
+		else if (bPiatto) { if (Col.R > Col.B * 1.35f && Sat > 0.3f) N = TEXT("Ground054"); else if (Col.R > Col.B * 1.15f && Mx > 0.5f) N = TEXT("Gravel022"); else N = Mx < 0.2f ? TEXT("Rock030") : TEXT("PavingStones070"); Scala = 240.f; }   // pavimenti
+		else if (bMuro) { if (Col.R > Col.B * 1.5f && Sat > 0.45f) { N = TEXT("Planks012"); Scala = 200.f; } else if (Mx < 0.25f) N = TEXT("Rock030"); else { N = TEXT("Bricks075A"); Scala = 260.f; } }   // muri e pareti del dungeon
+		else if (Col.R > Col.B * 1.35f && Sat > 0.3f) { N = TEXT("Planks012"); Scala = 180.f; }   // casse, panche, pali
+		else N = TEXT("Rock030");
+	}
+	UTexture* X = T(N); if (!X) return nullptr;
+	UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(MT, Outer); D->SetTextureParameterValue("Tex", X); D->SetScalarParameterValue("Scala", Scala);
+	D->SetVectorParameterValue("Color", FLinearColor(FMath::Lerp(0.5f, Col.R, 0.45f), FMath::Lerp(0.5f, Col.G, 0.45f), FMath::Lerp(0.5f, Col.B, 0.45f), 1.f));   // la tinta del codice resta, ma leggera
+	return D;
+}
+
+AActor* AGolaGameMode::Prop(UStaticMesh* M, FVector Loc, FVector Scale, FLinearColor Col, bool bCollide, bool bPhysics, const FString& Tag) {
+	AStaticMeshActor* A = GetWorld()->SpawnActor<AStaticMeshActor>(Loc, FRotator::ZeroRotator);
+	A->SetMobility(EComponentMobility::Movable);
+	// modelli importati 100 volte troppo grandi (es. il falò: centinaia di metri di "lastre" in mezzo alla piazza): si riportano a misura
+	if (M && M != CubeMesh && M != CylMesh && M != SphereMesh && M != PlaneMesh && M->GetBounds().BoxExtent.GetMax() * Scale.GetMax() > 8000.f) { UE_LOG(LogTemp, Warning, TEXT("[Gola] %s fuori scala (%.0f cm): ridotto di 100x"), *M->GetName(), M->GetBounds().BoxExtent.GetMax()); Scale /= 100.f; }
+	UStaticMeshComponent* C = A->GetStaticMeshComponent(); C->SetStaticMesh(M); A->SetActorScale3D(Scale);
+	if (BaseMat && Col.A > 0.f) { /* alpha 0 = tieni i materiali importati da Blender */
+		UMaterialInterface* Tm = (M == CubeMesh || M == CylMesh || M == PlaneMesh) ? TexMatFor(A, Col, Scale) : nullptr;
+		if (Tm) C->SetMaterial(0, Tm); else { UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(BaseMat, A); MID->SetVectorParameterValue("Color", Col); C->SetMaterial(0, MID); } }
+	if (Col.A <= 0.f && BaseMat && M) for (int32 i = 0; i < C->GetNumMaterials(); i++) { const FString Mn = C->GetMaterial(i) ? C->GetMaterial(i)->GetName().ToLower() : FString();   // le fiamme dei modelli: l'emissivo di Blender in Unreal diventava bianco accecante (i "coni bianchi" del falò)
+		if (Mn.Contains(TEXT("fuoco")) || Mn.Contains(TEXT("fiamm")) || Mn.Contains(TEXT("flame"))) { UMaterialInstanceDynamic* F = UMaterialInstanceDynamic::Create(BaseMat, A); F->SetVectorParameterValue("Color", FLinearColor(1.f, 0.36f, 0.05f)); C->SetMaterial(i, F); C->SetRenderCustomDepth(true); C->SetCustomDepthStencilValue(1); } }
+	if (Col.A > 0.f && Col.R > 0.35f && Col.G < 0.15f && Col.B < 0.15f) { C->SetRenderCustomDepth(true); C->SetCustomDepthStencilValue(1); }   // il sangue (e il rosso vivo) resta a colori anche nella Soglia grigia
+	C->SetCollisionEnabled(bCollide ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+	if (bPhysics) { C->SetSimulatePhysics(true); C->SetMassOverrideInKg(NAME_None, 8.f); C->SetCollisionObjectType(ECC_PhysicsBody); }
+	// la camera attraversa solo gli oggetti bassi (casse, sedie): colonne e pilastri invece la spingono avanti, altrimenti coprono il personaggio (visto nei video)
+	if (M && M->GetBounds().BoxExtent.Z * Scale.Z < 110.f && M->GetBounds().SphereRadius * Scale.GetMax() < 260.f) C->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+	if (!Tag.IsEmpty()) A->Tags.Add(FName(*Tag));
+	FloorActors.Add(A); return A;
+}
+
+void AGolaGameMode::ClearFloor() {
+	for (AActor* A : FloorActors) if (A) A->Destroy();
+	FloorActors.Empty(); Interactables.Empty(); Coins.Empty(); KeyDrop = nullptr; ActiveBoss = nullptr; BossBarName.Empty();
+	for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) It->Destroy();
+	for (TActorIterator<AGolaProjectile> It(GetWorld()); It; ++It) It->Destroy();
+}
+
+// ---------------- City: Soglia ----------------
+void AGolaGameMode::BuildCity() {
+	const FLinearColor Stone(0.45f,0.42f,0.38f), Wood(0.35f,0.22f,0.12f), Roof(0.3f,0.12f,0.1f), Ground(0.28f,0.26f,0.22f);
+	// materiale triplanare con le texture vere (terra battuta, pietra): niente più grigio piatto
+	auto Tri = [this](AActor* A, const TCHAR* Tex, float Tiling, FLinearColor Tint) { if (!A) return; UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/Materials/M_GolaTriplanar2.M_GolaTriplanar2"), nullptr, LOAD_NoWarn | LOAD_Quiet); if (!M) M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/Materials/M_GolaTriplanar.M_GolaTriplanar")); if (!M) return;   /* il vecchio non compila: la piazza era il grigio di riserva */
+		UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(M, A);
+		for (const TCHAR* Suf : { TEXT("_D"), TEXT("_N"), TEXT("_R") }) if (UTexture* T = LoadObject<UTexture>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Textures/T_%s%s.T_%s%s"), Tex, Suf, Tex, Suf))) D->SetTextureParameterValue(FCString::Strcmp(Suf, TEXT("_D")) == 0 ? FName("Albedo") : FCString::Strcmp(Suf, TEXT("_N")) == 0 ? FName("Normal") : FName("Rough"), T);
+		D->SetScalarParameterValue("Tiling", Tiling); D->SetVectorParameterValue("Tint", Tint);
+		if (UStaticMeshComponent* C = A->FindComponentByClass<UStaticMeshComponent>()) C->SetMaterial(0, D); };
+	Tri(Prop(CubeMesh, FVector(0,0,-50), FVector(60, 60, 1), Ground), TEXT("Terra_Piazza"), 0.4f, FLinearColor(1.3f, 1.05f, 0.75f));             // terra battuta della piazza 60x60 m, con texture
+	// La Gola: voragine al centro-nord
+	Prop(CylMesh, FVector(0, 1800, -300), FVector(14, 14, 5), FLinearColor(0.02f,0.02f,0.03f), false);
+	Prop(CylMesh, FVector(0, 1800, -45), FVector(15.5f, 15.5f, 0.2f), FLinearColor(0.2f,0.18f,0.16f));
+	// anello di pietra + argano
+	// l'Argano della Gola: gru di Blender (SM_Argano_Marcio) + la bocca del pozzo (SM_Pozzo_Gola), il gancio sta a +3.85 m in X nei modelli
+	{ UStaticMesh* ArgM = GolaMesh(TEXT("Argano_Marcio")); UStaticMesh* PozM = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LaGola/Env/SM_Pozzo_Gola.SM_Pozzo_Gola"));
+	  if (ArgM && PozM) {
+		const FVector O(-385.f, 4100.f, 0.f);   // sull'orlo sud della Gola, in fondo alla Piazza del Pozzo
+		Prop(ArgM, O, FVector(1.f), FLinearColor(1, 1, 1, 0));   // (la bocca del pozzo non serve più: la Gola vera è lì davanti)
+		AActor* Arg = Prop(CubeMesh, FVector(-250.f, 4100, 60), FVector(1.2f, 1.2f, 1.2f), Wood, false);   // segnaposto invisibile per "Scendi", nel varco della ringhiera verso la gru
+		if (UStaticMeshComponent* C = Arg->FindComponentByClass<UStaticMeshComponent>()) C->SetVisibility(false);
+		Interactables.Add({Arg, TEXT("stairs_down"), TEXT("Argano della Gola — Scendi")});
+	  } else {
+		AActor* Arg = Prop(CubeMesh, FVector(0, 4100, 60), FVector(2.2f, 2.2f, 2.2f), Wood); Interactables.Add({Arg, TEXT("stairs_down"), TEXT("Argano della Gola — Scendi")});
+		Prop(CylMesh, FVector(0, 1000, 330), FVector(0.3f, 0.3f, 3.5f), Wood);
+	  } }
+	// kit di Soglia modellato in Blender (Content_Raw/Env/SM_Soglia_*): se importato sostituisce i cubi
+	auto Env = [](const TCHAR* N) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Env/SM_%s.SM_%s"), N, N)); };
+	UStaticMesh* SCasa = Env(TEXT("Soglia_Casa")); UStaticMesh* STempio = Env(TEXT("Soglia_Tempio")); UStaticMesh* STorre = Env(TEXT("Soglia_Torre"));
+	auto House = [&](FVector P, FVector S, const TCHAR* Kind, const TCHAR* Label, FLinearColor Wall) {
+		const bool bTemple = Kind && FString(Kind) == TEXT("temple"); const bool bTower = Kind && FString(Kind) == TEXT("prigione");
+		UStaticMesh* HM = bTemple ? STempio : bTower ? STorre : SCasa;
+		{   // edifici speciali di Blender (kit 8), stessa impronta 6x5 della casa
+			const FString K = Kind ? FString(Kind) : FString();
+			const TCHAR* Sp = K == TEXT("guild") ? TEXT("Soglia_Gilda") : K == TEXT("smith") ? TEXT("Soglia_Fucina") : K == TEXT("inn") ? TEXT("Soglia_Locanda") : K == TEXT("shop") ? TEXT("Soglia_Erborista")
+				: K == TEXT("stable") ? TEXT("Soglia_Stalla") : K.StartsWith(TEXT("casa_")) ? TEXT("Soglia_Baracca") : nullptr;
+			if (Sp) if (UStaticMesh* SM = Env(Sp)) HM = SM;
+		}
+		if (HM) {   // footprint casa 6x5 m, tempio 10x8, torre r 2.2
+			const FVector Ref = bTemple ? FVector(10, 8, 0) : bTower ? FVector(4.4f, 4.4f, 0) : FVector(6, 5, 0);
+			const float k = FMath::Max(S.X / Ref.X, S.Y / Ref.Y); Prop(HM, P, FVector(k), FLinearColor(1,1,1,0));
+		} else {
+			Prop(CubeMesh, P + FVector(0,0,S.Z*50), S, Wall);
+			Prop(CubeMesh, P + FVector(0,0,S.Z*100 + 40), FVector(S.X*1.1f, S.Y*1.1f, 0.8f), Roof);
+		}
+		AActor* Door = Prop(CubeMesh, P + FVector(0, -S.Y*50 - 10, 90), FVector(0.9f, 0.2f, 1.8f), FLinearColor(0.15f,0.1f,0.05f), false);
+		if (HM) if (UStaticMeshComponent* C = Door->FindComponentByClass<UStaticMeshComponent>()) C->SetVisibility(false);
+		const FString KS = Kind ? FString(Kind) : FString();
+		const bool bEnterable = !KS.IsEmpty() && KS != TEXT("stable") && KS != TEXT("prigione");   // città grande: in quasi tutti gli edifici si entra
+		if (Kind) Interactables.Add({Door, bEnterable ? TEXT("door:") + KS : KS, bEnterable ? FString(TEXT("Entra — ")) + Label : FString(Label)});
+		if (bEnterable) {   // lanterna calda sopra ogni porta in cui si può entrare: si riconoscono da lontano
+			APointLight* DL = GetWorld()->SpawnActor<APointLight>(P + FVector(0, -S.Y*50 - 70, 260), FRotator::ZeroRotator); DL->PointLightComponent->SetIntensity(2600); DL->PointLightComponent->SetLightColor(FLinearColor(1.f, 0.72f, 0.38f)); DL->PointLightComponent->SetAttenuationRadius(520.f); FloorActors.Add(DL);
+			Prop(CubeMesh, P + FVector(0, -S.Y*50 - 40, 255), FVector(0.12f, 0.12f, 0.18f), FLinearColor(1.f, 0.75f, 0.35f), false);
+		}
+	};
+	// arredo della piazza: pozzo, bancarelle del mercato, lampioni, carro, staccionate
+	if (UStaticMesh* M = Env(TEXT("Soglia_Pozzo"))) Prop(M, FVector(-500, -500, 0), FVector(1), FLinearColor(1,1,1,0));
+	if (UStaticMesh* M = Env(TEXT("Soglia_Bancarella"))) for (int i = 0; i < 4; i++) Prop(M, FVector(-300 + i * 340, -1150, 0), FVector(1), FLinearColor(1,1,1,0))->SetActorRotation(FRotator(0, i % 2 ? 180 : 0, 0));
+	if (UStaticMesh* M = Env(TEXT("Soglia_Lampione"))) for (int i = 0; i < 8; i++) Prop(M, FVector(FMath::Cos(i * PI / 4) * 900, -400 + FMath::Sin(i * PI / 4) * 900, 0), FVector(1), FLinearColor(1,1,1,0));
+	if (UStaticMesh* M = Env(TEXT("Soglia_Carro"))) Prop(M, FVector(700, 600, 0), FVector(1), FLinearColor(1,1,1,0))->SetActorRotation(FRotator(0, 35, 0));
+	// staccionata di legno attorno all'orlo della Gola (lascia libero il varco dell'argano, a sud)
+	if (UStaticMesh* M = Env(TEXT("Soglia_Staccionata"))) for (int i = 0; i < 22; i++) { const float a = (i + 0.5f) / 22.f * 2 * PI; if (FMath::Abs(FMath::Sin(a) + 1.f) < 0.12f) continue; Prop(M, FVector(FMath::Cos(a) * 860, 1800 + FMath::Sin(a) * 860, 0), FVector(1), FLinearColor(1,1,1,0))->SetActorRotation(FRotator(0, FMath::RadiansToDegrees(a) + 90.f, 0)); }
+	// dentro la vecchia staccionata tonda: il CAMPO D'ADDESTRAMENTO DELLA GENDARMERIA. Le reclute si scontrano a coppie con le spade di legno;
+	// a est la caserma della Gendarmeria e il tiro con l'arco, a ovest la Scuola dei Discensori (chi vuole scendere nella Gola impara qui)
+	{ const FVector Cg(0, 1800, 0); const FLinearColor Tal(1, 1, 1, 0);
+	  auto Pz = [&](const TCHAR* N, const FVector& L, float Yaw, float Sc = 1.f) { if (UStaticMesh* M = Env(N)) { if (AActor* X = Prop(M, L, FVector(Sc), Tal)) X->SetActorRotation(FRotator(0, Yaw, 0)); return true; } return false; };
+	  for (int32 d = 0; d < 6; d++) { const float a = d / 6.f * 2.f * PI; const FVector Pm = Cg + FVector(FMath::Cos(a) * 560.f, FMath::Sin(a) * 560.f, 0); const float Yw = FMath::RadiansToDegrees(a) + 180.f;
+		if (!Pz(TEXT("Gend_Dummy"), Pm, Yw)) { Prop(CylMesh, Pm + FVector(0, 0, 90), FVector(0.35f, 0.35f, 1.8f), FLinearColor(0.5f, 0.38f, 0.22f)); Prop(SphereMesh, Pm + FVector(0, 0, 195), FVector(0.35f), FLinearColor(0.75f, 0.68f, 0.5f)); } }   // i manichini lungo la staccionata
+	  if (!Pz(TEXT("Gend_WeaponStand"), Cg + FVector(-700, -250, 0), 90.f)) Prop(CubeMesh, Cg + FVector(-700, -250, 80), FVector(0.3f, 2.2f, 1.6f), FLinearColor(0.35f, 0.26f, 0.16f));   // le spade di legno
+	  Pz(TEXT("Gend_WeaponStand"), Cg + FVector(-700, 250, 0), 90.f); Pz(TEXT("Gend_Bench"), Cg + FVector(0, -720, 0), 0.f); Pz(TEXT("Gend_Bucket_Wooden_1"), Cg + FVector(250, -700, 0), 0.f);
+	  Pz(TEXT("Gend_Shield_Wooden"), Cg + FVector(-640, 520, 60), 60.f);
+	  // la CASERMA DELLA GENDARMERIA, a est del campo: stendardi, torce, botti, casse, la tavola del rancio
+	  const FVector Gd(2900, 1800, 0);
+	  House(Gd, FVector(8, 6, 3.8f), TEXT("gendarmeria"), TEXT("Gendarmeria di Soglia — qui si addestrano le guardie e si forma l'esercito del Concilio"), FLinearColor(0.38f, 0.36f, 0.4f));
+	  for (int32 t = -1; t <= 1; t += 2) { Pz(TEXT("Gend_Banner_1"), Gd + FVector(t * 300, -340, 0), 0.f); Pz(TEXT("Gend_Torch_Metal"), Gd + FVector(t * 150, -310, 230), 180.f); }
+	  for (int32 k = 0; k < 3; k++) Pz(TEXT("Gend_Barrel"), Gd + FVector(-520 + k * 80, -420 - (k % 2) * 70, 0), k * 40.f);
+	  Pz(TEXT("Gend_Crate_Wooden"), Gd + FVector(480, -430, 0), 15.f); Pz(TEXT("Gend_Crate_Wooden"), Gd + FVector(480, -430, 93), 50.f); Pz(TEXT("Gend_Chest_Wood"), Gd + FVector(560, -560, 0), -20.f);
+	  Pz(TEXT("Gend_Table_Large"), Gd + FVector(0, -700, 0), 0.f); for (int32 k = 0; k < 4; k++) Pz(TEXT("Gend_Stool"), Gd + FVector(-110 + k * 75, -770 + (k % 2) * 150, 0), k * 30.f);
+	  // il TIRO CON L'ARCO: una corsia tra la caserma e l'orlo, i bersagli in fondo, la linea di tiro segnata a terra
+	  const FVector Ta(1900, 3700, 0);
+	  for (int32 b = 0; b < 4; b++) { const FVector Bp = Ta + FVector(-300 + b * 200, 0, 0);
+		Prop(CylMesh, Bp + FVector(0, 0, 140), FVector(1.0f, 1.0f, 0.1f), FLinearColor(0.85f, 0.8f, 0.6f))->SetActorRotation(FRotator(90, 0, 0));
+		Prop(CylMesh, Bp + FVector(0, -6, 140), FVector(0.6f, 0.6f, 0.1f), FLinearColor(0.75f, 0.15f, 0.12f))->SetActorRotation(FRotator(90, 0, 0));
+		Prop(CylMesh, Bp + FVector(0, -12, 140), FVector(0.22f, 0.22f, 0.1f), FLinearColor(0.95f, 0.8f, 0.2f))->SetActorRotation(FRotator(90, 0, 0));
+		Prop(CylMesh, Bp + FVector(0, 30, 70), FVector(0.12f, 0.12f, 1.4f), FLinearColor(0.4f, 0.3f, 0.2f)); }
+	  Prop(CubeMesh, Ta + FVector(0, -1100, -48), FVector(9.f, 0.12f, 0.03f), FLinearColor(0.85f, 0.82f, 0.75f), false);   // la linea di tiro
+	  Pz(TEXT("Gend_Peg_Rack"), Ta + FVector(-600, -1150, 120), 0.f); Pz(TEXT("Gend_Barrel"), Ta + FVector(600, -1150, 0), 0.f);
+	  if (AActor* Cart = Prop(CubeMesh, Ta + FVector(-700, -1000, 120), FVector(1.4f, 0.15f, 0.8f), FLinearColor(0.4f, 0.3f, 0.2f)))
+		Interactables.Add({ Cart, TEXT("luogo:servizio"), TEXT("Tiro con l'arco della Gendarmeria — gli arcieri si esercitano ogni mattina") });
+	  if (AActor* Cart = Prop(CubeMesh, Cg + FVector(0, -1000, 120), FVector(1.6f, 0.15f, 0.9f), FLinearColor(0.4f, 0.3f, 0.2f)))
+		Interactables.Add({ Cart, TEXT("luogo:servizio"), TEXT("Campo d'addestramento della Gendarmeria — le reclute di Dorn e gli allievi della Scuola dei Discensori si scontrano con le spade di legno: i gendarmi insegnano a combattere a chi deve scendere nella Gola") });
+	  // la SCUOLA DEI DISCENSORI, a ovest del campo: corde, carrucole, una parete per imparare a calarsi
+	  const FVector Sd(-2900, 1800, 0);
+	  House(Sd, FVector(8, 6, 3.4f), TEXT("scuola_discensori"), TEXT("Scuola dei Discensori — qui si impara a calarsi nella Gola; a combattere lo insegnano i gendarmi, nel campo accanto"), FLinearColor(0.42f, 0.36f, 0.3f));
+	  Prop(CubeMesh, Sd + FVector(0, 900, 300), FVector(4.f, 0.4f, 6.f), FLinearColor(0.35f, 0.32f, 0.3f));                // la parete da arrampicata
+	  for (int32 c = 0; c < 3; c++) Prop(CylMesh, Sd + FVector(-120 + c * 120, 860, 300), FVector(0.04f, 0.04f, 6.f), FLinearColor(0.7f, 0.6f, 0.4f), false);   // le corde
+	  Prop(CubeMesh, Sd + FVector(0, 880, 610), FVector(4.4f, 1.2f, 0.2f), FLinearColor(0.4f, 0.3f, 0.2f));                // la trave con le carrucole
+	  Pz(TEXT("Gend_Crate_Wooden"), Sd + FVector(420, -420, 0), 10.f); Pz(TEXT("Gend_Bench"), Sd + FVector(0, -700, 0), 0.f); Pz(TEXT("Gend_Torch_Metal"), Sd + FVector(-200, -310, 230), 180.f); Pz(TEXT("Gend_Torch_Metal"), Sd + FVector(200, -310, 230), 180.f); }
+	House(FVector(-1200, 200, 0), FVector(7, 5, 3.2f), TEXT("guild"), TEXT("Gilda dei Discensori"), FLinearColor(0.35f,0.3f,0.28f));
+	House(FVector( 1200, 200, 0), FVector(6, 5, 2.8f), TEXT("smith"), TEXT("Fucina di Brannoc"), FLinearColor(0.3f,0.28f,0.3f));
+	House(FVector(-1200, -900, 0), FVector(5, 4, 2.6f), TEXT("shop"), TEXT("Erborista — Erbe amare"), FLinearColor(0.3f,0.4f,0.25f));
+	House(FVector( 1200, -900, 0), FVector(5, 4, 2.6f), TEXT("inn"), TEXT("Locanda del Gradino"), FLinearColor(0.45f,0.35f,0.2f));
+	House(FVector(0, -1900, 0), FVector(8, 5, 4.0f), TEXT("temple"), TEXT("Tempio del Concilio"), FLinearColor(0.75f,0.72f,0.65f));
+	House(FVector(-2200, -200, 0), FVector(4, 4, 2.2f), TEXT("stable"), TEXT("Stalla — compra una cavalcatura"), Wood);
+	House(FVector( 2200, -1500, 0), FVector(4, 3, 2.0f), TEXT("casa_sela"), TEXT("Quartiere degli esuli — baracca di Sela e Tam"), FLinearColor(0.25f,0.3f,0.35f));
+	House(FVector( 2200, -600, 0), FVector(4, 3, 2.0f), TEXT("casa_ghorza"), TEXT("Quartiere degli esuli — casa di Ghorza"), FLinearColor(0.3f,0.25f,0.2f));
+	// fuoco del bivacco cittadino
+	{ UStaticMesh* FalM = Env(TEXT("Falo_Bivacco")); AActor* Fire = FalM ? Prop(FalM, FVector(0, -400, 0), FVector(1.f), FLinearColor(1, 1, 1, 0)) : Prop(CylMesh, FVector(0, -400, 10), FVector(1.2f, 1.2f, 0.25f), FLinearColor(1.f,0.5f,0.1f)); Interactables.Add({Fire, TEXT("fire"), TEXT("Falò — Riposa e salva")}); }
+	// figure degli NPC (secondo la routine del giorno) e guardie della Vigilanza
+	BuildCityDistricts(House); BuildCrowd(); BuildTombini();
+	if (CityChaos >= 2 && !Flags.Contains(TEXT("rivolta_vista"))) { Flags.Add(TEXT("rivolta_vista")); FTimerHandle Tr; GetWorldTimerManager().SetTimer(Tr, [this]() { Msg(TEXT("Soglia brucia. I bassifondi sono insorti: il Re Ardovan è stato appeso alle porte del castello, la regina Ysmera è prigioniera del Re dei Banditi. Per le strade comandano loro.")); }, 2.5f, false); }
+	if (!Flags.Contains(TEXT("mira_cucina_fatta")) && !FParse::Param(FCommandLine::Get(), TEXT("collaudo"))) Flags.Add(TEXT("visita_casa_dovuta"));   // a inizio gioco: prima passa da casa
+	// e poi a ogni traguardo di progresso (ogni 5 piani nuovi raggiunti): quando risali, la famiglia ti aspetta a cena
+	if (DeepestFloor >= VisitaGiorno && FamPath != 2 && !Flags.Contains(TEXT("visita_casa_dovuta")) && !FParse::Param(FCommandLine::Get(), TEXT("collaudo"))) { Flags.Add(TEXT("visita_casa_dovuta"));
+		FTimerHandle Tv; GetWorldTimerManager().SetTimer(Tv, [this]() { Msg(TEXT("La mamma ha mandato a dire: «Stasera vieni a cena. Non si discute.» Passa da casa prima di tornare nella Gola.")); }, 2.f, false); }   // la città grande attorno alla piazza
+	NpcActors.Empty(); BuildNpcFigures(); UpdateNpcFigures(); BuildCitizens();
+	// Erranti per strada: crescono col Grigiore della città
+	{ const int32 NErranti = World.ErrantiInCitta;
+	  for (int i = 0; i < NErranti; i++) if (UStaticMesh* SM = GolaMesh(TEXT("Errante_Citta"))) Prop(SM, FVector(FMath::FRandRange(-2000.f, 2000.f), FMath::FRandRange(-1700.f, 300.f), 0), FVector(1.f), FLinearColor(0.4f,0.4f,0.42f), false)->SetActorRotation(FRotator(0, FMath::FRandRange(0.f, 360.f), 0)); }
+	// prigione (torre della Vigilanza) e specchio del creatore
+	House(FVector(-2200, 1000, 0), FVector(3, 3, 3.5f), TEXT("prigione"), TEXT("Torre della Vigilanza"), FLinearColor(0.3f,0.3f,0.32f));
+	{ // specchio: cornice di legno scuro + lastra chiara (il modello del bioma del Sole era enorme e copriva la piazza)
+	  Prop(CubeMesh, FVector(600, -300, 100), FVector(0.14f, 1.3f, 2.0f), FLinearColor(0.18f, 0.11f, 0.06f));
+	  AActor* Mirror = Prop(CubeMesh, FVector(594, -300, 100), FVector(0.06f, 1.1f, 1.8f), FLinearColor(0.75f, 0.8f, 0.85f)); Interactables.Add({Mirror, TEXT("specchio"), TEXT("Specchio — Cambia aspetto")}); }
+	APointLight* L = GetWorld()->SpawnActor<APointLight>(FVector(0,-400,160), FRotator::ZeroRotator); L->PointLightComponent->SetIntensity(6000); L->PointLightComponent->SetLightColor(FLinearColor(1.f,0.6f,0.25f)); FloorActors.Add(L);
+	// mura e torri
+	for (int i = -1; i <= 1; i += 2) { Tri(Prop(CubeMesh, FVector(i * 2950, 0, 150), FVector(1, 60, 3), Stone), TEXT("Pietra_Soglia"), 1.f, FLinearColor(1.1f, 1.05f, 1.f)); Tri(Prop(CubeMesh, FVector(0, i * 2950, 150), FVector(60, 1, 3), Stone), TEXT("Pietra_Soglia"), 1.f, FLinearColor(1.1f, 1.05f, 1.f)); }
+	for (int x = -1; x <= 1; x += 2) for (int y = -1; y <= 1; y += 2) { if (STorre) Prop(STorre, FVector(x*2950, y*2950, 0), FVector(0.75f), FLinearColor(1,1,1,0)); else Prop(CylMesh, FVector(x*2950, y*2950, 300), FVector(2.4f, 2.4f, 6), Stone); }
+	// casse e barili fisici (Skyrim grab)
+	{ UStaticMesh* CasM = Env(TEXT("Cassa_Piccola"));
+	  for (int i = 0; i < 14; i++) { const FVector CL(FMath::FRandRange(-1800.f, 1800.f), FMath::FRandRange(-1700.f, 600.f), 60); if (FVector::Dist2D(CL, FVector(0, -300, 0)) < 500.f) continue;   // niente casse sul punto di partenza
+		Prop(CasM ? CasM : CubeMesh, CL, CasM ? FVector(1.f) : FVector(0.6f), CasM ? FLinearColor(1, 1, 1, 0) : Wood, true, true, TEXT("prop")); } }
+	// lampioni
+	for (int i = 0; i < 8; i++) { const FVector P(FMath::Cos(i * PI / 4) * 900, -400 + FMath::Sin(i * PI / 4) * 900, 0); if (!Env(TEXT("Soglia_Lampione"))) Prop(CylMesh, P + FVector(0,0,150), FVector(0.15f, 0.15f, 3), Stone); APointLight* PL = GetWorld()->SpawnActor<APointLight>(P + FVector(0,0,320), FRotator::ZeroRotator); PL->PointLightComponent->SetIntensity(1800); PL->PointLightComponent->SetLightColor(FLinearColor(1.f,0.75f,0.4f)); FloorActors.Add(PL); }
+}
+
+void AGolaGameMode::EnterCity() {
+	if (InInterior()) ExitInterior();
+	ClearFloor(); CurrentFloor = 0; TimeOnFloor = 0; BuildCity();
+	if (AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) { P->SetActorLocation(FVector(0, -200, 120)); CheckRank(P); }
+	ShowArea(TEXT("SOGLIA"), TEXT("la città sull'orlo della Gola")); SettaCitta();
+	StartAmbient(TEXT("Soglia"), nullptr);
+	GolaMood(GetWorld(), 0);
+}
+
+
+// ---------------- Audio d'ambiente ----------------
+void AGolaGameMode::StartAmbient(const FString& Kit, const FVector* BraceLoc) {
+	if (IsValid(Ambient)) { Ambient->FadeOut(1.5f, 0.f); } Ambient = nullptr;
+	if (IsValid(AmbientBrace)) { AmbientBrace->FadeOut(1.f, 0.f); } AmbientBrace = nullptr;
+	if (USoundBase* S = GolaSound(TEXT("Amb_") + Kit)) { const float AV = 0.55f * FGolaOpt::Get().Ambiente; Ambient = UGameplayStatics::SpawnSound2D(this, S, AV); if (Ambient) Ambient->FadeIn(2.5f, AV); }
+	if (BraceLoc) { if (USoundBase* S = GolaSound(TEXT("Amb_Brace"))) AmbientBrace = UGameplayStatics::SpawnSoundAtLocation(this, S, *BraceLoc, FRotator::ZeroRotator, FGolaOpt::Get().Ambiente, 1.f, 0.f, GolaAttenuation()); }
+}
+
+
+// ---------------- Dungeon floor ----------------
+FIntPoint AGolaGameMode::RandomWalkable() const { for (int i = 0; i < 500; i++) { FIntPoint T(FMath::RandRange(1, MapN-2), FMath::RandRange(1, MapN-2)); if (Walk(T)) return T; } return FIntPoint(MapN/2, MapN/2); }
+
+// ============================================================================
+//  GENERAZIONE PIANI — SEMPRE DIVERSI, MA DENTRO UN RANGE FISSO E CON GLI ELEMENTI BASE
+//  Range: griglia 64x64 tile (Tile=260 cm), 12..17 stanze (+1 ogni 4 piani), stanze 5..12 tile.
+//  Elementi base presenti su OGNI piano:
+//    - PORTA D'INGRESSO (StairsUp: da dove arrivi; sui piani 1 e x5 è la Pietra del Ritorno)
+//    - PORTA D'USCITA (StairsDown: scale -> piano dopo; nei piani >= BoccaStart è La Bocca con l'argano)
+//    - portatore della Chiave del Piano (cassa-chiave al 50%, altrimenti addosso a un mob)
+//    - forzieri piccoli + casse grandi (logica Dark Cloud)
+//    - torce, mob secondo lo SPAWN RATE DEL PIANO (costante), bivacco ogni 5 piani, fonte benedetta ogni 3
+//    - stanza del boss SOLO sui piani x10 (sempre presente, anche se il boss è a spasso: allora è vuota)
+//  Tutto il resto (posizioni, forma, corridoi, loot) cambia ad ogni ingresso.
+// ============================================================================
+void AGolaGameMode::BuildFloorGeometry(int32 F) {
+	Map.Init(0, MapN * MapN); Seen.Init(0, MapN * MapN);
+	const bool bLairFloor = (F % 10 == 0);   // solo i boss hanno la tana; i miniboss (5,15,25...) vagano liberi
+	// GENERATORE (mappe 6 volte più grandi, più varie): sale di forme diverse, caverne, grandi saloni con colonnati, corridoi larghi e tortuosi, anelli.
+	TArray<FIntRect> Rooms; const int32 NRooms = 26 + FMath::RandRange(0, 10) + F / 3;   // stanze laterali (nicchie) oltre alle AREE
+	auto GenIn = [&](int32 x, int32 y) { return x > 0 && y > 0 && x < MapN - 1 && y < MapN - 1; };
+	auto GenSet = [&](int32 x, int32 y, uint8 V = 1) { if (GenIn(x, y)) Map[y * MapN + x] = V; };
+	auto Carve = [&](FIntRect R) { for (int y = R.Min.Y; y < R.Max.Y; y++) for (int x = R.Min.X; x < R.Max.X; x++) GenSet(x, y); };
+	auto GenCentro = [](const FIntRect& R) { return R.Min + (R.Max - R.Min) / 2; };
+	// corridoio: largo 1..3, a volte tortuoso (passo a caso che punta verso la meta)
+	auto GenCorr = [&](FIntPoint A, FIntPoint B) { const int32 Lw = FMath::RandRange(0, 9) < 6 ? 1 : FMath::RandRange(2, 3); const bool bTort = FMath::FRand() < 0.35f;
+		auto GenPen = [&](int32 x, int32 y) { for (int32 a = 0; a < Lw; a++) for (int32 b = 0; b < Lw; b++) GenSet(x + a, y + b); };
+		if (!bTort) { for (int x = FMath::Min(A.X, B.X); x <= FMath::Max(A.X, B.X); x++) GenPen(x, A.Y); for (int y = FMath::Min(A.Y, B.Y); y <= FMath::Max(A.Y, B.Y); y++) GenPen(B.X, y); return; }
+		FIntPoint GC = A; for (int32 n = 0; n < 4000 && GC != B; n++) { GenPen(GC.X, GC.Y); if (FMath::FRand() < 0.7f) { if (GC.X != B.X && (FMath::RandBool() || GC.Y == B.Y)) GC.X += GC.X < B.X ? 1 : -1; else if (GC.Y != B.Y) GC.Y += GC.Y < B.Y ? 1 : -1; }
+			else { GC.X = FMath::Clamp(GC.X + FMath::RandRange(-1, 1), 1, MapN - 2); GC.Y = FMath::Clamp(GC.Y + FMath::RandRange(-1, 1), 1, MapN - 2); } } GenPen(B.X, B.Y); };
+	// AREE STILE MONSTER HUNTER: 10-14 grandi zone naturali numerate (area 1 = accampamento, la più lontana = nido), collegate da passaggi naturali.
+	ZoneMap.Init(0, MapN * MapN); ZoneRects.Empty();
+	{ const int32 NZ = 10 + FMath::RandRange(0, 4); TArray<FIntPoint> Cz;
+	  Cz.Add(FIntPoint(MapN / 2, 18));   // area 1: l'accampamento, in alto al centro
+	  for (int32 t = 0; t < 12000 && Cz.Num() < NZ; t++) { const float Sp = t < 4000 ? 34.f : t < 8000 ? 30.f : 26.f;   // se non ci stanno, le aree si avvicinano un po': mai meno di 10
+		const FIntPoint Q(FMath::RandRange(22, MapN - 23), FMath::RandRange(22, MapN - 23)); bool bOk = true; for (const FIntPoint& O : Cz) if (FVector2D(Q - O).Size() < Sp) { bOk = false; break; } if (bOk) Cz.Add(Q); }
+	  for (int32 z = 0; z < Cz.Num(); z++) { const int32 Rz = z == 0 ? 11 : FMath::RandRange(13, 19); const FIntRect ZR(Cz[z] - FIntPoint(Rz, Rz), Cz[z] + FIntPoint(Rz, Rz)); const int32 Wz = Rz * 2;
+		TArray<uint8> Cv; Cv.Init(0, Wz * Wz);   // forma organica: ellisse rumorosa + automa cellulare
+		for (int32 y = 0; y < Wz; y++) for (int32 x = 0; x < Wz; x++) { const float Dx = (x - Rz) / (float)Rz, Dy = (y - Rz) / (float)Rz; const float D = FMath::Sqrt(Dx * Dx + Dy * Dy); Cv[y * Wz + x] = (D < 0.62f || (D < 1.f && FMath::FRand() < 0.62f - (D - 0.62f) * 1.2f)) ? 1 : 0; }
+		for (int32 it = 0; it < 4; it++) { TArray<uint8> Nx = Cv; for (int32 y = 1; y < Wz - 1; y++) for (int32 x = 1; x < Wz - 1; x++) { int32 Nn = 0; for (int32 dy = -1; dy <= 1; dy++) for (int32 dx = -1; dx <= 1; dx++) Nn += Cv[(y + dy) * Wz + x + dx]; Nx[y * Wz + x] = Nn >= 5 ? 1 : 0; } Cv = Nx; }
+		if (z > 0) for (int32 k = 0; k < FMath::RandRange(2, 6); k++) { const int32 px = FMath::RandRange(4, Wz - 5), py = FMath::RandRange(4, Wz - 5); const int32 r = FMath::RandRange(1, 2); for (int32 y = py - r; y <= py + r; y++) for (int32 x = px - r; x <= px + r; x++) Cv[y * Wz + x] = 0; }   // rocce/pilastri naturali in mezzo all'area
+		for (int32 y = 0; y < Wz; y++) for (int32 x = 0; x < Wz; x++) if (Cv[y * Wz + x]) { const int32 gx = ZR.Min.X + x, gy = ZR.Min.Y + y; if (gx > 0 && gy > 0 && gx < MapN - 1 && gy < MapN - 1) { Map[gy * MapN + gx] = 1; ZoneMap[gy * MapN + gx] = (uint8)(z + 1); } }
+		for (int32 x = ZR.Min.X + 2; x < ZR.Max.X - 2; x++) if (x > 0 && x < MapN - 1) Map[Cz[z].Y * MapN + x] = 1; for (int32 y = ZR.Min.Y + 2; y < ZR.Max.Y - 2; y++) if (y > 0 && y < MapN - 1) Map[y * MapN + Cz[z].X] = 1;
+		Rooms.Add(ZR); ZoneRects.Add(ZR); }
+	  // passaggi naturali: albero minimo (ogni area raggiungibile) + 2-4 collegamenti in più per gli anelli. Larghi o stretti come una gola, a volte tortuosi.
+	  TArray<int32> In; In.Add(0); TArray<TPair<int32, int32>> Edges;
+	  while (In.Num() < Cz.Num()) { int32 Ba = -1, Bb = -1; float Bd = 1e9f; for (int32 a : In) for (int32 b = 0; b < Cz.Num(); b++) if (!In.Contains(b)) { const float D = FVector2D(Cz[a] - Cz[b]).Size(); if (D < Bd) { Bd = D; Ba = a; Bb = b; } } if (Bb < 0) break; In.Add(Bb); Edges.Add(TPair<int32, int32>(Ba, Bb)); }
+	  for (int32 k = 0; k < FMath::RandRange(2, 4); k++) { const int32 a = FMath::RandRange(0, Cz.Num() - 1), b = FMath::RandRange(0, Cz.Num() - 1); if (a != b && FVector2D(Cz[a] - Cz[b]).Size() < 70.f) Edges.Add(TPair<int32, int32>(a, b)); }
+	  for (const TPair<int32, int32>& Ed : Edges) { FIntPoint Cc = Cz[Ed.Key]; const FIntPoint Bt = Cz[Ed.Value]; const int32 Lw = FMath::RandRange(0, 2) == 0 ? 2 : FMath::RandRange(3, 5);
+		for (int32 n = 0; n < 6000 && Cc != Bt; n++) { for (int32 a = -Lw / 2; a <= Lw / 2; a++) for (int32 b = -Lw / 2; b <= Lw / 2; b++) { const int32 x = Cc.X + a, y = Cc.Y + b; if (x > 0 && y > 0 && x < MapN - 1 && y < MapN - 1) Map[y * MapN + x] = 1; }
+			if (FMath::FRand() < 0.78f) { if (Cc.X != Bt.X && (FMath::RandBool() || Cc.Y == Bt.Y)) Cc.X += Cc.X < Bt.X ? 1 : -1; else if (Cc.Y != Bt.Y) Cc.Y += Cc.Y < Bt.Y ? 1 : -1; } else { Cc.X = FMath::Clamp(Cc.X + FMath::RandRange(-1, 1), 2, MapN - 3); Cc.Y = FMath::Clamp(Cc.Y + FMath::RandRange(-1, 1), 2, MapN - 3); } } }
+	}
+	const int32 NZone = Rooms.Num();
+	for (int i = 0; i < NRooms; i++) {
+		const int32 Tipo = i % 9 == 4 ? 5 : FMath::RandRange(0, 9);   // 0-3 rettangolo, 4 tonda, 5 salone, 6 croce, 7 a L, 8 caverna, 9 rettangolo con buco
+		int w = FMath::RandRange(5, 13), h = FMath::RandRange(5, 13); if (Tipo == 5) { w = FMath::RandRange(18, 28); h = FMath::RandRange(14, 22); } if (Tipo == 8) { w = h = FMath::RandRange(12, 20); }
+		FIntRect R(FMath::RandRange(1, MapN - w - 2), FMath::RandRange(1, MapN - h - 2), 0, 0); R.Max = R.Min + FIntPoint(w, h);
+		if (Rooms.Num() == 0) { R.Min = FIntPoint(MapN / 2 - 4, 4); R.Max = R.Min + FIntPoint(9, 9); }
+		const FIntPoint GC = GenCentro(R);
+		switch (Tipo) {
+			case 4: { const float Rr = FMath::Min(w, h) * 0.5f; for (int y = R.Min.Y; y < R.Max.Y; y++) for (int x = R.Min.X; x < R.Max.X; x++) if (FMath::Square(x - GC.X) + FMath::Square(y - GC.Y) <= Rr * Rr) GenSet(x, y); break; }
+			case 5: { Carve(R); for (int y = R.Min.Y + 2; y < R.Max.Y - 2; y += 4) for (int x = R.Min.X + 2; x < R.Max.X - 2; x += 4) GenSet(x, y, 0);   // salone con colonnato (le colonne sono muri)
+				break; }
+			case 6: { Carve(FIntRect(R.Min.X, GC.Y - 2, R.Max.X, GC.Y + 2)); Carve(FIntRect(GC.X - 2, R.Min.Y, GC.X + 2, R.Max.Y)); break; }
+			case 7: { Carve(FIntRect(R.Min.X, R.Min.Y, R.Max.X, R.Min.Y + FMath::Max(3, h / 2))); Carve(FIntRect(R.Min.X, R.Min.Y, R.Min.X + FMath::Max(3, w / 2), R.Max.Y)); break; }
+			case 8: {   // caverna: automa cellulare locale (forme organiche)
+				TArray<uint8> Cv; Cv.Init(0, w * h); for (int32 k = 0; k < w * h; k++) Cv[k] = FMath::FRand() < 0.58f ? 1 : 0;
+				for (int32 it = 0; it < 4; it++) { TArray<uint8> Nx = Cv; for (int32 y = 0; y < h; y++) for (int32 x = 0; x < w; x++) { int32 Nn = 0; for (int32 dy = -1; dy <= 1; dy++) for (int32 dx = -1; dx <= 1; dx++) { const int32 xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; Nn += Cv[yy * w + xx]; } Nx[y * w + x] = Nn >= 5 ? 1 : 0; } Cv = Nx; }
+				for (int32 y = 0; y < h; y++) for (int32 x = 0; x < w; x++) if (Cv[y * w + x]) GenSet(R.Min.X + x, R.Min.Y + y);
+				for (int32 x = R.Min.X; x < R.Max.X; x++) GenSet(x, GC.Y); for (int32 y = R.Min.Y; y < R.Max.Y; y++) GenSet(GC.X, y);   // sempre attraversabile al centro
+				break; }
+			case 9: { Carve(R); if (w >= 9 && h >= 9) for (int y = GC.Y - 2; y < GC.Y + 2; y++) for (int x = GC.X - 2; x < GC.X + 2; x++) if (x != GC.X) GenSet(x, y, 0); break; }   // un pozzo al centro (con un passaggio)
+			default: Carve(R); break;
+		}
+		GenSet(GC.X, GC.Y);   // il centro è sempre camminabile (ci passano i corridoi)
+		Rooms.Add(R);
+		{ int32 Bz = 0; float Bd = 1e9f; for (int32 z = 0; z < NZone; z++) { const float D = FVector2D(GenCentro(Rooms[z]) - GC).Size(); if (D < Bd) { Bd = D; Bz = z; } } if (NZone > 0) GenCorr(GenCentro(Rooms[Bz]), GC); else if (Rooms.Num() > 1) GenCorr(GenCentro(Rooms[Rooms.Num() - 2]), GC); }   // ogni nicchia si apre sull'area più vicina
+	}
+	// ANELLI: collegamenti extra tra stanze vicine, così non è un percorso unico
+	for (int32 k = 0; k < NRooms / 3; k++) { const int32 a = FMath::RandRange(0, Rooms.Num() - 1); int32 Best = -1; float Bd = 1e9f;
+		for (int32 b = 0; b < Rooms.Num(); b++) if (b != a && FMath::Abs(b - a) > 2) { const float D = FVector2D(GenCentro(Rooms[a]) - GenCentro(Rooms[b])).Size(); if (D < Bd) { Bd = D; Best = b; } }
+		if (Best >= 0 && Bd < MapN * 0.35f) GenCorr(GenCentro(Rooms[a]), GenCentro(Rooms[Best])); }
+	// l'ultima stanza (le scale) lontana dall'ingresso: scegli la stanza più lontana e mettila in fondo alla lista
+	{ int32 Far = Rooms.Num() - 1; float Fd = 0.f; for (int32 b = 1; b < FMath::Max(2, NZone); b++) {   // il nido è l'AREA più lontana dall'accampamento
+		if (!Rooms.IsValidIndex(b)) break; const float D = FVector2D(GenCentro(Rooms[b]) - GenCentro(Rooms[0])).Size(); if (D > Fd) { Fd = D; Far = b; } } Rooms.Swap(Far, Rooms.Num() - 1); }
+	if (bLairFloor) {
+		// ARENA DEL BOSS FATTA A MANO: stessa forma per tutti (niente caso), una per blocco. I buchi diventano pilastri/acqua/lava (muri del kit per ora).
+		const FIntRect LairR = ArenaRect(); Lair = LairR.Min + FIntPoint(8, 8); const int32 Blk = FMath::Clamp((F - 1) / 10, 0, 9);
+		for (int dy = -8; dy < 8; dy++) for (int dx = -8; dx < 8; dx++) { const FIntPoint T = Lair + FIntPoint(dx, dy); if (T.X <= 0 || T.Y <= 0 || T.X >= MapN - 1 || T.Y >= MapN - 1) continue; if (ArenaFloor(Blk, dx, dy)) Map[T.Y * MapN + T.X] = 1; }
+		FIntPoint A = Rooms.Last().Min + (Rooms.Last().Max - Rooms.Last().Min)/2; for (int y = FMath::Min(A.Y, Lair.Y); y <= FMath::Max(A.Y, Lair.Y); y++) Map[y*MapN+A.X] = 1; for (int x = FMath::Min(A.X, Lair.X); x <= FMath::Max(A.X, Lair.X); x++) Map[Lair.Y*MapN+x] = 1; }
+	// LUCI: una lampada per stanza (le lontane le spegne LuciTick), così il dungeon è illuminato ma costa poco
+	FloorLights.Empty();
+	for (const FIntRect& R : Rooms) { const FIntPoint Cc = R.Min + (R.Max - R.Min) / 2; if (!Walk(Cc)) continue;
+		if (APointLight* L = GetWorld()->SpawnActor<APointLight>(TileToWorld(Cc, 330.f), FRotator::ZeroRotator)) { L->PointLightComponent->SetMobility(EComponentMobility::Movable);
+			L->PointLightComponent->SetIntensity(6500.f); L->PointLightComponent->SetAttenuationRadius(FMath::Clamp(FMath::Max(R.Width(), R.Height()) * Tile * 0.75f, 1200.f, 4200.f));
+			L->PointLightComponent->SetCastShadows(false); L->PointLightComponent->SetLightColor(FLinearColor(1.f, 0.82f, 0.62f)); FloorActors.Add(L); FloorLights.Add(L); } }
+	StairsUp = Rooms[0].Min + (Rooms[0].Max - Rooms[0].Min)/2;
+	StairsDown = bLairFloor ? Lair + FIntPoint(0, 4) : Rooms.Last().Min + (Rooms.Last().Max - Rooms.Last().Min)/2;
+
+	// biome palette
+	FLinearColor Wall, Floor;
+	if (F <= 10) { Wall = FLinearColor(0.62f,0.6f,0.55f); Floor = FLinearColor(0.5f,0.48f,0.42f); }         // sale
+	else if (F <= 20) { Wall = FLinearColor(0.12f,0.2f,0.1f); Floor = FLinearColor(0.1f,0.14f,0.08f); }    // bosco rovesciato
+	else if (F <= 30) { Wall = FLinearColor(0.1f,0.16f,0.22f); Floor = FLinearColor(0.06f,0.1f,0.14f); }   // lago
+	else if (F <= 40) { Wall = FLinearColor(0.75f,0.85f,0.95f); Floor = FLinearColor(0.6f,0.75f,0.9f); }   // caldera bianca
+	else if (F <= 50) { Wall = FLinearColor(0.1f,0.25f,0.4f); Floor = FLinearColor(0.08f,0.15f,0.25f); }   // mare pensile
+	else if (F <= 60) { Wall = FLinearColor(0.25f,0.3f,0.22f); Floor = FLinearColor(0.2f,0.2f,0.18f); }    // selva di pietra viva
+	else if (F <= 70) { Wall = FLinearColor(0.04f,0.04f,0.06f); Floor = FLinearColor(0.9f,0.9f,0.8f); }    // sole nero: pareti nere, pavimento abbagliante
+	else if (F <= 80) { Wall = FLinearColor(0.5f,0.45f,0.4f); Floor = FLinearColor(0.35f,0.3f,0.28f); }    // rovescio del tempo (cenere)
+	else if (F <= 90) { Wall = FLinearColor(0.5f,0.2f,0.22f); Floor = FLinearColor(0.35f,0.12f,0.14f); }   // il ventre (carne)
+	else { Wall = FLinearColor(0.15f,0.1f,0.14f); Floor = FLinearColor(0.1f,0.06f,0.09f); }                // la bocca
+	const float Grey = (F >= 41 && F <= 100) ? 0.f : FMath::Clamp(F / 40.f, 0.f, 0.6f); Wall = FMath::Lerp(Wall, FLinearColor(0.3f,0.3f,0.3f), Grey); Floor = FMath::Lerp(Floor, FLinearColor(0.2f,0.2f,0.2f), Grey);
+	// ---- KIT MODULARE DI BLENDER (Content_Raw/Env): se importato, i cubi restano solo come collisione invisibile ----
+	const TCHAR* Kit = F <= 10 ? TEXT("Sale") : F <= 20 ? TEXT("Bosco") : F <= 30 ? TEXT("Lago") : F <= 40 ? TEXT("Caldera") : F <= 50 ? TEXT("Mare") : F <= 60 ? TEXT("Pietra") : F <= 70 ? TEXT("Sole") : F <= 80 ? TEXT("Tempo") : F <= 90 ? TEXT("Ventre") : TEXT("Bocca");
+	auto Env = [](const FString& N) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Env/SM_%s.SM_%s"), *N, *N)); };
+	UStaticMesh* KWall = Env(FString(Kit) + TEXT("_Muro")); UStaticMesh* KFloor = Env(FString(Kit) + TEXT("_Pavimento"));
+	if (!KFloor) KFloor = Env(F <= 80 ? TEXT("Pietra_Pavimento") : TEXT("Ventre_Pavimento"));
+	AActor* KitActor = GetWorld()->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator); FloorActors.Add(KitActor);
+	USceneComponent* KitRoot = NewObject<USceneComponent>(KitActor, TEXT("KitRoot")); KitActor->SetRootComponent(KitRoot); KitRoot->RegisterComponent();
+	TMap<UStaticMesh*, UHierarchicalInstancedStaticMeshComponent*> KitISM;
+	auto Inst = [&](UStaticMesh* M, const FTransform& T) {
+		if (!M) return; UHierarchicalInstancedStaticMeshComponent*& C = KitISM.FindOrAdd(M);
+		if (!C) { C = NewObject<UHierarchicalInstancedStaticMeshComponent>(KitActor); C->SetMobility(EComponentMobility::Movable); C->SetStaticMesh(M); C->SetCullDistances(0, 14000);   // costruito tutto, ma oltre ~140 m non si disegna
+			 C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetupAttachment(KitRoot); C->RegisterComponent();
+			 if (M == KWall) if (UMaterialInterface* Tm = TexMatFor(KitActor, Wall, FVector(4, 1, 4), (F <= 10 || (F > 70 && F <= 80)) ? 6 : 7)) for (int32 i = 0; i < C->GetNumMaterials(); i++) C->SetMaterial(i, Tm);
+			 if (M == KFloor && F == 69 && BaseMat) { UMaterialInstanceDynamic* Mq = UMaterialInstanceDynamic::Create(BaseMat, KitActor); Mq->SetVectorParameterValue("Color", FLinearColor(0.32f, 0.015f, 0.04f)); for (int32 i = 0; i < C->GetNumMaterials(); i++) C->SetMaterial(i, Mq); } }   // il Velluto: moquette rossa (non il pavimento abbagliante del sole nero)   // pareti: mattoni nelle cripte di sale e nel tempo, roccia viva altrove (prima: intonaco liscio)
+		C->AddInstance(T);
+	};
+	const bool bKit = KWall != nullptr;
+	TArray<FVector> Torce;   // dove stanno le torce a muro: ognuna avrà la sua luce calda che trema
+	AActor* FloorCube = Prop(CubeMesh, FVector(0,0,-50), FVector(MapN * Tile / 100.f, MapN * Tile / 100.f, 1), Floor);
+	if (KFloor) if (UStaticMeshComponent* C = FloorCube->FindComponentByClass<UStaticMeshComponent>()) C->SetVisibility(false);
+	if (!GolaCieloAperto(F)) Prop(CubeMesh, FVector(0,0, 420), FVector(MapN * Tile / 100.f, MapN * Tile / 100.f, 1), Wall * 0.6f); // ceiling (non nei piani a cielo rubato)
+	// la SELVA DI BRACE: su alcuni piani (11-60) una stanza è invasa da vegetazione di fiamma e alberi di fuoco
+	FIntRect Brace(0,0,0,0);
+	if (F >= 11 && F <= 60 && Rooms.Num() > 4 && FMath::FRand() < 0.35f) { Brace = Rooms[FMath::RandRange(2, Rooms.Num() - 2)]; Flags.Add(FString::Printf(TEXT("brace_%d"), F)); }
+	auto InBraceTile = [&](int32 x, int32 y) { return Brace.Area() > 0 && x >= Brace.Min.X && x < Brace.Max.X && y >= Brace.Min.Y && y < Brace.Max.Y; };
+	UStaticMesh* BraceFloor = Env(TEXT("Brace_Pavimento"));
+	for (int y = 0; y < MapN; y++) for (int x = 0; x < MapN; x++) {
+		if (!Walk(FIntPoint(x, y))) continue;
+		const FVector C = TileToWorld(FIntPoint(x, y), 0);
+		UStaticMesh* FM = InBraceTile(x, y) && BraceFloor ? BraceFloor : KFloor;
+		Inst(FM, FTransform(FRotator(0, 90.f * FMath::RandRange(0, 3), 0), C, FVector(1)));
+		if (!bKit) continue;
+		// un muro su ogni lato che confina con roccia piena, rivolto verso il corridoio
+		const FIntPoint D4[4] = { {1,0}, {-1,0}, {0,1}, {0,-1} };
+		for (const FIntPoint& D : D4) if (!Walk(FIntPoint(x + D.X, y + D.Y))) {
+			const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(-(float)D.X, (float)D.Y)) + GKitYaw;
+			Inst(KWall, FTransform(FRotator(0, Yaw, 0), C + FVector(D.X, D.Y, 0) * (Tile * 0.5f + 25.f), FVector(1)));
+			if (FMath::FRand() < 0.09f) if (UStaticMesh* T = Env(TEXT("Torcia_Muro"))) { Inst(T, FTransform(FRotator(0, Yaw, 0), C + FVector(D.X, D.Y, 0) * (Tile * 0.5f - 15.f) + FVector(0, 0, 0), FVector(1))); Torce.Add(C + FVector(D.X, D.Y, 0) * (Tile * 0.5f - 60.f) + FVector(0, 0, 230)); }
+		}
+	}
+	// LE TORCE fanno luce davvero: una luce arancione piccola per torcia (le lontane le spegne LuciTick, quelle vicine tremano come fiamme)
+	{ int32 Nt = 0; for (const FVector& Tp : Torce) { if (Nt >= 220) break;
+		if (APointLight* L = GetWorld()->SpawnActor<APointLight>(Tp, FRotator::ZeroRotator)) { UPointLightComponent* Lc = L->PointLightComponent; Lc->SetMobility(EComponentMobility::Movable);
+			Lc->SetIntensity(2600.f); Lc->SetAttenuationRadius(950.f); Lc->SetCastShadows(false); Lc->SetLightColor(FLinearColor(1.f, 0.55f, 0.22f)); L->Tags.Add(TEXT("torcia"));
+			FloorActors.Add(L); FloorLights.Add(L); Nt++; } } }
+	// arredo per bioma: 1-3 pezzi per stanza (lapidi, alberi rovesciati, campane annegate, guglie, relitti, clessidre, costole, denti)
+	{ TArray<FString> Dec;
+	  switch ((F - 1) / 10) { case 0: Dec = {TEXT("Sale_Lapide"), TEXT("Sale_Pilastro"), TEXT("Braciere")}; break; case 1: Dec = {TEXT("Albero_Rovesciato_1"), TEXT("Albero_Rovesciato_2"), TEXT("Funghi_Vuoto"), TEXT("Bosco_Radici_Pendenti")}; break;
+	    case 2: Dec = {TEXT("Campana_Annegata"), TEXT("Ponte_Rotto"), TEXT("Barca_Affondata"), TEXT("Canneto"), TEXT("Canneto"), TEXT("Pontile_Marcio")}; break; case 3: Dec = {TEXT("Guglia_Ghiaccio"), TEXT("Fuoco_Freddo_Fiamme"), TEXT("Cristalli_Ghiaccio"), TEXT("Esploratore_Congelato"), TEXT("Stalattiti_Ghiaccio")}; break; case 4: Dec = {TEXT("Relitto_Appeso"), TEXT("Mare_Scoglio"), TEXT("Ancora_Gigante"), TEXT("Costole_Balena"), TEXT("Conchiglia_Gigante")}; break;
+	    case 5: Dec = {TEXT("Pietra_Statua_1"), TEXT("Pietra_Statua_2"), TEXT("Pietra_Statua_3"), TEXT("Sale_Pilastro")}; break; case 6: Dec = {TEXT("Sole_Obelisco"), TEXT("Sole_Specchio"), TEXT("Sale_Arco")}; break; case 7: Dec = {TEXT("Clessidra"), TEXT("Tempo_Ingranaggio"), TEXT("Tempo_Orologio_Rotto")}; break; case 8: Dec = {TEXT("Ventre_Costola_Arco"), TEXT("Ventre_Sacche"), TEXT("Villi"), TEXT("Villi"), TEXT("Pozza_Acida"), TEXT("Cuore_nel_Muro")}; break; default: Dec = {TEXT("Bocca_Dente_Colonna"), TEXT("Ugola"), TEXT("Dente_Cariato"), TEXT("Inghiottiti"), TEXT("Fili_di_Saliva")}; }
+	  for (const FIntRect& R : Rooms) { if (R.Area() < 30) continue; const int32 n = FMath::RandRange(1, 3);
+	    for (int i = 0; i < n; i++) { const FIntPoint T(FMath::RandRange(R.Min.X + 1, R.Max.X - 2), FMath::RandRange(R.Min.Y + 1, R.Max.Y - 2)); if (InBraceTile(T.X, T.Y) || T == StairsDown) continue;
+	      const FString DN = Dec[FMath::RandRange(0, Dec.Num() - 1)]; const float Z = (DN.Contains(TEXT("Radici")) || DN.Contains(TEXT("Stalattiti")) || DN == TEXT("Ugola") || DN.Contains(TEXT("Saliva"))) ? 370.f : 0.f;   // radici, stalattiti, ugola e saliva pendono dal soffitto
+	      if (UStaticMesh* M = Env(DN)) Inst(M, FTransform(FRotator(0, FMath::FRandRange(0.f, 360.f), 0), TileToWorld(T, Z), FVector(FMath::FRandRange(0.85f, 1.2f)))); } } }
+	// Selva di Brace: alberi di fuoco, felci ed erba di brace, rocce di lava, luce arancione
+	if (Brace.Area() > 0) {
+		UStaticMesh* Trees[3] = { GolaMesh(TEXT("Albero_Fuoco_1")), GolaMesh(TEXT("Albero_Fuoco_2")), GolaMesh(TEXT("Albero_Fuoco_3")) };
+		UStaticMesh* Felce = GolaMesh(TEXT("Felce_Brace")); UStaticMesh* Erba = GolaMesh(TEXT("Erba_Brace")); UStaticMesh* Roccia = Env(TEXT("Brace_Roccia_Lava"));
+		for (int y = Brace.Min.Y; y < Brace.Max.Y; y++) for (int x = Brace.Min.X; x < Brace.Max.X; x++) {
+			const FVector C = TileToWorld(FIntPoint(x, y), 0) + FVector(FMath::FRandRange(-80.f, 80.f), FMath::FRandRange(-80.f, 80.f), 0); const float r = FMath::FRand();
+			if (r < 0.16f) Inst(Trees[FMath::RandRange(0, 2)], FTransform(FRotator(0, FMath::FRandRange(0.f, 360.f), 0), C, FVector(FMath::FRandRange(0.8f, 1.3f))));
+			else if (r < 0.45f) Inst(Felce, FTransform(FRotator(0, FMath::FRandRange(0.f, 360.f), 0), C, FVector(FMath::FRandRange(0.8f, 1.4f))));
+			else if (r < 0.8f) Inst(Erba, FTransform(FRotator(0, FMath::FRandRange(0.f, 360.f), 0), C, FVector(1)));
+			else if (r < 0.86f) Inst(Roccia, FTransform(FRotator(0, FMath::FRandRange(0.f, 360.f), 0), C, FVector(FMath::FRandRange(0.5f, 1.f))));
+		}
+		for (int i = 0; i < 3; i++) { APointLight* L = GetWorld()->SpawnActor<APointLight>(TileToWorld(FIntPoint(FMath::RandRange(Brace.Min.X, Brace.Max.X - 1), FMath::RandRange(Brace.Min.Y, Brace.Max.Y - 1)), 250), FRotator::ZeroRotator);
+			L->PointLightComponent->SetIntensity(7000); L->PointLightComponent->SetLightColor(FLinearColor(1.f, 0.4f, 0.08f)); L->PointLightComponent->AttenuationRadius = 1400; FloorActors.Add(L); }
+		BraceRoom = Brace;
+	} else BraceRoom = FIntRect(0,0,0,0);
+	// arredo macabro: ossari, candele colate, gabbie appese al soffitto, un altare di sangue; trappole nei corridoi
+	{ UStaticMesh* Oss = Env(TEXT("Ossario")); UStaticMesh* Can = Env(TEXT("Candele")); UStaticMesh* Gab = Env(TEXT("Gabbia_Appesa")); UStaticMesh* Alt = Env(TEXT("Altare_Sangue"));
+	  for (const FIntRect& R : Rooms) { if (R.Area() < 25 || (BraceRoom.Area() > 0 && R == BraceRoom)) continue;
+	    auto Spot = [&]() { return TileToWorld(FIntPoint(FMath::RandRange(R.Min.X + 1, R.Max.X - 2), FMath::RandRange(R.Min.Y + 1, R.Max.Y - 2)), 0.f); };
+	    if (FMath::FRand() < 0.35f) Inst(Oss, FTransform(FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f), Spot(), FVector(FMath::FRandRange(0.8f, 1.3f))));
+	    if (FMath::FRand() < 0.3f) Inst(Can, FTransform(FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f), Spot(), FVector(1.f)));
+	    if (F <= 50 && FMath::FRand() < 0.25f) Inst(Gab, FTransform(FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f), Spot() + FVector(0, 0, 370.f), FVector(1.f))); }
+	  if (F >= 11 && Rooms.Num() > 3) { const FIntRect& R = Rooms[FMath::RandRange(1, Rooms.Num() - 2)]; Inst(Alt, FTransform(FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f), TileToWorld(R.Min + (R.Max - R.Min) / 2, 0.f), FVector(1.f))); } }
+	// TANA DEL BOSS: il pezzo centrale secondo il bioma (trono d'ossa, nido, cerchio rituale) dietro il punto del boss, bracieri agli angoli
+	if (bLairFloor) {
+		const int32 Blk = FMath::Clamp((F - 1) / 10, 0, 9);
+		const TCHAR* CP = (Blk == 0 || Blk == 5 || Blk == 6) ? TEXT("Trono_Ossa") : (Blk == 1 || Blk == 2 || Blk == 4) ? TEXT("Nido_Mostro") : TEXT("Cerchio_Rituale");
+		Inst(Env(CP), FTransform(FRotator(0.f, 180.f + GKitYaw, 0.f), TileToWorld(Lair + FIntPoint(0, -3), 0.f), FVector(1.2f)));
+		const FIntRect LR = ArenaRect();
+		if (UStaticMesh* Br = Env(TEXT("Braciere"))) for (const FIntPoint& Dir : { FIntPoint(-1, -1), FIntPoint(1, -1), FIntPoint(-1, 1), FIntPoint(1, 1) })   // bracieri: l'ultimo punto calpestabile lungo ogni diagonale
+			for (int32 r = 7; r >= 2; r--) { const FIntPoint Cn = Lair + Dir * r; if (Walk(Cn)) { Inst(Br, FTransform(FRotator::ZeroRotator, TileToWorld(Cn, 0.f), FVector(1.3f))); break; } }
+		// il cancello sigillato nel muro di fondo, dietro il trono: la via verso il blocco successivo (stessa rotazione dei muri del kit)
+		if (UStaticMesh* Gt = Env(TEXT("Cancello_Boss"))) { const FIntPoint GT(Lair.X, Lair.Y - 7); const FIntPoint GD(0, -1);
+			const float GYaw = FMath::RadiansToDegrees(FMath::Atan2(-(float)GD.X, (float)GD.Y)) + GKitYaw;
+			Inst(Gt, FTransform(FRotator(0.f, GYaw, 0.f), TileToWorld(GT, 0.f) + FVector(GD.X, GD.Y, 0) * (Tile * 0.5f - 30.f), FVector(1.f))); }
+		if (UStaticMesh* Os = Env(TEXT("Ossario"))) for (const FIntPoint& O : { FIntPoint(-5, 2), FIntPoint(5, 2), FIntPoint(-3, 5), FIntPoint(4, -4) }) if (Walk(Lair + O)) Inst(Os, FTransform(FRotator(0.f, 37.f * O.X + 11.f * O.Y, 0.f), TileToWorld(Lair + O, 0.f), FVector(1.f)));   // ossa sempre negli stessi punti
+	}
+	BuildTraps(F, Rooms);
+	if (F == 69) BuildVelluto(Rooms);   // il piano delle succubi: reception all'ingresso, salottini, tende di velluto, divanetti
+	// walls as runs
+	for (int y = 0; y < MapN; y++) { int run = -1; for (int x = 0; x <= MapN; x++) { const bool W = (x < MapN) && Map[y*MapN+x] == 0 && [&]{ for (int dy=-1; dy<=1; dy++) for (int dx=-1; dx<=1; dx++) { FIntPoint N(x+dx, y+dy); if (Walk(N)) return true; } return false; }();
+		if (W && run < 0) run = x; if (!W && run >= 0) { const float cx = (run + x - 1) / 2.f; AActor* WA = Prop(CubeMesh, FVector((cx - MapN/2) * Tile, (y - MapN/2) * Tile, 180), FVector((x - run) * Tile / 100.f, Tile / 100.f, 4.6f), Wall); if (bKit) if (UStaticMeshComponent* WC = WA->FindComponentByClass<UStaticMeshComponent>()) WC->SetVisibility(false); run = -1; } } }
+	// stairs — or, in the final ten floors (LA BOCCA), a mouth of flesh with a rotten winch to lower yourself into
+	if (F >= BoccaStart && GolaMesh(TEXT("La_Bocca"))) {
+		const FVector M = TileToWorld(StairsDown, 0);
+		AActor* B = Prop(GolaMesh(TEXT("La_Bocca")), M, FVector(1.f), FLinearColor(0.4f,0.22f,0.2f)); B->Tags.Add("bocca_mesh");
+		AActor* Hook = Prop(CubeMesh, M + FVector(0, 0, 20), FVector(0.3f, 0.15f, 0.5f), FLinearColor(0.25f,0.25f,0.28f)); Interactables.Add({Hook, TEXT("bocca"), FString::Printf(TEXT("Il gancio — Calati nella Bocca (piano %d)"), F + 1)});
+		APointLight* L = GetWorld()->SpawnActor<APointLight>(M + FVector(0,0,120), FRotator::ZeroRotator); L->PointLightComponent->SetIntensity(1500); L->PointLightComponent->SetLightColor(FLinearColor(0.6f,0.3f,0.3f)); FloorActors.Add(L);
+	} else if (F >= BoccaStart) {
+		const FVector M = TileToWorld(StairsDown, 0);
+		Prop(CylMesh, M + FVector(0,0,-40), FVector(4.5f, 4.5f, 0.8f), FLinearColor(0.35f,0.2f,0.2f), false);           // gengiva
+		Prop(CylMesh, M + FVector(0,0,-200), FVector(3.2f, 3.2f, 4.f), FLinearColor(0.02f,0.01f,0.01f), false);         // gola
+		for (int i = 0; i < 16; i++) { const float a = i * PI / 8; Prop(CubeMesh, M + FVector(FMath::Cos(a) * 330, FMath::Sin(a) * 330, 20), FVector(0.25f, 0.25f, 0.6f), FLinearColor(0.85f,0.8f,0.65f), false)->SetActorRotation(FRotator(FMath::RandRange(-20,20), a * 57.3f, FMath::RandRange(-15,15))); } // denti
+		for (int i = 0; i < 24; i++) { const float a = FMath::FRandRange(0, 2*PI), r = FMath::FRandRange(500.f, 900.f); Prop(SphereMesh, M + FVector(FMath::Cos(a) * r, FMath::Sin(a) * r, FMath::FRandRange(60.f, 300.f)), FVector(0.5f, 0.35f, 0.6f), FLinearColor(0.3f,0.28f,0.26f), false)->SetActorRotation(FRotator(0, a * 57.3f + 180, 0)); } // volti nella roccia
+		Prop(CubeMesh, M + FVector(380, 0, 250), FVector(0.3f, 0.3f, 5.f), FLinearColor(0.08f,0.06f,0.05f))->SetActorRotation(FRotator(0,0,25));  // trave argano
+		Prop(CubeMesh, M + FVector(60, 0, 470), FVector(6.5f, 0.25f, 0.25f), FLinearColor(0.08f,0.06f,0.05f));            // braccio
+		Prop(CylMesh, M + FVector(0, 0, 250), FVector(0.05f, 0.05f, 4.2f), FLinearColor(0.2f,0.2f,0.22f), false);           // catena
+		AActor* Hook = Prop(CubeMesh, M + FVector(0, 0, 60), FVector(0.3f, 0.15f, 0.5f), FLinearColor(0.25f,0.25f,0.28f)); Interactables.Add({Hook, TEXT("bocca"), FString::Printf(TEXT("Il gancio — Calati nella Bocca (piano %d)"), F + 1)});
+		APointLight* L = GetWorld()->SpawnActor<APointLight>(M + FVector(0,0,120), FRotator::ZeroRotator); L->PointLightComponent->SetIntensity(1500); L->PointLightComponent->SetLightColor(FLinearColor(0.6f,0.3f,0.3f)); FloorActors.Add(L);
+	} else {
+	AActor* Dn = Prop(CubeMesh, TileToWorld(StairsDown, 30), FVector(1.6f, 1.6f, 0.6f), FLinearColor(0.1f,0.1f,0.12f)); Interactables.Add({Dn, TEXT("stairs_down"), FString::Printf(TEXT("Porta d'uscita — Piano %d"), F + 1)});
+	}
+	// PORTA DELLA TANA: il piano del boss è un piano come gli altri, ma la Chiave del Piano apre la tana (ogni varco attorno all'arena ha la sua porta)
+	bLairOpen = false;
+	{ const int32 LB = MajorBrainOf(F); if (LB < 0 || !Brains[LB].bAlive) bLairOpen = true; }   // padrone già morto (anche se ucciso mentre vagava): niente porta
+	if (bLairFloor && !bLairOpen) for (int dy = -9; dy <= 8; dy++) for (int dx = -9; dx <= 8; dx++) { if (dx != -9 && dx != 8 && dy != -9 && dy != 8) continue; const FIntPoint T = Lair + FIntPoint(dx, dy); if (!Walk(T)) continue;
+		AActor* D = Prop(CubeMesh, TileToWorld(T, 230.f), FVector(Tile / 100.f, Tile / 100.f, 4.6f), FLinearColor(0.16f, 0.12f, 0.1f)); D->Tags.Add("porta_tana");
+		Interactables.Add({D, TEXT("lair_door"), TEXT("Porta della Tana — serve la Chiave del Piano")}); }
+	AActor* Up = Prop(CubeMesh, TileToWorld(StairsUp, 30), FVector(1.6f, 1.6f, 0.6f), FLinearColor(0.7f,0.7f,0.75f));
+	// porte del piano modellate in Blender: l'arco con le scale che scendono (uscita) e l'arco con la porta (ingresso),
+	// addossati a un muro della loro casella come i pezzi del kit (stessa rotazione, quindi gola.KitYaw corregge anche loro)
+	{ auto Arch = [&](const FIntPoint& ArT, const TCHAR* ArN, AActor* ArMarker) {
+		UStaticMesh* ArM = Env(ArN); if (!ArM || !ArMarker) return;
+		static const FIntPoint ArDirs[4] = { FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1) };
+		FIntPoint ArD(0, 1); for (const FIntPoint& ArDd : ArDirs) if (!Walk(ArT + ArDd)) { ArD = ArDd; break; }
+		const float ArYaw = FMath::RadiansToDegrees(FMath::Atan2(-(float)ArD.X, (float)ArD.Y)) + GKitYaw;
+		AActor* ArA = Prop(ArM, TileToWorld(ArT, 0.f) + FVector(ArD.X, ArD.Y, 0) * (Tile * 0.5f - 30.f), FVector(1.f), FLinearColor(1, 1, 1, 0), false);
+		if (ArA) ArA->SetActorRotation(FRotator(0.f, ArYaw, 0.f));
+		if (FCString::Strcmp(ArN, TEXT("Scale_Uscita")) == 0) {   // l'anta della porta d'uscita: chiusa finché non la apri con la chiave
+			AActor* Lf = Prop(CubeMesh, TileToWorld(ArT, 0.f) + FVector(ArD.X, ArD.Y, 0) * (Tile * 0.5f - 30.f) + FVector(0, 0, 160), FVector(2.6f, 0.18f, 3.2f), FLinearColor(0.16f, 0.1f, 0.06f), false);
+			if (Lf) { Lf->SetActorRotation(FRotator(0.f, ArYaw, 0.f)); ExitLeaf = Lf; ExitLeaf0 = Lf->GetActorLocation(); } }
+		if (UStaticMeshComponent* ArC = ArMarker->FindComponentByClass<UStaticMeshComponent>()) ArC->SetVisibility(false);
+	  };
+	  Arch(StairsUp, TEXT("Porta_Ingresso"), Up);
+	  for (const FInteractable& ArI : Interactables) if (ArI.Kind == TEXT("stairs_down") && ArI.Actor && FVector::Dist2D(ArI.Actor->GetActorLocation(), TileToWorld(StairsDown)) < 50.f) { Arch(StairsDown, TEXT("Scale_Uscita"), ArI.Actor); break; }
+	} Interactables.Add({Up, (F % 5 == 0 || F == 1) ? TEXT("return") : TEXT("stairs_up"), (F % 5 == 0 || F == 1) ? TEXT("Pietra del Ritorno — Torna a Soglia") : FString::Printf(TEXT("Porta d'ingresso — Piano %d"), F - 1)});
+	// bivacco ogni 5 piani
+	// ACCAMPAMENTO (area 1): tenda e cassa di rifornimenti; PUNTI DI RACCOLTA in ogni area (erbe, minerali, ossa), una volta per piano
+	{ AActor* Tenda = Prop(CubeMesh, TileToWorld(StairsUp + FIntPoint(-3, 2), 110), FVector(3.f, 2.2f, 2.2f), FLinearColor(0.55f, 0.48f, 0.35f)); (void)Tenda;
+	  AActor* Cassa = Prop(CubeMesh, TileToWorld(StairsUp + FIntPoint(-2, -2), 40), FVector(1.f, 0.7f, 0.7f), FLinearColor(0.45f, 0.32f, 0.16f)); if (Cassa) Interactables.Add({Cassa, TEXT("rifornimenti"), TEXT("Cassa di rifornimenti della Gilda")});
+	  static const TCHAR* Tipi[3] = { TEXT("erbe"), TEXT("minerale"), TEXT("ossa") }; static const TCHAR* Lab[3] = { TEXT("Erbe della Gola — Raccogli"), TEXT("Vena di minerale — Scava"), TEXT("Ossa antiche — Raccogli") };
+	  static const FLinearColor Cl[3] = { FLinearColor(0.3f, 0.7f, 0.3f), FLinearColor(0.5f, 0.55f, 0.65f), FLinearColor(0.85f, 0.82f, 0.72f) };
+	  for (int32 z = 1; z < ZoneRects.Num(); z++) for (int32 k = 0; k < FMath::RandRange(2, 3); k++) { const FIntRect& ZR = ZoneRects[z]; FIntPoint T(FMath::RandRange(ZR.Min.X, ZR.Max.X - 1), FMath::RandRange(ZR.Min.Y, ZR.Max.Y - 1));
+		for (int32 t = 0; t < 30 && !Walk(T); t++) T = FIntPoint(FMath::RandRange(ZR.Min.X, ZR.Max.X - 1), FMath::RandRange(ZR.Min.Y, ZR.Max.Y - 1)); if (!Walk(T)) continue;
+		const int32 Ty = FMath::RandRange(0, 2); AActor* Rc = Prop(Ty == 1 ? CubeMesh : CylMesh, TileToWorld(T, 30), Ty == 1 ? FVector(0.8f, 0.8f, 0.6f) : FVector(0.6f, 0.6f, 0.4f), Cl[Ty], false);
+		if (Rc) Interactables.Add({Rc, FString::Printf(TEXT("raccolta:%s"), Tipi[Ty]), Lab[Ty]}); } }
+	if (F % 5 == 0) { UStaticMesh* FalM = Env(TEXT("Falo_Bivacco")); AActor* Fire = FalM ? Prop(FalM, TileToWorld(StairsUp + FIntPoint(2, 0), 0), FVector(1.f), FLinearColor(1, 1, 1, 0), false) : Prop(CylMesh, TileToWorld(StairsUp + FIntPoint(2, 0), 10), FVector(1.2f, 1.2f, 0.25f), FLinearColor(1.f,0.5f,0.1f)); Interactables.Add({Fire, TEXT("fire"), TEXT("Fuoco del bivacco — Riposa")}); APointLight* L = GetWorld()->SpawnActor<APointLight>(TileToWorld(StairsUp + FIntPoint(2,0), 150), FRotator::ZeroRotator); L->PointLightComponent->SetIntensity(5000); L->PointLightComponent->SetLightColor(FLinearColor(1.f,0.6f,0.25f)); FloorActors.Add(L); }
+	// fonte benedetta ogni 3 piani (non nella Caldera: lì l'acqua è ghiaccio)
+	// PAGINE DEL DIARIO: frammenti di lore lasciati da un Discensore; si trovano in ordine, scendendo
+	{ int32 Next = 0; while (Next < LorePageCount() && Flags.Contains(FString::Printf(TEXT("pagina_%d"), Next))) Next++;
+	  if (bLoreOn && Next < LorePageCount() && F >= 1 + Next * 3 && (FMath::FRand() < 0.6f || FParse::Param(FCommandLine::Get(), TEXT("collaudo")))) { const FIntPoint T = RandomWalkable();
+		AActor* Pg = Prop(CubeMesh, TileToWorld(T, 25), FVector(0.25f, 0.18f, 0.03f), FLinearColor(0.85f, 0.78f, 0.6f), false); Pg->SetActorRotation(FRotator(0, FMath::FRandRange(0.f, 360.f), 0));
+		Interactables.Add({Pg, FString::Printf(TEXT("pagina:%d"), Next), TEXT("Pagina strappata — Leggi")});
+		APointLight* L = GetWorld()->SpawnActor<APointLight>(TileToWorld(T, 90), FRotator::ZeroRotator); L->PointLightComponent->SetIntensity(900); L->PointLightComponent->SetLightColor(FLinearColor(1.f, 0.85f, 0.55f)); L->PointLightComponent->SetAttenuationRadius(380.f); FloorActors.Add(L); } }
+	if (F % 3 == 0 && !(F >= 31 && F <= 40)) { FIntPoint T = RandomWalkable(); UStaticMesh* FM = GolaMesh(TEXT("Fonte_Benedetta")); AActor* Fonte = Prop(FM ? FM : CylMesh, TileToWorld(T, FM ? 0 : 20), FM ? FVector(1.f) : FVector(1.4f, 1.4f, 0.4f), FLinearColor(0.5f,0.8f,1.f)); Interactables.Add({Fonte, TEXT("fonte"), TEXT("Fonte benedetta — Bevi e riempi le fiasche")}); APointLight* L = GetWorld()->SpawnActor<APointLight>(TileToWorld(T, 120), FRotator::ZeroRotator); L->PointLightComponent->SetIntensity(1800); L->PointLightComponent->SetLightColor(FLinearColor(0.5f,0.8f,1.f)); FloorActors.Add(L); }
+	// torches
+	for (int i = 0; i < 10; i++) { APointLight* L = GetWorld()->SpawnActor<APointLight>(TileToWorld(RandomWalkable(), 260), FRotator::ZeroRotator); L->PointLightComponent->SetIntensity(2500 * (1.f - Grey)); L->PointLightComponent->SetLightColor(F <= 10 ? FLinearColor(1.f,0.7f,0.4f) : F <= 20 ? FLinearColor(0.5f,1.f,0.6f) : FLinearColor(0.4f,0.6f,1.f)); L->PointLightComponent->AttenuationRadius = 1400; FloorActors.Add(L); }
+	// debris props (grabbable)
+	for (int i = 0; i < 12; i++) Prop(i % 3 ? CubeMesh : SphereMesh, TileToWorld(RandomWalkable(), 60), FVector(0.4f + FMath::FRand() * 0.3f), Wall * 0.8f, true, true, TEXT("prop"));
+	if (F >= 31 && F <= 40) { // criovulcano: cono di ghiaccio al centro, colate congelate, neve che sale
+		AActor* V = Prop(CylMesh, TileToWorld(FIntPoint(MapN/2, MapN/2), 0), FVector(6, 6, 7), FLinearColor(0.8f,0.9f,1.f), false); V->Tags.Add("criovulcano");
+		for (int i = 0; i < 6; i++) { const float a = i * PI / 3; Prop(CubeMesh, TileToWorld(FIntPoint(MapN/2, MapN/2), 5) + FVector(FMath::Cos(a) * 900, FMath::Sin(a) * 900, 0), FVector(8, 1.2f, 0.1f), FLinearColor(0.55f,0.8f,1.f), false)->Tags.Add("colata_gelo"); }
+		APointLight* L = GetWorld()->SpawnActor<APointLight>(TileToWorld(FIntPoint(MapN/2, MapN/2), 700), FRotator::ZeroRotator); L->PointLightComponent->SetIntensity(9000); L->PointLightComponent->SetLightColor(FLinearColor(0.5f,0.8f,1.f)); L->PointLightComponent->AttenuationRadius = 3500; FloorActors.Add(L);
+	}
+	// Gravità rotta: sassi e cristalli sospesi che non cadono (più scendi, più ce ne sono); dal piano 11 anche piante verso l'alto
+	{ const int32 NFloat = F <= 5 ? 0 : 4 + F; const FLinearColor Crystal = F <= 10 ? FLinearColor(1.f,0.6f,0.9f) : F <= 20 ? FLinearColor(0.6f,1.f,0.7f) : F <= 30 ? FLinearColor(0.5f,0.8f,1.f) : FLinearColor(0.9f,0.95f,1.f);
+	  for (int i = 0; i < NFloat; i++) { const FIntPoint T = RandomWalkable(); const float Z = FMath::FRandRange(140.f, 380.f); const bool bCrystal = FMath::FRand() < 0.35f;
+	    UStaticMesh* FMesh = bCrystal ? GolaMesh(FMath::FRand() < 0.5f ? TEXT("Cristallo_1") : TEXT("Cristallo_2")) : GolaMesh(*FString::Printf(TEXT("Sasso_Fluttuante_%d"), FMath::RandRange(1, 3)));
+	    AActor* A = Prop(FMesh ? FMesh : (bCrystal ? SphereMesh : CubeMesh), TileToWorld(T, Z), FVector(FMath::FRandRange(0.2f, 0.9f) * (FMesh ? 1.2f : 1.f)), FMesh ? FLinearColor(1, 1, 1, 0) : (bCrystal ? Crystal : Wall * 0.9f), false); A->Tags.Add("fluttuante"); A->SetActorRotation(FRotator(FMath::FRandRange(0.f, 360.f), FMath::FRandRange(0.f, 360.f), FMath::FRandRange(0.f, 360.f)));
+	    if (bCrystal) { APointLight* L = GetWorld()->SpawnActor<APointLight>(TileToWorld(T, Z), FRotator::ZeroRotator); L->PointLightComponent->SetIntensity(900); L->PointLightComponent->SetLightColor(Crystal); L->PointLightComponent->AttenuationRadius = 500; L->AttachToActor(A, FAttachmentTransformRules::KeepWorldTransform); FloorActors.Add(L); } }
+	  // vegetazione che interagisce: piante carnivore (mordono chi passa) e funghi del Vuoto (attirano gli Spiriti, alzano il Vuoto)
+	  if (F >= 11) for (int i = 0; i < 2 + F / 15; i++) { const FIntPoint T = RandomWalkable(); AActor* C = Prop(SphereMesh, TileToWorld(T, 40), FVector(0.9f, 0.9f, 0.5f), FLinearColor(0.35f, 0.08f, 0.1f), false); C->Tags.Add("pianta_carnivora"); }
+	  if (F >= 6) for (int i = 0; i < 1 + F / 12; i++) { const FIntPoint T = RandomWalkable(); AActor* Fu = Prop(CylMesh, TileToWorld(T, 20), FVector(0.5f, 0.5f, 0.3f), FLinearColor(0.4f, 0.35f, 0.55f), false); Fu->Tags.Add("fungo"); APointLight* L = GetWorld()->SpawnActor<APointLight>(TileToWorld(T, 80), FRotator::ZeroRotator); L->PointLightComponent->SetIntensity(400); L->PointLightComponent->SetLightColor(FLinearColor(0.5f, 0.3f, 0.8f)); L->PointLightComponent->AttenuationRadius = 400; FloorActors.Add(L); }
+	  if (F >= 11) for (int i = 0; i < 6 + F / 3; i++) { const FIntPoint T = RandomWalkable(); UStaticMesh* PM = GolaMesh(TEXT("Pianta_Su")); AActor* Pl = Prop(PM ? PM : CylMesh, TileToWorld(T, PM ? 400 : 300), PM ? FVector(1.f) : FVector(0.08f, 0.08f, 2.4f), FLinearColor(0.15f,0.3f,0.12f), false); if (PM) Pl->SetActorRotation(FRotator(180, FMath::FRandRange(0.f, 360.f), 0)); Pl->Tags.Add("pianta_su"); Pl->Tags.Add("cibo"); } }
+	// chests: 1 key chest (big, forced) + small chests + big chests
+	{ const int32 NSmall = 16 + F / 2, NBig = 10 + F / 4;
+	  for (int i = 0; i < NSmall; i++) { AGolaChest* Ch = GetWorld()->SpawnActor<AGolaChest>(TileToWorld(RandomWalkable(), 30), FRotator(0, FMath::FRandRange(0.f, 360.f), 0)); Ch->Setup(false, F, false); FloorActors.Add(Ch); }
+	  for (int i = 0; i < NBig; i++) { AGolaChest* Ch = GetWorld()->SpawnActor<AGolaChest>(TileToWorld(RandomWalkable(), 40), FRotator(0, FMath::FRandRange(0.f, 360.f), 0)); Ch->Setup(true, F, false); FloorActors.Add(Ch); }
+	  // la chiave del piano la porta SEMPRE un mostro a caso del piano (regola di design)
+	  bKeyOnMob = true; }
+	// Nav bounds
+	ANavMeshBoundsVolume* NB = GetWorld()->SpawnActor<ANavMeshBoundsVolume>(FVector::ZeroVector, FRotator::ZeroRotator);
+	if (NB) { NB->GetRootComponent()->SetMobility(EComponentMobility::Movable);  FloorActors.Add(NB);
+		// un volume creato a runtime non ha forma (il pennello si costruisce solo nell'editor): gli do una scatola di collisione, così i limiti del navmesh non sono vuoti
+		if (UBrushComponent* BC = NB->GetBrushComponent()) { if (!BC->BrushBodySetup) { BC->BrushBodySetup = NewObject<UBodySetup>(BC); BC->BrushBodySetup->AggGeom.BoxElems.Add(FKBoxElem(MapN * Tile + 600.f, MapN * Tile + 600.f, 2000.f)); } BC->UpdateBounds(); UE_LOG(LogTemp, Warning, TEXT("[NAV] limiti %s"), *NB->GetComponentsBoundingBox(true).ToString()); }
+		if (UNavigationSystemV1* NS = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld())) { NS->OnNavigationBoundsUpdated(NB); if (!NS->GetDefaultNavDataInstance(FNavigationSystem::DontCreate)) { ANavigationData* ND = NS->GetDefaultNavDataInstance(FNavigationSystem::Create); UE_LOG(LogTemp, Warning, TEXT("[NAV] navmesh creato a runtime: %s"), ND ? *ND->GetName() : TEXT("FALLITO")); } } }
+}
+
+void AGolaGameMode::EnterFloor(int32 F) {
+	if (InInterior()) { for (int32 i = Interactables.Num() - 1; i >= 0; i--) if (InteriorActors.Contains(Interactables[i].Actor)) Interactables.RemoveAt(i); for (AActor* A : InteriorActors) if (IsValid(A)) A->Destroy(); InteriorActors.Empty(); InteriorKind.Empty(); }
+	if (AGolaCharacter* Pr = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) Pr->bUltimoRespiroUsato = false; DaysAwayToday = true;   // l'amuleto si ricarica a ogni piano
+	if (F > DeepestFloor && DeepestFloor > 0) { FamilyDay(); ChaosStep(); }   // la famiglia cambia a ogni passo avanti nella Gola (non coi giorni: quelli servono solo alle routine)
+	ClearFloor(); bKeyOnMob = false; IntroFloor = -1; HuntHintT = FMath::FRandRange(HuntFirstMin, HuntFirstMax); bHuntNear = false; CurrentFloor = F; TimeOnFloor = 0; KillsByTier.Empty(); EcoT = 0; FungoT = 30.f; DeepestFloor = FMath::Max(DeepestFloor, F);
+	BuildFloorGeometry(F); QuestFloor(F); SettaPiano(F); SuccubiPiano(F);
+	// lastra scura sotto tutto il piano: tra le mattonelle si vedevano righe bianche (il cielo sotto il pavimento)
+	Prop(CubeMesh, FVector(0, 0, -45), FVector(MapN * Tile / 100.f + 20.f, MapN * Tile / 100.f + 20.f, 0.5f), FLinearColor(0.02f, 0.018f, 0.016f), false);
+	GolaMood(GetWorld(), F, Flags.Contains(TEXT("coppia_morta")));
+	BuildFauna(F);
+	GolaSfx2D(this, TEXT("Porta"), 0.8f);
+	{ const FString AmbKit = F <= 10 ? TEXT("Sale") : F <= 20 ? TEXT("Bosco") : F <= 30 ? TEXT("Lago") : F <= 40 ? TEXT("Caldera") : F <= 50 ? TEXT("Mare") : F <= 60 ? TEXT("Pietra") : F <= 70 ? TEXT("Sole") : F <= 80 ? TEXT("Tempo") : F <= 90 ? TEXT("Ventre") : TEXT("Bocca");
+	  const bool bHasBrace = BraceRoom.Area() > 0; const FVector BraceC = bHasBrace ? TileToWorld(BraceRoom.Min + (BraceRoom.Max - BraceRoom.Min) / 2, 120) : FVector::ZeroVector; StartAmbient(AmbKit, bHasBrace ? &BraceC : nullptr); }
+	if (AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) {
+		P->SetActorLocation(TileToWorld(StairsUp, 140)); P->bHasFloorKey = false; RevealAround(P->GetActorLocation());
+		// si arriva voltati verso il piano (prima si guardava la porta da cui si era entrati): la direzione con più spazio libero
+		{ float BestYaw = 0.f; int32 BestRun = -1; for (int32 d = 0; d < 8; d++) { const float Yw = d * 45.f; const FVector Dv = FRotator(0, Yw, 0).Vector(); int32 Run = 0;
+			for (int32 k = 1; k <= 8; k++) { const FVector L = TileToWorld(StairsUp) + Dv * Tile * k; if (!IsWalkableWorld(L)) break; Run++; } if (Run > BestRun) { BestRun = Run; BestYaw = Yw; } }
+		  P->SetActorRotation(FRotator(0, BestYaw, 0)); if (APlayerController* PCf = Cast<APlayerController>(P->GetController())) PCf->SetControlRotation(FRotator(-12.f, BestYaw, 0));
+		  // un paio di caselle avanti: sulla casella della porta la camera alle spalle finiva dentro l'arco e la Pietra del Ritorno copriva mezzo schermo (foto 10_piano1_arrivo)
+		  if (BestRun >= 2) { P->SetActorLocation(TileToWorld(StairsUp, 140) + FRotator(0, BestYaw, 0).Vector() * Tile * FMath::Min(2.f, BestRun - 0.5f)); RevealAround(P->GetActorLocation()); } }
+		// ATTI DELLA STORIA: un messaggio quando entri per la prima volta in un blocco
+		{ static const TCHAR* Acts[] = { TEXT("ATTO I — LE CRIPTE DI SALE. Il Concilio dice che la Gola è solo una miniera. Le lapidi dicono altro."), TEXT("ATTO II — IL BOSCO ROVESCIATO. Qui gli alberi crescono verso il basso, e qualcosa cresce verso di te."), TEXT("ATTO II — IL LAGO. L'acqua ricorda chi vi è annegato. Non bere."), TEXT("ATTO II — LA CALDERA BIANCA. Il vulcano erutta ghiaccio. Il fuoco è freddo. La tua sete raddoppia."), TEXT("ATTO III — IL MARE PENSILE. L'oceano è sul soffitto. La pioggia sale."), TEXT("ATTO III — LA SELVA DI PIETRA VIVA. La roccia respira. Le statue erano Discensori."), TEXT("ATTO III — IL SOLE NERO. La luce fa buio. Le ombre camminano da sole. Il tuo nome comincia a sfaldarsi."), TEXT("ATTO IV — IL ROVESCIO DEL TEMPO. Le cure feriscono, le ferite curano. Tuo nonno ti aspetta più giù, ed è un bambino."), TEXT("ATTO IV — IL VENTRE. Carne. Respiro. Ti stai facendo digerire e ti senti a casa."), TEXT("ATTO V — LA BOCCA. Non si scende: ci si cala. Ogni piano ti chiede un ricordo. Il fondo chiede il resto.") };
+		  const int32 Blk = FMath::Clamp((F - 1) / 10, 0, 9); const FString Fl = FString::Printf(TEXT("atto_%d"), Blk); if (!Flags.Contains(Fl)) { Flags.Add(Fl); Msg(Acts[Blk]); for (auto& N : Npcs) if (Blk >= 3) FGolaNpcBrain::Event(N, "boss_ucciso", 0.3f, TEXT("è sceso oltre ogni limite"), View()); } }
+		if (F > RankMaxFloor(P->Rank)) { Msg(FString::Printf(TEXT("Piano %d — oltre il tuo rango. La Gilda non ti coprirà."), F)); if (F == RankMaxFloor(P->Rank) + 1) AddCrime(TEXT("discesa_illegale"), 1, false, FVector::ZeroVector); }
+		{ static const TCHAR* Bio[] = { TEXT("Le Cripte di Sale"), TEXT("Il Bosco Rovesciato"), TEXT("Il Lago degli Annegati"), TEXT("La Caldera Bianca"), TEXT("Il Mare Sepolto"), TEXT("La Pietra che Respira"), TEXT("Il Sole Nero"), TEXT("Il Tempo Rotto"), TEXT("Il Ventre"), TEXT("La Bocca") };
+		  ShowArea(FString::Printf(TEXT("PIANO %d"), F), FString(Bio[FMath::Clamp((F - 1) / 10, 0, 9)]) + (GolaCieloAperto(F) ? TEXT("  ·  un cielo rubato") : TEXT(""))); }
+	}
+	// i mostri si spargono in proporzione allo spazio calpestabile: una sala grande ne ha tanti, un corridoio pochi.
+	// Così resta vuota solo qualche zona piccola, ogni tanto (il caso), e non le sale enormi
+	int32 Calp = 0; for (uint8 c : Map) if (c != 0) Calp++;
+	const int32 N = F == 69 ? FMath::Clamp(FMath::RoundToInt(Calp / 55.f * 0.25f), 40, 90) : FMath::Clamp(FMath::RoundToInt(Calp / 55.f * (1.f + F / 120.f)), 70, 520);   /* il Velluto è affollato ma non troppo: con 886 succubi Unreal si piantava (ognuna ha i suoi gruppetti) */ for (int i = 0; i < N; i++) SpawnMob(F, false);   // il Velluto è affollato
+	UE_LOG(LogTemp, Log, TEXT("[Gola] piano %d: %d caselle calpestabili, %d mostri"), F, Calp, N);
+	if (bKeyOnMob) { TArray<AGolaFoe*> Can; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bBoss && !It->bMini && It->bHostile && !It->bGuard) Can.Add(*It); const int32 Pick = Can.Num() ? FMath::RandRange(0, Can.Num() - 1) : -1; int32 k = 0; for (AGolaFoe* It : Can) { if (k++ == Pick) { It->bCarriesKey = true; break; } } }   // nessun segno visibile: lo scopri solo quando muore e lascia la chiave
+	for (int b = 0; b < Brains.Num(); b++) if (Brains[b].bAlive && Brains[b].Floor == F && !Brains[b].bTraveling) SpawnBossActor(b);
+	SpawnNemeses(F); PrincipeSpawn(F);
+	if (F % 10 == 0) { const int32 B = MajorBrainOf(F); if (B >= 0 && Brains[B].bAlive && Brains[B].Floor != F) Msg(FString::Printf(TEXT("La tana è vuota: %s è a caccia nel blocco. Aprila con la Chiave del Piano e tornerà — oppure trovalo prima tu (Bussola di Sangue: B)."), *Bosses[B].Name)); }
+	else if (F % 5 == 0) { const int32 B = MiniBrainOf(F); if (B >= 0 && Brains[B].bAlive) Msg(TEXT("Qualcosa di grosso si aggira su questo piano.")); }
+}
+
+void AGolaGameMode::SpawnMob(int32 F, bool bNearPlayer) {
+	// spawn rate del piano (costante) x equilibrio ecologico (variabile): più predatori morti -> più prede; più prede morte -> più predatori attirati dalle carogne
+	auto Wt = [&](const FGolaMobDef& M) { if (F == 69 && !(M.Name.Contains(TEXT("Succub")) || M.Name == TEXT("Matrona del Velluto"))) return 0.f;   // al Velluto ci sono solo loro
+		const float B = PreyBoost(); return M.Weight(F) * (M.Tier <= 2 ? B : 1.f / B); };
+	float Total = 0; for (auto& M : Mobs) Total += Wt(M); if (Total <= 0) return;
+	float R = FMath::FRand() * Total; int32 Pick = 0; for (int i = 0; i < Mobs.Num(); i++) { R -= Wt(Mobs[i]); if (R <= 0) { Pick = i; break; } }
+	FIntPoint T = RandomWalkable(); if (FVector::Dist2D(TileToWorld(T), TileToWorld(StairsUp)) < 600) T = RandomWalkable();
+	AGolaFoe* Foe = GetWorld()->SpawnActorDeferred<AGolaFoe>(AGolaFoe::StaticClass(), FTransform(TileToWorld(T, 120)));
+	if (!Foe) return; Foe->Init(Mobs[Pick], F, FMath::FRand() < GolaEliteChance(F));
+	AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	if (P && P->Vuoto >= 50 && FMath::FRand() < 0.25f && P->LacerLevel() < 4) { Foe->bPhantom = true; Foe->Def.Tint = FLinearColor(0.5f,0.5f,0.6f,0.5f); }
+	Foe->FinishSpawning(FTransform(TileToWorld(T, 120)));
+	if (bNearPlayer && P) { Foe->Aware = EGolaAware::Caccia; Foe->LastKnown = P->GetActorLocation(); Foe->SearchT = 25.f; }   // mandato a cercarti: sa più o meno dove sei
+	// un capo non arriva mai da solo: la sua banda lo segue (gregari del clan; il re porta anche un capo)
+	const FGolaMobDef& D = Mobs[Pick];
+	if (D.Leadership > 0 && !D.Clan.IsEmpty()) {
+		const int32 NG = D.Rank >= 2 ? FMath::RandRange(6, 9) : FMath::RandRange(3, 5);
+		TArray<int32> Grunts, Chiefs; for (int32 i = 0; i < Mobs.Num(); i++) if (Mobs[i].Clan == D.Clan && F >= Mobs[i].MinFloor - 6 && F <= Mobs[i].MaxFloor + 6) { if (Mobs[i].Rank == 0) Grunts.Add(i); else if (Mobs[i].Rank == 1) Chiefs.Add(i); }   // solo gregari che vivono a questa profondità
+		auto Escort = [&](int32 Idx, float Ang) { const FVector Loc = TileToWorld(T, 120) + FRotator(0, Ang, 0).Vector() * FMath::FRandRange(220.f, 420.f);
+			AGolaFoe* G = GetWorld()->SpawnActorDeferred<AGolaFoe>(AGolaFoe::StaticClass(), FTransform(Loc)); if (!G) return; G->Init(Mobs[Idx], F, FMath::FRand() < GolaEliteChance(F)); G->Leader = Foe; G->FinishSpawning(FTransform(Loc)); };
+		for (int32 k = 0; k < NG && Grunts.Num(); k++) Escort(Grunts[FMath::RandRange(0, Grunts.Num() - 1)], 360.f * k / NG);
+		if (D.Rank >= 2) for (int32 k = 0; k < 2 && Chiefs.Num(); k++) Escort(Chiefs[0], 90.f + 180.f * k);
+		if (D.Rank >= 2) { const bool bLei = D.Name.StartsWith(TEXT("Matrona")) || D.Name.StartsWith(TEXT("Regina")) || D.Name.EndsWith(TEXT("a")); Msg(FString::Printf(TEXT("Tamburi nel buio. %s %s è %s con la sua corte."), bLei ? TEXT("La") : TEXT("Il"), *D.Name, bLei ? TEXT("scesa") : TEXT("sceso"))); }   // «Il Matrona... è sceso» suonava sbagliato
+	}
+}
+void AGolaGameMode::GolaMoodRefresh() { GolaMood(GetWorld(), CurrentFloor, Flags.Contains(TEXT("coppia_morta"))); }
+void AGolaGameMode::SpawnBossActor(int32 B) {
+	const FGolaBossDef& D = Bosses[Brains[B].Index];
+	FIntPoint T = (!D.bMini && CurrentFloor == Brains[B].LairFloor) ? Lair : RandomWalkable();
+	if (T != Lair || D.bMini) {   // un padrone in giro per i piani non nasce addosso a te: la partita lunga dell'8 nov moriva 3 volte di fila all'arrivo (Gashadokuro a 3 m dalla porta)
+		const APawn* Pp = UGameplayStatics::GetPlayerPawn(this, 0); const FVector PL = Pp ? Pp->GetActorLocation() : TileToWorld(StairsUp);
+		for (int32 k = 0; k < 30 && (FVector::Dist2D(TileToWorld(T), TileToWorld(StairsUp)) < 3000.f || FVector::Dist2D(TileToWorld(T), PL) < 3000.f); k++) T = RandomWalkable(); }
+	AGolaFoe* Foe = GetWorld()->SpawnActorDeferred<AGolaFoe>(AGolaFoe::StaticClass(), FTransform(TileToWorld(T, 160)), nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);   // mai dentro la scenografia
+	Foe->InitBoss(D, CurrentFloor); if (Brains[B].bEvolved) Foe->Evolve(D);
+	Foe->FinishSpawning(FTransform(TileToWorld(T, 160))); ActiveBoss = Foe; BossBarName = Foe->BossName;
+	Msg(FString::Printf(TEXT("%s è qui."), *Foe->BossName));
+	if (D.LairFloor == 100 && CurrentFloor == 100) CoppiaInizia(Foe, TileToWorld(T, 160));   // con Erebo c'è sempre Nyx
+}
+
+// ---------------- World sim: wandering + evolution ----------------
+int32 AGolaGameMode::MajorBrainOf(int32 F) const { for (int i = 0; i < Brains.Num(); i++) if (!Bosses[i].bMini && F >= Brains[i].BlockMin() && F <= Brains[i].BlockMax()) return i; return -1; }
+int32 AGolaGameMode::MiniBrainOf(int32 F) const { for (int i = 0; i < Brains.Num(); i++) if (Bosses[i].bMini && F >= Bosses[i].LairFloor - 4 && F <= Bosses[i].LairFloor + 5) return i; return -1; }
+void AGolaGameMode::AddEvo(int32 B, float Pts) { if (B < 0 || Brains[B].bEvolved || !Brains[B].bAlive) return; Brains[B].Evo += Pts; if (Brains[B].Evo >= 60) { Brains[B].bEvolved = true; Msg(TEXT("Qualcosa nell'abisso è cambiato.")); if (ActiveBoss && ActiveBoss->BossName == Bosses[B].Name) ActiveBoss->Evolve(Bosses[B]); } }
+
+void AGolaGameMode::WorldTick(float Dt, AGolaCharacter* P) {
+	for (int b = 0; b < Brains.Num(); b++) {
+		FBossBrain& B = Brains[b]; if (!B.bAlive || Bosses[b].bMini) continue;
+		const bool bPlayerInBlock = CurrentFloor >= B.BlockMin() && CurrentFloor <= B.BlockMax();
+		if (B.bTraveling) { B.TravelT -= Dt; if (B.TravelT <= 0) { B.bTraveling = false; B.Floor = B.Dest; B.bRoaming = (B.Floor != B.LairFloor); B.RoamT = FMath::FRandRange(90.f, 150.f); if (B.Floor == CurrentFloor) { SpawnBossActor(b); } else Msg(TEXT("Un ruggito sale dal basso...")); } continue; }
+		if (B.bRoaming) { B.RoamT -= Dt; if (FMath::FRand() < Dt * 0.1f) AddEvo(b, 5); /* devours mobs */ if (B.RoamT <= 0) { B.bRoaming = false; B.bTraveling = true; B.Dest = B.LairFloor; B.TravelT = 8.f * FMath::Abs(B.Dest - B.Floor); if (B.Floor == CurrentFloor && ActiveBoss && ActiveBoss->BossName == Bosses[b].Name && !ActiveBoss->bDead) { ActiveBoss->Destroy(); ActiveBoss = nullptr; BossBarName.Empty(); Msg(TEXT("...si allontana.")); } } continue; }
+		if (CurrentFloor == B.LairFloor && B.Floor == B.LairFloor && bLairOpen) { B.Restless = 0; continue; }   // tana aperta e tu sei lì: non scappa durante lo scontro
+		if (bPlayerInBlock) B.Restless += Dt * (0.4f + FMath::FRand() * 0.3f) + (TimeOnFloor > 180 ? Dt * 0.3f : 0);
+		if (B.Restless >= 100) B.Evo += Dt / 30.f;
+		B.CheckT -= Dt; if (B.CheckT <= 0) { B.CheckT = 20; if (B.Restless > 100 && FMath::FRand() < 0.6f) { B.Restless = 0; B.bTraveling = true; B.Dest = (FMath::FRand() < 0.6f && bPlayerInBlock) ? CurrentFloor : FMath::RandRange(B.BlockMin(), B.BlockMax()); B.TravelT = 8.f * FMath::Max(1, FMath::Abs(B.Dest - B.Floor)); if (B.Floor == CurrentFloor && ActiveBoss && !ActiveBoss->bDead && ActiveBoss->BossName == Bosses[b].Name) { ActiveBoss->Destroy(); ActiveBoss = nullptr; BossBarName.Empty(); } if (bPlayerInBlock) Msg(TEXT("Qualcosa di grosso si muove nel blocco...")); } }
+	}
+}
+
+void AGolaGameMode::OnKill(AGolaFoe* F) {
+	Kills++; KillsByTier.FindOrAdd(F->Def.Tier)++;
+	if (F->bCarriesKey) { F->bCarriesKey = false; DropKey(F->GetActorLocation()); }   // la chiave cade a terra: raccoglila
+	else if (bKeyOnMob && !KeyDrop.IsValid()) {   // pietà: dopo 12 uccisioni sul piano senza chiave, il portatore l'ha persa nella mischia e la lascia cadere questo mostro
+		int32 FK = 0; for (auto& Kv : KillsByTier) FK += Kv.Value; AGolaCharacter* PK = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+		if (FK >= 12 && PK && !PK->bHasFloorKey) { for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) It->bCarriesKey = false; DropKey(F->GetActorLocation()); Msg(TEXT("Qualcosa tintinna tra i resti: la chiave del piano.")); } }
+	const int32 B = MajorBrainOf(CurrentFloor); if (B >= 0) Brains[B].Restless += F->bElite ? 15 : 6;
+	// drops
+	static const TCHAR* Mats[] = { TEXT("Sale nero"), TEXT("Osso cavo"), TEXT("Zanna"), TEXT("Spora"), TEXT("Seta"), TEXT("Campana rotta"), TEXT("Brina eterna"), TEXT("Rame del mare"), TEXT("Pelle di pietra"), TEXT("Lanterna nera"), TEXT("Cenere di tempo"), TEXT("Carne del Ventre"), TEXT("Grigio della Bocca") };
+	const int32 Mi = CurrentFloor <= 30 ? FMath::Clamp((CurrentFloor - 1) / 5, 0, 5) : FMath::Clamp(6 + (CurrentFloor - 31) / 10, 6, 12); if (FMath::FRand() < 0.45f) { Materials.FindOrAdd(Mats[Mi])++; Msg(FString::Printf(TEXT("+1 %s"), Mats[Mi])); }
+}
+void AGolaGameMode::OnFoeDied(AGolaFoe* F) {
+	if (F && !F->bGuard) { const FString Nm = F->BossName.IsEmpty() ? F->Def.Name : F->BossName; const bool bNew = !BestiaryKills.Contains(Nm); BestiaryKills.FindOrAdd(Nm)++; if (bNew) { BestiaryInfo.Add(Nm, FString::Printf(TEXT("%d|%s"), (int32)F->Def.Fam, F->Def.Voice.Num() ? *F->Def.Voice[0] : TEXT(""))); Msg(FString::Printf(TEXT("Nuova voce nel bestiario: %s (L)"), *Nm)); } }
+	NemesisOnFoeDied(F); SewerFoeDied(F); if (F && F->Def.Name == TEXT("Principe Calen")) PrincipeMorto(Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)));
+	if (F && F->bCarriesKey) { F->bCarriesKey = false; DropKey(F->GetActorLocation()); }   // ucciso da un altro mostro o da una trappola: la chiave cade lo stesso
+	if (F && F->bHostile && Cast<AGolaCharacter>(F->LastHitter)) QuestKill(F);
+	if ((F->bBoss || F->bMini) && bExamActive) { Flags.Add("exam_done"); Msg(TEXT("Hai la zanna del guardiano. Torna da Orwen.")); }
+	if (F->bBoss && !bLairOpen && CurrentFloor % 10 == 0) { bLairOpen = true; for (FInteractable& I : Interactables) if (I.Kind == TEXT("lair_door") && I.Actor) { I.Actor->Destroy(); I.Actor = nullptr; } Interactables.RemoveAll([](const FInteractable& I) { return I.Kind == TEXT("lair_door"); }); }
+	if (F->bBoss || F->bMini) { for (auto& B : Brains) if (Bosses[B.Index].Name == F->BossName || Bosses[B.Index].EvolvedName == F->BossName) { B.bAlive = false; } BossBarName.Empty(); ActiveBoss = nullptr; Msg(FString::Printf(TEXT("%s è caduto. Le scale sono aperte."), *F->BossName)); World.BossesDead++; AddOnore(F->bBoss ? 6 : 3, TEXT("padrone della Gola abbattuto")); const bool bErrante = F->bBoss && CurrentFloor % 10 != 0; { FString K = F->BossName; K.RemoveFromStart(TEXT("Il ")); K.RemoveFromStart(TEXT("La ")); int32 Sp = -1; if (K.FindChar(TEXT(' '), Sp)) K = K.Left(Sp); Flags.Add(TEXT("ucciso_") + K); } if (bErrante) { Flags.Add(TEXT("preda_errante")); AddOnore(3, TEXT("preda errante: abbattuto fuori dalla sua tana")); Msg(TEXT("Preso fuori dalla tana: la sua tana resterà aperta e la ricompensa della gilda è doppia.")); } if (F->BossName.StartsWith(TEXT("Il Patto"))) { FTimerHandle T; GetWorldTimerManager().SetTimer(T, [this]{ OpenDecision(TEXT("patto")); }, 4.f, false); } for (auto& N : Npcs) FGolaNpcBrain::Event(N, "boss_ucciso", 1, F->BossName, View()); SpreadRumor(TEXT("gilda"), TEXT("bene_boss")); if (AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) { P->GuildPoints += (F->bBoss ? 400 : 150) * (bErrante ? 2 : 1); CheckRank(P); } }
+}
+void AGolaGameMode::OnPlayerDied(AGolaCharacter* P) {
+	const int32 B = MajorBrainOf(CurrentFloor); AddEvo(B, 25);
+	NemesisOnPlayerDied(P);   // chi ti ha ucciso si fa un nome
+	// lose half materials
+	for (auto& Kv : Materials) Kv.Value /= 2;
+	{ const int32 Lost = P ? P->Monete / 2 : 0; if (P) P->Monete -= Lost; Msg(Lost > 0 ? FString::Printf(TEXT("Sei caduto. Ti risvegli a Soglia, un pezzo in meno. La Gola si tiene %d monete."), Lost) : FString(TEXT("Sei caduto. Ti risvegli a Soglia, un pezzo in meno."))); }
+	EnterCity();
+}
+
+
+
+
+// ---------------- PAGINE DEL DIARIO (lore a pezzi, in ordine) ----------------
+static const TCHAR* GLore[] = {
+	TEXT("«Il Concilio dice che il Grigiore è una malattia. Mia madre è diventata grigia in una settimana: prima le mani, poi la voce. Scendo per lei. Scendo perché ce lo chiedono.»"),
+	TEXT("«Al terzo piano un uomo con la divisa di Aurenne mi ha chiesto come si chiamava sua figlia. Non ho avuto il coraggio di rispondergli che non lo sapevo nemmeno io.»"),
+	TEXT("«Gli elfi del quartiere sputano a terra quando passiamo. Ghorza dice che hanno i loro motivi. Non me li ha voluti dire. Ha solo detto: \"Chiedi ai vostri re.\"»"),
+	TEXT("«Brannoc dice che i nani hanno smesso di scendere tre generazioni fa. Non per paura: per vergogna. Le prime scale della Gola le hanno scavate loro, a pagamento.»"),
+	TEXT("«Le cronache del Tempio parlano del Cuore del Patto: chi lo tocca riscrive chi vive e quanto. Il Concilio vuole che siamo noi a toccarlo. Nessuno dice cosa succede agli altri.»"),
+	TEXT("«Sotto il sale ho trovato incisioni naniche. Raccontano di re umani che scesero \"a mani vuote e risalirono pieni\". Pieni di cosa?»"),
+	TEXT("«Il Grigiore non mi fa più paura. Mi fa paura che, ogni volta che muoio e mi risveglio, il fuoco mi sembra un po' meno caldo.»"),
+	TEXT("«Ho incontrato un Errante che ripeteva un nome. Non il suo: il mio. Credo che il Grigiore ricordi chi stai per diventare, prima di te.»"),
+	TEXT("«Tra le radici del bosco c'era una fata morta. Aveva la taglia di una bambina e il viso di una vecchia. Le fate dovrebbero vivere mille anni.»"),
+	TEXT("«I demoni non attaccano per fame. Ci guardano come si guarda chi ti ha chiuso fuori di casa e poi ha cambiato la serratura.»"),
+	TEXT("«Sotto il ventesimo piano la Gola smette di essere una grotta. Le pareti sono tiepide. Ho appoggiato l'orecchio: batte piano, come un cuore che non ha fretta.»"),
+	TEXT("«Le voci del fondo ripetono \"ridacci quello che è nostro\". Stanotte lo dicevano con la voce di mio padre.»"),
+	TEXT("«Ho bevuto l'acqua benedetta e per un'ora le voci hanno taciuto. Poi una ha riso. Ha detto: anche quella l'avete presa da noi.»"),
+	TEXT("«Ho capito cosa portarono su i re: un pezzo della vita degli altri popoli. Per questo noi umani siamo nel mondo. Per questo il mondo ci rivuole indietro.»"),
+	TEXT("«Eppure la guerra degli dei finì quel giorno. Se non avessero rubato, forse oggi non ci sarebbe nessuno, né umano né elfo, a odiarsi.»"),
+	TEXT("«Al quarantesimo piano ho incontrato un altro Portatore. Il suo sangue brillava. Ha detto: \"Il Cuore mi tiene vivo. Lo sento masticare.\"»"),
+	TEXT("«Il Portatore è morto stanotte, sorridendo. Dal suo petto è uscita una luce piccola che è scesa da sola, verso il fondo. Non scappava. Tornava a casa.»"),
+	TEXT("«In fondo si può scegliere: rubare ancora, restituire tutto, o tenerlo per sé. Ho cercato un quarto modo per trenta piani. Non c'è.»"),
+	TEXT("«Se trovi queste pagine: non fidarti di chi ti manda giù. E non fidarti di chi ti dice di restare su. Decidi tu. È l'unica cosa che nessuno può rubarti.»") };
+int32 AGolaGameMode::LorePageCount() const { return UE_ARRAY_COUNT(GLore); }
+FString AGolaGameMode::LorePage(int32 I) const { return GLore[FMath::Clamp(I, 0, (int32)UE_ARRAY_COUNT(GLore) - 1)]; }
+
+// ---------------- MONETE ----------------
+void AGolaGameMode::DropCoins(const FVector& At, int32 Amount) {
+	const int32 NPiles = FMath::Clamp(Amount / 4 + 1, 1, 6); int32 Left = Amount;
+	for (int32 i = 0; i < NPiles; i++) {
+		const int32 A = i == NPiles - 1 ? Left : FMath::Max(1, Amount / NPiles); Left -= A;
+		AActor* C = Prop(CylMesh, At + FVector(FMath::FRandRange(-70.f, 70.f), FMath::FRandRange(-70.f, 70.f), -30.f), FVector(0.16f, 0.16f, 0.03f), FLinearColor(1.f, 0.78f, 0.22f), false);
+		C->SetActorRotation(FRotator(70.f, FMath::FRandRange(0.f, 360.f), 0.f));
+		FGolaCoin K; K.A = C; K.Amount = A; K.T = -0.35f * i; Coins.Add(K);
+	}
+	if (APointLight* L = GetWorld()->SpawnActor<APointLight>(At, FRotator::ZeroRotator)) { L->PointLightComponent->SetIntensity(700.f); L->PointLightComponent->SetLightColor(FLinearColor(1.f, 0.8f, 0.3f)); L->PointLightComponent->SetAttenuationRadius(260.f); L->SetLifeSpan(6.f); FloorActors.Add(L); }
+}
+void AGolaGameMode::DropKey(const FVector& At) {
+	AActor* K = Prop(CubeMesh, At + FVector(0, 0, -40), FVector(0.12f, 0.35f, 0.05f), FLinearColor(1.f, 0.82f, 0.3f), false); KeyDrop = K;
+	if (APointLight* L = GetWorld()->SpawnActor<APointLight>(At + FVector(0, 0, 30), FRotator::ZeroRotator)) { L->PointLightComponent->SetIntensity(2500.f); L->PointLightComponent->SetLightColor(FLinearColor(1.f, 0.8f, 0.3f)); L->PointLightComponent->SetAttenuationRadius(420.f); L->AttachToActor(K, FAttachmentTransformRules::KeepWorldTransform); FloorActors.Add(L); }
+	Msg(TEXT("Qualcosa tintinna a terra: era lui a portare la CHIAVE DEL PIANO."));
+}
+void AGolaGameMode::CoinsTick(float Dt, AGolaCharacter* P) {
+	const FVector PL = P->GetActorLocation();
+	if (AActor* K = KeyDrop.Get()) { K->AddActorWorldRotation(FRotator(0.f, 120.f * Dt, 0.f)); if (FVector::Dist2D(K->GetActorLocation(), PL) < 120.f) { P->bHasFloorKey = true; K->Destroy(); KeyDrop = nullptr; GolaSfx(this, TEXT("Cassa"), PL, 0.8f, 1.4f); Msg(TEXT("Hai la CHIAVE DEL PIANO. Le scale ora si aprono.")); } }
+	for (int32 i = Coins.Num() - 1; i >= 0; i--) {
+		FGolaCoin& K = Coins[i]; AActor* A = K.A.Get(); if (!A) { Coins.RemoveAt(i); continue; }
+		K.T += Dt; A->AddActorWorldRotation(FRotator(0.f, 220.f * Dt, 0.f));
+		FVector L = A->GetActorLocation(); const FVector To = PL - L; const float D = To.Size();
+		if (K.T > 0.4f && D < 420.f) { L += To.GetSafeNormal() * FMath::Min(D, (300.f + 1400.f * (1.f - D / 420.f)) * Dt); A->SetActorLocation(L); }   // calamita
+		else if (K.T < 0.4f) A->AddActorWorldOffset(FVector(0, 0, (K.T < 0.f ? 0.f : 260.f * (0.4f - K.T)) * Dt));
+		if (D < 80.f) { P->Monete += K.Amount; P->Pops.Add({ PL + FVector(0, 0, 120), (float)K.Amount, (float)GetWorld()->GetTimeSeconds(), true, true }); GolaSfx(this, TEXT("Cassa"), PL, 0.35f); A->Destroy(); Coins.RemoveAt(i); }
+		else if (K.T > 40.f) { A->Destroy(); Coins.RemoveAt(i); }
+	}
+}
+
+// ---------------- INTERNI ----------------
+static FString NpcRigAsset(const FString& Id);
+void AGolaGameMode::EnterInterior(const FString& Kind, const FString& Label, AActor* Door) {
+	AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)); if (!P) return;
+	if (InInterior()) ExitInterior();
+	InteriorKind = Kind; InteriorReturn = Door ? Door->GetActorLocation() + FVector(0, -170, 30) : P->GetActorLocation();
+	const FVector O(200000.f, 0.f, 0.f); const bool bPiacere = Kind == TEXT("piacere");   // lontano da tutto: a 40000 la campagna del borgo arrivava fin lì e un albero spuntava dentro la Casa del Peccato
+	const bool bTemple = Kind == TEXT("temple"), bInn = Kind == TEXT("inn"), bSmith = Kind == TEXT("smith"), bShop = Kind == TEXT("shop"), bGuild = Kind == TEXT("guild"), bHome = Kind.StartsWith(TEXT("casa_"));
+	// ogni edificio ha la sua sala: la Gilda è un salone di pietra alto, la Locanda una sala di legno bassa e calda (prima erano la stessa stanza)
+	const float W = bPiacere ? 3000.f : bGuild ? 1500.f : bInn ? 1400.f : 1100.f, D = bPiacere ? 2600.f : bGuild ? 1100.f : bInn ? 1000.f : 900.f, Hh = bPiacere ? 560.f : bGuild ? 600.f : bInn ? 380.f : 420.f;   // la Casa del Peccato è grande: trenta cortigiane
+	const FLinearColor Wood(0.32f, 0.2f, 0.11f), Plank(0.42f, 0.28f, 0.16f), StoneC(0.36f, 0.34f, 0.32f), WallC = bTemple ? FLinearColor(0.7f, 0.68f, 0.62f) : bSmith ? FLinearColor(0.28f, 0.25f, 0.24f) : bGuild ? FLinearColor(0.42f, 0.4f, 0.38f) : FLinearColor(0.48f, 0.4f, 0.32f);
+	auto Add = [&](AActor* A) { if (A) InteriorActors.Add(A); return A; };
+	auto Box = [&](FVector L, FVector Sz, FLinearColor C, bool bCol = true) { return Add(Prop(CubeMesh, O + L, Sz / 100.f, C, bCol)); };
+	auto BoxT = [&](FVector L, FVector Sz, FLinearColor C, int32 Forza, bool bCol = true) {   // come Box, ma con la texture scelta (pietra, legno, assi del pavimento...)
+		AActor* A = Box(L, Sz, C, bCol); if (AStaticMeshActor* Sm = Cast<AStaticMeshActor>(A)) if (UMaterialInterface* Tm = TexMatFor(Sm, C, Sz / 100.f, Forza)) Sm->GetStaticMeshComponent()->SetMaterial(0, Tm); return A; };
+	auto Pz = [&](const TCHAR* N, FVector L, float Yaw, float Sc = 1.f) -> AActor* {   // modelli veri del kit (barili, panche, stendardi...)
+		UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Env/SM_%s.SM_%s"), N, N), nullptr, LOAD_NoWarn | LOAD_Quiet); if (!M) return nullptr;
+		AActor* X = Add(Prop(M, O + L, FVector(Sc), FLinearColor(1, 1, 1, 0))); if (X) X->SetActorRotation(FRotator(0, Yaw, 0)); return X; };
+	// guscio
+	if (bGuild) BoxT(FVector(0, 0, -10), FVector(W, D, 20), StoneC, 4);   // lastricato di pietra
+	else if (bInn) BoxT(FVector(0, 0, -10), FVector(W, D, 20), Plank, 8);   // assi di legno consumate
+	else Box(FVector(0, 0, -10), FVector(W, D, 20), bTemple ? StoneC : Plank);
+	Box(FVector(0, 0, Hh + 10), FVector(W, D, 20), Wood);
+	const int32 WallTex = bInn ? 5 : 0;   // la Locanda ha le pareti di legno, la Gilda di pietra
+	BoxT(FVector(0, D / 2 + 10, Hh / 2), FVector(W, 20, Hh), WallC, WallTex); BoxT(FVector(0, -D / 2 - 10, Hh / 2), FVector(W, 20, Hh), WallC, WallTex);
+	BoxT(FVector(W / 2 + 10, 0, Hh / 2), FVector(20, D, Hh), WallC, WallTex); BoxT(FVector(-W / 2 - 10, 0, Hh / 2), FVector(20, D, Hh), WallC, WallTex);
+	for (int i = -1; i <= 1; i++) Box(FVector(i * W / 4.f, 0, Hh - 10), FVector(26, D, 26), Wood);   // travi
+	if (bGuild) {   // zoccolo di legno scuro lungo le pareti e pilastri di pietra: un salone, non una stanza
+		BoxT(FVector(0, D / 2 - 4, 60), FVector(W, 8, 120), Wood, 5, false); BoxT(FVector(W / 2 - 4, 0, 60), FVector(8, D, 120), Wood, 5, false); BoxT(FVector(-W / 2 + 4, 0, 60), FVector(8, D, 120), Wood, 5, false);
+		BoxT(FVector(-W / 4.f, -D / 2 + 4, 60), FVector(W / 2 - 160, 8, 120), Wood, 5, false); BoxT(FVector(W / 4.f, -D / 2 + 4, 60), FVector(W / 2 - 160, 8, 120), Wood, 5, false);
+		for (int a = -1; a <= 1; a += 2) for (int b = -1; b <= 1; b += 2) BoxT(FVector(a * (W / 2 - 60), b * (D / 2 - 60), Hh / 2), FVector(70, 70, Hh), StoneC, 7); }
+	if (bInn) { for (int a = -1; a <= 1; a += 2) for (int b = -1; b <= 1; b += 2) Box(FVector(a * 230.f, b * 150.f, Hh / 2), FVector(30, 30, Hh), Wood); }   // pali che reggono le travi
+	// porta d'uscita (parete sud)
+	AActor* Ex = Box(FVector(0, -D / 2 + 4, 110), FVector(130, 10, 220), FLinearColor(0.18f, 0.11f, 0.06f), false);
+	Interactables.Add({Ex, TEXT("exit"), FString(TEXT("Esci — ")) + Label});
+	// bancone del servizio, contro la parete nord: è qui che si parla con chi lavora nell'edificio
+	if (!bHome) { AActor* Ct = Box(FVector(0, D / 2 - 170, 55), FVector(bTemple ? 260 : 420, 70, 110), bTemple ? StoneC : Wood);
+		Box(FVector(0, D / 2 - 170, 112), FVector(bTemple ? 280 : 440, 84, 8), Plank, false);
+		const FString CL = bGuild ? FString(TEXT("Bancone della Gilda — Orwen")) : bSmith ? FString(TEXT("Incudine di Brannoc")) : bShop ? FString(TEXT("Bancone dell'erborista")) : bInn ? FString(TEXT("Bancone della locanda — Garin")) : Kind == TEXT("taverna") ? FString(TEXT("Bancone della taverna — ordina")) : bTemple ? FString(TEXT("Altare del Concilio")) : FString(TEXT("Bancone — ")) + Label;
+		Interactables.Add({Ct, Kind, CL});
+		// chi lavora qui sta dietro al bancone (figura riggata con l'animazione di riposo)
+		const FString Host = bGuild ? TEXT("orwen") : bSmith ? TEXT("brannoc") : bInn ? TEXT("oste") : bTemple ? TEXT("padre_aldo") : TEXT("maud"); const FString As = NpcRigAsset(Host);
+		if (USkeletalMesh* SK = As.IsEmpty() ? nullptr : LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/SK_%s.SK_%s"), *As, *As, *As)))
+			if (ASkeletalMeshActor* SA = GetWorld()->SpawnActor<ASkeletalMeshActor>(O + FVector(0, D / 2 - 90, 0), FRotator(0, 180.f, 0))) {   // il corpo di Blender guarda verso +Y ruotato di -90: 180 lo gira verso la porta
+				SA->GetSkeletalMeshComponent()->SetSkeletalMesh(SK); SA->GetSkeletalMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision); SA->GetSkeletalMeshComponent()->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+				GolaGroundRig(SA, 0.f); TintByName(SA->GetSkeletalMeshComponent(), BaseMat, GetTypeHash(Host), FLinearColor::MakeFromHSV8((uint8)(GetTypeHash(Host) % 255), 150, 120));
+				if (UAnimSequence* An = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/A_%s_Idle.A_%s_Idle"), *As, *As, *As))) SA->GetSkeletalMeshComponent()->PlayAnimation(An, true);
+				InteriorActors.Add(SA); FloorActors.Add(SA); } }
+	else { AActor* Bed = Box(FVector(-350, 250, 30), FVector(200, 110, 60), FLinearColor(0.45f, 0.3f, 0.25f)); Interactables.Add({Bed, Kind, Label}); }
+	// arredo per tipo
+	FRandomStream R(GetTypeHash(Kind));
+	auto Table = [&](FVector L) { Box(L + FVector(0, 0, 75), FVector(160, 90, 8), Plank); for (int a = -1; a <= 1; a += 2) for (int b = -1; b <= 1; b += 2) Box(L + FVector(a * 70, b * 36, 36), FVector(8, 8, 72), Wood, false); for (int a = -1; a <= 1; a += 2) Box(L + FVector(a * 120, 0, 24), FVector(40, 40, 48), Wood); };
+	if (bInn) {   // LOCANDA DEL GRADINO: tavoli con sgabelli, camino acceso, botti dietro il bancone, scala per le stanze
+		for (int a = -1; a <= 1; a += 2) for (int b = 0; b < 2; b++) { const FVector Tl(a * 430.f, -300.f + b * 300.f, 0);
+			if (!Pz(TEXT("Gend_Table_Large"), Tl, 90.f)) Table(Tl);
+			for (int s = 0; s < 4; s++) Pz(TEXT("Gend_Stool"), Tl + FVector((s % 2 ? 1 : -1) * 70.f, (s < 2 ? -1 : 1) * 85.f, 0), s * 35.f); }
+		// il camino sulla parete est, col fuoco vivo
+		const float Fy = 260.f;
+		BoxT(FVector(W / 2 - 55, Fy, 110), FVector(90, 300, 220), StoneC, 7); Box(FVector(W / 2 - 98, Fy, 60), FVector(10, 170, 110), FLinearColor(0.03f, 0.02f, 0.02f), false);
+		BoxT(FVector(W / 2 - 70, Fy, 230), FVector(130, 340, 30), StoneC, 7, false); BoxT(FVector(W / 2 - 40, Fy, (230 + Hh) / 2), FVector(70, 200, Hh - 230), StoneC, 7, false);
+		if (!Pz(TEXT("Falo_Bivacco"), FVector(W / 2 - 150, Fy, 0), 0.f, 0.6f)) Box(FVector(W / 2 - 140, Fy, 25), FVector(60, 80, 30), FLinearColor(1.f, 0.35f, 0.08f), false);
+		{ APointLight* Fl = GetWorld()->SpawnActor<APointLight>(O + FVector(W / 2 - 200, Fy, 90), FRotator::ZeroRotator); Fl->PointLightComponent->SetIntensity(14000.f); Fl->PointLightComponent->SetLightColor(FLinearColor(1.f, 0.42f, 0.12f)); Fl->PointLightComponent->SetAttenuationRadius(800.f); InteriorActors.Add(Fl); }
+		// botti e mensole con le bottiglie dietro il bancone
+		for (int k = 0; k < 3; k++) Pz(TEXT("Gend_Barrel"), FVector(-330 + k * 75.f, D / 2 - 55, 0), k * 50.f);
+		for (int k = 0; k < 2; k++) Pz(TEXT("Gend_Barrel"), FVector(300 + k * 75.f, D / 2 - 55, 0), k * 70.f);
+		for (int sh = 0; sh < 2; sh++) { Box(FVector(0, D / 2 - 14, 170 + sh * 70.f), FVector(380, 24, 6), Plank, false);
+			for (int j = 0; j < 9; j++) Box(FVector(-170 + j * 42.f, D / 2 - 16, 186 + sh * 70.f), FVector(10, 10, 26), FLinearColor(R.FRandRange(0.15f, 0.45f), R.FRandRange(0.25f, 0.5f), R.FRandRange(0.1f, 0.3f)), false); }
+		// la scala di legno lungo la parete ovest: porta alle stanze (per ora chiuse)
+		for (int st = 0; st < 6; st++) BoxT(FVector(-W / 2 + 100, -150 + st * 55.f, (st + 1) * 20.f), FVector(160, 55, (st + 1) * 40.f), Plank, 5);
+		BoxT(FVector(-W / 2 + 100, 300, 250), FVector(160, 180, 20), Plank, 5);
+		Box(FVector(-W / 2 + 4, 330, 330), FVector(8, 110, 150), FLinearColor(0.18f, 0.11f, 0.06f), false);   // porta delle stanze
+		Box(FVector(-W / 2 + 185, 75, 300), FVector(6, 450, 6), Wood, false); for (int k = 0; k < 6; k++) Box(FVector(-W / 2 + 185, -150 + k * 75.f, 90 + k * 40.f + 40.f), FVector(6, 6, 90), Wood, false);   // corrimano
+		for (int t = -1; t <= 1; t += 2) Pz(TEXT("Gend_Bench"), FVector(t * 420.f, -D / 2 + 70, 0), 0.f); }   // panche ai lati della porta, non davanti
+	if (bGuild) { AActor* Bb = Box(FVector(-W / 2 + 30, 120, 200), FVector(12, 300, 200), FLinearColor(0.55f, 0.48f, 0.36f), false);   // bacheca delle missioni
+		Interactables.Add({Bb, TEXT("bacheca"), TEXT("Bacheca delle taglie — Leggi")});
+		for (int i = 0; i < 6; i++) Box(FVector(-W / 2 + 40, 20 + (i % 3) * 90, 160 + (i / 3) * 80), FVector(4, 60, 45), FLinearColor(0.9f, 0.86f, 0.74f), false);
+		// GILDA DEI DISCENSORI: stendardi ai lati del bancone, rastrelliere d'armi, tavolo con la pianta della Gola, panche per chi aspetta
+		for (int t = -1; t <= 1; t += 2) if (!Pz(TEXT("Gend_Banner_1"), FVector(t * 380.f, D / 2 - 40, 0), 0.f, 1.3f)) Box(FVector(t * 380.f, D / 2 - 15, 330), FVector(150, 10, 260), FLinearColor(0.35f, 0.08f, 0.06f), false);
+		Box(FVector(0, D / 2 - 12, 420), FVector(520, 8, 120), FLinearColor(0.35f, 0.08f, 0.06f), false);   // il drappo rosso della Gilda sopra il bancone
+		for (int k = 0; k < 3; k++) Pz(TEXT("Gend_WeaponStand"), FVector(W / 2 - 90, -300 + k * 220.f, 0), 90.f);
+		for (int k = 0; k < 3; k++) Pz(TEXT("Gend_Shield_Wooden"), FVector(W / 2 - 25, -300 + k * 220.f, 260), -90.f);
+		Table(FVector(380, -150, 0)); Box(FVector(380, -150, 84), FVector(140, 80, 1), FLinearColor(0.82f, 0.74f, 0.55f), false);   // la pianta dei piani conosciuti
+		Box(FVector(380, -150, 85), FVector(30, 30, 1), FLinearColor(0.02f, 0.02f, 0.02f), false);   // la Gola, al centro della pianta
+		for (int k = 0; k < 2; k++) Pz(TEXT("Gend_Bench"), FVector(-380, -260 + k * 200.f, 0), 0.f);
+		Pz(TEXT("Gend_Chest_Wood"), FVector(-W / 2 + 90, -D / 2 + 110, 0), 90.f); Pz(TEXT("Gend_Crate_Wooden"), FVector(W / 2 - 110, -D / 2 + 100, 0), 20.f);
+		for (int t = -1; t <= 1; t += 2) for (int k = 0; k < 2; k++) { const FVector Tp(t * (W / 2 - 15), -250 + k * 500.f, 280);   // torce alle pareti
+			Pz(TEXT("Gend_Torch_Metal"), Tp, t > 0 ? -90.f : 90.f);
+			APointLight* Tl = GetWorld()->SpawnActor<APointLight>(O + Tp + FVector(-t * 60.f, 0, 40), FRotator::ZeroRotator); Tl->PointLightComponent->SetIntensity(2500.f); Tl->PointLightComponent->SetLightColor(FLinearColor(1.f, 0.55f, 0.2f)); Tl->PointLightComponent->SetAttenuationRadius(500.f); InteriorActors.Add(Tl); } }
+	if (bSmith) { Box(FVector(-360, 180, 60), FVector(170, 140, 120), StoneC); Box(FVector(-360, 180, 125), FVector(120, 90, 10), FLinearColor(1.f, 0.35f, 0.08f), false);   // forgia accesa
+		for (int i = 0; i < 4; i++) Box(FVector(W / 2 - 30, -200 + i * 110, 150), FVector(8, 14, 120), FLinearColor(0.5f, 0.5f, 0.55f), false); }
+	if (bShop) for (int s2 = 0; s2 < 3; s2++) { Box(FVector(-W / 2 + 40, -150 + s2 * 150, 150 + s2 * 0), FVector(40, 120, 300), Wood); for (int j = 0; j < 4; j++) Box(FVector(-W / 2 + 60, -150 + s2 * 150 + R.FRandRange(-40, 40), 60 + j * 70), FVector(18, 18, 26), FLinearColor(R.FRandRange(0.2f, 0.6f), R.FRandRange(0.4f, 0.8f), R.FRandRange(0.2f, 0.5f)), false); }
+	if (bTemple) for (int i = -1; i <= 1; i += 2) { Box(FVector(i * 420, 0, Hh / 2), FVector(60, 60, Hh), StoneC); for (int r2 = 0; r2 < 3; r2++) Box(FVector(i * 200, -80 - r2 * 110, 28), FVector(260, 40, 56), Wood); }
+	if (bHome) { Table(FVector(200, -100, 0)); Box(FVector(W / 2 - 50, 250, 60), FVector(60, 80, 120), StoneC); }
+	if (Kind == TEXT("bisca") || Kind == TEXT("arena")) {   // la fossa dei ratti del sale: 4 ratti, 3 puntate (20 / 100 / 500) — 12 posti dove puntare attorno alla fossa
+		Box(FVector(0, 80, 20), FVector(360, 360, 40), FLinearColor(0.75f, 0.72f, 0.66f));   // il sale sul fondo della fossa
+		for (int32 s = 0; s < 4; s++) Box(FVector(s < 2 ? 0 : (s == 2 ? 190 : -190), s >= 2 ? 80 : (s == 0 ? 270 : -110), 45), s < 2 ? FVector(380, 20, 90) : FVector(20, 380, 90), Wood);
+		for (int32 b = 0; b < 3; b++) for (int32 r = 0; r < 4; r++) { const int32 Pt = b == 0 ? 20 : b == 1 ? 100 : 500;
+			AActor* Bet = Box(FVector(-330 + r * 220, -250 - b * 70, 50), FVector(70, 40, 100), FLinearColor(0.35f + b * 0.15f, 0.25f, 0.15f), true);
+			Interactables.Add({Bet, FString::Printf(TEXT("ratto:%d"), b * 4 + r), FString::Printf(TEXT("[%d monete] "), Pt) + RattoLabel(r)}); } }
+	if (Kind == TEXT("stalla_grande")) {   // SCUDERIE: recinti in vendita, box tuoi, sacchi del cibo, pali d'addestramento, maniscalco, sellaio, recinto dell'allevamento, pista
+		auto Spot = [&](FVector L, FVector Sz, FLinearColor C, const FString& Id, const FString& Lb) { AActor* A = Box(L + FVector(0, 0, Sz.Z * 0.5f), Sz, C, true); Interactables.Add({A, TEXT("scud:") + Id, Lb}); };
+		const TArray<FGolaRazza>& Rz = FGolaScuderia::Razze();
+		for (int32 r = 0; r < Rz.Num(); r++) Spot(FVector(-W / 2 + 80 + r * 115, D / 2 - 80, 0), FVector(90, 60, 110), FLinearColor(0.4f, 0.3f, 0.18f), FString::Printf(TEXT("compra:%d"), r), FString::Printf(TEXT("Compra: %s — %d monete (%s)"), Rz[r].Nome, Rz[r].Prezzo, Rz[r].Desc));
+		for (int32 b = 0; b < 4; b++) Spot(FVector(-W / 2 + 120 + b * 200, -D / 2 + 140, 0), FVector(150, 90, 90), FLinearColor(0.32f, 0.22f, 0.12f), FString::Printf(TEXT("box:%d"), b), Stalla.IsValidIndex(b) ? FString::Printf(TEXT("Box %d: %s"), b + 1, *Stalla[b].Nome) : FString::Printf(TEXT("Box %d: vuoto"), b + 1));
+		static const TCHAR* Cibo[] = { TEXT("Fieno"), TEXT("Avena"), TEXT("Mele"), TEXT("Carne") };
+		for (int32 c = 0; c < 4; c++) Spot(FVector(W / 2 - 90, -250 + c * 110, 0), FVector(60, 60, 60), FLinearColor(0.6f, 0.5f, 0.25f), FString::Printf(TEXT("nutri:%d"), c), FString::Printf(TEXT("Dai %s a chi hai scelto — %d monete"), Cibo[c], FGolaScuderia::PrezzoCibo(c)));
+		static const TCHAR* St[] = { TEXT("velocità"), TEXT("resistenza"), TEXT("coraggio"), TEXT("carico") };
+		for (int32 s = 0; s < 4; s++) Spot(FVector(-200 + s * 130, 0, 0), FVector(30, 30, 140), Wood, FString::Printf(TEXT("addestra:%d"), s), FString::Printf(TEXT("Addestra la %s (2 giorni)"), St[s]));
+		Spot(FVector(330, 150, 0), FVector(90, 70, 100), FLinearColor(0.3f, 0.3f, 0.32f), TEXT("ferri"), TEXT("Maniscalco — ferri migliori"));
+		Spot(FVector(330, 20, 0), FVector(90, 70, 100), FLinearColor(0.45f, 0.3f, 0.2f), TEXT("bardatura"), TEXT("Sellaio — sella, borse, corazza"));
+		Spot(FVector(-360, 150, 0), FVector(120, 90, 50), FLinearColor(0.4f, 0.5f, 0.3f), TEXT("alleva"), TEXT("Recinto dell'allevamento"));
+		Spot(FVector(-360, 20, 0), FVector(120, 60, 120), FLinearColor(0.6f, 0.2f, 0.15f), TEXT("corsa"), TEXT("Corsa di oggi — 50 monete, vinci il triplo"));
+		Spot(FVector(330, -110, 0), FVector(90, 60, 100), FLinearColor(0.5f, 0.45f, 0.3f), TEXT("vendi"), TEXT("Vendi chi hai scelto"));
+		Spot(FVector(330, -230, 0), FVector(90, 60, 100), FLinearColor(0.35f, 0.25f, 0.2f), TEXT("allarga"), TEXT("Compra un box in più — 400 monete")); }
+	if (Kind == TEXT("baba")) for (int32 i = 0; i < BabaCount(); i++) {   // gabbie e vasche lungo le pareti, una per specie
+		const FVector At(-W / 2 + 130 + (i % 4) * 280, i < 4 ? D / 2 - 120 : -D / 2 + 220, 0);
+		AActor* Cage = Box(At + FVector(0, 0, 60), FVector(120, 90, 120), Wood, true);
+		Box(At + FVector(0, 0, 70), FVector(40, 40, 40), BabaColor(i), false);   // l'animale (segnaposto colorato finché non ci sono i modelli)
+		Interactables.Add({Cage, FString::Printf(TEXT("baba:%d"), i), BabaLabel(i)}); }
+	if (Kind == TEXT("casa_mia")) { AActor* Bed = Box(FVector(-W / 2 + 140, D / 2 - 130, 30), FVector(200, 110, 60), FLinearColor(0.5f, 0.35f, 0.3f)); Interactables.Add({Bed, TEXT("letto"), TEXT("Dormi fino al mattino e salva")});
+		AActor* Chest = Box(FVector(-W / 2 + 60, -60, 35), FVector(90, 60, 70), Wood); Interactables.Add({Chest, TEXT("baule"), TEXT("Baule — deposito")});
+		// LA TUA FAMIGLIA: mamma, papà, tua sorella e il fratellino appena nato nella culla
+		struct FFam { const TCHAR* Id; const TCHAR* Label; const TCHAR* Asset; FVector At; float Yaw; };
+		static const FFam Fam[] = { { TEXT("fam_mamma"), TEXT("Parla — Mamma (Eva)"), TEXT("Cittadino_2"), FVector(150, 120, 0), 200.f }, { TEXT("fam_papa"), TEXT("Parla — Papà (Isaia)"), TEXT("Cittadino_1"), FVector(300, -150, 0), 150.f },
+			{ TEXT("fam_sorella"), TEXT("Parla — Tua sorella (Mira)"), TEXT("Cittadino_4"), FVector(-150, 200, 0), 220.f } };
+		for (const FFam& F : Fam) { if (!FamilyPresent(F.Id)) continue; const bool bMorto = (FString(F.Id) == TEXT("fam_mamma") && Flags.Contains(TEXT("fam_morta_mamma"))) || (FString(F.Id) == TEXT("fam_papa") && Flags.Contains(TEXT("fam_morto_papa")));
+			USkeletalMesh* SK = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/SK_%s.SK_%s"), F.Asset, F.Asset, F.Asset));
+			AActor* Who = nullptr;
+			if (SK) if (ASkeletalMeshActor* SA = GetWorld()->SpawnActor<ASkeletalMeshActor>(O + F.At, FRotator(0, F.Yaw, 0))) {
+				SA->GetSkeletalMeshComponent()->SetSkeletalMesh(SK); SA->GetSkeletalMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision); SA->GetSkeletalMeshComponent()->SetAnimationMode(EAnimationMode::AnimationSingleNode); GolaGroundRig(SA, 0.f);
+				if (UAnimSequence* An = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/A_%s_Idle.A_%s_Idle"), F.Asset, F.Asset, F.Asset))) SA->GetSkeletalMeshComponent()->PlayAnimation(An, true);
+				if (bMorto) { SA->SetActorRotation(FRotator(0, F.Yaw, 90)); SA->GetSkeletalMeshComponent()->Stop(); Box(F.At + FVector(30, 0, 1), FVector(260, 180, 2), FLinearColor(0.25f, 0.01f, 0.01f), false); Box(F.At + FVector(260, -120, 1), FVector(120, 40, 2), FLinearColor(0.22f, 0.01f, 0.01f), false); }   // il fatto
+				InteriorActors.Add(SA); FloorActors.Add(SA); Who = SA; }
+			if (!Who) Who = Box(F.At + FVector(0, 0, 85), FVector(45, 45, 170), FLinearColor(0.5f, 0.4f, 0.35f));
+			Interactables.Add({Who, F.Id, F.Label}); }
+		AActor* Crib = Box(FVector(-300, 260, 35), FVector(90, 60, 50), Plank); if (FamPath != 2) Box(FVector(-300, 260, 66), FVector(30, 30, 18), FLinearColor(0.9f, 0.85f, 0.75f), false);   // culla e fagottino (vuota se Abel è sparito)
+		Interactables.Add({Crib, TEXT("fam_neonato"), FamPath == 2 ? TEXT("La culla di Abel") : TEXT("Il tuo fratellino (Abel), nella culla")}); }
+	for (int i = 0; i < 5; i++) if (UStaticMesh* CM = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LaGola/Env/SM_Cassa_Piccola.SM_Cassa_Piccola"))) Add(Prop(CM, O + FVector(R.FRandRange(-W / 2 + 80, W / 2 - 80), -D / 2 + 90 + R.FRandRange(0, 60), 0), FVector(1.f), FLinearColor(1, 1, 1, 0)));
+	// luci calde (e una fredda nel tempio)
+	const FLinearColor LC = bTemple ? FLinearColor(0.75f, 0.85f, 1.f) : FLinearColor(1.f, 0.66f, 0.34f);
+	for (int i = -1; i <= 1; i++) { APointLight* L = GetWorld()->SpawnActor<APointLight>(O + FVector(i * (bGuild || bInn ? W / 4.f : 360.f), 0, Hh - 70), FRotator::ZeroRotator); L->PointLightComponent->SetIntensity(bSmith && i == -1 ? 9000 : bInn ? 2600 : bGuild ? 5200 : 4200); L->PointLightComponent->SetLightColor(bSmith && i == -1 ? FLinearColor(1.f, 0.4f, 0.12f) : bGuild ? FLinearColor(0.95f, 0.88f, 0.75f) : LC); L->PointLightComponent->SetAttenuationRadius(900.f); InteriorActors.Add(L); }
+	P->SetActorLocation(O + FVector(0, -D / 2 + 150, 100)); if (APlayerController* PC = Cast<APlayerController>(P->GetController())) PC->SetControlRotation(FRotator(-12, 90, 0));
+	ShowArea(Label.ToUpper(), bGuild ? TEXT("parla con Orwen al bancone") : bHome ? TEXT("una casa di Soglia") : TEXT("il bancone è in fondo alla sala"));
+	if (Kind == TEXT("piacere") && !Flags.Contains(TEXT("massacro_velluto")) && !(Flags.Contains(TEXT("mira_morta")) && !Flags.Contains(TEXT("mira_trovata")))) {   // (la sera della furia per Mira la Casa è un'altra cosa)   // le succubi che hai vinto al piano 69 lavorano qui: si vedono, ammiccano, non combattono
+		const int32 NS = FMath::Min(Rep.FindRef(TEXT("succubi_bordello")), 8); const FGolaMobDef* Ds = Mobs.FindByPredicate([](const FGolaMobDef& M) { return M.Name == TEXT("Succube"); });
+		for (int32 k = 0; Ds && k < NS; k++) { const FVector At = O + FVector(-W / 2 + 300 + (k % 4) * ((W - 600) / 3.f), (k < 4 ? -D / 2 + 520.f : -D / 2 + 760.f), 110.f);
+			AGolaFoe* Sf = GetWorld()->SpawnActorDeferred<AGolaFoe>(AGolaFoe::StaticClass(), FTransform(FRotator(0, -90, 0), At)); if (!Sf) break;
+			Sf->Init(*Ds, 69, false); Sf->bSeduce = false; Sf->bHostile = false; Sf->bArresa = true;
+			Sf->Def.Voice = { TEXT("«Oh, il Discensore che ci ha battute. Passa quando vuoi.»"), TEXT("«Qui su si sta meglio che al 69. Più luce, meno frustini.»"), TEXT("«Ti tengo il divanetto caldo.» *occhiolino*"), TEXT("«Le regine ti salutano. Non dimenticano.»") };
+			Sf->FinishSpawning(FTransform(FRotator(0, -90, 0), At)); Add(Sf); }
+		MoglieInterno(O, W, D);
+		CortigianeInterno(O, W, D);   // trenta cortigiane diverse tra cui scegliere
+		if (NS > 0 && !Flags.Contains(TEXT("peccato_visto"))) { Flags.Add(TEXT("peccato_visto")); Msg(FString::Printf(TEXT("Alla Casa del Peccato ti riconoscono subito: %d succubi del piano 69 ti salutano dai divanetti."), Rep.FindRef(TEXT("succubi_bordello")))); } }
+	if (Kind == TEXT("piacere") && Flags.Contains(TEXT("mira_morta")) && !Flags.Contains(TEXT("mira_trovata"))) { Flags.Add(TEXT("mira_trovata"));   // il karma negativo arriva fin qui
+		FTimerHandle Tm; GetWorldTimerManager().SetTimer(Tm, [this]() { Msg(TEXT("La padrona ti ferma sulla porta, senza trucco. «Sei il fratello? ...È di sopra. Stanotte. La cenere bianca, troppa. Abbiamo provato a svegliarla.» Non dice altro. Non serve.")); }, 1.2f, false);
+		// LA FURIA: il cliente che era con lei è ancora qui. Lo cerchi. Poi non ti fermi più. Dopo, la Vigilanza ti dà la caccia.
+		FTimerHandle Tf; GetWorldTimerManager().SetTimer(Tf, [this, O]() {
+			AGolaCharacter* Pf = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)); if (!Pf || InteriorKind != TEXT("piacere")) return;
+			Pf->FuriaT = 90.f; Msg(TEXT("Il cliente che era con lei ride al piano di sopra, come se niente fosse. Non senti più niente. Solo il sangue nelle orecchie. (FURIA: danni ×2, dolore dimezzato)"));
+			auto Spawn = [this](const TCHAR* Nm, float Hp, float Dmg, FVector At) { FGolaMobDef G; G.Name = Nm; G.Fam = EGolaFam::Errante; G.HP = Hp; G.Speed = 380; G.Scale = 1.f; G.Tint = FLinearColor(0.35f, 0.15f, 0.2f); G.XP = 10;
+				G.Attacks = { FGolaAttackDef{} }; G.Attacks[0].Damage = Dmg; G.Attacks[0].Range = 140; G.Attacks[0].Windup = 0.5f; G.Attacks[0].Cooldown = 1.2f;
+				AGolaFoe* F = GetWorld()->SpawnActorDeferred<AGolaFoe>(AGolaFoe::StaticClass(), FTransform(At)); if (!F) return; F->Init(G, 3, false); F->bHostile = true; F->FinishSpawning(FTransform(At)); FloorActors.Add(F); InteriorActors.Add(F); };
+			Spawn(TEXT("Il cliente di Mira"), 60, 6, O + FVector(300, 250, 100));
+			for (int32 i = 0; i < 4; i++) Spawn(TEXT("Buttafuori della Casa del Peccato"), 90, 12, O + FVector(-350 + i * 230, 200, 100));
+			for (int32 i = 0; i < 3; i++) Spawn(TEXT("Cliente della Casa del Peccato"), 40, 6, O + FVector(-300 + i * 300, -150, 100));
+			for (int32 i = 0; i < 4; i++) Spawn(TEXT("Cortigiana della Casa del Peccato"), 25, 3, O + FVector(-400 + i * 260, -300, 100));   // non si salva nessuno
+			Flags.Add(TEXT("massacro_velluto")); CityChaos = FMath::Max(CityChaos, 1); AddOnore(-25.f, TEXT("il massacro della Casa del Peccato")); AddCrime(TEXT("omicidio plurimo"), 4, true, Pf->GetActorLocation()); World.Wanted = 4; CityViolenceT = 300.f;   // le guardie ti danno la caccia: quelle in strada ti attaccano a vista   // la città comincia a scivolare nel caos
+		}, 6.f, false); }
+	if (Kind == TEXT("casa_mia")) { Flags.Remove(TEXT("visita_casa_dovuta")); VisitaGiorno = (DeepestFloor / 5 + 1) * 5;   // visita fatta: la prossima al prossimo traguardo (ogni 5 piani)
+		if (!Flags.Contains(TEXT("mira_cucina_fatta")) && FamStage() == 0 && FamPath == 0) { FTimerHandle Tc; GetWorldTimerManager().SetTimer(Tc, [this]() { if (InteriorKind == TEXT("casa_mia")) CuocaInizia(); }, 1.5f, false); } }
+	GolaMood(GetWorld(), -1);
+}
+void AGolaGameMode::ExitInterior() {
+	for (int32 i = Interactables.Num() - 1; i >= 0; i--) if (InteriorActors.Contains(Interactables[i].Actor)) Interactables.RemoveAt(i);
+	for (AActor* A : InteriorActors) if (IsValid(A)) A->Destroy(); InteriorActors.Empty();
+	if (AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) if (InInterior()) { P->SetActorLocation(InteriorReturn); if (APlayerController* PC = Cast<APlayerController>(P->GetController())) PC->SetControlRotation(FRotator(-12, -90, 0)); }
+	InteriorKind.Empty(); GolaMood(GetWorld(), CurrentFloor);
+}
+
+// ---------------- Interaction ----------------
+void AGolaGameMode::Interact(AGolaCharacter* P) {
+	if (MenuKind > 0) return;
+	FInteractable* Best = FocusInteractable(P);
+	if (!Best) return;
+	const FString K = Best->Kind;
+	if (FedeInteract(K, P)) return; if (FinaleInteract(K, P)) return;   // edicole, botteghe, servizi del borgo, case private (GolaBorgo.cpp)
+	if (K.StartsWith(TEXT("folla:")) && TryCatchThief(FCString::Atoi(*K.Mid(6)), P)) return;
+	if (K.StartsWith(TEXT("folla:")) && MoglieInteract(FCString::Atoi(*K.Mid(6)), P)) return;   // la moglie del cliente della Casa del Peccato
+	if (K.StartsWith(TEXT("moglie_"))) { MoglieCasa(K, P); return; }
+	if (K.StartsWith(TEXT("folla:"))) { const FString T = CrowdTalk(FCString::Atoi(*K.Mid(6))); if (!T.IsEmpty()) Msg(T); return; }
+	if (K == TEXT("luogo:pesca")) { PescaApri(); return; }
+	if (K == TEXT("luogo:pesca_av")) { PescaLuogo = FMath::Clamp(AvampostoN, 1, 4); PescaApri(); return; }   // laghetto dell'avamposto: pesci rari
+	if (K == TEXT("taverna")) { TavernaApri(); return; }
+	if (K == TEXT("bordello") || K == TEXT("piacere")) { BordelloEntra(P); return; }
+	if (K.StartsWith(TEXT("cortigiana:"))) { BordelloEntra(P, FCString::Atoi(*K.Mid(11))); return; }   // hai scelto tu con chi   // la Casa del Peccato: cortigiane e, dopo il piano 69, le succubi
+	if (K.StartsWith(TEXT("succube:"))) { for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (It->GetName() == K.Mid(8)) { VellutoAccetta(*It); break; } return; }
+	if ((K == TEXT("stairs_down") || K == TEXT("stairs_up") || K == TEXT("return")) && CurrentFloor == 69 && VellutoBloccato()) { VellutoGuerra(); Msg(TEXT("Le porte del Velluto sono sbarrate col velluto e col ferro. «Te ne vai già? No, tesoro. Da qui non esci finché non vinci.»")); return; }
+	if (K == TEXT("velluto_reception")) { Msg(TEXT("La receptionist alza gli occhi, rossetto nero e sorriso storto: «Ingresso libero, tesoro. Le stanze sono tutte occupate... dalle ragazze che ti aspettano. Le regine sono in fondo. Se vinci tu, lavoriamo per te.»")); return; }
+	if (K == TEXT("rifornimenti")) { if (Flags.Contains(FString::Printf(TEXT("rif_%d_%d"), CurrentFloor, World.Day))) { Msg(TEXT("La cassa è vuota. La Gilda la riempie una volta al giorno.")); return; } Flags.Add(FString::Printf(TEXT("rif_%d_%d"), CurrentFloor, World.Day)); P->Potions++; P->AcquaBenedetta = FMath::Min(5, P->AcquaBenedetta + 1); Msg(TEXT("Rifornimenti della Gilda: +1 erba curativa, +1 acqua benedetta.")); return; }
+	if (K.StartsWith(TEXT("raccolta:"))) { const FString T = K.Mid(9); const int32 N = FMath::RandRange(1, 3);
+		const FString Mat = T == TEXT("erbe") ? TEXT("Erba della Gola") : T == TEXT("minerale") ? TEXT("Minerale della Gola") : TEXT("Ossa antiche"); Materials.FindOrAdd(Mat) += N;
+		if (T == TEXT("erbe") && FMath::FRand() < 0.35f) { P->Potions++; Msg(FString::Printf(TEXT("+%d %s e un'erba curativa."), N, *Mat)); } else Msg(FString::Printf(TEXT("+%d %s"), N, *Mat));
+		GolaSfx2D(this, T == TEXT("minerale") ? TEXT("Colpo_Metallo") : TEXT("Pozione"), 0.6f, 1.1f);
+		if (Best->Actor) { Best->Actor->SetActorHiddenInGame(true); Best->Actor->SetActorEnableCollision(false); } Best->Kind = TEXT("raccolto"); return; }
+	if (K.StartsWith(TEXT("negozio:"))) { NegozioApri(K.Mid(8)); return; }
+	if (K.StartsWith(TEXT("avv:"))) { Msg(AvampostoVoce(FCString::Atoi(*K.Mid(4)))); return; }
+	if (K == TEXT("avamposto_fabbro")) { AvampostoRipara(P); return; }
+	if (K == TEXT("avamposto_scendi")) { const int32 F = AvampostoN * 20 + 1; ExitInterior(); EnterFloor(F); return; }
+	if (K == TEXT("avamposto_ritorno")) { SaveGame(TEXT("avamposto")); ExitInterior(); EnterCity(); return; }
+	if (K == TEXT("fabbri") || K == TEXT("frecciaio") || K == TEXT("armaiolo") || K == TEXT("sarto") || K == TEXT("gioielliere") || K == TEXT("accessori") || K == TEXT("alchimista") || K == TEXT("canne")) { NegozioApri(K); return; }
+	// i LUOGHI APERTI della città: prima rispondevano tutti "presto qui ci sarà qualcosa da fare"
+	if (K == TEXT("luogo:alimentari")) { if (World.Hour < 6.f || World.Hour > 20.f) { Msg(TEXT("Il mercato alimentare è chiuso: i banchi riaprono all'alba.")); return; } TavernaApri(); Msg(TEXT("«Pane nero, zuppa, pesce salato. Mangia: laggiù non trovi niente di buono.»")); return; }   // il cibo come alla taverna (coraggio, sazietà)
+	if (K == TEXT("luogo:mercatonero")) { if (World.Hour > 5.f && World.Hour < 21.f) { Msg(TEXT("Di giorno qui ci sono solo casse vuote. Il Mercato Nero apre col buio.")); return; } NegozioApri(TEXT("mercatonero")); return; }
+	if (K == TEXT("luogo:arena")) { EnterInterior(TEXT("arena"), TEXT("Arena — la fossa dei ratti del sale"), Best->Actor); return; }   // le scommesse sui ratti (la stessa fossa della bisca)
+	if (K == TEXT("luogo:addestramento")) {   // allenamento con le reclute di Dorn: monete in cambio di pratica con l'arma che impugni
+		const int32 Costo = 15; if (World.Hour < 6.f || World.Hour > 17.f) { Msg(TEXT("Le reclute sono rientrate in caserma. Si torna ad allenarsi domattina.")); return; }
+		if (P->Monete < Costo) { Msg(FString::Printf(TEXT("Il sergente vuole %d monete per un'ora sul campo."), Costo)); return; }
+		P->Monete -= Costo; P->UsaAbilita(P->AbilitaArma(), 40.f); P->Stamina = FMath::Max(0.f, P->Stamina - 40.f); World.Hour = FMath::Min(23.9f, World.Hour + 1.f);
+		Msg(FString::Printf(TEXT("Un'ora di colpi contro i manichini e le reclute di Dorn (-%d monete). L'arma ti pesa meno in mano."), Costo)); GolaSfx2D(this, TEXT("Colpo_Metallo"), 0.6f, 1.f); return; }
+	if (K == TEXT("luogo:cimitero") || K == TEXT("luogo:giardini")) {   // un posto quieto: una volta al giorno il Vuoto si ritira un poco
+		const bool bCim = K == TEXT("luogo:cimitero"); const FString Fl = FString::Printf(TEXT("quiete_%s_%d"), bCim ? TEXT("cim") : TEXT("giar"), World.Day);
+		if (!bCim && (World.Hour < 8.f || World.Hour > 19.f)) { Msg(TEXT("I cancelli dei Giardini della Regina sono chiusi. Le guardie della Corte ti guardano storto.")); return; }
+		if (Flags.Contains(Fl)) { Msg(bCim ? TEXT("Hai già passato del tempo tra le lapidi, oggi.") : TEXT("Hai già camminato nei giardini, oggi.")); return; }
+		Flags.Add(Fl); P->AddVuoto(-15.f); P->Stamina = P->MaxStamina;
+		Msg(bCim ? TEXT("Ti siedi tra le lapidi dei Discensori che non sono tornati. Nessuno ti chiama per nome, qui. Il Vuoto si ritira un poco.") : TEXT("Siepi potate, acqua che scorre, niente che abbia fame. Per un momento la Gola sembra lontana. Il Vuoto si ritira un poco."));
+		return; }
+	if (K.StartsWith(TEXT("luogo:"))) { Msg(Best->Label); return; }   // gli altri luoghi raccontano solo cosa sono
+	if (K == TEXT("fam_sorella")) { MiraOpen(); return; }   // con Mira puoi passare del tempo
+	if (K == TEXT("fam_mamma") || K == TEXT("fam_papa")) { FamTalk(K); return; }   // visite: tutte le opzioni di dialogo
+	if (K.StartsWith(TEXT("fam_"))) { Msg(FamilyLine(K)); return; }   // la famiglia: dipende dal karma e da quanto sei stato via
+	if (K.StartsWith(TEXT("ratto:"))) { const int32 Ix = FCString::Atoi(*K.Mid(6)); RattiScommessa(Ix % 4, Ix / 4 == 0 ? 20 : Ix / 4 == 1 ? 100 : 500, P); return; }
+	if (K == TEXT("setta") && SettaPrendi(P)) return;
+	if (K == TEXT("setta_muro")) { if (Flags.Contains(TEXT("campana_ossidiana"))) { Msg(TEXT("La campana d'ossidiana vibra senza suono. Il muro si apre come una bocca.")); EnterSetta(1); } else Msg(TEXT("Un muro con inciso una campana senza batacchio. La pietra è tiepida, come se dietro ci fosse qualcuno.")); return; }
+	if (K == TEXT("setta_lapide")) { Msg(TEXT("La lapide scivola di lato. Sotto, una scala che scende nel buio.")); EnterSetta(2); return; }
+	if (K == TEXT("setta_esci")) { ExitInterior(); return; }
+	if (K.StartsWith(TEXT("indizio:"))) { const int32 Ix = FCString::Atoi(*K.Mid(8)); Flags.Add(FString::Printf(TEXT("indizio_%d"), Ix)); CurDlg = FGolaDialogue(); CurDlg.Id = TEXT("indizio"); FGolaNode Nd; Nd.Speaker = TEXT("Indizio della setta"); Nd.Line = SettaIndizio(Ix); FGolaChoice Ch; Ch.Text = TEXT("Metti via"); Nd.Choices.Add(Ch); CurDlg.Nodes.Add(Nd); DlgNode = 0; return; }
+	if (K == TEXT("setta")) { Msg(TEXT("«...la terza campana, quando il sale diventa nero...» Si accorgono di te e smettono di parlare.")); CultLife = 0.f; return; }
+	if (K.StartsWith(TEXT("fogne:"))) { EnterSewers(FCString::Atoi(*K.Mid(6))); return; }
+	if (K.StartsWith(TEXT("fogne_esci:"))) { InteriorReturn = TombinoCitta(FCString::Atoi(*K.Mid(11)) - 1) + FVector(0, -180, 100); ExitInterior(); Msg(TEXT("Risali all'aria aperta. Puzzi di sale e di fogna.")); return; }
+	if (K == TEXT("fogne_quest")) { SewerQuestTalk(P); return; }
+	if (K.StartsWith(TEXT("fogne_cassa:"))) { if (Flags.Contains(K)) { Msg(TEXT("Vuota. L'hai già aperta.")); return; } Flags.Add(K); const int32 G = FMath::RandRange(15, 60); P->Monete += G; Msg(FString::Printf(TEXT("Nella cassa marcia: %d monete bagnate."), G)); return; }
+	if (K == TEXT("fogne_grata")) { if (Flags.Contains(TEXT("grata_fogne"))) { Msg(TEXT("Sotto la grata non c'è più niente.")); return; } Flags.Add(TEXT("grata_fogne")); P->Monete += 120; Msg(TEXT("Infili il braccio tra le sbarre: un anello d'oro incrostato di sale. Lo venderai bene. (+120 monete)")); return; }
+	if (K.StartsWith(TEXT("scud:"))) { ScuderiaAzione(K.Mid(5), P); return; }
+	if (K.StartsWith(TEXT("baba:"))) { BabaBuy(FCString::Atoi(*K.Mid(5)), P); return; }
+	if (K == TEXT("letto")) { World.Hour = 7.f; World.Day++; P->HP = P->MaxHP; SaveGame(TEXT("letto")); Msg(TEXT("Hai dormito a casa tua. Partita salvata.")); return; }
+	if (K == TEXT("baule")) { BauleTab = 0; OpenMenu(12); return; }   // deposito
+	if (K.StartsWith(TEXT("door:"))) { FString L = Best->Label; L.RemoveFromStart(TEXT("Entra — ")); EnterInterior(K.Mid(5), L, Best->Actor); return; }
+	if (K == "exit") { ExitInterior(); return; }
+	if (K == "bacheca") { OpenMenu(1); return; }   // bacheca delle missioni della Gilda (menu)
+	if (K.StartsWith(TEXT("pagina:"))) { const int32 Ix = FCString::Atoi(*K.Mid(7)); Flags.Add(FString::Printf(TEXT("pagina_%d"), Ix)); P->AddXP(40);
+		CurDlg = FGolaDialogue(); CurDlg.Id = TEXT("pagina"); FGolaNode Nd; Nd.Speaker = FString::Printf(TEXT("Diario di un Discensore — pagina %d di %d"), Ix + 1, LorePageCount()); Nd.Line = LorePage(Ix);
+		FGolaChoice Ch; Ch.Text = TEXT("Metti via la pagina"); Nd.Choices.Add(Ch); CurDlg.Nodes.Add(Nd); DlgNode = 0;
+		Best->Actor->SetActorHiddenInGame(true); Best->Actor->SetActorEnableCollision(false); Best->Kind = TEXT("letta"); return; }
+	if (K == "lair_door") { if (!P->bHasFloorKey) { Msg(TEXT("La porta della tana non ha maniglia, solo una serratura. Serve la Chiave del Piano.")); return; }
+		P->bHasFloorKey = false; bLairOpen = true; for (FInteractable& I : Interactables) if (I.Kind == TEXT("lair_door") && I.Actor) { I.Actor->Destroy(); I.Actor = nullptr; }
+		Interactables.RemoveAll([](const FInteractable& I) { return I.Kind == TEXT("lair_door"); }); GolaSfx2D(this, TEXT("Porta"), 1.f, 0.7f);
+		Msg(TEXT("La chiave gira da sola, come se la porta la aspettasse. La tana è aperta."));
+		{ const int32 LB = MajorBrainOf(CurrentFloor); if (LB >= 0 && Brains[LB].bAlive && Brains[LB].Floor != CurrentFloor) {   // RICHIAMO: la tana aperta richiama il padrone, niente caccia obbligata
+			FBossBrain& B = Brains[LB]; B.bRoaming = false; B.bTraveling = true; B.Dest = CurrentFloor; B.TravelT = 6.f; B.Restless = 0;
+			Msg(FString::Printf(TEXT("Dalla tana sale un richiamo. %s torna a casa: hai pochi secondi."), *Bosses[LB].Name)); } }
+		return; }
+	if ((K == "stairs_down" || K == "stairs_down_argano") && CurrentFloor == 0 && Flags.Contains(TEXT("visita_casa_dovuta")) && !FParse::Param(FCommandLine::Get(), TEXT("collaudo")) && !FParse::Param(FCommandLine::Get(), TEXT("partita"))) {
+		Msg(TEXT("Prima di scendere passa da casa: la tua famiglia ti aspetta. (Casa tua, vicino alla piazza)")); return; }
+	if (K == "stairs_down" && CurrentFloor == 0 && DeepestFloor > 1 && !FParse::Param(FCommandLine::Get(), TEXT("collaudo")) && !FParse::Param(FCommandLine::Get(), TEXT("partita"))) { ArganoSel = FMath::Clamp(ArganoSel > 0 ? ArganoSel : DeepestFloor, 1, DeepestFloor); if (const int32 PM = PianoMissione()) { ArganoSel = FMath::Clamp(PM, 1, DeepestFloor); Msg(FString::Printf(TEXT("Missione della Gilda: vai al piano %d.%s"), PM, PM > DeepestFloor ? TEXT(" L'argano arriva solo fin dove sei già sceso: il resto a piedi.") : TEXT(""))); } OpenMenu(6); return; }   // ARGANO: scegli il piano, fino al più profondo che hai conquistato
+	if (K == "stairs_down") { if (CurrentFloor > 0 && !P->bHasFloorKey && !(CurrentFloor % 10 == 0 && bLairOpen)) { Msg(TEXT("Le scale sono sigillate. Serve la Chiave del Piano: cercala nelle casse o addosso ai mostri.")); return; } if (CurrentFloor % 10 == 0 && CurrentFloor > 0) { const int32 B = MajorBrainOf(CurrentFloor); if (B >= 0 && Brains[B].bAlive && Brains[B].Floor == CurrentFloor && ActiveBoss && !ActiveBoss->bDead) { Msg(TEXT("La tana è sigillata finché il padrone è dentro.")); return; } } if (CurrentFloor % 5 == 0 && CurrentFloor > 0) Checkpoint = CurrentFloor + 1;
+		if (CurrentFloor > 0 && ExitLeaf.IsValid()) { if (PortaApreT <= 0.f) { PortaApreT = PortaDurata; PortaDest = CurrentFloor + 1; P->GetCharacterMovement()->DisableMovement(); GolaSfx2D(this, TEXT("Porta"), 1.f, 0.6f); P->Say(TEXT("La chiave gira. La porta si apre.")); } return; }   // animazione d'apertura, poi si scende
+		if (const int32 Av = AvampostoDi(CurrentFloor + 1)) { EnterAvamposto(Av); return; } EnterFloor(CurrentFloor + 1); return; }
+	if (K == "bocca") { if (!P->bHasFloorKey) { Msg(TEXT("Il gancio non scende: la Bocca vuole la Chiave del Piano.")); return; } BoccaDescent = 6.f; BoccaTarget = CurrentFloor + 1; P->GetCharacterMovement()->DisableMovement(); P->Say(TEXT("Ti agganci. La catena cigola. Le pareti ti guardano.")); P->AddVuoto(8.f); return; }
+	if (K == "stairs_up") { if (CurrentFloor > BoccaStart) { Msg(TEXT("La Bocca si è richiusa sopra di te. Solo la Pietra del Ritorno porta su.")); return; } EnterFloor(CurrentFloor - 1); return; }
+	if (K == "return") { SaveGame(TEXT("Pietra del Ritorno")); EnterCity(); return; }
+	if (K == "fonte") { P->Sete = 100.f; P->AcquaBenedetta = FMath::Min(5, P->AcquaBenedetta + 2); Msg(TEXT("Bevi dalla fonte. Sete piena, +2 Acqua benedetta (max 5).")); return; }
+	if (K == "fire") { P->RestAtFire(); SaveGame(TEXT("fuoco")); if (P->Lacer >= 50 && !Flags.Contains("spettro_offered")) { Flags.Add("spettro_offered"); StartDialogue("spettro"); } return; }
+	if (K == "guild") { Flags.Add("obj_gilda"); CheckRank(P); if (bExamActive && Flags.Contains("exam_done")) { bExamActive = false; Flags.Remove("exam_done"); Flags.Add("exam_done_once"); P->GuildPoints += 300; Msg(TEXT("Orwen: «Sei tornato con la zanna. Promosso.» (+300 Gilda)")); CheckRank(P); return; } StartDialogue("gilda"); return; }
+	if (K == "smith" && !Flags.Contains("act_repair") && !Flags.Contains("act_evolve")) { if (!Flags.Contains("brannoc_seen")) { Flags.Add("brannoc_seen"); StartDialogue("brannoc"); } else OpenMenu(4); return; }   // dopo la prima chiacchierata: la fucina (menu)
+	if (K == "smith") { const bool bEvo = Flags.Contains("act_evolve"); Flags.Remove("act_repair"); Flags.Remove("act_evolve");
+		if (bEvo) { // fucina: prova i rami in ordine; il primo pronto evolve (costa 5 materiali); altrimenti mostra la scheda con le soglie mancanti
+			int32 Tot = 0; for (auto& Kv : Materials) Tot += Kv.Value; const FGolaWeaponNode* N = FGolaWeaponDB::Find(P->Weapon.Name);
+			if (!N || N->Branches.Num() == 0) { Msg(TEXT("Brannoc: «Questa è al massimo. Non c'è altro ferro da darle.»")); return; }
+			if (Tot < 5) { Msg(FString::Printf(TEXT("Brannoc: «Cinque materiali per il fuoco. Ne hai %d.»\n%s"), Tot, *P->WeaponSheet())); return; }
+			for (int32 i = 0; i < N->Branches.Num(); i++) { FString Out; if (P->TryEvolve(i, Out)) { int32 Left = 5; for (auto& Kv : Materials) { const int32 take = FMath::Min(Kv.Value, Left); Kv.Value -= take; Left -= take; } Msg(FString::Printf(TEXT("Brannoc: «Ecco.» %s"), *Out)); NpcEvent("brannoc", "aiuto", 0.4f, TEXT("gli hai dato lavoro")); return; } }
+			Msg(TEXT("Brannoc: «Non è pronta. Guarda le soglie.»\n") + P->WeaponSheet()); return; }
+		// gemma: il primo materiale in inventario diventa una gemma d'affinità
+		for (auto& Kv : Materials) if (Kv.Value > 0) { FString Out; P->ApplyGem(Kv.Key, Out); Kv.Value--; P->WeaponWHP = 100; Msg(FString::Printf(TEXT("Brannoc ripara l'arma e incastona %s"), *Out)); return; }
+		if (P->WeaponWHP < 100.f && P->Monete >= 10) { P->Monete -= 10; P->WeaponWHP = 100; Msg(TEXT("Brannoc ripara l'arma per 10 monete. Porta materiali: diventano gemme d'affinità.")); return; }
+		P->WeaponWHP = 100; Msg(TEXT("Brannoc ripara l'arma. Porta materiali: diventano gemme d'affinità.")); return; }
+	if (K == "shop" && !Flags.Contains("erb_seen")) { Flags.Add("erb_seen"); StartDialogue("erborista"); return; }
+	if (K == "shop" && Flags.Contains("erb_seen")) { NegozioApri(TEXT("erborista")); return; }   // negozio dell'erborista: la manina come gli altri negozi
+	if (K == "shop" && P->Potions < 3 && P->Monete >= 15) { P->Monete -= 15; P->Potions++; Msg(FString::Printf(TEXT("Erborista: «Erba curativa, quindici monete.» (erbe %d, monete %d)"), P->Potions, P->Monete)); return; }
+	if (K == "shop" && !P->bHasCompass) { int32 Tot = 0; for (auto& Kv : Materials) Tot += Kv.Value; if (Tot >= 8) { for (auto& Kv : Materials) Kv.Value = 0; P->bHasCompass = true; Msg(TEXT("Erborista: «Una Bussola di Sangue. Punta verso chi ha mangiato di più.» (−8 materiali) Premi B.")); return; } Msg(FString::Printf(TEXT("Erborista: la Bussola di Sangue costa 8 materiali (hai %d). Erba amara gratis, intanto."), Tot)); }
+	if (K == "shop" && P->AcquaBenedetta < 5) { int32 Tot = 0; for (auto& Kv : Materials) Tot += Kv.Value; if (Tot >= 1) { for (auto& Kv : Materials) if (Kv.Value > 0) { Kv.Value--; break; } P->AcquaBenedetta++; Msg(FString::Printf(TEXT("Erborista: «Acqua benedetta, un materiale la fiasca.» (%d/5)"), P->AcquaBenedetta)); return; } }
+	if (K == "shop") { P->Lacer = FMath::Min(100.f, P->Lacer + 1.f); P->AddVuoto(-25.f); P->HP = FMath::Min(P->MaxHP * (1.f - P->Lacer / 200.f), P->HP + 40); Msg(TEXT("Erba amara: il Vuoto si ritira, ma ti costa un pezzo di te.")); return; }
+	if (K == "inn" && P->HP < P->MaxHP * 0.9f && P->Monete >= 8) { P->Monete -= 8; P->HP = P->MaxHP; P->Stamina = P->MaxStamina; P->Sete = 100.f; Msg(TEXT("Garin: «Zuppa calda e un letto. Otto monete.» Vita, stamina e sete al massimo.")); return; }
+	if (K == "inn") { StartDialogue("oste"); return; }
+	if (K == "temple") { StartDialogue("concilio"); return; }
+	if (K == "stable") {   // stalla: compri le cavalcature con le monete; poi le richiami ovunque (tasto 1)
+		static const TCHAR* Nm[] = { TEXT("il cavallo"), TEXT("il cervo bianco"), TEXT("il cinghiale da guerra") };
+		if (P->bMounted) { P->ToggleMount(); }
+		const int32 Kd = P->MountKind;
+		if (!P->OwnsMount(Kd)) {
+			const int32 Pr = AGolaCharacter::MountPrice(Kd);
+			if (P->Monete >= Pr) { P->Monete -= Pr; P->MountsOwned |= (1 << Kd); P->SetupMountRig(); Msg(FString::Printf(TEXT("Stalliere: «%s è tuo.» (−%d monete) Premi 1 ovunque per richiamarlo con un fischio."), Nm[Kd], Pr)); P->ToggleMount(); }
+			else { P->MountKind = (Kd + 1) % 3; Msg(FString::Printf(TEXT("Stalliere: «%s costa %d monete, ne hai %d.» (E di nuovo: guarda %s, %d monete)"), Nm[Kd], Pr, P->Monete, Nm[P->MountKind], AGolaCharacter::MountPrice(P->MountKind))); }
+			return; }
+		// già tuo: la volta dopo ti mostra l'animale successivo
+		P->MountKind = (Kd + 1) % 3; P->SetupMountRig();
+		Msg(P->OwnsMount(P->MountKind) ? FString::Printf(TEXT("Stalliere: «Ti preparo %s.» Premi 1 per salire."), Nm[P->MountKind]) : FString::Printf(TEXT("Stalliere: «Vuoi anche %s? %d monete.» (E per comprarlo)"), Nm[P->MountKind], AGolaCharacter::MountPrice(P->MountKind)));
+		return; }
+	if (K.StartsWith("npc_")) { TalkToNpc(K.Mid(4)); return; }
+	if (K == "specchio") { P->OpenCreator(true); return; }
+	if (K == "prigione") { if (World.Wanted >= 2) { Msg(TEXT("Ti consegni alla Vigilanza.")); GoToPrison(); } else Msg(TEXT("Torre della Vigilanza. Dorn ti guarda passare.")); return; }
+	if (K == "npc_sela_OLD") { if (Flags.Contains("quest_sale") && SaleCollected >= 3 && !Flags.Contains("quest_sale_done")) { Flags.Add("quest_sale_done"); Rep.FindOrAdd("Elfi") += 8; P->GuildPoints += 120; P->AddXP(150); FinishQuestFor(TEXT("sela"), TEXT("il sale nero per le lapidi"), 8); Msg(TEXT("Sela prende il sale nero. «Allora è vero. Le lapidi hanno ancora i nostri nomi.» (+120 Gilda, +150 XP)")); return; } StartDialogue("sela"); return; }
+	if (K == "npc_ghorza") { StartDialogue("ghorza"); return; }
+}
+
+EGuildRank AGolaGameMode::RankFor(int32 Pts) const { return Pts >= 6000 ? EGuildRank::S : Pts >= 3000 ? EGuildRank::A : Pts >= 1500 ? EGuildRank::B : Pts >= 700 ? EGuildRank::C : Pts >= 300 ? EGuildRank::D : Pts >= 100 ? EGuildRank::E : EGuildRank::F; }
+int32 AGolaGameMode::RankMaxFloor(EGuildRank R) const { switch (R) { case EGuildRank::F: return 5; case EGuildRank::E: return 8; case EGuildRank::D: return 10; case EGuildRank::C: return 15; case EGuildRank::B: return 20; case EGuildRank::A: return 30; default: return 999; } }
+void AGolaGameMode::CheckRank(AGolaCharacter* P) { if (!P || (int32)P->Rank >= 6) return; if (P->GuildPoints >= RankPoints((int32)P->Rank + 1) && !Flags.Contains(FString::Printf(TEXT("esame_avvisato_%d"), (int32)P->Rank))) { Flags.Add(FString::Printf(TEXT("esame_avvisato_%d"), (int32)P->Rank)); Msg(FString::Printf(TEXT("Hai i punti per il rango %s: l'ESAME DI PROMOZIONE ti aspetta sulla bacheca della Gilda."), *RankName((int32)P->Rank + 1))); } }
+
+void AGolaGameMode::SpawnProjectile(AGolaFoe* From, const FGolaAttackDef& A) {
+	AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)); if (!P) return;
+	const FVector S = From->GetActorLocation() + FVector(0,0,60); const FVector D = (P->GetActorLocation() - S).GetSafeNormal();
+	AGolaProjectile* Pr = GetWorld()->SpawnActor<AGolaProjectile>(S, D.Rotation()); if (Pr) { Pr->Atk = A; Pr->Owner_ = From; Pr->Vel = D * 1100.f;
+		// aspetto del proiettile secondo chi lo lancia
+		const FString& N = From->Def.Name; const TCHAR* L = TEXT("Spina");
+		if (N.Contains(TEXT("Brina")) || N.Contains(TEXT("Gelat")) || N.Contains(TEXT("Ghiaccio")) || N.Contains(TEXT("Yuki")) || N.Contains(TEXT("Jotun")) || N.Contains(TEXT("Freddo"))) L = TEXT("Ghiaccio");
+		else if (N.Contains(TEXT("Fuoco")) || N.Contains(TEXT("Surtr")) || N.Contains(TEXT("Brace")) || From->Def.Fam == EGolaFam::Demone) L = TEXT("Fuoco");
+		else if (From->Def.Fam == EGolaFam::NonMorto || From->Def.Fam == EGolaFam::Spirito) L = TEXT("Anima");
+		else if (From->Def.Fam == EGolaFam::Drago || From->Def.Fam == EGolaFam::Errante) L = TEXT("Bile");
+		Pr->SetLook(L);
+	}
+}
+FString AGolaGameMode::CompassReading() const {
+	const int32 B = MajorBrainOf(CurrentFloor > 0 ? CurrentFloor : 1); if (B < 0 || !Brains[B].bAlive) return TEXT("La bussola è ferma: nessun padrone in questo blocco.");
+	const FBossBrain& Br = Brains[B];
+	if (Br.bTraveling) return TEXT("La bussola gira impazzita: si sta muovendo tra i piani.");
+	if (Br.Floor != CurrentFloor) return FString::Printf(TEXT("La bussola punta %s: piano %d."), Br.Floor > CurrentFloor ? TEXT("in basso") : TEXT("in alto"), Br.Floor);
+	if (ActiveBoss && !ActiveBoss->bDead) { if (AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) { const FVector D = ActiveBoss->GetActorLocation() - P->GetActorLocation(); const float Yaw = D.Rotation().Yaw - P->GetControlRotation().Yaw; const float Y = FMath::UnwindDegrees(Yaw); const TCHAR* Dir = FMath::Abs(Y) < 30 ? TEXT("davanti") : Y > 150 || Y < -150 ? TEXT("dietro") : Y > 0 ? TEXT("a destra") : TEXT("a sinistra"); return FString::Printf(TEXT("È su questo piano, %s, a %d metri."), Dir, (int)(D.Size() / 100)); } }
+	return TEXT("È su questo piano.");
+}
+void AGolaGameMode::StartDialogue(const FString& Id) {
+	CurDlg = FGolaDialogueDB::Get(Id, Flags, DeepestFloor); DlgNode = CurDlg.Nodes.Num() ? 0 : -1;
+	if (Id == "gilda" && bExamActive) Msg(TEXT("Orwen: «L'esame è ancora in corso. Torna con la zanna.»"));
+}
+void AGolaGameMode::Choose(int32 Idx) {
+	if (!InDialogue()) return; const FGolaNode& Nd = CurDlg.Nodes[DlgNode];
+	if (Nd.Choices.Num() == 0) { DlgNode = -1; return; }
+	if (Idx < 0 || Idx >= Nd.Choices.Num()) return;
+	const FGolaChoice Ch = Nd.Choices[Idx];
+	if (!Ch.RepRace.IsEmpty() && Ch.RepDelta) { Rep.FindOrAdd(Ch.RepRace) += Ch.RepDelta; Log.Insert(FString::Printf(TEXT("Reputazione %s %+d"), *Ch.RepRace, Ch.RepDelta), 0); }
+	if (Ch.Flag.StartsWith("mira_") && CurDlg.Id == TEXT("mira")) { MiraChoose(Ch.Flag); return; }
+	if (Ch.Flag.StartsWith("famd_")) { FamChoose(Ch.Flag); return; }
+	if (Ch.Flag.StartsWith("fam_")) if (AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) P->SetFamiliar(Ch.Flag == "fam_corvo" ? 0 : Ch.Flag == "fam_lucciola" ? 1 : Ch.Flag == "fam_salamandra" ? 2 : 3);
+	if (Ch.Flag.StartsWith("guardia_")) { AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)); DlgNode = -1; DlgNpc.Empty();
+		if (Ch.Flag == "guardia_paga") { int32 Tot = 0; for (auto& Kv : Materials) Tot += Kv.Value; if (Tot >= World.Taglia) { float Left = World.Taglia; for (auto& Kv : Materials) { const int32 take = FMath::Min(Kv.Value, (int32)Left); Kv.Value -= take; Left -= take; } World.Wanted = 0; World.Taglia = 0; Msg(TEXT("Paghi. La guardia sputa a terra e se ne va.")); NpcEvent("dorn", "regalo", 0.5f, TEXT("ha pagato la taglia")); } else { Msg(TEXT("Non hai abbastanza materiali. In cella.")); GoToPrison(); } }
+		else if (Ch.Flag == "guardia_cella") GoToPrison();
+		else { for (AGolaFoe* G : Guards) if (IsValid(G)) G->bHostile = true; AddCrime(TEXT("evasione"), 1, true, P ? P->GetActorLocation() : FVector::ZeroVector); Msg(TEXT("Le guardie sguainano. Se ne uccidi una, è omicidio.")); }
+		return; }
+	if (Ch.Flag.StartsWith("npc_") && !DlgNpc.IsEmpty()) {
+		AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)); FGolaNpcState* N = NpcById(DlgNpc); if (!N || !P) { DlgNode = -1; return; }
+		const FGolaWorldView V = View(); const FString F = Ch.Flag; FGolaNode Nd2; Nd2.Speaker = N->Name;
+		if (F == "npc_talk") { FGolaNpcBrain::Event(*N, "parlato", N->Talks < 3 ? 0.5f : 0.2f, TEXT(""), V); Nd2.Line = N->Talks < 2 ? FString::Printf(TEXT("«Sono %s. %s. Da quanto sei a Soglia?» (Si apre un po'.)"), *N->Name, *N->Role) : N->Affinita > 40 ? TEXT("«Sai una cosa? Con te riesco a parlare. Con gli altri no.»") : N->Umore < -0.3f ? TEXT("«Non è una buona giornata. Ma grazie di essere passato.»") : TEXT("«Il solito. La Gola di sotto, il Concilio di sopra, e noi in mezzo.»"); }
+		else if (F == "npc_world") { Nd2.Line = FGolaNpcBrain::WorldComment(*N, V); }
+		else if (F == "npc_gift") { int32 Tot = 0; for (auto& Kv : Materials) Tot += Kv.Value; if (Tot >= 1) { for (auto& Kv : Materials) if (Kv.Value > 0) { Kv.Value--; break; } FGolaNpcBrain::Event(*N, "regalo", 1, TEXT("materiale della Gola"), V); Nd2.Line = N->ValAvidita > 0.5f ? TEXT("«Oh. Questo vale qualcosa. Sei più furbo di quanto sembri.»") : N->ValGola < -0.5f ? TEXT("«...Viene da laggiù? Lo prendo, ma lo porto al tempio.»") : TEXT("«Grazie. Nessuno porta mai niente a nessuno, qui.»"); } else Nd2.Line = TEXT("Non hai niente da dare."); }
+		else if (F == "npc_flirt") { const float Before = N->Romance; FGolaNpcBrain::Event(*N, "flirt", 1, TEXT(""), V); if (N->Romance > Before) { Nd2.Line = N->Romance >= 60 ? TEXT("«...Allora torna. Torna davvero.» (Ti prende la mano.)") : N->Romance >= 30 ? TEXT("«Alle mura. Dopo il tramonto. Non farmi aspettare.» (Sorride, poi guarda altrove.)") : TEXT("«Dici così a tutti i Discensori?» (Ma arrossisce.)"); if (N->Romance >= 60 && !Flags.Contains("romance_" + N->Id)) { Flags.Add("romance_" + N->Id); AddGola(N->ValGola * 5, TEXT("legame")); Msg(FString::Printf(TEXT("%s è legata a te. Le sue emozioni ora pesano sulle tue: se soffre, il Vuoto sale; se è felice, il Grigiore rallenta."), *N->Name)); } } else Nd2.Line = N->bRomanceable ? TEXT("«Non adesso. Non so ancora chi sei.»") : TEXT("«Ti sbagli di persona.» (Un passo indietro.)"); }
+		else if (F == "npc_bribe") { int32 Tot = 0; for (auto& Kv : Materials) Tot += Kv.Value; if (Tot >= 6) { for (auto& Kv : Materials) Kv.Value = 0; FGolaDecisions::Apply(TEXT("dorn"), TEXT("A"), World, Npcs, Flags, Nd2.Line); } else Nd2.Line = TEXT("«Sei materiali della Gola. Non uno di meno.»"); }
+		else if (F == "npc_quest") { Flags.Add(N->Id + "_quest"); FGolaNpcBrain::Event(*N, "quest_accettata", 1, TEXT(""), V);
+			if (N->Id == "sela") { Flags.Add("quest_sale"); Nd2.Line = TEXT("«Sale nero. Tre pugni, dai piani alti. Con quello riscrivo i nomi che il Concilio ha raschiato via.»"); Msg(TEXT("Nuova missione: 3 Sale nero per Sela (piani 1–10)")); }
+			else if (N->Id == "ghorza") { Nd2.Line = TEXT("«Si chiamava Ruk. Un demone del piano 12 l'ha preso. Portami il suo corno, e per me sarai un'orca.»"); Msg(TEXT("Nuova missione: uccidi un Demone al piano 12 per Ghorza")); }
+			else if (N->Id == "vedova_irma") { Nd2.Line = TEXT("«Si chiama Edric. Ha una cicatrice sulla mano sinistra. Piano sette, diceva. Sette.»"); Msg(TEXT("Nuova missione: cerca Edric al piano 7 (decisione: la verità o una bugia)")); }
+			else if (N->Id == "tam") { OpenDecision(TEXT("tam")); return; }
+			else Nd2.Line = TEXT("«Grazie.»"); }
+		else if (F == "npc_decision") { OpenDecision(Ch.RequireFlag); return; }
+		else { DlgNode = -1; DlgNpc.Empty(); return; }
+		FGolaChoice Back; Back.Text = TEXT("..."); Back.Next = -1; Nd2.Choices.Add(Back); CurDlg.Nodes.Add(Nd2); DlgNode = CurDlg.Nodes.Num() - 1; return;
+	}
+	if (Ch.Flag.StartsWith("dec_")) { FString Id, C; Ch.Flag.Mid(4).Split(TEXT("_"), &Id, &C); FString Out; FGolaDecisions::Apply(Id, C, World, Npcs, Flags, Out); Msg(Out); Log.Insert(TEXT("DECISIONE: ") + Out.Left(60), 0); DlgNode = -1; return; }
+	if (!Ch.Flag.IsEmpty()) { Flags.Add(Ch.Flag); if (Ch.Flag == "exam_active") bExamActive = true; if (Ch.Flag == "quest_sale") Msg(TEXT("Nuova missione: 3 Sale nero per Sela (piani 1–10)")); }
+	DlgNode = Ch.Next;
+	if (DlgNode < 0 && (Ch.Flag == "act_repair" || Ch.Flag == "act_evolve")) if (AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) Interact(P);
+}
+void AGolaGameMode::Shout(AGolaFoe* F, const FString& S) {
+	// se il testo comincia col nome del mostro è narrazione ("Ghoul fiuta l'aria."): niente virgolette, niente nome doppio
+	if (F && S.StartsWith(F->Def.Name)) ShoutMsg = S;
+	else ShoutMsg = F ? FString::Printf(TEXT("%s: «%s»"), *F->Def.Name, *S) : FString::Printf(TEXT("I volti: «%s»"), *S);
+	ShoutT = 4.f;
+}
+void AGolaGameMode::Msg(const FString& S) { if (S.IsEmpty()) return;
+	{ const float Ora = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f; for (int32 i = 0; i < Log.Num() && i < 6; i++) if (Log[i] == S && LogT.IsValidIndex(i) && Ora - LogT[i] < 12.f) return; }   // la stessa riga ripetuta tre volte in pochi secondi riempiva il registro ("il goblin scappato torna")
+	WorldMsg = S; WorldMsgT = 3.5f + S.Len() / 30.f; if (Log.Num() == 0 || Log[0] != S) { if (S.Contains(TEXT("«"))) { const int32 Co = S.Find(TEXT(":")), Q = S.Find(TEXT("«")); VoiceLine(Co > 0 && Co < Q ? S.Left(Co) : FString(), S, false); } Log.Insert(S, 0); LogT.Insert(GetWorld()->GetTimeSeconds(), 0); } if (Log.Num() > 8) { Log.SetNum(8); LogT.SetNum(8); } }
+void AGolaGameMode::TintByName(UMeshComponent* K, UMaterialInterface* Base, uint32 Seed, FLinearColor Cloth) {
+	if (!K || !Base) return;
+	const TArray<FName> Slots = K->GetMaterialSlotNames();
+	for (int32 i = 0; i < K->GetNumMaterials(); i++) {
+		UMaterialInterface* Cur = K->GetMaterial(i); FString N = (Slots.IsValidIndex(i) ? Slots[i].ToString() : FString()) + TEXT(" ") + (Cur ? Cur->GetName() : FString()); N = N.ToLower();
+		FLinearColor C; bool bSet = true;
+		const float V = (Seed % 100) / 100.f;
+		if (N.Contains(TEXT("occhi"))) { if (Base) { UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(Base, K); D->SetVectorParameterValue("Color", FLinearColor::LerpUsingHSV(FLinearColor(0.06f, 0.035f, 0.02f), FLinearColor(0.05f, 0.1f, 0.14f), FMath::Frac(V * 5.3f))); K->SetMaterial(i, D); } continue; }   // occhi scuri, castani o azzurri: si vedono
+		else if (N.Contains(TEXT("denti"))) { UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(Base, K); D->SetVectorParameterValue("Color", FLinearColor(0.75f, 0.72f, 0.62f)); K->SetMaterial(i, D); continue; }
+		else if (N.Contains(TEXT("pelle"))) C = FLinearColor::LerpUsingHSV(FLinearColor(0.85f, 0.62f, 0.5f), FLinearColor(0.45f, 0.3f, 0.22f), V);
+		else if (N.Contains(TEXT("capelli"))) C = FLinearColor::LerpUsingHSV(FLinearColor(0.08f, 0.05f, 0.03f), FLinearColor(0.45f, 0.3f, 0.15f), FMath::Frac(V * 3.7f));
+		else if (N.Contains(TEXT("acciaio")) || N.Contains(TEXT("ferro"))) C = FLinearColor(0.3f, 0.31f, 0.35f);
+		else if (N.Contains(TEXT("oro"))) C = FLinearColor(0.85f, 0.65f, 0.25f);
+		else if (N.Contains(TEXT("cuoio")) || N.Contains(TEXT("stivali"))) C = N.Contains(TEXT("stivali")) ? FLinearColor(0.18f, 0.11f, 0.06f) : FLinearColor(0.42f, 0.25f, 0.12f);
+		else if (N.Contains(TEXT("legno"))) C = FLinearColor(0.4f, 0.27f, 0.14f);
+		else if (N.Contains(TEXT("rosso"))) C = FLinearColor(0.55f, 0.08f, 0.06f);
+		else if (N.Contains(TEXT("verde"))) C = FLinearColor(0.2f, 0.35f, 0.15f);
+		else if (N.Contains(TEXT("lino")) || N.Contains(TEXT("grembiule"))) C = FLinearColor(0.5f, 0.45f, 0.36f);   // il lino quasi bianco "bruciava" in camera
+		else if (N.Contains(TEXT("stoffa")) || N.Contains(TEXT("mantello")) || N.Contains(TEXT("top")) || N.Contains(TEXT("bottom")) || N.Contains(TEXT("tunica"))) C = Cloth;
+		else bSet = false;
+		if (!bSet) continue;
+		float Til = 3.f; const TCHAR* Tx = N.Contains(TEXT("pelle")) ? TEXT("PelleUmana") : TexForSlot(N, Til); if (N.Contains(TEXT("pelle"))) Til = 5.f;
+		if (UMaterialInstanceDynamic* D = SkinMID(K, Base, Tx, C, Til)) K->SetMaterial(i, D);
+	}
+}
+UMaterialInstanceDynamic* AGolaGameMode::SkinMID(UMeshComponent* K, UMaterialInterface* Base, const TCHAR* Tex, FLinearColor C, float Tiling) {
+	static TWeakObjectPtr<UMaterialInterface> Skin; static bool bTried = false;
+	if (!bTried || !Skin.IsValid()) { bTried = true; Skin = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/Materials/M_GolaSkin4.M_GolaSkin4"), nullptr, LOAD_NoWarn | LOAD_Quiet); if (!Skin.IsValid()) Skin = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/Materials/M_GolaSkin3.M_GolaSkin3")); if (Skin.IsValid()) Skin->AddToRoot(); }
+	UTexture* T = nullptr;
+	if (Tex && Skin.IsValid()) { static TMap<FString, TWeakObjectPtr<UTexture>> Cache; const FString Key(Tex); if (TWeakObjectPtr<UTexture>* F = Cache.Find(Key)) T = F->Get(); if (!T) { T = LoadObject<UTexture>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Textures/T_%s_D.T_%s_D"), Tex, Tex)); if (T) T->AddToRoot(); Cache.Add(Key, T); } }   // ricaricata se il cambio di livello l'aveva liberata: prima i mostri tornavano grigi
+	if (T) { UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(Skin.Get(), K); D->SetTextureParameterValue("Albedo", T); D->SetScalarParameterValue("Tiling", Tiling); D->SetVectorParameterValue("Color", C);
+		const FString Tn(Tex); D->SetScalarParameterValue("Ruvido", Tn == TEXT("Ferro_Battuto") ? 0.45f : Tn == TEXT("Cristallo") || Tn == TEXT("Ghiaccio_Caldera") ? 0.2f : Tn == TEXT("Carne") ? 0.4f : Tn == TEXT("PelleUmana") ? 0.82f : 0.85f); D->SetScalarParameterValue("Bright", Tn == TEXT("PelleUmana") ? 1.35f : 1.6f); return D; }
+	if (!Base) return nullptr;
+	UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(Base, K); D->SetVectorParameterValue("Color", C); return D;
+}
+const TCHAR* AGolaGameMode::TexForSlot(const FString& N, float& Til) {
+	auto H = [&N](std::initializer_list<const TCHAR*> L) { for (const TCHAR* W : L) if (N.Contains(W)) return true; return false; };
+	Til = 3.f;
+	if (H({ TEXT("occhi"), TEXT("eye"), TEXT("iride"), TEXT("pupill"), TEXT("glow"), TEXT("fiamma"), TEXT("luce"), TEXT("brace"), TEXT("emiss"), TEXT("vetro"), TEXT("acqua") })) return nullptr;
+	if (H({ TEXT("rosso"), TEXT("verde") })) { Til = 6.f; return TEXT("Stoffa"); }   // "rosso" contiene "osso": prima le stoffe colorate
+	if (H({ TEXT("squam"), TEXT("scagli"), TEXT("scale"), TEXT("wing") })) { Til = 4.f; return TEXT("Scaglie"); }
+	if (H({ TEXT("pellicc"), TEXT("fur"), TEXT("pelo"), TEXT("capelli"), TEXT("barba"), TEXT("hair"), TEXT("criniera") })) { Til = 6.f; return TEXT("Pelliccia"); }
+	if (H({ TEXT("claw"), TEXT("tooth"), TEXT("dent"), TEXT("bone"), TEXT("osso"), TEXT("ossa"), TEXT("corn"), TEXT("horn"), TEXT("costol"), TEXT("artigl"), TEXT("tana") })) { Til = 3.f; return TEXT("Ossario"); }
+	if (H({ TEXT("ferro"), TEXT("iron"), TEXT("acciaio"), TEXT("ottone"), TEXT("oro"), TEXT("corona"), TEXT("metal"), TEXT("lama"), TEXT("catena") })) { Til = 3.f; return TEXT("Ferro_Battuto"); }
+	if (H({ TEXT("legno"), TEXT("wood"), TEXT("marcio"), TEXT("rastrell"), TEXT("scopa"), TEXT("manico") })) { Til = 2.f; return TEXT("Legno_Marcio"); }
+	if (H({ TEXT("carne"), TEXT("cuore"), TEXT("sangue"), TEXT("gengiv"), TEXT("vena"), TEXT("flesh"), TEXT("bocca"), TEXT("lingua") })) { Til = 2.f; return TEXT("Carne"); }
+	if (H({ TEXT("ghiacc"), TEXT("brina"), TEXT("_ice") })) { Til = 2.f; return TEXT("Ghiaccio_Caldera"); }
+	if (H({ TEXT("cristall"), TEXT("crystal"), TEXT("gemma") })) { Til = 2.f; return TEXT("Cristallo"); }
+	if (H({ TEXT("moss"), TEXT("muschi"), TEXT("alga"), TEXT("alghe"), TEXT("fango"), TEXT("mud") })) { Til = 2.f; return TEXT("Roccia_Bagnata"); }
+	if (H({ TEXT("cortecc"), TEXT("radic"), TEXT("bark") })) { Til = 2.f; return TEXT("Corteccia_Rovesciata"); }
+	if (H({ TEXT("cuoio"), TEXT("stivali"), TEXT("leather"), TEXT("cintur"), TEXT("guant"), TEXT("verruc") })) { Til = 4.f; return TEXT("Cuoio"); }
+	if (H({ TEXT("stoffa"), TEXT("stracci"), TEXT("_rag"), TEXT("saio"), TEXT("sudario"), TEXT("tunica"), TEXT("mantello"), TEXT("lino"), TEXT("kimono"), TEXT("benda"), TEXT("sacco"), TEXT("grembiule"), TEXT("top"), TEXT("bottom"), TEXT("intimo"), TEXT("amauti"), TEXT("cap"), TEXT("bordo"), TEXT("cloth") })) { Til = 6.f; return TEXT("Stoffa"); }
+	if (H({ TEXT("skin"), TEXT("pelle"), TEXT("body"), TEXT("corpo") })) { Til = 3.f; return TEXT("Cuoio"); }
+	return nullptr;
+}
+bool AGolaGameMode::MatColor(UMaterialInterface* M, FLinearColor& Out) {
+	if (!M) return false;
+	for (const TCHAR* Pn : { TEXT("BaseColor"), TEXT("Base Color"), TEXT("DiffuseColor"), TEXT("Diffuse"), TEXT("Color"), TEXT("BaseColorFactor"), TEXT("Albedo") }) {
+		FLinearColor C; if (M->GetVectorParameterValue(FHashedMaterialParameterInfo(FName(Pn)), C)) { Out = C; return true; } }
+	return false;
+}
+void AGolaGameMode::TexturizeCreature(UMeshComponent* K, UMaterialInterface* Base, FLinearColor Tint, bool bColoriPropri) {
+	if (!K) return;
+	const TArray<FName> Slots = K->GetMaterialSlotNames(); int32 nTex = 0;
+	for (int32 i = 0; i < K->GetNumMaterials(); i++) {
+		UMaterialInterface* Cur = K->GetMaterial(i); FString N = (Slots.IsValidIndex(i) ? Slots[i].ToString() : FString()) + TEXT(" ") + (Cur ? Cur->GetName() : FString()); N = N.ToLower();
+		const bool bLuce = N.Contains(TEXT("occhi")) || N.Contains(TEXT("eye")) || N.Contains(TEXT("glow")) || N.Contains(TEXT("fiamma")) || N.Contains(TEXT("luce")) || N.Contains(TEXT("brace")) || N.Contains(TEXT("emiss"));
+		if (bLuce) continue;   // occhi e bagliori restano quelli del modello
+		float Til = 3.f; const TCHAR* Tx = TexForSlot(N, Til); if (!Tx) { Tx = TEXT("Pelle"); Til = 3.f; }   // il resto del corpo: pelle di bestia (prima restava il grigio dell'import)
+		FLinearColor C; const bool bMat = MatColor(Cur, C);
+		if (bColoriPropri) {   // il colore è scritto nel nome del materiale (_cRRGGBB): i materiali importati non lo espongono come parametro
+			bool bHex = false; for (int32 p = N.Find(TEXT("_c")); p != INDEX_NONE && !bHex; p = N.Find(TEXT("_c"), ESearchCase::IgnoreCase, ESearchDir::FromStart, p + 2)) {
+				const FString H = N.Mid(p + 2, 6); bool bOk = H.Len() == 6; for (TCHAR Ch : H) if (!FChar::IsHexDigit(Ch)) bOk = false;
+				if (bOk) { C = FLinearColor(FParse::HexDigit(H[0]) * 16 + FParse::HexDigit(H[1]), FParse::HexDigit(H[2]) * 16 + FParse::HexDigit(H[3]), FParse::HexDigit(H[4]) * 16 + FParse::HexDigit(H[5])) / 255.f; bHex = true; } }
+			if (!bHex) {   // tabella generata dai modelli di Blender: asset + chiave del materiale -> colore (vince la chiave più lunga che compare nel nome dello slot)
+				const AGolaFoe* Fo = Cast<AGolaFoe>(K->GetOwner()); const FString AL = Fo ? Fo->CreatureAsset.ToLower() : FString(); int32 BestLen = 0;
+				for (const FGolaColoreVelluto& E : GColoriVelluto) if (AL == E.Asset) { const FString Ch = FString(TEXT("_")) + E.Chiave; if (Ch.Len() > BestLen && N.Contains(Ch)) { BestLen = Ch.Len(); C = E.Colore; bHex = true; } } }
+			if (!bHex && !bMat) C = FLinearColor(0.8f, 0.7f, 0.65f);
+			{ static int32 LogV = 0; if (LogV++ < 40) UE_LOG(LogTemp, Warning, TEXT("[VELLUTO] slot '%s' -> colore %s (%s)"), *N, *C.ToString(), bHex ? TEXT("trovato") : TEXT("NON trovato")); }
+			if (N.Contains(TEXT("pelle"))) { Tx = TEXT("PelleUmana"); Til = 5.f; }
+			C.A = 1.f; if (UMaterialInstanceDynamic* D = SkinMID(K, nullptr, Tx, C, Til)) { K->SetMaterial(i, D); nTex++; } continue; }   // abiti e capelli col loro colore
+		C = bMat ? FLinearColor::LerpUsingHSV(C, Tint, 0.55f) : FLinearColor::LerpUsingHSV(FLinearColor(0.35f, 0.3f, 0.26f), Tint, 0.75f);   // la tinta del mostro conta di più: niente "robe grigie"
+		{ FLinearColor H = C.LinearRGBToHSV(); H.G = FMath::Clamp(H.G * 1.35f + 0.08f, 0.f, 0.85f); H.B = FMath::Clamp(H.B, 0.12f, 0.9f); C = H.HSVToLinearRGB(); }
+		C.A = 1.f; if (UMaterialInstanceDynamic* D = SkinMID(K, nullptr, Tx, C, Til)) { K->SetMaterial(i, D); nTex++; }
+	}
+	static int32 Logged = 0; if (Logged++ < 6) UE_LOG(LogTemp, Log, TEXT("[Gola] texture creatura %s: %d slot su %d"), *GetNameSafe(K->GetOwner()), nTex, K->GetNumMaterials());
+}
+// PRESENTAZIONE DEL PADRONE: la prima volta che lo vedi su questo piano (in tana o mentre vaga) — nome, epiteto, ruggito. Una volta per piano, mai durante uno scontro già iniziato.
+FString AGolaGameMode::BossEpithet(const FString& N) {
+	static const TCHAR* T[][2] = {
+		{ TEXT("Annis"), TEXT("quella che canta ai bambini del primo piano") }, { TEXT("Gashadokuro"), TEXT("le ossa di chi è morto di fame qui sotto") }, { TEXT("Ossa Cave"), TEXT("le ossa di chi è morto di fame qui sotto") }, { TEXT("Mille Figli"), TEXT("partorisce le pareti della Gola") },
+		{ TEXT("Leshy"), TEXT("il bosco che si ricorda la strada") }, { TEXT("Chimera"), TEXT("tre fami in un solo corpo") },
+		{ TEXT("Bukavac"), TEXT("l'urlo che viene dal lago") }, { TEXT("Nuckelavee"), TEXT("il cavaliere senza pelle") },
+		{ TEXT("Cuore di Ghiaccio"), TEXT("batte una volta ogni inverno") }, { TEXT("Surtr"), TEXT("il fuoco che cade verso l'alto") },
+		{ TEXT("Kraken"), TEXT("le braccia sotto la caldera") }, { TEXT("Hafgufa"), TEXT("l'isola che respira") },
+		{ TEXT("Pastore"), TEXT("conta il suo gregge di statue") }, { TEXT("Madre di Pietra"), TEXT("partorisce le pareti della Gola") },
+		{ TEXT("Camazotz"), TEXT("spegne le torce, poi ti trova") }, { TEXT("Bakunawa"), TEXT("ha già mangiato sei lune") },
+		{ TEXT("Cronomante"), TEXT("ti ha già visto morire") }, { TEXT("Ouroboros"), TEXT("la fine che ricomincia") },
+		{ TEXT("La Lingua"), TEXT("assaggia chi scende") }, { TEXT("Falag"), TEXT("il serpente sotto il fondo") },
+		{ TEXT("Prima Gola"), TEXT("la bocca da cui è nato tutto") }, { TEXT("Erebo"), TEXT("l'Oscurità, l'amante della Notte") } };
+	for (auto& R : T) if (N.Contains(R[0])) return R[1];
+	return TEXT("un padrone della Gola");
+}
+void AGolaGameMode::BossIntroTick(AGolaCharacter* P) {
+	// CACCIA AL PADRONE ERRANTE: finché non l'hai visto, ogni tanto, di rado e a caso (2-5 minuti), lo senti e capisci da che parte è (niente girovagare alla cieca)
+	if (P && ActiveBoss && !ActiveBoss->bDead && CurrentFloor > 0 && IntroFloor != CurrentFloor && !(CurrentFloor % 10 == 0 && ActiveBoss->bBoss)) {
+		HuntHintT -= GetWorld()->GetDeltaSeconds();
+		{ const float Mn = FVector::Dist2D(ActiveBoss->GetActorLocation(), P->GetActorLocation()) / 100.f;   // abbastanza vicino: un battito che accelera (agitazione), nessuna scritta
+		  if (Mn < HuntNearResetM) { const float K = FMath::Clamp((HuntNearResetM - Mn) / FMath::Max(1.f, HuntNearResetM - 8.f), 0.f, 1.f); HeartT -= GetWorld()->GetDeltaSeconds();
+			if (HeartT <= 0.f) { HeartT = FMath::Lerp(1.5f, 0.42f, K); GolaSfx2D(this, TEXT("Passo"), 0.25f + 0.55f * K, 0.45f + 0.15f * K); } } else HeartT = 0.f; }
+		if (HuntHintT <= 0.f) { HuntHintT = FMath::FRandRange(HuntMin, HuntMax); const FVector D = ActiveBoss->GetActorLocation() - P->GetActorLocation(); const float M = D.Size2D() / 100.f;
+			const float Y = FMath::UnwindDegrees(D.Rotation().Yaw - P->GetControlRotation().Yaw);   // come la Bussola: relativo a dove guardi
+			const TCHAR* Dw = FMath::Abs(Y) < 30 ? TEXT("davanti a te") : (Y > 150 || Y < -150) ? TEXT("alle tue spalle") : Y > 0 ? TEXT("alla tua destra") : TEXT("alla tua sinistra");
+			GolaSfx(this, TEXT("Esplosione"), P->GetActorLocation() + D.GetSafeNormal2D() * 900.f, 0.35f, 0.4f);   // un tonfo sordo: va bene per ossa, spiriti, draghi e bestie
+			Msg(FString::Printf(TEXT("Qualcosa di grosso si muove %s, %s."), Dw, M > 60.f ? TEXT("lontano") : M > 25.f ? TEXT("non troppo lontano") : TEXT("vicinissimo"))); } }
+	if (!P || !ActiveBoss || ActiveBoss->bDead || CurrentFloor <= 0 || IntroFloor == CurrentFloor) return;
+	const float D = FVector::Dist2D(P->GetActorLocation(), ActiveBoss->GetActorLocation());
+	FHitResult H; const bool bSee = D < 1800.f && !GetWorld()->LineTraceSingleByChannel(H, P->GetActorLocation() + FVector(0, 0, 60), ActiveBoss->GetActorLocation() + FVector(0, 0, 60), ECC_WorldStatic);
+	if (!bSee && D > 700.f) return;
+	IntroFloor = CurrentFloor; ShowArea(ActiveBoss->BossName.ToUpper(), BossEpithet(ActiveBoss->BossName));
+	GolaSfx2D(this, TEXT("Boss"), 0.9f); GolaSfx(this, TEXT("Ruggito"), ActiveBoss->GetActorLocation(), 1.f, 0.7f);
+	if (P) P->Kick(9.f, 0.5f);
+}
+void AGolaGameMode::ShowArea(const FString& Title, const FString& Sub) { AreaTitle = Title; AreaSub = Sub; AreaT = 5.f; }
+// interattivo "a fuoco": il più vicino davanti a te, e resta quello finché non ti allontani (niente sfarfallio tra due NPC)
+FInteractable* AGolaGameMode::FocusInteractable(AGolaCharacter* P) {
+	if (!P) return nullptr;
+	const FVector Loc = P->GetActorLocation(); const FVector Fw = FRotator(0, P->GetControlRotation().Yaw, 0).Vector();
+	FInteractable* Cur = nullptr; FInteractable* Best = nullptr; float BS = 1e9f;
+	for (auto& I : Interactables) { if (!I.Actor || I.Actor->IsHidden()) continue; const FVector D = I.Actor->GetActorLocation() - Loc; const float Dist = D.Size2D(); if (Dist > 340.f || FMath::Abs(D.Z) > 300.f) continue;
+		const float Facing = FVector::DotProduct(D.GetSafeNormal2D(), Fw); const float Score = Dist * (1.6f - 0.6f * Facing) * (I.Kind.StartsWith(TEXT("npc_")) ? 0.4f : I.Kind.StartsWith(TEXT("door:")) ? 1.25f : 1.f);   // le persone vincono sulle porte
+		if (I.Actor == FocusActor.Get()) Cur = &I; if (Score < BS) { BS = Score; Best = &I; } }
+	if (Cur && Best != Cur) { const float CD = (Cur->Actor->GetActorLocation() - Loc).Size2D(); if (CD < 300.f) Best = Cur; }   // isteresi
+	FocusActor = Best ? Best->Actor : nullptr; return Best;
+}
+// obiettivo corrente: testo semplice + punto del mondo dove andare
+bool AGolaGameMode::CurrentObjective(AGolaCharacter* P, FString& Text, FVector& Where, FString& Sub) {
+	Where = FVector::ZeroVector; Sub.Empty(); if (!P) return false;
+	auto Find = [&](const TCHAR* Kind) -> AActor* { for (auto& I : Interactables) if (I.Actor && I.Kind == Kind) return I.Actor; return nullptr; };
+	if (CurrentFloor == 0) {
+		if (InInterior() && (Flags.Contains("obj_gilda") || InteriorKind != TEXT("guild"))) { Text = TEXT("Esci dall'edificio"); Sub = TEXT("La porta alle tue spalle"); if (AActor* A = Find(TEXT("exit"))) { Where = A->GetActorLocation(); return true; } return true; }
+		if (!Flags.Contains("obj_gilda")) { Text = TEXT("Registrati alla Gilda dei Discensori"); Sub = TEXT("Il grande edificio a ovest della piazza"); if (AActor* A = Find(TEXT("guild"))) { Where = A->GetActorLocation(); Sub = TEXT("Parla con Orwen al bancone"); return true; } if (AActor* A = Find(TEXT("door:guild"))) { Where = A->GetActorLocation(); return true; } return false; }
+		Text = TEXT("Scendi nella Gola con l'Argano"); Sub = TEXT("A nord della piazza, oltre la staccionata"); if (AActor* A = Find(TEXT("stairs_down"))) { Where = A->GetActorLocation(); return true; } return false;
+	}
+	if (!P->bHasFloorKey) {
+		Text = TEXT("Trova la Chiave del Piano");
+		if (bKeyOnMob) { if (AActor* KA = KeyDrop.Get()) { Sub = TEXT("È caduta a terra: raccoglila"); Where = KA->GetActorLocation(); return true; } Sub = TEXT("La porta uno dei mostri del piano: non sai quale finché non lo uccidi. Chi la porta, da vicino, tintinna."); return true; }
+		else { Sub = TEXT("È chiusa in una cassa grande"); for (TActorIterator<AGolaChest> It(GetWorld()); It; ++It) if (It->Content == EChestContent::Key && !It->bOpened) { Where = It->GetActorLocation(); return true; } }
+		return true;
+	}
+	Text = FString::Printf(TEXT("Scendi al piano %d"), CurrentFloor + 1); Sub = TEXT("Raggiungi la porta d'uscita");
+	if (AActor* A = Find(TEXT("stairs_down"))) { Where = A->GetActorLocation(); return true; } if (AActor* B = Find(TEXT("bocca"))) { Where = B->GetActorLocation(); return true; }
+	return true;
+}
+void AGolaGameMode::TogglePause() { bPaused = !bPaused; UGameplayStatics::SetGamePaused(this, bPaused); }
+
+void AGolaGameMode::Tick(float Dt) {
+	Super::Tick(Dt);
+	AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)); if (!P) return;
+	if (CurrentFloor > 0) RevealAround(P->GetActorLocation());
+	WorldMsgT -= Dt; ShoutT -= Dt; AreaT -= Dt; TimeOnFloor += Dt;
+	{ // la chiave resta invisibile, ma il mostro che la porta tintinna quando gli sei vicino: nella partita automatica 13 uccisioni non bastavano a trovarla
+	  static float JingleT = 0.f; static int32 HintFloor = -1; JingleT -= Dt;
+	  if (JingleT <= 0.f && CurrentFloor > 0 && bKeyOnMob && !KeyDrop.IsValid()) { JingleT = 4.f;
+	    for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (It->bCarriesKey && !It->bDead && FVector::Dist(It->GetActorLocation(), P->GetActorLocation()) < 1100.f) {
+	      GolaSfx(this, TEXT("Colpo_Metallo"), It->GetActorLocation(), 0.4f, 2.4f, 0.12f);
+	      if (HintFloor != CurrentFloor) { HintFloor = CurrentFloor; Msg(TEXT("Un tintinnio di chiavi, qui vicino. Uno di questi mostri la porta.")); }
+	      break; } } }
+	if (PortaApreT > 0.f) { PortaApreT -= Dt; const float K = FMath::Clamp(1.f - PortaApreT / PortaDurata, 0.f, 1.f);   // le ante scendono nel pavimento con un tremito
+		if (AActor* Lf = ExitLeaf.Get()) Lf->SetActorLocation(ExitLeaf0 + FVector(FMath::Sin(K * 60.f) * 2.f * (1.f - K), 0, -330.f * FMath::InterpEaseInOut(0.f, 1.f, K, 2.f)));
+		if (PortaApreT <= 0.f) { PortaApreT = 0.f; P->GetCharacterMovement()->SetMovementMode(MOVE_Walking); if (const int32 Av = AvampostoDi(PortaDest)) EnterAvamposto(Av); else if (PortaDest > 100) EnterFinale(); else EnterFloor(PortaDest); } return; }   // sotto il 100: il fondo, Abel;   // dopo i padroni dei piani 20/40/60/80: l'avamposto
+	if (BoccaDescent > 0) { BoccaDescent -= Dt; P->AddActorWorldOffset(FVector(0, 0, -90.f * Dt), false); P->AddControllerYawInput(14.f * Dt); if (FMath::Fmod(BoccaDescent, 2.f) < Dt) { static const TCHAR* W[] = { TEXT("...non scendere..."), TEXT("...resta con noi..."), TEXT("...anche tu, presto..."), TEXT("...ci ricordiamo di te...") }; Shout(nullptr, W[FMath::RandRange(0,3)]); } if (BoccaDescent <= 0) { P->GetCharacterMovement()->SetMovementMode(MOVE_Walking); EnterFloor(BoccaTarget); } return; }
+	LuciTick(Dt, P); EsecuzioneTick(Dt, P); FedeTick(Dt, P); WorldTick(Dt, P); CiboTick(Dt, P); SettaTick(Dt, P); CutsceneTick(Dt, P); CoppiaTick(Dt, P); FinaleTick(Dt, P); BossIntroTick(P); MountTick(Dt, P); SewerNightTick(Dt, P); if (CurrentFloor == 0 && !InInterior()) CultTick(Dt, P); if (CurrentFloor > 0 && !InInterior()) { EcologyTick(Dt, P); NoiseTick(Dt, P); DirectorTick(Dt, P); HazardTick(Dt, P); } VfxTick(Dt); CoinsTick(Dt, P); if (CurrentFloor == 0) { CitizensTick(Dt, P); if (!InInterior() && P->UIState == 3) CrowdTick(Dt, P); }
+ else { FaunaTick(Dt, P); TrapTick(Dt, P); }
+	{ // MENU PRINCIPALE leggero: dietro il titolo la città è solo uno sfondo. Niente folla, metà risoluzione, 30 fotogrammi; tutto torna come prima appena si gioca
+	  const bool bMenu = P->UIState != 3;
+	  if (bMenu != bMenuLeggero) { bMenuLeggero = bMenu;
+		if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"))) V->Set(bMenu ? 30.f : 60.f, ECVF_SetByCode);
+		if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"))) V->Set(bMenu ? 50.f : 85.f, ECVF_SetByCode);
+		if (bMenu) { for (FGolaCrowdBody& B : CrowdPool) { if (AActor* X = B.A.Get()) X->SetActorHiddenInGame(true); if (B.Agent >= 0 && Crowd.IsValidIndex(B.Agent)) Crowd[B.Agent].Body = -1; B.Agent = -1; }
+			if (UHierarchicalInstancedStaticMeshComponent* I = CrowdImpostors.Get()) I->SetVisibility(false); }
+		else if (UHierarchicalInstancedStaticMeshComponent* I = CrowdImpostors.Get()) I->SetVisibility(true); } }
+	// calendario: 1 minuto reale = 1 ora di gioco
+	// giorno e notte visibili a Soglia: il sole gira con l'ora, di notte cala la luce e il cielo si fa blu scuro
+	if (CurrentFloor == 0 && !InInterior()) { SunT -= Dt; if (SunT <= 0.f) { SunT = 0.5f;
+		const float H = World.Hour; const float Day = FMath::Clamp(FMath::Sin((H - 6.f) / 12.f * PI), -1.f, 1.f);   // 1 a mezzogiorno, <0 di notte
+		const float Pitch = -FMath::Lerp(4.f, 70.f, FMath::Max(0.f, Day)); const float Yaw = (H - 6.f) / 12.f * 180.f;
+		for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It) { if (It->GetRootComponent() && It->GetRootComponent()->Mobility != EComponentMobility::Movable) It->GetRootComponent()->SetMobility(EComponentMobility::Movable); It->SetActorRotation(FRotator(Day > 0.f ? Pitch : -30.f, Yaw, 0.f));
+			if (ULightComponent* C = It->GetLightComponent()) { C->SetIntensity(Day > 0.f ? FMath::Lerp(1.5f, 6.f, Day) : 0.35f); C->SetLightColor(Day > 0.f ? FLinearColor::LerpUsingHSV(FLinearColor(1.f, 0.55f, 0.3f), FLinearColor(1.f, 0.96f, 0.9f), FMath::Min(1.f, Day * 2.f)) : FLinearColor(0.45f, 0.55f, 0.9f)); } }
+		for (TActorIterator<ASkyLight> It(GetWorld()); It; ++It) if (USkyLightComponent* C = It->GetLightComponent()) C->SetIntensity(Day > 0.f ? FMath::Lerp(0.35f, 1.f, Day) : 0.18f);
+	} }
+	// la città parla: ogni tanto la persona di Soglia più vicina dice qualcosa (dicerie, lore, paura del Grigiore)
+	if (CurrentFloor == 0 && !InInterior() && !InDialogue()) { BarkT -= Dt; if (BarkT <= 0.f) { BarkT = FMath::FRandRange(18.f, 30.f);
+		static const TMap<FString, TArray<FString>> Lines = {
+			{ TEXT("sela"), { TEXT("Le erbe crescono meglio dove nessuno le calpesta. Come noi esuli."), TEXT("Il sale nero sulle lapidi... qualcuno di voi se lo ricorda ancora?") } },
+			{ TEXT("ghorza"), { TEXT("Gli umani chiamano il Grigiore una malattia. Noi lo chiamiamo il conto."), TEXT("Scendi pure. Ma non chiedermi di piangerti.") } },
+			{ TEXT("brannoc"), { TEXT("Portami materiali del fondo: il ferro di quaggiù non ha anima."), TEXT("Un'arma che non evolve è un'arma che muore.") } },
+			{ TEXT("orwen"), { TEXT("Rango F, rango S... la Gola non legge i registri. Ma io sì."), TEXT("Tre Discensori questa settimana. Ne sono tornati due.") } },
+			{ TEXT("dorn"), { TEXT("Niente risse in piazza. La Vigilanza ha già abbastanza statue da contare."), TEXT("Se vedi un Errante in città, non toccarlo. Chiamami.") } },
+			{ TEXT("padre_aldo"), { TEXT("Il Concilio dice che il Cuore ci salverà. Il Concilio dice molte cose."), TEXT("Prega, se vuoi. Laggiù nessuno ti sente, quassù forse.") } },
+			{ TEXT("tam"), { TEXT("Mia sorella dice che sono troppo piccolo per scendere. Ho già visto il piano due!"), TEXT("Sai che i ratti di sale cantano? Di notte, piano piano.") } },
+			{ TEXT("oste"), { TEXT("Birra per chi sale, minestra per chi scende. Per chi non torna, una candela."), TEXT("Stanotte qualcuno ha cantato dal fondo. Nessuno ha dormito.") } } };
+		static const TArray<FString> Generic = { TEXT("Hai sentito? Al piano tre hanno visto un Soldato di Aurenne che chiamava sua figlia."), TEXT("Mio cugino è diventato grigio in un mese. Prima le mani, poi la voce."), TEXT("Dicono che in fondo c'è un Cuore che batte. Io dico che c'è solo fame."), TEXT("Gli elfi ci guardano come se ce lo meritassimo."), TEXT("Di notte l'argano cigola da solo. Qualcuno sale."), TEXT("Non comprare l'acqua dai carri. Solo quella benedetta tiene lontano il Vuoto.") };
+		const FVector PL = P->GetActorLocation(); FGolaNpcState* Best = nullptr; float BD = 600.f;
+		for (auto& N : Npcs) if (N.bAlive) if (AActor** A = NpcActors.Find(N.Id)) if (*A && !(*A)->IsHidden()) { const float D = FVector::Dist2D((*A)->GetActorLocation(), PL); if (D < BD) { BD = D; Best = &N; } }
+		if (Best) { const TArray<FString>* L = Lines.Find(Best->Id); const FString T = (L && FMath::FRand() < 0.7f) ? (*L)[FMath::RandRange(0, L->Num() - 1)] : Generic[FMath::RandRange(0, Generic.Num() - 1)]; Msg(FString::Printf(TEXT("%s: «%s»"), *Best->Name, *T)); }
+		else if (Citizens.Num() > 0 && FMath::FRand() < 0.5f) { for (const FGolaCitizen& C : Citizens) if (C.A.IsValid() && FVector::Dist2D(C.A->GetActorLocation(), PL) < 500.f) { Msg(FString::Printf(TEXT("Un passante: «%s»"), *Generic[FMath::RandRange(0, Generic.Num() - 1)])); break; } }
+	} }
+	World.Hour += Dt / 60.f; if (World.Hour >= 24.f) { World.Hour -= 24.f; World.Day++; ScuderiaGiorno(); PeccatoGiorno(); World.WantedDecay += 1; if (World.Wanted > 0 && World.WantedDecay >= 3 && World.Wanted < 4) { World.Wanted--; World.WantedDecay = 0; Msg(TEXT("La Vigilanza si è un po' dimenticata di te.")); } if (Flags.Contains("argano_rotto") && World.Day % 7 == 0) World.ErrantiInCitta++; }
+	World.SlowT -= Dt; if (World.SlowT <= 0) { World.SlowT = 10.f; SlowWorldTick(); }
+	if (bInPrison) { World.PrisonT -= Dt; if (World.PrisonT <= 0) { bInPrison = false; World.Wanted = 0; World.Taglia = 0; World.Day += 3; P->Lacer = FMath::Min(100.f, P->Lacer + 3.f); for (auto& Kv : Materials) Kv.Value /= 2; P->SetActorLocation(FVector(-1900, 800, 120)); Msg(TEXT("Tre giorni di cella. Esci con metà dei materiali, +3 Grigiore e nessuna taglia.")); for (auto& N : Npcs) if (N.ValOnore > 0.5f) FGolaNpcBrain::Event(N, "crimine_visto", 0.5f, TEXT("è stato in prigione"), View()); else if (N.ValAvidita > 0.5f) FGolaNpcBrain::Event(N, "aiuto", 0.3f, TEXT("ha fatto la galera senza fare nomi"), View()); } return; }
+	{ const float T = GetWorld()->GetTimeSeconds(); for (AActor* A : FloorActors) if (A && A->Tags.Contains("fluttuante")) { const float Ph = (float)(GetTypeHash(A) % 628) / 100.f; A->AddActorWorldOffset(FVector(0, 0, FMath::Sin(T * 0.7f + Ph) * 8.f * Dt)); A->AddActorWorldRotation(FRotator(0, 6.f * Dt, 3.f * Dt)); } }
+	if (CurrentFloor > 0) { SpawnT -= Dt; int32 N = 0; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead && !It->bBoss && !It->bMini) N++; if (SpawnT <= 0 && N < 40 + CurrentFloor) { SpawnT = 15.f; SpawnMob(CurrentFloor, true); } }
+	if (CurrentFloor > 0) NemesisTick(Dt, P);
+	if (ActiveBoss && !ActiveBoss->bDead) { BossBarPct = ActiveBoss->HP / ActiveBoss->MaxHP; BossBarName = ActiveBoss->BossName; const int32 B = MajorBrainOf(CurrentFloor); if (B >= 0 && ActiveBoss->HP < ActiveBoss->MaxHP * 0.3f && FMath::FRand() < Dt * 0.02f) AddEvo(B, 15); }
+}
+
+void AGolaGameMode::RevealAround(const FVector& Loc) {
+	if (Seen.Num() != MapN * MapN) return;
+	const int32 cx = FMath::RoundToInt(Loc.X / Tile) + MapN / 2, cy = FMath::RoundToInt(Loc.Y / Tile) + MapN / 2; const int32 R = 11;   // camminando si scopre un bel pezzo di mappa attorno (prima 5 caselle: troppo poco)
+	for (int y = cy - R; y <= cy + R; y++) for (int x = cx - R; x <= cx + R; x++) if (x >= 0 && y >= 0 && x < MapN && y < MapN && (x-cx)*(x-cx)+(y-cy)*(y-cy) <= R*R) Seen[y*MapN+x] = 1;
+}
+
+
+// ============================================================================
+//  MONDO VIVO — NPC, voci, Vigilanza, onore, decisioni
+// ============================================================================
+FGolaWorldView AGolaGameMode::View() const {
+	FGolaWorldView V; V.Day = World.Day; V.Hour = World.Hour; V.DeepestFloor = DeepestFloor; V.BossesDead = World.BossesDead; V.CityGrigiore = World.CityGrigiore; V.Erranti = World.ErrantiInCitta;
+	V.Onore = World.Onore; V.AsseGola = World.AsseGola; V.Wanted = World.Wanted; V.Prigionie = World.Prigionie; V.Flags = Flags; V.RepSpecie = Rep;
+	if (AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) { V.PlayerSpecie = P->Look.Specie; V.PlayerLacer = P->Lacer; V.Rank = P->Rank; }
+	return V;
+}
+void AGolaGameMode::NpcEvent(const FString& Id, const FString& Kind, float Val, const FString& Detail) { if (FGolaNpcState* N = NpcById(Id)) FGolaNpcBrain::Event(*N, Kind, Val, Detail, View()); }
+void AGolaGameMode::SpreadRumor(const FString& Origin, const FString& Rumor) { World.Rumors.Add(TPair<FString, float>(Origin + TEXT("|") + Rumor, (float)World.Day + World.Hour / 24.f)); }
+void AGolaGameMode::AddOnore(float D, const FString& Why) { World.Onore = FMath::Clamp(World.Onore + D, -100.f, 100.f); if (FMath::Abs(D) >= 3) Log.Insert(FString::Printf(TEXT("Onore %+.0f: %s"), D, *Why), 0); }
+void AGolaGameMode::AddGola(float D, const FString& Why) { const float Prev = World.AsseGola; World.AsseGola = FMath::Clamp(World.AsseGola + D, -100.f, 100.f); if (FMath::Abs(D) >= 3) Log.Insert(FString::Printf(TEXT("Gola %+.0f: %s"), D, *Why), 0); if ((Prev < 40 && World.AsseGola >= 40) || (Prev > -40 && World.AsseGola <= -40)) { const bool bAbb = World.AsseGola > 0; for (auto& N : Npcs) FGolaNpcBrain::Event(N, bAbb ? "abbracciato_gola" : "ripudiato_gola", 1, TEXT("la tua scelta è visibile a tutti"), View()); Msg(bAbb ? TEXT("Soglia lo vede: hai ABBRACCIATO la Gola. Gli esuli ti seguono, il tempio ti teme.") : TEXT("Soglia lo vede: hai RIPUDIATO la Gola. Il tempio ti ama, il fondo ti rifiuta.")); } }
+void AGolaGameMode::AddCrime(const FString& Kind, int32 Sev, bool bWit, const FVector& Where) {
+	FGolaCrime C; C.Kind = Kind; C.Severity = Sev; C.Day = World.Day; C.bWitnessed = bWit; World.Crimes.Add(C); World.WantedDecay = 0;
+	AddOnore(-4.f * Sev, Kind);
+	if (bWit || Kind == "omicidio") { World.Wanted = FMath::Clamp(World.Wanted + Sev, 0, 4); World.Taglia += 3 * Sev; Msg(FString::Printf(TEXT("CRIMINE (%s): livello ricercato %d, taglia %.0f materiali."), *Kind, World.Wanted, World.Taglia)); }
+	else Log.Insert(FString::Printf(TEXT("Crimine non visto: %s"), *Kind), 0);
+	// chi era vicino lo ha visto (in città tutti i presenti in piazza)
+	if (CurrentFloor == 0 && bWit) for (auto& N : Npcs) if (N.Place == "piazza" || N.Place == "mercato" || FMath::FRand() < 0.3f) FGolaNpcBrain::Event(N, "crimine_visto", 1, Kind, View());
+	SpreadRumor(TEXT("piazza"), TEXT("male_") + Kind);
+}
+void AGolaGameMode::SlowWorldTick() {
+	const FGolaWorldView V = View();
+	for (auto& N : Npcs) FGolaNpcBrain::SlowTick(N, V, 10.f);   // 10 s reali = 10 minuti di gioco
+	// voci: un evento raggiunge gli amici (Social > 0.5) con un ritardo di mezza giornata
+	for (int32 i = World.Rumors.Num() - 1; i >= 0; i--) { const float Age = (World.Day + World.Hour / 24.f) - World.Rumors[i].Value; if (Age < 0.5f) continue; FString Origin, R; World.Rumors[i].Key.Split(TEXT("|"), &Origin, &R); for (auto& N : Npcs) { bool bNear = false; for (auto& Kv : N.Social) if (Kv.Value > 0.5f && (Kv.Key == Origin || Origin == "piazza" || Origin == "gilda")) bNear = true; if (bNear && !N.Rumors.Contains(R)) N.Rumors.Add(R); } World.Rumors.RemoveAt(i); }
+	// Grigiore della città: sale con la profondità e l'abbraccio, scende con l'onore
+	World.CityGrigiore = FMath::Clamp(DeepestFloor / 100.f * 0.6f + FMath::Max(0.f, World.AsseGola) / 100.f * 0.4f - FMath::Max(0.f, World.Onore) / 100.f * 0.2f, 0.f, 1.f);
+	if (CurrentFloor == 0) {
+		UpdateNpcFigures();
+		// Vigilanza: le guardie ti cercano se sei ricercato
+		if (World.Wanted >= 2 && Guards.Num() < 2 + World.Wanted) { GuardSpawnT -= 10.f; if (GuardSpawnT <= 0) { GuardSpawnT = 20.f; FGolaMobDef G; G.Name = TEXT("Guardia della Vigilanza"); G.Fam = EGolaFam::Bestia; G.HP = 90; G.Speed = 420; G.Scale = 1.f; G.Tint = FLinearColor(0.35f, 0.35f, 0.4f); G.XP = 20; G.Attacks = { FGolaAttackDef{} }; G.Attacks[0].Damage = 12; G.Attacks[0].Range = 150; G.Attacks[0].Windup = 0.5f; G.Attacks[0].Cooldown = 1.2f; AGolaFoe* F = GetWorld()->SpawnActorDeferred<AGolaFoe>(AGolaFoe::StaticClass(), FTransform(FVector(-2000, 900, 120))); F->Init(G, 3, false); F->bGuard = true; F->bHostile = false; F->FinishSpawning(FTransform(FVector(-2000, 900, 120))); FloorActors.Add(F); Guards.Add(F); } }
+		Guards.RemoveAll([](AGolaFoe* F) { return !IsValid(F) || F->bDead; });
+	}
+	// legami: se la persona amata soffre, il Vuoto sale; se è felice, il Grigiore rallenta
+	if (AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) for (auto& N : Npcs) if (Flags.Contains("romance_" + N.Id)) { if (N.Umore < -0.3f || N.Lutto > 0.5f) P->AddVuoto(1.5f); else if (N.Umore > 0.3f) P->Lacer = FMath::Max(0.f, P->Lacer - 0.05f); }
+}
+void AGolaGameMode::GuardReached(AGolaFoe* Guard) {
+	if (InDialogue() || bInPrison) return;
+	FGolaDialogue D; D.Id = TEXT("guardia"); FGolaNode N; N.Speaker = TEXT("Guardia della Vigilanza");
+	N.Line = FString::Printf(TEXT("«Fermo. Sei ricercato (livello %d). Taglia: %.0f materiali. Dorn ti vuole in cella.»"), World.Wanted, World.Taglia);
+	FGolaChoice A; A.Text = FString::Printf(TEXT("Pago la taglia (%.0f materiali)"), World.Taglia); A.Flag = TEXT("guardia_paga"); N.Choices.Add(A);
+	FGolaChoice B; B.Text = TEXT("Mi consegno (3 giorni di cella)"); B.Flag = TEXT("guardia_cella"); N.Choices.Add(B);
+	FGolaChoice C; C.Text = TEXT("Resisto all'arresto"); C.Flag = TEXT("guardia_resisti"); N.Choices.Add(C);
+	D.Nodes.Add(N); CurDlg = D; DlgNode = 0; DlgNpc = TEXT("guardia");
+}
+void AGolaGameMode::GoToPrison() { bInPrison = true; World.PrisonT = 45.f; World.Prigionie++; if (AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) { P->SetActorLocation(FVector(-2200, 1000, 120)); } for (AGolaFoe* G : Guards) if (IsValid(G)) G->bHostile = false; Msg(TEXT("Cella della Torre. Il tempo passa. (45 secondi)")); AddOnore(2, TEXT("ha pagato il suo debito")); }
+void AGolaGameMode::TalkToNpc(const FString& Id) {
+	FGolaNpcState* N = NpcById(Id); if (!N) return; const FGolaWorldView V = View(); FString Why;
+	if (!FGolaNpcBrain::WillTalk(*N, V, Why)) { Msg(Why); return; }
+	DlgNpc = Id; CurDlg = FGolaNpcBrain::BuildMenu(*N, V);
+	// decisioni disponibili con questo NPC
+	auto Dec = [&](const TCHAR* DecId, const TCHAR* Text, bool bCond) { if (bCond && !World.Decisions.Contains(DecId)) { FGolaChoice C; C.Text = Text; C.Flag = TEXT("npc_decision"); C.RequireFlag = DecId; CurDlg.Nodes[0].Choices.Insert(C, CurDlg.Nodes[0].Choices.Num() - 1); } };
+	if (Id == "padre_aldo") { Dec(TEXT("tempio"), TEXT("Benedici la mia arma."), DeepestFloor >= 5); Dec(TEXT("argano"), TEXT("Il Concilio vuole chiudere l'Argano di notte: che ne pensi?"), DeepestFloor >= 10); }
+	if (Id == "dorn") { Dec(TEXT("erranti"), TEXT("Vuoi davvero bruciare gli Erranti?"), World.ErrantiInCitta > 0 || World.CityGrigiore > 0.3f); }
+	if (Id == "sela") { Dec(TEXT("sale"), TEXT("Il sale nero: lo diamo al tempio o riscriviamo i nomi?"), Flags.Contains("quest_sale_done")); }
+	if (Id == "vedova_irma") { Dec(TEXT("irma"), TEXT("Ho trovato qualcosa al piano 7."), Flags.Contains("vedova_irma_quest") && DeepestFloor >= 7); }
+	if (Id == "orwen") { Dec(TEXT("gilda"), TEXT("Il Discensore morto il mese scorso: cosa è successo davvero?"), (int32)V.Rank >= (int32)EGuildRank::C); }
+	DlgNode = 0; FGolaNpcBrain::Event(*N, "parlato", 0.1f, TEXT(""), V); NpcPlay(Id, TEXT("Talk"));
+}
+void AGolaGameMode::OpenDecision(const FString& Id) {
+	for (const auto& D : FGolaDecisions::All()) if (D.Id == Id) { FGolaDialogue Dl; Dl.Id = TEXT("dec_") + Id; FGolaNode N; N.Speaker = TEXT("DECISIONE"); N.Line = D.Title + TEXT(" (Irreversibile: cambia la città e chi ci vive.)"); FGolaChoice A; A.Text = D.OptionA; A.Flag = TEXT("dec_") + Id + TEXT("_A"); N.Choices.Add(A); if (!D.OptionB.IsEmpty()) { FGolaChoice B; B.Text = D.OptionB; B.Flag = TEXT("dec_") + Id + TEXT("_B"); N.Choices.Add(B); } if (!D.OptionC.IsEmpty()) { FGolaChoice Cc; Cc.Text = D.OptionC; Cc.Flag = TEXT("dec_") + Id + TEXT("_C"); N.Choices.Add(Cc); } FGolaChoice X; X.Text = TEXT("Non ora."); X.Next = -1; N.Choices.Add(X); Dl.Nodes.Add(N); CurDlg = Dl; DlgNode = 0; return; }
+}
+FVector AGolaGameMode::PlaceLoc(const FString& Pl) const {
+	if (Pl == "gilda") return FVector(-1200, 560, 0); if (Pl == "fucina") return FVector(1200, 560, 0); if (Pl == "bottega") return FVector(-1200, -600, 0); if (Pl == "locanda") return FVector(1200, -600, 0);
+	if (Pl == "tempio") return FVector(0, -1550, 0); if (Pl == "esuli") return FVector(2200, -900, 0); if (Pl == "argano") return FVector(250, 900, 0); if (Pl == "piazza") return FVector(FMath::FRandRange(-500.f, 500.f), FMath::FRandRange(-500.f, 200.f), 0);
+	if (Pl == "mercato") return FVector(-600, -200, 0); if (Pl == "mura") return FVector(2600, 1400, 0); if (Pl == "cimitero") return FVector(-2500, -1800, 0); if (Pl == "casa") return FVector(FMath::FRandRange(-1800.f, 1800.f), -1200, 0);
+	return FVector(0, 0, -5000);   // assente: fuori scena
+}
+static FString NpcRigAsset(const FString& Id) {
+	static const TMap<FString, FString> M = { {TEXT("sela"),TEXT("NPC_Sela")}, {TEXT("ghorza"),TEXT("NPC_Ghorza")}, {TEXT("brannoc"),TEXT("NPC_Brannoc")}, {TEXT("ysolde"),TEXT("NPC_Ysolde")},
+		{TEXT("oste"),TEXT("NPC_Garin_Oste")}, {TEXT("orwen"),TEXT("NPC_Orwen")}, {TEXT("maud"),TEXT("NPC_Maud")}, {TEXT("vedova_irma"),TEXT("NPC_Vedova_Irma")}, {TEXT("padre_aldo"),TEXT("NPC_Padre_Aldo")},
+		{TEXT("tam"),TEXT("NPC_Tam")}, {TEXT("dorn"),TEXT("NPC_Capitano_Dorn")}, {TEXT("nerys"),TEXT("NPC_Nerys")}, {TEXT("hilde"),TEXT("NPC_Hilde")} };
+	if (const FString* F = M.Find(Id)) return *F; return FString();
+}
+void AGolaGameMode::NpcPlay(const FString& Id, const FString& Act) {
+	AActor** R = NpcRigs.Find(Id); if (!R || !*R) return; if (const FString* Cur = NpcAnim.Find(Id)) if (*Cur == Act) return;
+	const FString As = NpcRigAsset(Id); ASkeletalMeshActor* SA = Cast<ASkeletalMeshActor>(*R); if (!SA) return;
+	UAnimSequence* S = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/A_%s_%s.A_%s_%s"), *As, *As, *Act, *As, *Act));
+	if (!S) S = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/A_%s_Idle.A_%s_Idle"), *As, *As, *As));
+#if WITH_EDITOR
+	if (S) { S->WaitOnExistingCompression(true); if (!S->IsCompressedDataValid()) return; }   // animazione ancora in compressione (gioco lanciato dall'editor): crash, come per i mostri
+#endif
+	if (S) S->AddToRoot();   // e mai liberata mentre un PNG la usa
+	if (S) { SA->GetSkeletalMeshComponent()->PlayAnimation(S, true); NpcAnim.Add(Id, Act); }
+}
+void AGolaGameMode::BuildNpcFigures() {
+	NpcRigs.Empty(); NpcAnim.Empty();
+	for (auto& N : Npcs) {
+		if (!N.bAlive) continue;
+		const FLinearColor Col = N.Specie == EGolaSpecie::Elfo ? FLinearColor(0.35f,0.4f,0.5f) : N.Specie == EGolaSpecie::Orco ? FLinearColor(0.35f,0.3f,0.25f) : N.Specie == EGolaSpecie::Nano ? FLinearColor(0.4f,0.3f,0.25f) : N.Specie == EGolaSpecie::Fata ? FLinearColor(0.7f,0.6f,0.9f) : FLinearColor(0.5f,0.42f,0.38f);
+		// 1) corpo riggato da Blender (SK_NPC_*), se importato: una figura invisibile fa da collisione/interazione, il corpo vero è attaccato sopra
+		const FString As = NpcRigAsset(N.Id);
+		USkeletalMesh* SK = As.IsEmpty() ? nullptr : LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/SK_%s.SK_%s"), *As, *As, *As));
+		AActor* A = nullptr;
+		if (SK) {
+			A = Prop(CylMesh, PlaceLoc(N.Place) + FVector(0, 0, 90), FVector(0.5f, 0.5f, 1.8f), Col);   // il cilindro (alto 180) poggia a terra, non a metà sotto
+			if (UStaticMeshComponent* C = A->FindComponentByClass<UStaticMeshComponent>()) C->SetVisibility(false);
+			ASkeletalMeshActor* SA = GetWorld()->SpawnActor<ASkeletalMeshActor>(A->GetActorLocation() - FVector(0, 0, 90), FRotator(0, FMath::FRandRange(0.f, 360.f), 0));
+			if (SA) {
+				SA->GetSkeletalMeshComponent()->SetSkeletalMesh(SK); SA->GetSkeletalMeshComponent()->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+				SA->GetSkeletalMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				GolaGroundRig(SA, A->GetActorLocation().Z - 90.f);   // piedi a terra: alcuni NPC erano mezzi dentro il pavimento
+				SA->AttachToActor(A, FAttachmentTransformRules::KeepWorldTransform); FloorActors.Add(SA); NpcRigs.Add(N.Id, SA); NpcPlay(N.Id, TEXT("Idle"));
+				{ const uint32 Hs = GetTypeHash(N.Id); TintByName(SA->GetSkeletalMeshComponent(), BaseMat, Hs, FLinearColor::MakeFromHSV8((uint8)(Hs % 255), 150, 120)); }
+				// aura discreta: ogni personaggio di Soglia ha la sua tinta (sempre la stessa per lo stesso NPC)
+				if (UPointLightComponent* Au = NewObject<UPointLightComponent>(SA)) {
+					const float Hue = (float)(GetTypeHash(N.Id) % 360);
+					Au->SetupAttachment(SA->GetRootComponent()); Au->SetRelativeLocation(FVector(0, 0, 120)); Au->SetLightColor(FLinearColor::MakeFromHSV8((uint8)(Hue / 360.f * 255.f), 120, 255));
+					Au->SetIntensity(450.f); Au->SetAttenuationRadius(260.f); Au->SetCastShadows(false); Au->RegisterComponent();
+				}
+			}
+		} else {
+			// 2) vecchie statue statiche come riserva
+			const FString MeshName = N.Id == "sela" ? TEXT("NPC_Sela") : N.Id == "ghorza" ? TEXT("NPC_Ghorza") : N.Id == "brannoc" || N.Id == "hilde" ? TEXT("NPC_Brannoc") : N.Id == "orwen" ? TEXT("NPC_Orwen") : N.Id == "maud" || N.Id == "ysolde" || N.Id == "vedova_irma" || N.Id == "nerys" ? TEXT("NPC_Maud") : N.Id == "tam" ? TEXT("Esploratore_Smarrito") : N.Id == "dorn" ? TEXT("Soldato_Aurenne") : TEXT("NPC_Oste");
+			UStaticMesh* SM = GolaMesh(*MeshName); A = Prop(SM ? SM : CylMesh, PlaceLoc(N.Place), SM ? FVector(N.Id == "hilde" ? 0.9f : 1.f) : FVector(0.5f, 0.5f, 1.8f), Col);
+		}
+		A->Tags.Add("npc"); A->Tags.Add(*N.Id); NpcActors.Add(N.Id, A); Interactables.Add({A, TEXT("npc_") + N.Id, N.Name + TEXT(" — ") + N.Role});
+	}
+}
+void AGolaGameMode::UpdateNpcFigures() {
+	for (auto& N : Npcs) if (AActor** A = NpcActors.Find(N.Id)) if (*A) {
+		const FVector Want = PlaceLoc(N.Place) + FVector(0, 0, 90); if (FVector::Dist((*A)->GetActorLocation(), Want) > 400.f) (*A)->SetActorLocation(Want + FVector(FMath::FRandRange(-120.f, 120.f), FMath::FRandRange(-120.f, 120.f), 0));
+		const bool bHide = !N.bAlive || N.Place == "assente"; (*A)->SetActorHiddenInGame(bHide); (*A)->SetActorEnableCollision(!bHide);
+		if (AActor** R = NpcRigs.Find(N.Id)) if (*R) {
+			(*R)->SetActorHiddenInGame(bHide);
+			// cosa fa adesso -> animazione: parla con te, lavora, siede, comanda, prega... altrimenti respira
+			const FString D = N.Doing.ToLower(); FString Act = TEXT("Idle");
+			if (DlgNpc == N.Id && DlgNode >= 0) Act = TEXT("Talk");
+			else if (!N.bAlive) Act = TEXT("Death");
+			else if (D.Contains(TEXT("forg")) || D.Contains(TEXT("lavor")) || D.Contains(TEXT("ripar")) || D.Contains(TEXT("raccogl")) || D.Contains(TEXT("pulis")) || D.Contains(TEXT("porta"))) Act = TEXT("Work");
+			else if (D.Contains(TEXT("beve")) || D.Contains(TEXT("brinda"))) Act = TEXT("Drink");
+			else if (D.Contains(TEXT("sied")) || D.Contains(TEXT("riposa")) || D.Contains(TEXT("prega")) || D.Contains(TEXT("piange"))) Act = TEXT("Sit");
+			else if (D.Contains(TEXT("ordin")) || D.Contains(TEXT("pattugl")) || D.Contains(TEXT("sorveglia"))) Act = TEXT("Command");
+			else if (D.Contains(TEXT("mangia"))) Act = TEXT("Eat");
+			else if (D.Contains(TEXT("parla")) || D.Contains(TEXT("chiacchier")) || D.Contains(TEXT("litiga"))) Act = TEXT("Talk");
+			NpcPlay(N.Id, Act);
+			// guarda il giocatore quando è vicino (presenza: ti seguono con lo sguardo)
+			if (APawn* P = UGameplayStatics::GetPlayerPawn(this, 0)) { const FVector To = P->GetActorLocation() - (*R)->GetActorLocation(); if (To.Size2D() < 600.f) (*R)->SetActorRotation(FRotator(0, To.Rotation().Yaw - 90.f, 0)); }
+		}
+		for (auto& I : Interactables) if (I.Actor == *A) I.Label = FString::Printf(TEXT("%s — %s (%s)"), *N.Name, *N.Doing, *FGolaNpcBrain::Mood(N));
+	}
+}
+void AGolaGameMode::FinishQuestFor(const FString& NpcId, const FString& Detail, int32 Honor) {
+	NpcEvent(NpcId, "quest_finita", 1, Detail); AddOnore(Honor, Detail);
+	if (FGolaNpcState* N = NpcById(NpcId)) { for (const FString& K : N->Kin) NpcEvent(K, "aiuto_parente", 1, Detail + TEXT(" (per ") + N->Name + TEXT(")")); for (auto& Kv : N->Social) if (Kv.Value > 0.5f && !N->Kin.Contains(Kv.Key)) NpcEvent(Kv.Key, "aiuto_amico", 1, Detail + TEXT(" (per ") + N->Name + TEXT(")")); else if (Kv.Value < -0.4f) NpcEvent(Kv.Key, "danno_amico", -0.3f, TEXT("ha aiutato ") + N->Name); }
+	SpreadRumor(NpcId, TEXT("bene_quest"));
+}
+
+// ============================================================================
+//  ECOLOGIA DEL PIANO: la vegetazione vive. Le piante mangiate ricrescono; le carnivore mordono; i funghi chiamano gli Spiriti.
+// ============================================================================
+void AGolaGameMode::EcologyTick(float Dt, AGolaCharacter* P) {
+	EcoT -= Dt; if (EcoT > 0) return; EcoT = 2.f;   // ogni 2 secondi
+	for (AActor* A : FloorActors) {
+		if (!A) continue;
+		if (A->Tags.Contains("cibo")) { const FVector S = A->GetActorScale3D(); if (S.X < 1.f) A->SetActorScale3D(FVector(FMath::Min(1.f, S.X + 0.022f))); }   // ricresce in ~90 s
+		else if (A->Tags.Contains("pianta_carnivora")) {
+			if (P && FVector::Dist(P->GetActorLocation(), A->GetActorLocation()) < 170.f) { FGolaAttackDef Bite; Bite.Damage = 8.f + CurrentFloor * 0.4f; Bite.Kind = EGolaAtk::Normale; if (P->ReceiveHit(nullptr, Bite, A->GetActorLocation())) P->Say(TEXT("Una pianta ti morde la caviglia.")); }
+			for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead && !It->bBoss && FVector::Dist(It->GetActorLocation(), A->GetActorLocation()) < 170.f) { It->HurtBy(nullptr, 6.f + CurrentFloor * 0.5f); }
+		}
+		else if (A->Tags.Contains("fungo")) {
+			if (P && FVector::Dist(P->GetActorLocation(), A->GetActorLocation()) < 260.f) P->AddVuoto(0.6f);
+			FungoT -= 2.f; if (FungoT <= 0) { FungoT = 60.f; int32 NSpir = 0; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead && It->Def.Fam == EGolaFam::Spirito) NSpir++; if (NSpir < 3) { for (int32 i = 0; i < Mobs.Num(); i++) if (Mobs[i].Fam == EGolaFam::Spirito && Mobs[i].Weight(CurrentFloor) > 0) { AGolaFoe* Foe = GetWorld()->SpawnActorDeferred<AGolaFoe>(AGolaFoe::StaticClass(), FTransform(A->GetActorLocation() + FVector(0, 0, 120))); if (Foe) { Foe->Init(Mobs[i], CurrentFloor, false); Foe->FinishSpawning(FTransform(A->GetActorLocation() + FVector(0, 0, 120))); Shout(nullptr, TEXT("...qualcosa esce dal fungo...")); } break; } } }
+		}
+	}
+}
+
+// ============================================================================
+//  SALVATAGGIO
+// ============================================================================
+void AGolaGameMode::SaveGame(const FString& Why) {
+	AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)); if (!P) return;
+	UGolaSaveGame* S = Cast<UGolaSaveGame>(UGameplayStatics::CreateSaveGameObject(UGolaSaveGame::StaticClass())); if (!S) return;
+	S->Look = P->Look; S->Cls = (uint8)P->Cls; S->HP = P->HP; S->MaxHP = P->MaxHP; S->Stamina = P->Stamina; S->MaxStamina = P->MaxStamina; S->Vuoto = P->Vuoto; S->Lacer = P->Lacer; S->Sete = P->Sete;
+	S->Level = P->Level; S->XP = P->XP; S->StatVita = P->StatVita; S->StatStamina = P->StatStamina; S->StatForza = P->StatForza; S->StatDestrezza = P->StatDestrezza; S->StatSpirito = P->StatSpirito; S->FreePoints = P->FreePoints; S->PerkPoints = P->PerkPoints; S->Perks = P->Perks.Array();
+	S->Rank = (uint8)P->Rank; S->GuildPoints = P->GuildPoints; S->Potions = P->Potions; S->AcquaBenedetta = P->AcquaBenedetta; S->bHasCompass = P->bHasCompass; S->Monete = P->Monete; S->MountsOwned = P->MountsOwned; S->MountKind = P->MountKind; S->BountyNeed = BountyNeed; S->BountyHave = BountyHave; S->BountyFloor = BountyFloor; S->BountyPay = BountyPay; S->BountyPts = BountyPts; S->BountyText = BountyText; S->QuestsSer = SerializeQuests(); S->Familiar = P->Familiar ? (int32)P->Familiar->Kind : -1;
+	S->Attivi = { P->Attivi[0], P->Attivi[1], P->Attivi[2] }; S->Stati.Empty(); for (float V : P->Stato) S->Stati.Add(V);
+	S->Armi = P->Armi; S->ArmaSel = P->ArmaSel; S->Indossa = P->Indossa; S->ArmatureBorsa = P->ArmatureBorsa; S->Borsa = P->Borsa; S->Pg = P->Pg; S->BauleArmi = BauleArmi; S->BauleAcc = BauleAcc; S->PuntiPesca = PuntiPesca; S->ReStagno = ReStagno; S->Esche = Esche; S->RegistroPesca = RegistroPesca;
+	S->WeaponName = P->Weapon.Name; S->WStats = P->WStats; S->WeaponLevel = P->WeaponLevel; S->WeaponABS = P->WeaponABS; S->WeaponWHP = P->WeaponWHP;
+	S->World = World; S->Npcs = Npcs; S->Flags = Flags.Array(); S->BestiaryKills = BestiaryKills; S->BestiaryInfo = BestiaryInfo; S->BestiaryCombos = BestiaryCombos; S->FamDegrado = FamDegrado; S->PrincipeFloor = PrincipeFloor; S->CityChaos = CityChaos; S->FamLegame = FamLegame; S->MiraChieste = MiraChieste; S->VisitaGiorno = VisitaGiorno; S->MiraLegame = MiraLegame; S->MiraFatte = MiraFatte; S->FamPath = FamPath; S->FamPositive = FamPositive; S->FamPosDay = FamPosDay; S->SewerQuest = SewerQuest; S->SewerRats = SewerRats; S->Stalla = Stalla; S->Puledri = Puledri; S->StallaSel = StallaSel; S->StallaBox = StallaBox; S->Rep = Rep; S->Materials = Materials; S->Checkpoint = Checkpoint; S->DeepestFloor = DeepestFloor; S->SaleCollected = SaleCollected;
+	for (auto& B : Brains) S->BossAlive.Add(B.bAlive); S->SavedAt = FDateTime::Now();
+	if (UGameplayStatics::SaveGameToSlot(S, SaveSlot(), 0)) Msg(FString::Printf(TEXT("Salvato (%s)."), *Why));
+}
+const TCHAR* AGolaGameMode::SaveSlot() {
+	static const bool bTest = FParse::Param(FCommandLine::Get(), TEXT("collaudo")) || FParse::Param(FCommandLine::Get(), TEXT("partita")) || FParse::Param(FCommandLine::Get(), TEXT("foto"));
+	return bTest ? TEXT("LaGola_collaudo") : TEXT("LaGola_0");
+}
+bool AGolaGameMode::LoadGame() {
+	if (!UGameplayStatics::DoesSaveGameExist(SaveSlot(), 0)) return false;
+	UGolaSaveGame* S = Cast<UGolaSaveGame>(UGameplayStatics::LoadGameFromSlot(SaveSlot(), 0)); if (!S) return false;
+	AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)); if (!P) return false;
+	P->Look = S->Look; P->bCreatorOpen = false; P->ApplyLook(); P->SetClass((EGolaClass)S->Cls); P->HP = S->HP; P->MaxHP = S->MaxHP; P->Stamina = S->Stamina; P->MaxStamina = S->MaxStamina; P->Vuoto = S->Vuoto; P->Lacer = S->Lacer; P->Sete = S->Sete;
+	P->Level = S->Level; P->XP = S->XP; P->StatVita = S->StatVita; P->StatStamina = S->StatStamina; P->StatForza = S->StatForza; P->StatDestrezza = S->StatDestrezza; P->StatSpirito = S->StatSpirito; P->FreePoints = S->FreePoints; P->PerkPoints = S->PerkPoints; P->Perks = TSet<FString>(S->Perks);
+	if (P->StatVita + P->StatStamina + P->StatForza + P->StatDestrezza + P->StatSpirito == 0) { P->StatVita = P->StatStamina = P->StatForza = P->StatDestrezza = P->StatSpirito = 3; }   // salvataggi di prima degli attributi alla Cyberpunk: tutti partono da 3
+	P->Rank = (EGuildRank)S->Rank; P->GuildPoints = S->GuildPoints; P->Potions = S->Potions; P->AcquaBenedetta = S->AcquaBenedetta; P->bHasCompass = S->bHasCompass; P->Monete = S->Monete; P->MountsOwned = S->MountsOwned; P->MountKind = S->MountKind; BountyNeed = S->BountyNeed; BountyHave = S->BountyHave; BountyFloor = S->BountyFloor; BountyPay = S->BountyPay; BountyPts = S->BountyPts; BountyText = S->BountyText; LoadQuests(S->QuestsSer); if (S->Familiar >= 0) P->SetFamiliar((uint8)S->Familiar);
+	for (int32 a = 0; a < 3; a++) P->Attivi[a] = S->Attivi.IsValidIndex(a) ? S->Attivi[a] : FString(); for (int32 i = 0; i < 6; i++) P->Stato[i] = S->Stati.IsValidIndex(i) ? S->Stati[i] : 0.f; P->VoltoKarma = -999.f;
+	if (S->Indossa.Num()) P->Indossa = S->Indossa; P->ArmatureBorsa = S->ArmatureBorsa; P->Borsa = S->Borsa; BauleArmi = S->BauleArmi; BauleAcc = S->BauleAcc; if (S->Pg.Ab.Num()) P->Pg = S->Pg; P->Pg.Init(); PuntiPesca = S->PuntiPesca; ReStagno = S->ReStagno; Esche = S->Esche; RegistroPesca = S->RegistroPesca;
+	if (S->Armi.Num()) { P->Armi = S->Armi; P->ArmaSel = FMath::Clamp(S->ArmaSel, 0, P->Armi.Num() - 1); }
+	if (!S->WeaponName.IsEmpty()) { P->EquipWeapon(S->WeaponName); P->WStats = S->WStats; P->Weapon.Attack = S->WStats.Attacco; } P->WeaponLevel = S->WeaponLevel; P->WeaponABS = S->WeaponABS; P->WeaponWHP = S->WeaponWHP;
+	World = S->World; if (S->Npcs.Num()) Npcs = S->Npcs; BestiaryKills = S->BestiaryKills; BestiaryInfo = S->BestiaryInfo; BestiaryCombos = S->BestiaryCombos; FamDegrado = S->FamDegrado; PrincipeFloor = S->PrincipeFloor; CityChaos = S->CityChaos; FamLegame = S->FamLegame; MiraChieste = S->MiraChieste; VisitaGiorno = S->VisitaGiorno; MiraLegame = S->MiraLegame; MiraFatte = S->MiraFatte; FamPath = S->FamPath; FamPositive = S->FamPositive; FamPosDay = S->FamPosDay; SewerQuest = S->SewerQuest; SewerRats = S->SewerRats; Stalla = S->Stalla; Puledri = S->Puledri; StallaSel = S->StallaSel; StallaBox = FMath::Max(4, S->StallaBox); Flags = TSet<FString>(S->Flags); Rep = S->Rep; Materials = S->Materials; Checkpoint = S->Checkpoint; DeepestFloor = S->DeepestFloor; SaleCollected = S->SaleCollected;
+	for (int32 i = 0; i < Brains.Num() && i < S->BossAlive.Num(); i++) Brains[i].bAlive = S->BossAlive[i];
+	return true;
+}
+
+uint32 AGolaGameMode::VoiceHash(const FString& T) {
+	FString N; N.Reserve(T.Len()); bool bSp = false;
+	for (TCHAR Ch : T) { if (FChar::IsWhitespace(Ch)) { bSp = true; continue; } if (bSp && N.Len()) N.AppendChar(TEXT(' ')); bSp = false; N.AppendChar(Ch); }
+	FTCHARToUTF8 U(*N); uint32 H = 0x811c9dc5u; const uint8* B = (const uint8*)U.Get(); for (int32 k = 0; k < U.Length(); k++) { H ^= B[k]; H *= 0x01000193u; } return H;
+}
+void AGolaGameMode::VoiceLine(const FString& Speaker, const FString& Text, bool bWhole) {
+	if (Text.IsEmpty() || FParse::Param(FCommandLine::Get(), TEXT("muto")) || !FGolaOpt::Get().bVoci || FGolaOpt::Get().Voci <= 0.01f) return;
+	FString Seg; const int32 A = Text.Find(TEXT("«")); if (A >= 0) { const int32 B = Text.Find(TEXT("»"), ESearchCase::CaseSensitive, ESearchDir::FromStart, A + 1); if (B > A) Seg = Text.Mid(A + 1, B - A - 1); }
+	if (Seg.IsEmpty() && bWhole) Seg = Text; if (Seg.IsEmpty()) return;
+	LastVoiced = Seg;
+	const FString Sp = Speaker.ToLower();
+	auto Has = [&Sp](std::initializer_list<const TCHAR*> L) { for (const TCHAR* W : L) if (Sp.Contains(W)) return true; return false; };
+	const bool bF = Has({ TEXT("sela"), TEXT("ghorza"), TEXT("ysolde"), TEXT("orwen"), TEXT("maud"), TEXT("erborist"), TEXT("irma"), TEXT("vedova"), TEXT("nerys"), TEXT("hilde"), TEXT("maestra"), TEXT("madre"), TEXT("mamma"), TEXT("mira"), TEXT("sorella"), TEXT("donna"), TEXT("ragazza"), TEXT("strega"), TEXT("annis") });
+	float Pitch = 1.f;   // un tono per personaggio: stesse due voci, persone diverse
+	if (Has({ TEXT("brannoc") })) Pitch = 0.82f; else if (Has({ TEXT("ghorza") })) Pitch = 0.86f; else if (Has({ TEXT("dorn"), TEXT("guardia"), TEXT("capitano") })) Pitch = 0.9f; else if (Has({ TEXT("aldo"), TEXT("lettore"), TEXT("padre") })) Pitch = 0.88f;
+	else if (Has({ TEXT("tam") })) Pitch = 1.12f; else if (Has({ TEXT("nerys") })) Pitch = 1.14f; else if (Has({ TEXT("sela") })) Pitch = 1.07f; else if (Has({ TEXT("irma") })) Pitch = 0.92f; else if (Has({ TEXT("orwen") })) Pitch = 0.95f; else if (Has({ TEXT("???"), TEXT("gola"), TEXT("bocca") })) Pitch = 0.72f;
+	else if (Has({ TEXT("oste"), TEXT("garin") })) Pitch = 0.96f; else if (Has({ TEXT("diario") })) Pitch = 0.93f; else if (!Sp.IsEmpty()) Pitch = 0.94f + (GetTypeHash(Sp) % 13) * 0.01f;
+	const FString Nm = FString::Printf(TEXT("V_%08x_%s"), VoiceHash(Seg), bF ? TEXT("F") : TEXT("M"));
+	USoundBase* Snd = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Audio/Voci/%s.%s"), *Nm, *Nm));
+	if (!Snd) { static int32 Miss = 0; if (Miss++ < 20) UE_LOG(LogTemp, Log, TEXT("[Gola] voce mancante %s per \"%s\""), *Nm, *Seg.Left(50)); return; }
+	if (VoiceAC) VoiceAC->Stop();
+	VoiceAC = UGameplayStatics::SpawnSound2D(this, Snd, FGolaOpt::Get().Voci, Pitch, 0.f, nullptr, false, false);
+	static int32 Said = 0; if (Said++ < 10) UE_LOG(LogTemp, Log, TEXT("[Gola] voce %s (%s, tono %.2f)"), *Nm, *Speaker, Pitch);
+}
+
+void AGolaGameMode::NoteCombo(const FString& Boss, const FString& Combo) {
+	if (Boss.IsEmpty() || Combo.IsEmpty()) return; FString& S = BestiaryCombos.FindOrAdd(Boss); TArray<FString> L; S.ParseIntoArray(L, TEXT(";"));
+	if (!L.Contains(Combo)) { L.Add(Combo); S = FString::Join(L, TEXT(";")); if (L.Num() == 1) Msg(FString::Printf(TEXT("Combo annotata nel bestiario: %s (L)"), *Combo)); }
+}
+FString AGolaGameMode::BestiaryEntry(const FString& Name) const {
+	const FString* Inf = BestiaryInfo.Find(Name); const int32* K = BestiaryKills.Find(Name); if (!Inf) return FString();
+	FString FamS, Voice; if (!Inf->Split(TEXT("|"), &FamS, &Voice)) FamS = *Inf;
+	const EGolaFam Fam = (EGolaFam)FMath::Clamp(FCString::Atoi(*FamS), 0, 5);
+	static const TCHAR* FamN[] = { TEXT("Bestia"), TEXT("Non morto"), TEXT("Spirito"), TEXT("Demone"), TEXT("Drago"), TEXT("Errante") };
+	static const TCHAR* Trick[] = { TEXT("Morde due volte: dopo il primo colpo resta pronto a schivare."), TEXT("Trattiene il colpo: il cerchio resta acceso più a lungo. Aspetta che cada, poi para."), TEXT("Scivola di lato prima di colpire: guarda dove riappare il cerchio."), TEXT("Finge: se il cerchio si spegne a metà, il colpo vero arriva subito dopo."), TEXT("Dopo il colpo pesante sbuffa un'onda: allontanati, non parare."), TEXT("Finge come i demoni, ma è stato uno di voi: conosce i tuoi tempi.") };
+	FString Weak = FGolaWeaponDB::AffinityOf(Fam); if (Fam == EGolaFam::NonMorto || Fam == EGolaFam::Demone) Weak += TEXT(", Sacro"); if (Fam == EGolaFam::Errante || Fam == EGolaFam::Spirito) Weak += TEXT(", Vuoto");
+	FString Out = FString::Printf(TEXT("%s — uccisi: %d.  %s  Debole a: %s (gemme alla fucina di Brannoc)."), FamN[(int32)Fam], K ? *K : 0, Trick[(int32)Fam], *Weak);
+	if (!Voice.IsEmpty()) Out += FString::Printf(TEXT("  L'hai sentito dire: «%s»"), *Voice);
+	if (const FString* Co = BestiaryCombos.Find(Name)) Out += FString::Printf(TEXT("  Combo viste: %s. Finita la combo resta esausto: è lì che colpisci."), *Co->Replace(TEXT(";"), TEXT(" · ")));
+	return Out;
+}
+
+// ---------------- ARENE DEI BOSS ----------------
+FIntRect AGolaGameMode::ArenaRect() const { return FIntRect(MapN / 2 - 8, MapN - 18, MapN / 2 + 8, MapN - 2); }
+// forma fissa per blocco (dx, dy dal centro, -8..7). Restano sempre libere la croce centrale (ingresso da ovest/est, trono e scale) e la colonna fino al cancello.
+bool AGolaGameMode::ArenaFloor(int32 Blk, int32 dx, int32 dy) {
+	const float R2 = (float)(dx * dx + dy * dy); const bool bCircle = R2 <= 7.5f * 7.5f;
+	const bool bKeep = (dy == 0 && FMath::Abs(dx) <= 7) || (dx == 0 && dy >= -7 && dy <= 4);
+	bool bIn = false, bHole = false;
+	switch (Blk) {
+	case 0:  bIn = bCircle; bHole = (FMath::Abs(dx) == 4 || FMath::Abs(dx) == 5) && (FMath::Abs(dy) == 4 || FMath::Abs(dy) == 5); break;   // Cripte del Sale: fossa rotonda, 4 pilastri d'ossa per ripararsi dai proiettili
+	case 1:  bIn = bCircle; bHole = R2 <= 2.6f * 2.6f; break;                                                                  // Bosco Rovesciato: anello attorno all'albero capovolto
+	case 2:  bIn = FMath::Abs(dx) <= 3 || FMath::Abs(dy) <= 3; break;                                                       // Lago delle Campane: croce di passerelle, angoli d'acqua
+	case 3:  bIn = FMath::Abs(dx) <= 7 && FMath::Abs(dy) <= 7; bHole = (dx == dy || dx == -dy) && FMath::Abs(dx) >= 2 && FMath::Abs(dx) <= 6; break;   // Caldera: quadrato spaccato da una X di lava
+	case 4:  bIn = FMath::Abs(dx) <= 4; bHole = FMath::Abs(dx) == 3 && (dy == -5 || dy == -1 || dy == 3); break;               // Mare Pensile: corridoio-nave con colonne
+	case 5:  { bIn = bCircle; const float Ang = FMath::RadiansToDegrees(FMath::Atan2((float)dy, (float)dx)); const float Off = FMath::Fmod(Ang + 360.f + 22.5f, 45.f); bHole = R2 >= 4.5f * 4.5f && R2 <= 5.5f * 5.5f && Off > 15.f && Off < 30.f; break; }   // Selva di Pietra: cerchio di 8 statue
+	default: bIn = bCircle; break;                                                                                             // Sole Nero e oltre: cerchio aperto, niente ripari
+	}
+	return bIn && (!bHole || bKeep);
+}
+
+void AGolaGameMode::LuciTick(float Dt, AGolaCharacter* P) {
+	LuciT -= Dt; if (LuciT > 0.f || !P) return; LuciT = 0.3f;
+	FiltroSoglia(P);
+	if (CurrentFloor > 0 && !InInterior() && ZoneMap.Num() == MapN * MapN) {   // AREA in cui sei (stile Monster Hunter)
+		const int32 x = FMath::RoundToInt(P->GetActorLocation().X / Tile) + MapN / 2, y = FMath::RandRange(0, 0) + FMath::RoundToInt(P->GetActorLocation().Y / Tile) + MapN / 2;
+		const int32 Z = (x >= 0 && y >= 0 && x < MapN && y < MapN) ? ZoneMap[y * MapN + x] : 0;
+		if (Z > 0 && Z != ZonaAttuale) { ZonaAttuale = Z; Msg(FString::Printf(TEXT("AREA %d — %s"), Z, *NomeZona(Z))); } }
+	const FVector PL = P->GetActorLocation(); const FVector Fw = FRotator(0, P->GetControlRotation().Yaw, 0).Vector();
+	for (const TWeakObjectPtr<APointLight>& W : FloorLights) if (APointLight* L = W.Get()) { const FVector D = L->GetActorLocation() - PL; const float Dd = D.Size2D();
+		const bool bOn = Dd < 3500.f || (Dd < 9000.f && FVector::DotProduct(D.GetSafeNormal2D(), Fw) > 0.2f);   // vicine sempre; lontane solo se davanti a te
+		if (L->PointLightComponent->IsVisible() != bOn) L->PointLightComponent->SetVisibility(bOn);
+		if (bOn && Dd < 3500.f && L->Tags.Contains(TEXT("torcia"))) L->PointLightComponent->SetIntensity(FMath::FRandRange(1900.f, 3100.f)); }   // la fiamma trema
+}
+
+void AGolaGameMode::FiltroSoglia(AGolaCharacter* P) {
+	if (!P) return;
+	// strade di Soglia: grigie (le fogne no). Dentro case e negozi i colori restano. Col karma negativo i colori restano SOLO nei posti loschi (Velluto, bisca, mercato nero, covo, fumeria, pegni).
+	static const TSet<FString> Loschi = { TEXT("piacere"), TEXT("bisca"), TEXT("mercatonero"), TEXT("covo"), TEXT("fumeria"), TEXT("pegni") };
+	bool bLosco = InInterior() && Loschi.Contains(InteriorKind);
+	if (!InInterior()) if (const FVector* Mn = CityDoors.Find(TEXT("mercatonero"))) bLosco = FVector::Dist2D(*Mn, P->GetActorLocation()) < 1100.f;   // il mercato nero è all'aperto
+	const bool bGrigia = CurrentFloor == 0 && InteriorKind != TEXT("fogne") && (World.Onore < 0.f ? !bLosco : !InInterior());   // le fogne hanno sempre i colori normali
+	static bool bCaricato = false; if (!bCaricato) { bCaricato = true; PPSoglia = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/PP/M_PP_Soglia.M_PP_Soglia"));
+		if (PPSoglia) { UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(PPSoglia, this); D->SetScalarParameterValue("Grigio", 0.5f); PPSoglia = D; } }   // il Grigiore a metà: l'atmosfera resta, ma pietra, legno ed erba si vedono
+	if (bGrigia != bSogliaGrigia) { bSogliaGrigia = bGrigia;
+		for (TActorIterator<APostProcessVolume> It(GetWorld()); It; ++It) { FPostProcessSettings& S = It->Settings;
+			if (PPSoglia) { S.WeightedBlendables.Array.RemoveAll([this](const FWeightedBlendable& B) { return B.Object == PPSoglia; }); if (bGrigia) S.WeightedBlendables.Array.Add(FWeightedBlendable(1.f, PPSoglia)); }
+			else { S.bOverride_ColorSaturation = true; S.ColorSaturation = bGrigia ? FVector4(0.08f, 0.08f, 0.08f, 1.f) : FVector4(0.9f, 0.9f, 0.9f, 1.f); } } }   // senza il materiale: tutto grigio, anche tu
+	// il protagonista resta a colori (stencil 1) finché il karma non è negativo
+	const bool bColori = World.Onore >= 0.f; const int32 Sv = bColori ? 1 : 0;
+	TArray<UPrimitiveComponent*> Comps; P->GetComponents<UPrimitiveComponent>(Comps);
+	for (UPrimitiveComponent* C : Comps) if (C && (C->IsA<USkeletalMeshComponent>() || C->IsA<UStaticMeshComponent>())) { if (!C->bRenderCustomDepth || C->CustomDepthStencilValue != Sv) { C->SetRenderCustomDepth(Sv > 0); C->SetCustomDepthStencilValue(Sv); } }
+}
+
+FString AGolaGameMode::NomeZona(int32 Z) const {
+	if (Z == 1) return TEXT("l'accampamento");
+	static const TCHAR* Luogo[] = { TEXT("la Radura"), TEXT("il Pozzo"), TEXT("la Cattedrale"), TEXT("il Guado"), TEXT("la Spaccatura"), TEXT("la Conca"), TEXT("il Colonnato"), TEXT("la Gola Stretta"), TEXT("il Salone"), TEXT("la Piana"), TEXT("la Grotta"), TEXT("il Catino"), TEXT("la Terrazza"), TEXT("il Nido") };
+	static const TCHAR* Di[] = { TEXT("dei Sussurri"), TEXT("delle Ossa"), TEXT("del Sale Nero"), TEXT("degli Annegati"), TEXT("delle Radici"), TEXT("dei Denti"), TEXT("della Brina"), TEXT("delle Campane"), TEXT("del Vuoto"), TEXT("dei Pellegrini"), TEXT("delle Lanterne"), TEXT("del Respiro") };
+	const uint32 H = GetTypeHash(CurrentFloor * 131 + Z * 17); return FString::Printf(TEXT("%s %s"), Luogo[H % UE_ARRAY_COUNT(Luogo)], Di[(H / 13) % UE_ARRAY_COUNT(Di)]);
+}

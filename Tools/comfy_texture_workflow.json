@@ -1,0 +1,10 @@
+{
+  "_readme": "ComfyUI API workflow (SDXL txt2img, tileable). Replace PROMPT with the text in Content_Raw/Textures/T_*.prompt.txt. Needs a checkpoint like sd_xl_base_1.0.safetensors in models/checkpoints. For true seamless tiles enable the 'Seamless Tile' custom node or use the circular padding patch. Run via: POST http://127.0.0.1:8188/prompt with {\"prompt\": <this minus _readme>}",
+  "3": {"class_type": "KSampler", "inputs": {"seed": 7, "steps": 30, "cfg": 6.5, "sampler_name": "dpmpp_2m", "scheduler": "karras", "denoise": 1.0, "model": ["4", 0], "positive": ["6", 0], "negative": ["7", 0], "latent_image": ["5", 0]}},
+  "4": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "sd_xl_base_1.0.safetensors"}},
+  "5": {"class_type": "EmptyLatentImage", "inputs": {"width": 1024, "height": 1024, "batch_size": 1}},
+  "6": {"class_type": "CLIPTextEncode", "inputs": {"text": "PROMPT, top-down flat lighting, no shadows, tileable, texture only, no objects, photorealistic", "clip": ["4", 1]}},
+  "7": {"class_type": "CLIPTextEncode", "inputs": {"text": "blurry, text, watermark, perspective, horizon, sky, people, seams, border", "clip": ["4", 1]}},
+  "8": {"class_type": "VAEDecode", "inputs": {"samples": ["3", 0], "vae": ["4", 2]}},
+  "9": {"class_type": "SaveImage", "inputs": {"filename_prefix": "LaGola/T_albedo", "images": ["8", 0]}}
+}

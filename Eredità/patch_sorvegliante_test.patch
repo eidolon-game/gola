@@ -1,0 +1,20 @@
+--- /mnt/user-data/outputs/v1794084482l/GolaTest.cpp	2026-11-07 21:48:08.498457000 +0100
++++ GolaTest.cpp	2026-11-08 01:14:02.634408630 +0100
+@@ -196,6 +196,7 @@
+ 	auto Once = [&](int32 Want, float After) { if (Ph == Want && TestT >= After) { Ph++; return true; } return false; };
+ 	auto Press = [&](UInputAction* A) { Inj(A, FVector(1, 0, 0)); };   // un "tocco": un solo frame
+ 	const float Yaw = GetControlRotation().Yaw;
++	if (TestT > 240.f) { Res(FString::Printf(TEXT("Prova %d bloccata"), TestStep), false, TEXT("oltre 240 s senza finire: saltata (il collaudo andava in timeout)")); bGodMode = false; Next(); }   /* sorvegliante: una prova appesa non deve fermare tutto il collaudo */
+ 	switch (TestStep) {
+ 	case 0: if (Once(0, 1.5f)) {
+ 		Res(TEXT("Mappatura comandi"), Sub && IMC && Sub->HasMappingContext(IMC), IMC ? TEXT("IMC_Gola attivo") : TEXT("IMC_Gola mancante"));
+@@ -662,7 +663,8 @@
+ 			if (NyxF && NyxF != GM->ActiveBoss) NyxF->Destroy();
+ 			if (GM->ActiveBoss) GM->ActiveBoss->Destroy(); GM->ActiveBoss = nullptr; bGodMode = false; Next(); } break;
+ 	// --- TAGLIA SU UN PADRONE: morto resta morto, la taglia lo fa tornare ---
+-	case 77: if (Once(0, 0.f) && GM && GM->Brains.Num()) { const int32 b = 1; GM->Brains[b].bAlive = false; GM->DeepestFloor = FMath::Max(GM->DeepestFloor, GM->Bosses[b].LairFloor + 1);
++	case 77: if (GM && (GM->Brains.Num() < 2 || GM->Bosses.Num() < 2) && TestT > 3.f) { Res(TEXT("Taglia: il padrone torna"), false, FString::Printf(TEXT("padroni non pronti (cervelli %d, padroni %d)"), GM->Brains.Num(), GM->Bosses.Num())); Next(); break; }
++		if (Once(0, 0.f) && GM && GM->Brains.Num() > 1 && GM->Bosses.Num() > 1) { const int32 b = 1; GM->Brains[b].bAlive = false; GM->DeepestFloor = FMath::Max(GM->DeepestFloor, GM->Bosses[b].LairFloor + 1);
+ 			int32 Ix = -1; for (int32 t = 0; t < 30 && Ix < 0; t++) { GM->Board.Empty(); GM->BoardDay = -1; GM->RefreshBoard(this); for (int32 i = 0; i < GM->Board.Num(); i++) if (GM->Board[i].Type == 5) Ix = i; }
+ 			FString Why; const bool bAcc = Ix >= 0 && GM->AcceptQuest(Ix, Why); const bool bVivo = GM->Brains[b].bAlive;
+ 			GM->Quests.RemoveAll([](const FGolaQuest& Q) { return Q.Type == 5; });

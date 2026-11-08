@@ -1,0 +1,215 @@
+// =====================================================================================
+//  CORPO DEL GIOCATORE: SK_Gola_Corpo (MakeHuman CC0 → Blender) al posto del manichino.
+//  Le 46 morph del creatore vengono pilotate dagli slider di FGolaAppearance; capelli, barba e corna
+//  (SM_Capelli_* / SM_Corna_*) si agganciano all'osso della testa; animazioni scelte dallo stato.
+// =====================================================================================
+#include "GolaCharacter.h"
+#include "GolaAppearance.h"
+#include "GolaGameMode.h"
+#include "Kismet/GameplayStatics.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Animation/AnimSequence.h"
+#include "AnimationRuntime.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "HAL/IConsoleManager.h"
+#include "Rendering/SkeletalMeshRenderData.h"
+#include "Rendering/SkeletalMeshLODRenderData.h"
+#include "Materials/MaterialInstanceDynamic.h"
+
+// nel gioco lanciato dall'editor le animazioni si comprimono in background: usarne una a metà compressione faceva crashare (8 nov)
+static bool GolaAnimPronta_Body(UAnimSequence* S) {
+#if WITH_EDITOR
+	if (!S) return false; S->AddToRoot(); S->WaitOnExistingCompression(true); return S->IsCompressedDataValid();
+#else
+	if (S) S->AddToRoot(); return S != nullptr;   // mai liberata dal garbage collector mentre è in uso (crash dei mostri dell'8 nov)
+#endif
+}
+
+// impugnatura dell'arma sull'osso hand_r del corpo di Blender: non verificabile senza l'editor, quindi regolabile dal vivo
+// (console: gola.ArmaP 90 / gola.ArmaY 0 / gola.ArmaR 0 / gola.ArmaX 4 ...), poi scrivi i valori buoni nei default qui sotto
+static float GArmaP = -90.f, GArmaY = 0.f, GArmaR = 0.f, GArmaX = 0.f, GArmaZ = 0.f;
+static FAutoConsoleVariableRef CVarArmaP(TEXT("gola.ArmaP"), GArmaP, TEXT("Pitch (gradi) dell'arma nella mano del corpo di Blender"));
+static FAutoConsoleVariableRef CVarArmaY(TEXT("gola.ArmaY"), GArmaY, TEXT("Yaw (gradi) dell'arma nella mano"));
+static FAutoConsoleVariableRef CVarArmaR(TEXT("gola.ArmaR"), GArmaR, TEXT("Roll (gradi) dell'arma nella mano"));
+static FAutoConsoleVariableRef CVarArmaX(TEXT("gola.ArmaX"), GArmaX, TEXT("Spostamento X (cm) dell'arma nella mano"));
+static FAutoConsoleVariableRef CVarArmaZ(TEXT("gola.ArmaZ"), GArmaZ, TEXT("Spostamento Z (cm) dell'arma nella mano"));
+
+static const TCHAR* GolaBodyPath = TEXT("/Game/LaGola/Creatures/Gola_Corpo/SK_Gola_Corpo.SK_Gola_Corpo");
+
+void AGolaCharacter::SetupGolaBody() {
+	USkeletalMesh* SK = LoadObject<USkeletalMesh>(nullptr, GolaBodyPath);
+	if (!SK) return;   // non ancora importato: resta il manichino
+	USkeletalMeshComponent* M = GetMesh();
+	M->SetSkeletalMesh(SK); M->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+	M->SetRelativeLocation(FVector(0, 0, -92)); M->SetRelativeRotation(FRotator(0, -90, 0));
+	bGolaBody = true; PlayerAnimCur.Empty();
+	for (UStaticMeshComponent* C : { HairMesh, BeardMesh, HornMesh }) if (C) C->AttachToComponent(M, FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("head"));
+	if (GearMesh) { GearMesh->SetLeaderPoseComponent(M); }
+	ApplyLook(); ApplyClassGear(); PlayerAnim(TEXT("Idle"), true); SetupMountRig();
+}
+// cavalcatura: SK_Cavalcatura_Cavallo (sella a ~1.83 m, 0.35 m dietro l'origine) scalato a 0.85 -> sella a 64 cm sopra il centro capsula
+const TCHAR* AGolaCharacter::MountAsset() const { return MountKind == 1 ? TEXT("Cavalcatura_Cervo") : MountKind == 2 ? TEXT("Cavalcatura_Cinghiale") : TEXT("Cavalcatura_Cavallo"); }
+float AGolaCharacter::MountSpeed() const { const float Base = MountKind == 1 ? 1350.f : MountKind == 2 ? 950.f : 1150.f;   // la cavalcatura scelta in scuderia corre secondo le sue statistiche
+	if (const AGolaGameMode* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) if (GM->Stalla.IsValidIndex(GM->StallaSel)) return Base * GM->Stalla[GM->StallaSel].VelocitaSella();
+	return Base; }
+void AGolaCharacter::SetupMountRig() {
+	if (!MountRig) return;
+	const TCHAR* A = MountAsset();
+	USkeletalMesh* SK = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/SK_%s.SK_%s"), A, A, A));
+	if (!SK) return;
+	// sella misurata in Blender: cavallo 1.83 m a 0.35 m dietro l'origine, cervo 1.77 m a 0.35 m, cinghiale 1.77 m a 0.5 m (dietro la gobba)
+	const float S = MountKind == 1 ? 0.87f : MountKind == 2 ? 0.88f : 0.85f; const float Back = MountKind == 2 ? 44.f : 30.f;
+	MountRig->SetSkeletalMesh(SK); MountRig->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+	MountRig->SetRelativeScale3D(FVector(S)); MountRig->SetRelativeLocation(FVector(Back, 0, -92)); MountRig->SetRelativeRotation(FRotator(0, -90, 0));
+	bMountRigged = true; MountRig->SetVisibility(bMounted); MountAnimCur.Empty();
+	if (MountMesh) MountMesh->SetVisibility(bMounted && !bMountRigged);   // niente cavallo statico doppione
+}
+void AGolaCharacter::SwitchMount() {
+	MountKind = (MountKind + 1) % 3; SetupMountRig(); GetCharacterMovement()->MaxWalkSpeed = MountSpeed();
+	GetCharacterMovement()->RotationRate = FRotator(0, MountKind == 1 ? 300 : MountKind == 2 ? 200 : 240, 0);
+	Say(MountKind == 1 ? TEXT("Il cervo bianco: veloce e leggero, travolge poco.") : MountKind == 2 ? TEXT("Il cinghiale da guerra: lento, ma chi travolge non si rialza.") : TEXT("Il cavallo: il giusto mezzo."));
+}
+void AGolaCharacter::UpdateMountAnim() {
+	if (!bMountRigged || !bMounted || !MountRig) return;
+	const float V = GetVelocity().Size2D();
+	const TCHAR* Act = V > 650.f ? TEXT("Run") : V > 30.f ? TEXT("Walk") : TEXT("Idle");
+	if (MountAnimCur == Act) return;
+	const TCHAR* MA = MountAsset();
+	UAnimSequence* S = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/A_%s_%s.A_%s_%s"), MA, MA, Act, MA, Act));
+	if (!S) S = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/A_%s_Walk.A_%s_Walk"), MA, MA, MA));
+	if (GolaAnimPronta_Body(S)) { MountRig->PlayAnimation(S, true); MountRig->SetPlayRate(V > 30.f ? FMath::Clamp(V / (V > 650.f ? MountSpeed() : 520.f), 0.6f, 1.4f) : 1.f); }
+	MountAnimCur = Act;
+}
+void AGolaCharacter::ApplyClassGear() {
+	if (!bGolaBody || !GearMesh) return;
+	const TCHAR* Set = Cls == EGolaClass::Scudiero ? TEXT("Scudiero") : Cls == EGolaClass::Arciere ? TEXT("Arciere") : Cls == EGolaClass::Pistolero ? TEXT("Pistolero") : TEXT("Spadaccino");
+	USkeletalMesh* SK = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/Gola_Set_%s/SK_Gola_Set_%s.SK_Gola_Set_%s"), Set, Set, Set));
+	GearMesh->SetSkeletalMesh(SK); GearMesh->SetVisibility(SK != nullptr); GearMesh->SetLeaderPoseComponent(GetMesh()); ApplyMorphs();
+	GearMesh->SetRelativeScale3D(FVector(1.06f, 1.06f, 1.012f));   // "seconda pelle": un filo più larga del corpo, così non si compenetra con la pelle
+	// i set di Blender sono quasi neri (stoffa 0.07): colori della classe, così si legge la sagoma
+	if (SK) if (AGolaGameMode* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) {
+		const FLinearColor Cloth = Cls == EGolaClass::Scudiero ? FLinearColor(0.12f, 0.2f, 0.45f) : Cls == EGolaClass::Arciere ? FLinearColor(0.16f, 0.32f, 0.13f) : Cls == EGolaClass::Pistolero ? FLinearColor(0.42f, 0.3f, 0.12f) : FLinearColor(0.5f, 0.08f, 0.06f);
+		AGolaGameMode::TintByName(GearMesh, GM->BaseMat, 7, Cloth); }
+}
+
+// slider 0..1 con 0.5 = medio → peso morph con segno (le morph vanno da -2 a +4 in Blender)
+static float Sgn(float V, float K = 2.f) { return (V - 0.5f) * K; }
+
+void AGolaCharacter::ApplyMorphs() {
+	USkeletalMeshComponent* M = GetMesh(); if (!M || !bGolaBody) return;
+	M->ClearMorphTargets(); USkeletalMeshComponent* G = (GearMesh && GearMesh->GetSkinnedAsset()) ? GearMesh : nullptr; if (G) G->ClearMorphTargets();
+	auto Set = [M, G](const TCHAR* N, float W) { if (FMath::Abs(W) > 0.001f) { M->SetMorphTarget(FName(N), W); if (G) G->SetMorphTarget(FName(N), W); } };   // i vestiti hanno le stesse morph del corpo
+	auto Pair = [&Set](const TCHAR* Up, const TCHAR* Down, float V, float K = 2.f) { const float W = Sgn(V, K); if (W >= 0.f) Set(Up, W); else Set(Down, -W); };
+	const FGolaAppearance& L = Look;
+	// sesso del corpo e specie
+	if (L.Sesso == EGolaSesso::Femminile) Set(TEXT("Femminile"), 1.f); else if (L.Sesso == EGolaSesso::Maschile) Set(TEXT("Maschile"), 1.f);
+	switch (L.Specie) {
+		case EGolaSpecie::Elfo: case EGolaSpecie::ElfoScuro: Set(TEXT("Orecchie_Elfo"), 1.4f + 0.3f * L.TrattoSpecie); Set(TEXT("Testa_Ovale"), 0.4f); break;
+		case EGolaSpecie::Orco: Set(TEXT("Mascella"), 1.2f); Set(TEXT("Collo_Grosso"), 1.f); Set(TEXT("Naso_Grande"), 0.6f); break;
+		case EGolaSpecie::Nano: Set(TEXT("Mani_Grandi"), 0.8f); Set(TEXT("Busto_Profondo"), 0.8f); Set(TEXT("Naso_Grande"), 0.8f); break;
+		case EGolaSpecie::Demone: Set(TEXT("Mascella"), 0.5f); Set(TEXT("Orecchie_Elfo"), 0.8f); break;
+		default: break;
+	}
+	// corpo
+	Pair(TEXT("Muscoli"), TEXT("Gracile"), L.Muscoli, 3.f);
+	Pair(TEXT("Pesante"), TEXT("Magro"), L.Grasso, 3.f);
+	Pair(TEXT("Seno"), TEXT("Seno_Piccolo"), L.Seno, 3.f);
+	Pair(TEXT("Glutei"), TEXT("Glutei_Piccoli"), L.Glutei, 3.f);
+	Pair(TEXT("Fianchi"), TEXT("Fianchi_Stretti"), L.Fianchi);
+	Pair(TEXT("Cosce"), TEXT("Cosce_Sottili"), L.Cosce);
+	Set(TEXT("Spalle_Larghe"), Sgn(L.Spalle)); Set(TEXT("Busto_Profondo"), Sgn(L.Torace)); Set(TEXT("Braccia"), Sgn(L.Braccia, 3.f));
+	Set(TEXT("Polpacci"), Sgn(L.Polpacci)); Set(TEXT("Mani_Grandi"), Sgn(L.Mani)); Set(TEXT("Piedi_Grandi"), Sgn(L.Piedi)); Set(TEXT("Collo_Grosso"), Sgn(L.Collo));
+	Set(TEXT("Vita_Alta"), Sgn(L.Vita)); Set(TEXT("Pancia"), FMath::Max(0.f, Sgn(L.Grasso, 2.f)) * 0.7f);
+	// volto
+	Set(TEXT("Mascella"), Sgn(L.Mascella)); Set(TEXT("Mento"), Sgn(L.Mento)); Set(TEXT("Labbra"), Sgn(L.Labbra));
+	Pair(TEXT("Naso_Grande"), TEXT("Naso_Piccolo"), L.Naso); Set(TEXT("Naso_Aquilino"), FMath::Max(0.f, Sgn(L.NasoLargo)));
+	Set(TEXT("Orecchie_Grandi"), Sgn(L.Orecchie)); Pair(TEXT("Testa_Squadrata"), TEXT("Testa_Ovale"), L.Zigomi, 1.5f);
+	Set(TEXT("Viso_Vecchio"), FMath::Max(0.f, (L.Eta - 0.3f) * 2.5f));
+	if (L.Eta > 0.7f) Set(L.Sesso == EGolaSesso::Femminile ? TEXT("Anziano_F") : TEXT("Anziano_M"), (L.Eta - 0.7f) * 3.f);
+}
+
+void AGolaCharacter::ApplyHeadParts() {
+	USkeletalMeshComponent* M = GetMesh(); if (!M || !M->GetSkinnedAsset()) return;
+	// i pezzi di Blender hanno l'origine sull'osso della testa ma sono orientati come il modello: annulla la rotazione di riposo dell'osso
+	const FReferenceSkeleton& RS = M->GetSkinnedAsset()->GetRefSkeleton(); const int32 HI = RS.FindBoneIndex(TEXT("head"));
+	FQuat Rel = FQuat::Identity; if (HI != INDEX_NONE) Rel = FAnimationRuntime::GetComponentSpaceTransformRefPose(RS, HI).GetRotation().Inverse();
+	auto Put = [&Rel, M](UStaticMeshComponent* C, const FString& Folder, const FString& Name) {
+		if (!C) return; UStaticMesh* SM = Name.IsEmpty() ? nullptr : LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/%s/%s.%s"), *Folder, *Name, *Name));
+		C->SetStaticMesh(SM); C->SetVisibility(SM != nullptr); C->SetRelativeLocation(FVector::ZeroVector); C->SetRelativeRotation(Rel);
+		C->SetWorldScale3D(M->GetComponentScale());   // l'osso della testa del corpo di Blender ha scala 100: senza questo i capelli diventavano una lastra di 60 m
+	};
+	static const TCHAR* Hair[] = { TEXT("Corti"), TEXT("Lunghi"), TEXT("Coda"), TEXT("Cresta"), TEXT("Treccine"), TEXT("Chignon"), TEXT("Selvaggi") };
+	static const TCHAR* Horns[] = { TEXT("Montone"), TEXT("Demone"), TEXT("Diavolo_Lunghe"), TEXT("Toro"), TEXT("Cervo_Piccole"), TEXT("Corona_Ossea") };
+	const int32 Hi = FMath::Abs(Look.Capelli) % 8; Put(HairMesh, TEXT("Capelli"), Hi == 7 ? FString() : FString(TEXT("SM_Capelli_")) + Hair[Hi]);   // 7 = rasato
+	static const TCHAR* Beards[] = { TEXT("Barba_Corta"), TEXT("Pizzetto"), TEXT("Baffi"), TEXT("Barba_Folta"), TEXT("Barba_Lunga"), TEXT("Barba_Nanica") };   // Barba 1..6
+	Put(BeardMesh, TEXT("Capelli"), Look.Barba > 0 ? FString(TEXT("SM_Capelli_")) + Beards[(Look.Barba - 1) % 6] : FString());
+	const int32 Ci = Look.Corna > 0 ? Look.Corna : (Look.Specie == EGolaSpecie::Demone ? 2 : 0);
+	Put(HornMesh, TEXT("Corna"), Ci <= 0 ? FString() : FString(TEXT("SM_Corna_")) + Horns[(Ci - 1) % 6]);
+	if (HornMesh && Ci > 0) HornMesh->SetWorldScale3D(M->GetComponentScale() * (0.7f + 0.6f * Look.CornaLung));
+	ApplyIris();
+}
+
+
+// IRIDE: il bulbo di Blender è un'unica sfera bianca (M_Occhi). Trovo i due bulbi dai vertici della sezione degli occhi
+// e metto davanti a ciascuno un disco colorato (iride) e uno nero (pupilla), attaccati all'osso della testa.
+void AGolaCharacter::ApplyIris() {
+	for (UStaticMeshComponent* Pc : IrisParts) if (Pc) Pc->SetVisibility(false);
+	static bool bDischi = false; if (!bDischi) return;   // disattivato: nel primo piano del collaudo i dischi stavano sulle guance
+	USkeletalMeshComponent* M = GetMesh(); if (!M || !M->GetSkeletalMeshAsset()) return;
+	USkeletalMesh* SK = M->GetSkeletalMeshAsset(); FSkeletalMeshRenderData* RD = SK->GetResourceForRendering(); if (!RD || RD->LODRenderData.Num() == 0) return;
+	const FSkeletalMeshLODRenderData& L = RD->LODRenderData[0];
+	const TArray<FName> Sl = M->GetMaterialSlotNames(); int32 EyeMat = INDEX_NONE;
+	for (int32 i = 0; i < Sl.Num(); i++) { const FString N = Sl[i].ToString().ToLower(); if (N.Contains(TEXT("occhi")) || N.Contains(TEXT("eye"))) EyeMat = i; }
+	if (EyeMat == INDEX_NONE) return;
+	TArray<FVector> Pts; const FRawStaticIndexBuffer16or32Interface* IB = L.MultiSizeIndexContainer.GetIndexBuffer(); if (!IB || IB->Num() == 0 || !L.StaticVertexBuffers.PositionVertexBuffer.GetVertexData()) { UE_LOG(LogTemp, Warning, TEXT("[IRIDE] dati CPU del corpo non disponibili")); return; }
+	for (const FSkelMeshRenderSection& Se : L.RenderSections) if (Se.MaterialIndex == EyeMat) for (uint32 t = 0; t < Se.NumTriangles * 3 && Se.BaseIndex + t < (uint32)IB->Num(); t += 7) { const uint32 V = IB->Get(Se.BaseIndex + t); if (V < L.StaticVertexBuffers.PositionVertexBuffer.GetNumVertices()) Pts.Add(FVector(L.StaticVertexBuffers.PositionVertexBuffer.VertexPosition(V))); }
+	if (Pts.Num() < 8) return; UE_LOG(LogTemp, Log, TEXT("[IRIDE] %d punti"), Pts.Num());
+	FVector C(0); for (const FVector& P : Pts) C += P; C /= Pts.Num();
+	FVector Ext(0); for (const FVector& P : Pts) Ext = Ext.ComponentMax((P - C).GetAbs());
+	const int32 Lat = Ext.X >= Ext.Y ? 0 : 1;   // asse laterale = quello su cui i due bulbi sono più distanti
+	FVector Cs[2] = { FVector(0), FVector(0) }; int32 Ns[2] = { 0, 0 };
+	for (const FVector& P : Pts) { const int32 k = P[Lat] < C[Lat] ? 0 : 1; Cs[k] += P; Ns[k]++; }
+	if (!Ns[0] || !Ns[1]) return; Cs[0] /= Ns[0]; Cs[1] /= Ns[1];
+	float R = 0; for (const FVector& P : Pts) { const int32 k = P[Lat] < C[Lat] ? 0 : 1; R = FMath::Max(R, (P - Cs[k]).Size()); }
+	// avanti del personaggio nello spazio del componente
+	const FVector Fw = M->GetComponentTransform().InverseTransformVectorNoScale(GetActorForwardVector()).GetSafeNormal();
+	const FReferenceSkeleton& RS = SK->GetRefSkeleton(); const int32 HI = RS.FindBoneIndex(TEXT("head")); if (HI == INDEX_NONE) return;
+	const FTransform HeadCS = FAnimationRuntime::GetComponentSpaceTransformRefPose(RS, HI);
+	UStaticMesh* Sph = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	AGolaGameMode* GMc = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this)); if (!Sph || !GMc || !GMc->BaseMat) return;
+	while (IrisParts.Num() < 4) { UStaticMeshComponent* Pc = NewObject<UStaticMeshComponent>(this); Pc->SetCollisionEnabled(ECollisionEnabled::NoCollision); Pc->SetCastShadow(false); Pc->RegisterComponent(); Pc->AttachToComponent(M, FAttachmentTransformRules::KeepRelativeTransform, TEXT("head")); Pc->SetStaticMesh(Sph); IrisParts.Add(Pc); }
+	const FQuat Q = FRotationMatrix::MakeFromZ(Fw).ToQuat();
+	for (int32 e = 0; e < 2; e++) for (int32 k = 0; k < 2; k++) {
+		const bool bPupil = k == 1; const float D = R * (bPupil ? 0.42f : 0.95f) * 2.f / 100.f;   // la sfera base è 100 cm
+		const FTransform CS(Q, Cs[e] + Fw * R * (bPupil ? 0.93f : 0.86f), FVector(D, D, R * 0.35f * 2.f / 100.f));
+		UStaticMeshComponent* Pc = IrisParts[e * 2 + k]; Pc->SetRelativeTransform(CS.GetRelativeTransform(HeadCS));
+		UMaterialInstanceDynamic* Mi = UMaterialInstanceDynamic::Create(GMc->BaseMat, Pc); Mi->SetVectorParameterValue("Color", bPupil ? FLinearColor(0.01f, 0.01f, 0.01f) : Look.OcchiColore); Pc->SetMaterial(0, Mi);
+		Pc->SetVisibility(true); Pc->SetHiddenInGame(bBodyHidden);
+	}
+}
+
+void AGolaCharacter::PlayerAnim(const TCHAR* Act, bool bLoop, float Lock) {
+	if (!bGolaBody) return;
+	if (PlayerAnimCur == Act && bLoop) return;
+	if (PlayerAnimLock > 0.f && Lock <= 0.f) return;
+	UAnimSequence* S = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/Gola_Corpo/A_Gola_Corpo_%s.A_Gola_Corpo_%s"), Act, Act));
+	if (!GolaAnimPronta_Body(S)) return;
+	GetMesh()->PlayAnimation(S, bLoop); PlayerAnimCur = Act; PlayerAnimLock = Lock;
+}
+
+void AGolaCharacter::UpdatePlayerAnim(float Dt) {
+	if (!bGolaBody) return;
+	PlayerAnimLock = FMath::Max(0.f, PlayerAnimLock - Dt);
+	if (WeaponMesh) { const FRotator WR(GArmaP, GArmaY, GArmaR); if (!WeaponMesh->GetRelativeRotation().Equals(WR, 0.01f)) WeaponMesh->SetRelativeRotation(WR); const FVector WL(GArmaX, 0.f, GArmaZ); if (!WeaponMesh->GetRelativeLocation().Equals(WL, 0.01f)) WeaponMesh->SetRelativeLocation(WL); }
+	if (HP <= 0.f) { if (PlayerAnimCur != TEXT("Death")) PlayerAnim(TEXT("Death"), false, 99.f); return; }
+	if (bRolling) { if (PlayerAnimCur != TEXT("Dodge")) PlayerAnim(TEXT("Dodge"), false, 0.45f); return; }
+	if (bStaggered) { if (PlayerAnimCur != TEXT("Hurt")) PlayerAnim(TEXT("Hurt"), false, 0.35f); return; }
+	if (bAttacking && Combo != LastCombo) { LastCombo = Combo; static const TCHAR* A[] = { TEXT("Attack"), TEXT("Attack2"), TEXT("Attack3") }; PlayerAnim(A[FMath::Abs(Combo) % 3], false, 0.45f); return; }
+	if (!bAttacking) LastCombo = -1;
+	if (bBlocking) { PlayerAnim(TEXT("Block"), true); return; }
+	if (bMounted) { PlayerAnim(TEXT("Ride"), true); UpdateMountAnim(); return; }   // in sella: postura da cavaliere, il cavallo cammina/galoppa da sé
+	const float V = GetVelocity().Size2D();
+	PlayerAnim(V > 420.f ? TEXT("Run") : V > 20.f ? TEXT("Walk") : TEXT("Idle"), true);
+}

@@ -1,0 +1,24 @@
+INIZIO 08/11/2026 11:05:15,44 
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+  0      0   0      0   0      0      0      0                              0
+curl: (22) The requested URL returned error: 504
+Warning: Problem : HTTP error. Retrying in 1 second. 3 retries left.
+  0      0   0      0   0      0      0      0                              0
+curl: (22) The requested URL returned error: 504
+Warning: Problem : HTTP error. Retrying in 2 seconds. 2 retries left.
+  0      0   0      0   0      0      0      0                              0
+curl: (22) The requested URL returned error: 504
+Warning: Problem : HTTP error. Retrying in 4 seconds. 1 retry left.
+  0      0   0      0   0      0      0      0                              0
+curl: (22) The requested URL returned error: 504
+GITHUB KO, provo il mirror 
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+  0      0   0      0   0      0      0      0                              0100    108 100    108   0      0    171      0                              0100    108 100    108   0      0    171      0                              0
+  0      0   0      0   0      0      0      0                              0 39 63.75M  39 24.86M   0      0 13.28M      0   00:04   00:01   00:03 24.88M 49 63.75M  49 31.78M   0      0 10.13M      0   00:06   00:03   00:03 14.05M 82 63.75M  82 52.46M   0      0 12.56M      0   00:05   00:04   00:01 15.88M100 63.75M 100 63.75M   0      0 13.87M      0   00:04   00:04         15.88M100 63.75M 100 63.75M   0      0 13.87M      0   00:04   00:04         15.88M100 63.75M 100 63.75M   0      0 13.87M      0   00:04   00:04         15.88M
+4961a4a8cc778d8b6e00a5819e5fe4d078b754555aff7aedc2d77a5d74c2de80
+HASH OK, installo 
+CODICE 0 
+git version 2.56.0.windows.4
+FINE 08/11/2026 11:06:50,62 

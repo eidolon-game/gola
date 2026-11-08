@@ -1,0 +1,59 @@
+# La Gola — istruzioni per Claude Code
+
+Gioco di Brendon: action-RPG fantasy cupo, Unreal Engine 5.8, C++. Progetto in `D:\LaGola`, motore in `D:\Epic Games\UE_5.8`, Visual Studio 2026 in `D:\Program Files\Microsoft Visual Studio\18\Community`, Blender su D:.
+Parla sempre **italiano**. Brendon fa il tester e dà review; il codice lo scrive Claude (al 99%).
+
+## Regole fisse di Brendon
+- Installa e salva **solo su D:** (C: va tenuto libero). Niente acquisti. Non cancellare file suoi (sposta in `_to_delete/` se serve).
+- Quando lui usa il PC: niente mouse/schermo; lavora senza disturbare. Il PC ha **16 GB di RAM**: la compilazione con UBA a volte si blocca o va in swap → chiudi `UbaHost.exe` / `UbaCli.exe` e ricompila senza UBA (`-NoUBA`); se la RAM è piena, chiedi di chiudere Chrome/Steam/Xbox.
+- Notifica solo quando serve un'azione sua o quando il gioco è pronto da provare.
+- Niente contenuti sessuali espliciti (il Velluto è sensuale ma mai porno: sempre vestite, scene in dissolvenza).
+- Negli aggiornamenti descrivi i contenuti, non i numeri di versione.
+- **A ogni ciclo guarda TUTTE le foto di prova** (`Saved\Foto`), elenca i difetti visibili e correggili ("gli occhi li hai anche tu"). Prima i difetti visibili, poi le priorità che dà lui.
+- Carta bianca per aggiunte, ma dai precedenza a ciò che non andrà rifatto quando arriverà una GPU migliore.
+- Ogni tanto ricordagli che volevamo spostare il lavoro su Claude Code (fatto!) e chiedi come si trova.
+
+## Come si lavora sul codice
+- Sorgenti: `Source\LaGola\*.cpp/.h` (GolaCharacter, GolaGameMode, GolaHUD (UI su Canvas), GolaGear, GolaModi, GolaTest, GolaBorgo, GolaCity, …).
+- Compilazione: `"D:\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat" LaGolaEditor Win64 Development -Project="D:\LaGola\LaGola.uproject" -WaitMutex -NoHotReload -NoUBA`.
+- Trappole note:
+  - gli avvisi diventano errori: **niente variabili locali che oscurano altre** (rinomina, es. prefisso `Mz`);
+  - un commento `//` messo a metà riga si mangia il codice dopo: usa `/* */`;
+  - cambiare un `.h` fa ricompilare quasi tutto (lento con 16 GB);
+  - in UE 5.8 per leggere il log del gioco usa `FGenericPlatformOutputDevices::GetAbsoluteLogFilename()`;
+  - il gioco gira dall'editor (`UnrealEditor.exe -game`): le animazioni possono essere ancora in compressione → prima di `PlayAnimation` chiama `WaitOnExistingCompression(true)` e controlla `IsCompressedDataValid()` (dentro `#if WITH_EDITOR`), altrimenti crash a 0xffffffffffffffff;
+  - in unity build due funzioni `static` con lo stesso nome in due .cpp vanno in conflitto: dai nomi diversi (es. `_Body`);
+  - un crash in `Saved\Crashes` senza nomi di funzione: `Tools\simboli_crash.ps1 -Dll D:\LaGola\Binaries\Win64\UnrealEditor-LaGola.dll -Offsets "b18e2,b91b2"` (gli offset dopo `UnrealEditor-LaGola`).
+- Giro completo senza guardiano (materiali, collaudo, foto, partita): `Tools\giro_claude.ps1` (stato in `Saved\cc_giro.txt`; `-SoloCollaudo` per il solo collaudo, ~11 min).
+- Partita automatica lunga per stanare i crash: aggiungi `-partitasec=1200 -partitapiani=30` agli argomenti di `-partita` (il resoconto `Saved\partita.txt` si salva a ogni nota).
+- Giro dei biomi: `-partita -partitasec=1260 -partitainizio=41 -partitapiani=100 -partitadio` → invulnerabile, scende di un piano ogni 75 s (16 piani in 21 minuti; il timeout di `esegui.ps1` va dato largo: ogni discesa costa ~1 minuto di caricamento). Notte dell'8 nov: piani 11-94 senza crash. In godmode `Die()` non uccide più e la sete non scende sotto 30.
+- Materiali buoni: `M_GolaSkin4`, `M_GolaTriplanar2` (i vecchi Skin3/Triplanar non compilano con DX11 → grigio di riserva). `M_Gola` deve avere `used_with_instanced_static_meshes`. Script: `Content\Python\gola_mat_flags.py` (usa `unreal.log_warning`, `print` non si vede nei commandlet).
+
+## Ciclo automatico (già esistente)
+- `Tools\guardiano.bat` (lanciato ogni 2 min da `guardiano.vbs`): se esiste `Saved\avvia_ciclo.txt` e `Saved\pc_libero.txt` (o è notte 0–8) lancia `Tools\ciclo.bat` → compila, aggiorna i comandi, collaudo (`-collaudo`, timeout 1800 s, log `collaudo_run.log`), partita automatica (`partita.txt`), foto (`-foto`, in `Saved\Foto`). Stato in `Saved\ciclo_stato.txt` (`COMPILA_OK`, `GUARDIANO_FINE`).
+- Mentre esiste `Saved\ciclo_in_corso.txt` **non modificare** `guardiano.bat`/`ciclo.bat` (cmd li legge mentre girano).
+- Con Claude Code puoi anche lanciare tu compilazione e test direttamente, senza il guardiano.
+- Il gioco per Brendon: `D:\LaGola\GIOCA.bat`.
+
+## Design (dettagli in `Eredità\` — leggi prima `Eredità\LEGGIMI.md` — e `Docs\LA_GOLA_descrizione_completa.txt`)
+- Città **Soglia** (borgo medievale, sei piazze, Gilda a ranghi F→S, culto della Fiamma Vigile) sull'orlo della **Gola**: 100 piani procedurali (blocchi da 10 con bioma), chiave del piano, padroni ogni 10, avamposti a 20,5/40,5/60,5/80,5, Velluto al 69, finale al 101 (Abel, il fratellino, Signore dello Xilabà).
+- Armi alla Dark Cloud (ABS, WHP, evoluzione a rami, sfere, gemme); armature a 7 posti con resistenze elementali; 8 elementi (Fuoco, Gelo, Tuono, Vento, Sacro, Vuoto, Acqua, Erba), danno ×2 / ×1 / ×0,25.
+- Abilità alla Cyberpunk: 5 attributi (fasce 4/9/15/20). Modalità L3+R3 legate agli alberi (Berserk, Furtiva, Attimo Eterno…), mossa speciale L1+R1 che cambia con l'arma.
+- Mani: armi a due mani escludono scudo e magia; magia in una o due mani. Patto: danni del tuo elemento, vulnerabile all'opposto; Tradimento: elemento contrario al karma, vulnerabile a quello tradito; il karma non cambia.
+- Riferimenti per gli asset 3D (da replicare quando ci sarà una GPU): `Docs\Riferimenti_Asset\`.
+
+## Priorità di Brendon (8 nov 2026)
+- **Prima modalità di gioco e bug, l'estetica per ultima**: vuole una grafica iperrealistica, quindi niente lavoro grafico provvisorio se c'è altro da fare. Dopo: struttura dei piani del dungeon e grafica (proposte in `Docs\PROPOSTE_DUNGEON_E_GRAFICA.md`, da decidere con lui).
+
+## Fatto nella notte dell'8 nov (Claude Code)
+- Modalità rare complete: Tempesta prende l'elemento a cui il nemico è più debole (anche con la magia), Eco ripete ogni colpo a metà forza dopo 0,3 s, Sangue Rubato e Santa già c'erano. Patto/Tradimento ora aggiungono davvero il loro elemento al colpo; la Danza delle Lame fa ruotare gli elementi. Prova 94 "Modalità rare" nel collaudo.
+- Bug: crash quando un mostro diventava élite mangiando (Build dentro il Tick → PlayAnim); collaudo che si incastrava (ora c'è una guardia: log `[TEST] passo N` e KO dopo 120 s senza avanzare di fase); materiali padre del kit senza flag per le mesh istanziate (città grigia: `gola_mat_flags.py` ora li sistema tutti); camera dentro l'arco della Pietra del Ritorno all'arrivo (si arriva 2 caselle avanti); interni spostati a X = 200000 (a 40000 c'era la campagna: un albero nella Casa del Peccato); prova del boss che a volte non trovava Surtr (cerca il padrone per nome, anche evoluto).
+- Minimappa: finestra di 52 caselle attorno al giocatore (prima tutto il piano in 170 px: all'arrivo sembrava vuota), freccia verso l'uscita già vista.
+- Crash della partita automatica risolti: élite che si ricostruisce dentro il Tick; animazioni dei mostri liberate dal GC mentre in uso (PlayAnimation → SetAnimationAsset → IsChildOf a 0xffff…): ora le animazioni caricate vanno in `AddToRoot` (come le texture). Partita di 20 minuti senza crash. Padroni vaganti: compaiono ad almeno 30 m dall'arrivo e dal giocatore. `AGolaFoe::FellOutOfWorld`: padroni, capi e Nemesi caduti sotto il mondo tornano su una casella calpestabile (prima sparivano: "Nuckelavee mai comparso"). Collaudo finale 123/123. Denti del Portatore col materiale di riserva (padre FBX Interchange senza flag morph): ora li colora il codice come occhi e pelle.
+- Luoghi aperti della città con una funzione: mercato alimentare (cibo), Mercato Nero (negozio di notte), arena (ratti), campo d'addestramento (15 monete, abilità dell'arma), cimitero e giardini (Vuoto -15 una volta al giorno).
+- Erborista con la manina come gli altri negozi (`NegozioApri("erborista")`, tipo 5); Gilda e Locanda con sale diverse; etichette della mappa città non più coperte dai punti.
+
+## Lavoro aperto
+- **Da decidere con Brendon** (vedi `Docs\RESOCONTO_NOTTE_8_NOV.md`): spirale di morti al piano 1 per il padrone vagante che evolve a ogni morte (limite di piano o tregua?); struttura del dungeon (proposte A–E); grafica iperrealistica (GPU / PC remoto); installare Piper su D: per le voci mancanti (serve il suo ok per scaricarlo).
+- Icone vere nel negozio (rimandato: estetica; nella bottega di Maud le icone sono ancora sigle). Armatura indossata non visibile sul personaggio (estetica).
+- La partita automatica resta a lungo con la chiave in mano senza trovare l'uscita: i piani sono molto grandi (vedi proposta E). Il navmesh dei piani grandi a volte dà percorsi "parziali".

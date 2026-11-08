@@ -1,0 +1,16 @@
+--- /mnt/user-data/outputs/v1794085825m/GolaHUD.cpp	2026-11-07 22:10:32.638269000 +0100
++++ GolaHUD.cpp	2026-11-08 01:14:51.579081400 +0100
+@@ -1738,10 +1738,10 @@
+ 	if (!GetWorld()) return;
+ 	if (!MappaRT) { MappaRT = NewObject<UTextureRenderTarget2D>(this); MappaRT->RenderTargetFormat = RTF_RGBA8; MappaRT->ClearColor = FLinearColor(0.05f, 0.05f, 0.06f, 1.f); MappaRT->InitAutoFormat(2048, 2048); MappaRT->UpdateResourceImmediate(true); }
+ 	if (!IsValid(MappaCap)) { FActorSpawnParameters Sp; Sp.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+-		MappaCap = GetWorld()->SpawnActor<ASceneCapture2D>(FVector(GCittaCX, GCittaCY, 6000.f), FRotator(-90.f, -90.f, 0.f), Sp); }   // guarda in giù: a destra l'asse X, in basso l'asse Y (come la pianta della Gola)
++		MappaCap = GetWorld()->SpawnActor<ASceneCapture2D>(FVector(GCittaCX, GCittaCY, 20000.f), FRotator(-90.f, -90.f, 0.f), Sp); }   // guarda in giù: a destra l'asse X, in basso l'asse Y (come la pianta della Gola)
+ 	if (!IsValid(MappaCap)) return;
+-	USceneCaptureComponent2D* C = MappaCap->GetCaptureComponent2D(); MappaCap->SetActorLocationAndRotation(FVector(GCittaCX, GCittaCY, 6000.f), FRotator(-90.f, -90.f, 0.f));   /* da 40 km la foto usciva vuota: 60 m sopra le torri basta, è ortografica */
+-	C->ProjectionType = ECameraProjectionMode::Orthographic; C->OrthoWidth = GCittaW; C->TextureTarget = MappaRT; C->CaptureSource = ESceneCaptureSource::SCS_BaseColor;
++	USceneCaptureComponent2D* C = MappaCap->GetCaptureComponent2D(); MappaCap->SetActorLocationAndRotation(FVector(GCittaCX, GCittaCY, 20000.f), FRotator(-90.f, -90.f, 0.f));   /* prospettiva dritta in giù da 200 m: l'ortografica (anche da 60 m) usciva vuota, solo il terreno; il suolo resta in scala lineare */
++	C->ProjectionType = ECameraProjectionMode::Perspective; C->FOVAngle = 2.f * FMath::RadiansToDegrees(FMath::Atan((GCittaW * 0.5f) / 20000.f)); C->TextureTarget = MappaRT; C->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
+ 	C->bCaptureEveryFrame = false; C->bCaptureOnMovement = false; C->ShowFlags.SetFog(false); C->ShowFlags.SetAtmosphere(false); C->ShowFlags.SetVolumetricFog(false); C->ShowFlags.SetParticles(false);
+ 	if (P) C->HiddenActors.AddUnique(P);
+ 	C->CaptureScene(); MappaEta = 0.f; MappaPiano = GM ? GM->CurrentFloor : 0;
