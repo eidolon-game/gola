@@ -29,7 +29,7 @@ Restano aperte le domande 3, 5, 6, 8 e 9 qui sotto (la 1, la 2, la 4 e la 7 hann
 
 ## Domande aperte per Brendon
 
-1. **4 o 5 livelli?** Hai scritto "5 livelli, come il quarto", ma il quarto conto era quello da 10.800 (4 livelli). Il generatore fa entrambi, basta cambiare un numero:
+1. ~~**4 o 5 livelli?**~~ **Risolta: 4 livelli + le varianti benedetta e maledetta** (Brendon, 8 nov: il "quinto livello" era la coppia benedetta/maledetta, non un'altra evoluzione). È esattamente il catalogo generato: 10.800 forme × 2 = 21.600 armi. Per memoria, i conti delle alternative:
    - **4 livelli** (10 → 20 → 20 → 40): 90 forme per categoria ed elemento → **10.800 forme**, × 2 nature = **21.600 armi** (+ 720 forme di scudi). **È quello generato ora.**
    - **5 livelli** (10 → 20 → 20 → 40 → 40): 130 forme → **15.600 forme**, × 2 = **31.200 armi** (+ 1.040 scudi). Il quinto livello è una evoluzione singola (ogni ramo finale diventa più forte, senza nuove diramazioni).
    - 6 livelli (… → 80): 25.200 forme, × 2 = 50.400. Possibile, ma il json passa i 30 MB.

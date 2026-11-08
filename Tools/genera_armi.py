@@ -249,6 +249,19 @@ ARCHETIPI = {
                        desc="Ti tiene in piedi quando dovresti cadere."),
 }
 AGG_ELEM = ["Rovente", "Gelido", "Tonante", "Ululante", "Radioso", "Abissale", "Profondo", "Selvaggio"]
+# Linea 0 = la linea dell'arma base: l'elemento sta nel nome con AGG_ELEM; il ramo "elemento potenziato" usa questi
+AGG_ELEM_FORTE = ["Ardente", "Algido", "Fragoroso", "Sibilante", "Fulgido", "Tenebroso", "Fluente", "Rigoglioso"]
+# Nome dell'arma base diviso in testa (con genere e numero) e coda: la linea 0 tiene la coda a tutti i livelli
+BASE_NOME = {"SPA": ("Lama", "f", "s", "del Discensore"), "SPD": ("Spadone", "m", "s", "di Cava"), "ASC": ("Accetta", "f", "s", "del Boscaiolo"),
+             "MAZ": ("Mazza", "f", "s", "dell'Ossario"), "LAN": ("Lancia", "f", "s", "del Guado"), "PUG": ("Pugnali", "m", "p", "del Vicolo"),
+             "ARC": ("Arco", "m", "s", "di Frassino"), "BAL": ("Balestra", "f", "s", "della Vigilanza"), "BAS": ("Bastone", "m", "s", "dell'Erborista"),
+             "PIS": ("Pistola", "f", "s", "del Ponte"), "PPE": ("Archibugio", "m", "s", "del Bastione"), "DPI": ("Gemelle", "f", "p", "del Vicolo"),
+             "LAL": ("Lama Lunga", "f", "s", "del Pellegrino"), "SPC": ("Spada Corta", "f", "s", "del Guardiano"), "DLA": ("Lame", "f", "p", "Gemelle"),
+             "SCU": ("Scudo", "m", "s", "di Tavole")}
+LEGGENDE_BASE = ["L'arma con cui hai cominciato: ora, dove la stringi, il ferro e' caldo.", "L'arma con cui hai cominciato: la brina le si posa addosso e non va via.",
+                 "L'arma con cui hai cominciato: prima dei temporali ti formicola la mano.", "L'arma con cui hai cominciato: e' diventata leggera come un respiro.",
+                 "L'arma con cui hai cominciato: qualcuno ci ha inciso sopra una preghiera.", "L'arma con cui hai cominciato: la sua ombra ora e' un po' piu' lunga.",
+                 "L'arma con cui hai cominciato: gocciola, anche quando non piove.", "L'arma con cui hai cominciato: tra le giunture spunta il muschio."]
 # Archetipi ammessi per gli scudi (gli altri non hanno senso su uno scudo)
 ARCH_SCUDO = {"furia", "tremendo", "lacerante", "elem", "lesto", "vita", "mana", "vigore", "c_bestie", "c_nonmorti", "c_scheletri", "c_spiriti",
               "c_demoni", "c_draghi", "c_erranti", "c_padroni", "ferreo", "sapiente", "tenace"}
@@ -452,7 +465,7 @@ def genera_linea(cat, ei, linea, nliv, scudo=False):
         sec = rng.choice([e for e in range(8) if e not in (ei, SA, VU)])
     pool_doti = DOTI_SCUDO if scudo else list(DOTI.keys())
     dote = pool_doti[(zlib.crc32(("%s%d%d" % (cat["cod"], ei, linea)).encode()) + linea) % len(pool_doti)]
-    piano0 = PIANI_LINEA[linea - 1]
+    piano0 = 0 if linea == 0 else PIANI_LINEA[linea - 1]   # linea 0: parte dall'arma base (potenza del piano 0)
 
     # profilo elementale della linea (rng a parte: archetipi e nomi restano quelli di prima)
     rp = rng_di("prof", cat["cod"], ei, linea, "")
@@ -538,13 +551,16 @@ def crea_forma(cat, ei, linea, L, path, arch, padre, skew, prof, dote, piano0, s
     f = dict(
         id=id_forma(cat, ei, linea, L, path), tipo=cat["tipo"], el=ELEMENTI[ei], linea=linea, liv=L, ramo=path or "-",
         padre=padre["id"] if padre else None, arch=list(arch), pe=pe,
-        piano=min(100, piano0 + PIANI_PER_LIVELLO * (L - 1)),
-        dove=(DOVE_LINEA[linea - 1] if L == 1 else ("forzieri rari" if L <= 3 else "solo evoluzione")),
+        piano=max(1, min(100, piano0 + PIANI_PER_LIVELLO * (L - 1))),
+        dove=("evoluzione dell'arma base" if linea == 0 else
+              (DOVE_LINEA[linea - 1] if L == 1 else ("forzieri rari" if L <= 3 else "solo evoluzione"))),
         whp=r1(whp), slot=slot, prezzo=prezzo,
         v=dict(att=r1(att), res=r1(res), vel=r1(vel), mag=r1(mag), el=el, anti={k: v for k, v in anti.items() if v > 0}),
         natv=natv,
         dom=ELEMENTI[ei], prof={ELEMENTI[e]: q for e, q in zip(prof, quote)}, pel=r1(elv),
     )
+    if linea == 0:
+        f["vendibile"] = False      # come l'arma base da cui nasce
     if scudo:
         par = min(0.92, 0.45 + 0.004 * pe + (0.08 if "ferreo" in arch else 0) + 0.01 * (L - 1))
         f["parata"] = round(par, 2)
@@ -565,7 +581,7 @@ def abil(t, n, **kw):
 def abilita_forma(cat, ei, linea, L, arch, pe, dote, scudo):
     ab = []
     tier = min(5, (L - 1) + (1 if pe >= 50 else 0))
-    cuore, g = CUORI[ei][linea - 1]
+    cuore, g = CUORI[ei][max(0, linea - 1)]
     # 1) innata dell'elemento
     p = min(40, r1(6 + 0.12 * pe + 2 * (L - 1)))
     if scudo:
@@ -592,7 +608,7 @@ def abilita_forma(cat, ei, linea, L, arch, pe, dote, scudo):
     # 2) dote della linea
     nome, base, per_pe, per_l, cap, campo = DOTI[dote]
     val = min(cap, r1(base + per_pe * pe + per_l * (L - 1)))
-    ab.append(abil(dote, nome + " " + prep_di(cuore, g), **{campo: val}))
+    ab.append(abil(dote, nome + " " + (BASE_NOME[cat["cod"]][3] if linea == 0 else prep_di(cuore, g)), **{campo: val}))
     # 3) rami (uno per diramazione attraversata, il piu' recente e' il piu' forte)
     for i, k in enumerate(arch):
         a = ARCHETIPI[k]
@@ -631,6 +647,25 @@ def nome_forma(cat, ei, linea, L, arch, natura, base_nomi=None):
     teste = TESTE[cat["cod"]]
     testa, g, n = teste[(L - 1) % len(teste)]
     num = ROMANI[(L - 1) // len(teste) + 1] if L > len(teste) else ""
+    if natura == "B":
+        lista = NAT_B_VUOTO if ei == VU else NAT_B
+    else:
+        lista = NAT_M_SACRO if ei == SA else NAT_M
+    if linea == 0:
+        # linea dell'arma base: "Lama del Discensore Rovente Votiva", poi "Brando Affamato del Discensore Rovente Votivo"...
+        bt, bg, bn, coda = BASE_NOME[cat["cod"]]
+        if L == 1:
+            testa, g, n = bt, bg, bn
+        parti = [testa]
+        if arch:
+            k = arch[-1]
+            parti.append(accorda(AGG_ELEM_FORTE[ei] if k == "elem" else ARCHETIPI[k]["agg"], g, n))
+        parti.append(coda)
+        parti.append(accorda(AGG_ELEM[ei], g, n))
+        parti.append(accorda(lista[(ei * 3 + 7) % 10], g, n))
+        if num:
+            parti.append(num)
+        return " ".join(parti)
     parti = [testa]
     if arch:
         k = arch[-1]
@@ -638,10 +673,6 @@ def nome_forma(cat, ei, linea, L, arch, natura, base_nomi=None):
         parti.append(accorda(agg, g, n))
     cuore, gc = CUORI[ei][linea - 1]
     j = (linea - 1 + ei * 3) % 10
-    if natura == "B":
-        lista = NAT_B_VUOTO if ei == VU else NAT_B
-    else:
-        lista = NAT_M_SACRO if ei == SA else NAT_M
     parti.append(prep_di(cuore, gc))
     parti.append(accorda(lista[j], gc))
     if num:
@@ -650,7 +681,9 @@ def nome_forma(cat, ei, linea, L, arch, natura, base_nomi=None):
 
 def desc_forma(cat, ei, linea, L, arch, natura, scudo):
     r = rng_di("desc", cat["cod"], ei, linea, L, "".join(arch), natura)
-    if scudo:
+    if linea == 0:
+        frasi = [LEGGENDE_BASE[ei].replace("L'arma", "Lo scudo") if scudo else LEGGENDE_BASE[ei]]
+    elif scudo:
         frasi = [LEGGENDE_SCUDO[ei]]
     else:
         frasi = [LEGGENDE[ei][linea - 1]]

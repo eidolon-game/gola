@@ -1,4 +1,4 @@
-# Icone UI di La Gola: manina alla Dark Cloud, gemme sfaccettate, sfera, pietra grezza.
+﻿# Icone UI di La Gola: manina alla Dark Cloud, gemme sfaccettate, sfera, pietra grezza.
 # Uso:  blender.exe -b --python D:\LaGola\Tools\Blender\ui_icone.py [-- nome1 nome2 ...]
 # Senza nomi rende tutto. Nomi: manina_punta manina_presa gemma_<elem> gemma_bianca sfera_bianca pietra_grezza
 # Uscita: D:\LaGola\Content_Raw\UI\*.png (RGBA 256x256, sfondo trasparente). Rende a 768 e riduce a 256.
@@ -382,6 +382,27 @@ def rendi_sfera():
     fit_camera(cam, [s], margin=0.07)
     render_to("sfera_bianca")
 
+def rendi_sfera_nera(nome="sfera_nera", base=(0.012, 0.01, 0.016), rim=(0.6, 0.3, 1.0), fondo=(0.02, 0.02, 0.03)):
+    """Sfere lucide delle armi: nera (maledette, ossidiana con un filo viola) e bianca (benedette, perla con un filo d'oro)."""
+    clear(); setup_scene(samples=96)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=1.0)
+    s = bpy.context.active_object; bpy.ops.object.shade_smooth()
+    m = bpy.data.materials.new("sfera_nera"); m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (base[0], base[1], base[2], 1)
+    b.inputs["Roughness"].default_value = 0.04
+    b.inputs["Specular IOR Level"].default_value = 1.0
+    try:
+        b.inputs["Coat Weight"].default_value = 1.0; b.inputs["Coat Roughness"].default_value = 0.0
+    except Exception: pass
+    s.data.materials.append(m)
+    luci_gemma()
+    world_studio(1.0, dark=fondo, light=(1.0, 1.0, 1.0), p0=0.45, p1=0.6)
+    area_light("rim", (0, 4, 1.5), (0, 0, 0), 120, 3.0, color=rim)
+    cam = camera_ortho((0, 1, -0.3))
+    fit_camera(cam, [s], margin=0.07)
+    render_to(nome)
+
 def rendi_pietra():
     clear(); setup_scene(samples=64)
     random.seed(7)
@@ -436,7 +457,9 @@ def main():
             if 'scale' not in HAND_FIT: rendi_manina(True)
             rendi_manina(False)
         elif n.startswith("gemma_"): rendi_gemma(n[6:])
-        elif n == "sfera_bianca": rendi_sfera()
+        elif n == "sfera_bianca": rendi_sfera_nera("sfera_bianca", (0.5, 0.5, 0.48), (1.0, 0.8, 0.4), (0.06, 0.06, 0.08))
+        elif n == "sfera_cristallo": rendi_sfera()
+        elif n == "sfera_nera": rendi_sfera_nera()
         elif n == "pietra_grezza": rendi_pietra()
     if 'tip_px' in HAND_FIT:
         with open(os.path.join(OUT, "manina_punta.txt"), "w") as f:

@@ -7,6 +7,7 @@
 #include "GolaHUD.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "ImageUtils.h"
+#include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "GolaCharacter.h"
@@ -664,7 +665,8 @@ bool AGolaHUD::IconaVera(const FString& Nome, FLinearColor Col, float Cx, float 
 		case EGolaPosto::Amuleto: { Linea(-0.55f, -0.75f, 0.f, 0.05f, Oro, Lw * 0.6f); Linea(0.55f, -0.75f, 0.f, 0.05f, Oro, Lw * 0.6f); Gemma(0.f, 0.32f, 0.36f, Col, 4); return true; }
 		default: break; } }
 	// ---- ACCESSORI: sfere di sintesi e gemme ----
-	if (const FGolaAccessorio* X = FGolaGear::Accessorio(Nome)) { if (X->bSfera) { if (UTexture2D* Sf = TexUI(TEXT("sfera_bianca"))) { const float Lt = R * 1.5f; DrawTexture(Sf, Cx - Lt * 0.5f, Cy - Lt * 0.5f, Lt, Lt, 0, 0, 1, 1, Col, BLEND_Translucent); return true; } Tondo(0.f, 0.f, 0.6f, Col, 24); Tondo(-0.2f, -0.22f, 0.18f, FLinearColor(1, 1, 1, 0.55f), 12); } else Gemma(0.f, 0.f, 0.62f, Col, X->bDaArmatura ? 4 : 6); return true; }
+	if (const FGolaAccessorio* X = FGolaGear::Accessorio(Nome)) { if (X->bSfera) { const bool bMaled = X->V.Elem[5] > X->V.Elem[4];   // sfera bianca perla per le armi benedette (Sacro), nera ossidiana per le maledette (Vuoto)
+		if (UTexture2D* Sf = TexUI(bMaled ? TEXT("sfera_nera") : TEXT("sfera_bianca"))) { const float Lt = R * 1.5f; DrawTexture(Sf, Cx - Lt * 0.5f, Cy - Lt * 0.5f, Lt, Lt, 0, 0, 1, 1, FLinearColor::White, BLEND_Translucent); return true; } Tondo(0.f, 0.f, 0.6f, Col, 24); Tondo(-0.2f, -0.22f, 0.18f, FLinearColor(1, 1, 1, 0.55f), 12); } else Gemma(0.f, 0.f, 0.62f, Col, X->bDaArmatura ? 4 : 6); return true; }
 	// ---- CONSUMABILI, MINERALI, CANNE ----
 	const FString N = Nome.ToLower();
 	if (N.Contains(TEXT("canna"))) { Linea(-0.75f, 0.8f, 0.6f, -0.75f, Legno, Lw); Linea(0.6f, -0.75f, 0.6f, 0.45f, FLinearColor(0.9f, 0.9f, 0.9f), Lw * 0.4f); Tondo(0.6f, 0.5f, 0.08f, FLinearColor(0.9f, 0.2f, 0.15f)); return true; }
@@ -1925,7 +1927,10 @@ FVector2D AGolaHUD::CellaDC(float X, float Y, int32 Cols, int32 Rows, int32 N, i
 UTexture2D* AGolaHUD::TexUI(const FString& Nome) {
 	if (UTexture2D** Tr = UITex.Find(Nome)) return *Tr; if (UITexMancanti.Contains(Nome)) return nullptr;
 	const FString Path = FPaths::ProjectDir() / TEXT("Content_Raw/UI") / (Nome + TEXT(".png"));
-	UTexture2D* Tx = FPaths::FileExists(Path) ? FImageUtils::ImportFileAsTexture2D(Path) : nullptr;
+	const FString Abs = FPaths::ConvertRelativePathToFull(Path);
+	UTexture2D* Tx = FPaths::FileExists(Abs) ? FImageUtils::ImportFileAsTexture2D(Abs) : nullptr;
+	if (!Tx) { TArray<uint8> Raw; if (FFileHelper::LoadFileToArray(Raw, *Abs)) Tx = FImageUtils::ImportBufferAsTexture2D(Raw); }   // seconda via: dal buffer
+	UE_LOG(LogTemp, Warning, TEXT("[UI] %s: %s (%s)"), *Nome, Tx ? TEXT("caricata") : TEXT("NON caricata"), *Abs);
 	if (!Tx) { UITexMancanti.Add(Nome); return nullptr; }
 	Tx->Filter = TF_Trilinear; Tx->AddToRoot(); UITex.Add(Nome, Tx); return Tx;
 }
@@ -1933,7 +1938,7 @@ void AGolaHUD::Manina(float X, float Y, bool bPresa, float Sz) {
 	const float Bob = bPresa ? 0.f : 3.f * FMath::Sin(GetWorld()->GetRealTimeSeconds() * 6.f) * S; const float U = Sz / 64.f;
 	if (UTexture2D* Mt = TexUI(bPresa ? TEXT("manina_presa") : TEXT("manina_punta"))) {   // la manina vera (guanto bianco alla Dark Cloud, resa in Blender): la punta del dito sulla casella
 		ManinaPunta = FVector2D(15.f / 256.f, 105.f / 256.f);   // la punta dell'indice nel PNG reso in Blender (Content_Raw/UI/manina_punta.txt)
-		const float Lato = Sz * 1.15f; const float Tx0 = X + Sz * 0.45f - Lato * ManinaPunta.X, Ty0 = Y + Sz * 0.5f + Bob - Lato * ManinaPunta.Y;
+		const float Lato = Sz * 1.7f; const float Tx0 = X + Sz * 0.45f - Lato * ManinaPunta.X, Ty0 = Y + Sz * 0.5f + Bob - Lato * ManinaPunta.Y;
 		DrawTexture(Mt, Tx0 + 3.f * S, Ty0 + 4.f * S, Lato, Lato, 0, 0, 1, 1, FLinearColor(0, 0, 0, 0.35f), BLEND_Translucent);   // ombra
 		DrawTexture(Mt, Tx0, Ty0, Lato, Lato, 0, 0, 1, 1, FLinearColor::White, BLEND_Translucent); return; }
 	const float HX = X + Sz * 0.55f, HY = Y + Sz * 0.5f + Bob;   // la mano guanto bianco col bordo nero, l'indice che punta alla casella
