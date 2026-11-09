@@ -580,7 +580,7 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 		const int32 NAff = FMath::RandRange(6, 10); int32 Fatti = 0;
 		for (int32 t = 0; t < 4000 && Fatti < NAff; t++) {
 			const FIntPoint T(FMath::RandRange(8, MapN - 9), FMath::RandRange(8, MapN - 9)); if (Map[T.Y * MapN + T.X] == 0 || !NelCerchio(T.X, T.Y, 8.f)) continue;
-			if (FVector2D(T - Campo).Size() < 22.f) continue; if (bLairFloor && T.X >= ArR.Min.X - 6 && T.X <= ArR.Max.X + 6 && T.Y >= ArR.Min.Y - 6 && T.Y <= ArR.Max.Y + 6) continue;
+			if (FVector2D(T - Campo).Size() < 22.f) continue; if (bLairFloor && T.X >= ArR.Min.X - 14 && T.X <= ArR.Max.X + 14 && T.Y >= ArR.Min.Y - 14 && T.Y <= ArR.Max.Y + 14) continue;
 			bool bVicino = false; for (const FBox2D& Bu : BuchiVuoto) if (FVector2D::Distance(Bu.GetCenter(), FVector2D(T.X, T.Y)) < 26.f) { bVicino = true; break; } if (bVicino) continue;
 			// una direzione verso la roccia: il crepaccio si apre sul bordo dell'area, non in mezzo al passaggio
 			static const FIntPoint D4a[4] = { FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1) }; FIntPoint Dr(0, 0);
@@ -603,7 +603,7 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 	if (bLairFloor) {
 		// ARENA DEL BOSS FATTA A MANO: stessa forma per tutti (niente caso), una per blocco. I buchi diventano pilastri/acqua/lava (muri del kit per ora).
 		const FIntRect LairR = ArenaRect(); Lair = LairR.Min + FIntPoint(8, 8); const int32 Blk = FMath::Clamp((F - 1) / 10, 0, 9);
-		for (int dy = -8; dy < 8; dy++) for (int dx = -8; dx < 8; dx++) { const FIntPoint T = Lair + FIntPoint(dx, dy); if (T.X <= 0 || T.Y <= 0 || T.X >= MapN - 1 || T.Y >= MapN - 1) continue; if (ArenaFloor(Blk, dx, dy)) Map[T.Y * MapN + T.X] = 1; }
+		for (int dy = -8; dy < 8; dy++) for (int dx = -8; dx < 8; dx++) { const FIntPoint T = Lair + FIntPoint(dx, dy); if (T.X <= 0 || T.Y <= 0 || T.X >= MapN - 1 || T.Y >= MapN - 1) continue; if (ArenaFloor(Blk, dx, dy)) Map[T.Y * MapN + T.X] = 1; VoidMap[T.Y * MapN + T.X] = 0; }   // l'arena non è mai sul vuoto (un affaccio che la toccava faceva cadere il padrone: "mai comparso")
 		FIntPoint A = Rooms.Last().Min + (Rooms.Last().Max - Rooms.Last().Min)/2; for (int y = FMath::Min(A.Y, Lair.Y); y <= FMath::Max(A.Y, Lair.Y); y++) Map[y*MapN+A.X] = 1; for (int x = FMath::Min(A.X, Lair.X); x <= FMath::Max(A.X, Lair.X); x++) Map[Lair.Y*MapN+x] = 1; }
 	// COLLEGAMENTI attorno al baratro: ogni zona calpestabile deve essere raggiungibile dall'accampamento. Se il vuoto ne ha isolata una,
 	// si scava un passaggio nella roccia (mai attraverso il vuoto) fino alla parte già collegata.
