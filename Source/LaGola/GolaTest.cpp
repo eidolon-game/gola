@@ -23,6 +23,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "Camera/PlayerCameraManager.h"
 #include "EngineUtils.h"
 #include "Misc/FileHelper.h"
 #include "Misc/App.h"
@@ -532,8 +533,9 @@ void AGolaCharacter::TestTick(float Dt) {
 	case 65: if (Once(0, 0.f) && GM) { GM->EnterCity(); }
 		if (Once(1, 2.0f) && GM) { SetActorLocation(FVector(0, -200, 120)); GM->ThiefAgent = -1; int32 L = -1; for (int32 i = 0; i < GM->Crowd.Num(); i++) if (GM->Crowd[i].Role == TEXT("Ladro") && !GM->Crowd[i].bDead) { L = i; break; }
 			const int32 M0 = Monete; Monete = 1000; bool bStole = false, bBack = false; const float On0 = GM->World.Onore; const int32 Ch0 = GM->CityChaos; GM->CityChaos = 2;   // in piazza si scippa solo dopo la rivolta
-			if (L >= 0) { GM->Crowd[L].Pos = GetActorLocation() + FVector(80, 0, 0); GM->Crowd[L].bInside = false; GM->Crowd[L].FleeT = 0.f; GM->Crowd[L].Sched.Empty();   /* se era "in casa" non aveva un corpo e non poteva scippare (prova intermittente) */ GM->Crowd[L].Sched.Add({ 0.f, TEXT("strada") }); GM->Crowd[L].Home = GM->Crowd[L].Pos + FVector(0, 400, 0);
-				GM->CrowdAssignT = 0.f; GM->CrowdTick(0.016f, this); GM->Crowd[L].Pos = GetActorLocation() + FVector(80, 0, 0); GM->PickT = 999.f; GM->bScippoMio = true; GM->World.Wanted = 0; GM->CrowdTick(0.016f, this);
+			FVector DavCam(80, 0, 0); if (APlayerCameraManager* Cmz = UGameplayStatics::GetPlayerCameraManager(this, 0)) DavCam = Cmz->GetCameraRotation().Vector().GetSafeNormal2D() * 80.f;   /* il ladro ha un corpo solo se è nell inquadratura */
+			if (L >= 0) { GM->Crowd[L].Pos = GetActorLocation() + DavCam; GM->Crowd[L].bInside = false; GM->Crowd[L].FleeT = 0.f; GM->Crowd[L].Sched.Empty();   /* se era "in casa" non aveva un corpo e non poteva scippare (prova intermittente) */ GM->Crowd[L].Sched.Add({ 0.f, TEXT("strada") }); GM->Crowd[L].Home = GM->Crowd[L].Pos + FVector(0, 400, 0);
+				GM->CrowdAssignT = 0.f; GM->CrowdTick(0.016f, this); GM->Crowd[L].Pos = GetActorLocation() + DavCam; GM->PickT = 999.f; GM->bScippoMio = true; GM->World.Wanted = 0; GM->CrowdTick(0.016f, this);
 				bStole = GM->ThiefAgent >= 0 && Monete < 1000; const int32 Bd = bStole ? GM->Crowd[GM->ThiefAgent].Body : -1;   /* può scipparti un altro criminale lì vicino, non per forza quello scelto */ bBack = Bd >= 0 && GM->TryCatchThief(Bd, this) && Monete == 1000 && GM->World.Onore > On0; }
 			Monete = M0; GM->World.Onore = On0; GM->CityChaos = Ch0;
 			Res(TEXT("Borseggio e cattura del ladro"), bStole && bBack, FString::Printf(TEXT("ladro %d, rubato %d, ripreso %d"), L, bStole, bBack)); Next(); } break;
@@ -613,7 +615,9 @@ void AGolaCharacter::TestTick(float Dt) {
 			bHasFloorKey = true; Press(IA_Interact); }
 		if (Once(5, 5.9f) && GM) { GT.Acq2 = (GM->PortaApreT > 0.f && GM->CurrentFloor == 1) ? 1 : 0; GT.Z0 = GM->ExitLeaf.IsValid() ? GM->ExitLeaf->GetActorLocation().Z : 0.f; }   // l'animazione è partita, non sei ancora sceso
 		if (Once(6, 6.5f) && GM) { GT.Z1 = GM->ExitLeaf.IsValid() ? GM->ExitLeaf->GetActorLocation().Z : -9999.f; }   // l'anta sta scendendo
-		if (Once(7, 8.0f) && GM) { GT.Acq2 += GM->bPortaAperta && GM->CurrentFloor == 1 ? 10 : 0; Press(IA_Interact); }   // la porta resta aperta (si sceglie): di nuovo Interagisci per scendere
+		if (Once(7, 8.0f) && GM) { GT.Acq2 += GM->bPortaAperta && GM->CurrentFloor == 1 ? 10 : 0;
+			for (const FInteractable& I : GM->Interactables) if (I.Kind == TEXT("stairs_down") && I.Actor) { const FVector D = I.Actor->GetActorLocation(); SetActorLocation(D + FVector(-180, 0, 60)); if (APlayerController* PCc = Cast<APlayerController>(GetController())) PCc->SetControlRotation(FRotator(0, 0, 0)); break; }   // di nuovo davanti alla porta, poi Interagisci
+			Press(IA_Interact); }   // la porta resta aperta (si sceglie): di nuovo Interagisci per scendere
 		if (Once(8, 9.0f) && GM) { const bool bScesi = GM->CurrentFloor == 2; if (GT.Acq2 >= 10) GT.Acq2 -= 10;
 			const bool bOk = GT.Acq > 0 && GT.Pot == 0 && GT.HP > 0.f && GT.Yaw > 0.f && GT.Acq2 == 1 && GT.Z1 < GT.Z0 && bScesi;
 			Res(TEXT("Piano completo: chiave, porta, piano 2"), bOk, FString::Printf(TEXT("uccisi %d, vivi %d, chiave %d, sigillata senza chiave %d, animazione %d, anta %.0f->%.0f, piano %d"), GT.Acq, GT.Pot, GT.HP > 0.f, GT.Yaw > 0.f, GT.Acq2, GT.Z0, GT.Z1, GM->CurrentFloor));
