@@ -70,7 +70,7 @@ Luoghi:
   (F: piani 1–5, E: 8, D: 10, C: 15, B: 20, A: 30, S: tutto). Oltre il rango scendi lo
   stesso, ma la Gilda non ti copre. Esame: scendi al piano più basso del tuo rango, uccidi
   il guardiano del blocco e torna con la sua zanna.
-- FUCINA DI BRANNOC — a est. Brannoc, nano di Vorrmund: ripara, fonde i materiali del
+- FUCINA DI BRANNOC — a est. Brannock, nano di Vorrmund: ripara, fonde i materiali del
   dungeon nelle armi, le fa evolvere lungo i rami. Vende a tutti, odia i demoni. Nella
   forgia vive una salamandra (possibile famiglio).
 - ERBORISTA (Maud) — a sud-ovest. Erbe amare (curano e abbassano il Vuoto, ma costano +1%
@@ -221,7 +221,7 @@ BLOCCHI FUTURI (progettati, non ancora nel gioco) — la natura si rovescia semp
   Corvo di Sela (Kaer) — rivela la mappa a raggio doppio, gracchia vicino alla Chiave e
     ai Mimic. Si ottiene completando la missione del sale nero.
   Lucciola Amara — luce, cura lenta, abbassa il Vuoto. Dall'erborista.
-  Salamandra di Brannoc — morde i nemici vicini, assorbe un colpo imparabile ogni 20 s.
+  Salamandra di Brannock — morde i nemici vicini, assorbe un colpo imparabile ogni 20 s.
     Dopo il primo esame della Gilda.
   Spettro del Grigiore — si offre al fuoco oltre il 50% di Grigiore: raddoppia i Doni ma
     ti mangia 1 vita al secondo.
@@ -260,7 +260,7 @@ famigli e finali.
 - Sela (elfa): la verità sul furto; missione "tre lapidi di sale nero"; il corvo.
 - Ghorza (orca): scorciatoia del piano 8; lasciapassare per i demoni (dal piano 20);
   disprezzo se usi le pistole.
-- Brannoc (nano): forgia; la salamandra; "ho visto il Re delle Ossa con una corona umana".
+- Brannock (nano): forgia; la salamandra; "ho visto il Re delle Ossa con una corona umana".
 - Orwen (Gilda): esami di promozione, missioni in bacheca, compagni di discesa (dal C).
 - Maud (erborista): erbe, bussola, lucciola.
 - Oste: dicerie che cambiano con la profondità raggiunta.
@@ -374,8 +374,8 @@ UN ALBERO PER CLASSE
 =====================================================================
 TREDICI ABITANTI con personalità fisse (Big Five + valori: onore, pietà, avidità, Concilio, Gola):
   Sela (elfa esule, erborista di strada) · Tam (suo fratello, ragazzo curioso della Gola) · Ghorza
-  (orca ex soldata: un demone le ha ucciso il compagno Ruk) · Brannoc (nano fabbro, sposato con
-  Ysolde) · Hilde (nana, cugina di Brannoc, apprendista) · Ysolde (locandiera umana) · Garin l'Oste
+  (orca ex soldata: un demone le ha ucciso il compagno Ruk) · Brannock (nano fabbro, sposato con
+  Ysolde) · Hilde (nana, cugina di Brannock, apprendista) · Ysolde (locandiera umana) · Garin l'Oste
   (suo fratello, avido, razzista per educazione) · Orwen (Maestra della Gilda, fredda, abbraccia la
   Gola per pragmatismo) · Maud (erborista umana, religiosa, dolce) · Vedova Irma (madre di Maud, il
   marito Edric è sceso al piano 7 e non è tornato) · Padre Aldo (sacerdote del Concilio) · Capitano
@@ -394,7 +394,7 @@ TREDICI ABITANTI con personalità fisse (Big Five + valori: onore, pietà, avidi
   taglia, voci e umore del giorno. Possono rifiutarsi di parlarti.
 - ROUTINE SU CICLI DI PIÙ GIORNI: 1 minuto reale = 1 ora di gioco. Giorni di mercato, giorno del
   Concilio (ogni 7), Ghorza al cimitero ogni 10 giorni, Irma all'Argano ogni mese, Orwen scende da
-  sola ogni 14 giorni, Brannoc alla cava ogni 5, Nerys sparisce ogni 9. Il prompt [E] mostra cosa
+  sola ogni 14 giorni, Brannock alla cava ogni 5, Nerys sparisce ogni 9. Il prompt [E] mostra cosa
   stanno facendo e come stanno.
 - ONORE (−100…100) e ASSE GOLA (−100 ripudio … +100 abbraccio). Soglie ±40: la città "lo vede" e
   tutti reagiscono. Acqua benedetta, benedizioni, Concilio = ripudio; Doni, Spettro, Bocca = abbraccio.

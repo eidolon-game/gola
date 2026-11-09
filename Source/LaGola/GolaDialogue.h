@@ -28,7 +28,7 @@ struct FGolaDialogue {
 	UPROPERTY(BlueprintReadOnly) TArray<FGolaNode> Nodes;
 };
 
-/** Static dialogue database: Sela (elfa), Ghorza (orca), Brannoc (nano), Oste, Concilio, Maestra di Gilda. */
+/** Static dialogue database: Sela (elfa), Ghorza (orca), Brannock (nano), Oste, Concilio, Maestra di Gilda. */
 struct FGolaDialogueDB {
 	static FGolaDialogue Get(const FString& Id, const TSet<FString>& Flags, int32 Floor);
 };

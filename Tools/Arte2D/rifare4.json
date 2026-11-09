@@ -1,0 +1,7 @@
+[
+{"categoria":"Oggetti","nome":"porta_uscita_v2","titolo":"Porta d'uscita nella roccia con la scala","w":1024,"h":1024,
+ "prompt":"a heavy ancient iron-bound wooden door set deep into a rough natural cavern rock wall at the bottom of a narrow stone staircase, the worn stone steps descend from the foreground down toward the door, a carved stone arch with worn runes around the door, a rusted keyhole, an iron torch bracket with a small flame, view from the top of the stairs looking down, prop and environment design reference for 3D modeling, dark moody light"},
+{"categoria":"Personaggi","nome":"abel_v2","titolo":"Abel, il neonato","w":1024,"h":1024,
+ "prompt":"close view of an unsettling newborn baby lying in an old wooden cradle in the dark unswept corner of a medieval peasant house, swaddled tightly in grey linen, the baby stares straight into the camera with black knowing adult eyes and a faint smile, the baby does not cry, grains of black salt scattered in the corner, a single candle, deep shadows, eerie quiet horror",
+ "neg":"crying, toddler, child, cute, smiling widely, teeth"}
+]

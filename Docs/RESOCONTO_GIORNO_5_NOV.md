@@ -51,7 +51,7 @@ Il PC ha 4 core e 16 GB di RAM: ogni compilazione che tocca file comuni dura 15 
 - Ritratto di Maud che sbatte le palpebre, con battute diverse quando compri, quando non hai soldi e quando vendi.
 
 ### Doppiaggio provvisorio
-- **134 battute** doppiate (voci Piper, femminile e maschile). Ogni personaggio ha il suo tono: Brannoc grave, Nerys acuta, la Gola profondissima…
+- **134 battute** doppiate (voci Piper, femminile e maschile). Ogni personaggio ha il suo tono: Brannock grave, Nerys acuta, la Gola profondissima…
 - La voce parte da sola nei dialoghi, nelle battute tra «» dei messaggi e in bottega. Con `-muto` si disattiva.
 - Il sistema è definitivo: il nome di ogni file viene dal testo della battuta. Quando avremo voci migliori basta rigenerare i WAV.
 - **Confronto dei sintetizzatori gratuiti**: il migliore è **Qwen3-TTS 1.7B** (Apache 2.0). Crea voci da una descrizione, ha emozioni e ritmo, parla italiano. In cloud senza scheda grafica non ci sta (ha finito la memoria): lo useremo sul PC nuovo con una GPU.

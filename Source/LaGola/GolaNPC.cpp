@@ -23,11 +23,11 @@ TArray<FGolaNpcState> FGolaNpcDB::Create() {
 	  X.Prejudice = { Pj(S::Demone, -.9f, .95f, TEXT("parente_ucciso")), Pj(S::Umano, -.3f, .4f, TEXT("aggredito")), Pj(S::Orco, .4f, .3f, TEXT("")) }; X.Social = { {"sela", .7f}, {"brannoc", .6f}, {"dorn", -.6f}, {"oste", .3f} };
 	  X.Routine = { Rs(1, 0, 5, 12, TEXT("argano"), TEXT("scarica casse all'Argano")), Rs(1, 0, 12, 19, TEXT("piazza"), TEXT("porta acqua alle case")), Rs(1, 0, 19, 24, TEXT("locanda"), TEXT("beve in silenzio")), Rs(10, 9, 5, 24, TEXT("cimitero"), TEXT("il giorno della morte del compagno: non parla con nessuno")) }; L.Add(X); }
 	// --- BRANNOC, nano fabbro. Chiuso, coscienzioso, avido il giusto, nessun pregiudizio: giudica dal lavoro.
-	{ auto X = Npc(TEXT("brannoc"), TEXT("Brannoc"), S::Nano, TEXT("fabbro"), .4f, .95f, .3f, .6f, .2f, .6f, .3f, .5f, .0f, .1f, false);
+	{ auto X = Npc(TEXT("brannoc"), TEXT("Brannock"), S::Nano, TEXT("fabbro"), .4f, .95f, .3f, .6f, .2f, .6f, .3f, .5f, .0f, .1f, false);
 	  X.Kin.Add("ysolde"); X.Social = { {"ysolde", .9f}, {"ghorza", .6f}, {"orwen", .5f}, {"dorn", .2f} };
 	  X.Routine = { Rs(1, 0, 5, 20, TEXT("fucina"), TEXT("batte il ferro")), Rs(1, 0, 20, 24, TEXT("casa"), TEXT("cena con Ysolde")), Rs(5, 4, 5, 24, TEXT("assente"), TEXT("alla cava di ferro fuori città")) }; L.Add(X); }
-	// --- YSOLDE, umana, moglie di Brannoc, tiene la locanda con l'Oste (suo fratello). Estroversa, pettegola, gradevole, nessun pregiudizio forte.
-	{ auto X = Npc(TEXT("ysolde"), TEXT("Ysolde"), S::Umano, TEXT("locandiera, moglie di Brannoc"), .7f, .5f, .9f, .8f, .4f, .2f, .6f, .2f, .1f, -.1f, false);
+	// --- YSOLDE, umana, moglie di Brannock, tiene la locanda con l'Oste (suo fratello). Estroversa, pettegola, gradevole, nessun pregiudizio forte.
+	{ auto X = Npc(TEXT("ysolde"), TEXT("Ysolde"), S::Umano, TEXT("locandiera, moglie di Brannock"), .7f, .5f, .9f, .8f, .4f, .2f, .6f, .2f, .1f, -.1f, false);
 	  X.Kin.Add("brannoc"); X.Kin.Add("oste"); X.Social = { {"brannoc", .95f}, {"oste", .9f}, {"nerys", .6f}, {"vedova_irma", .5f}, {"sela", .2f} };
 	  X.Routine = { Rs(1, 0, 7, 23, TEXT("locanda"), TEXT("serve ai tavoli e raccoglie voci")), Rs(3, 2, 7, 11, TEXT("mercato"), TEXT("compra per la locanda")) }; L.Add(X); }
 	// --- L'OSTE (Garin), umano, fratello di Ysolde. Avido, pragmatico, mezzo razzista per educazione ma si ricrede con i soldi e col tempo.
@@ -62,10 +62,10 @@ TArray<FGolaNpcState> FGolaNpcDB::Create() {
 	{ auto X = Npc(TEXT("nerys"), TEXT("Nerys"), S::Fata, TEXT("cartografa fata"), 1.f, .3f, .8f, .6f, .7f, .3f, .6f, .0f, -.9f, .8f, true);
 	  X.Prejudice = { Pj(S::Nano, -.6f, .5f, TEXT("parente_ucciso")), Pj(S::Umano, -.2f, .3f, TEXT("concilio")), Pj(S::ElfoScuro, .5f, .3f, TEXT("")) }; X.Social = { {"orwen", .6f}, {"tam", .6f}, {"ysolde", .6f}, {"sela", .3f}, {"brannoc", -.4f} };
 	  X.Routine = { Rs(1, 0, 8, 16, TEXT("gilda"), TEXT("disegna mappe dei piani")), Rs(1, 0, 16, 24, TEXT("locanda"), TEXT("racconta storie")), Rs(9, 8, 6, 24, TEXT("assente"), TEXT("vola oltre le mura: nessuno sa dove")) }; L.Add(X); }
-	// --- HILDE, nana, cugina di Brannoc, apprendista alla fucina. Schietta, coscienziosa, allegra. Romance: solo con nani (maschi o femmine).
-	{ auto X = Npc(TEXT("hilde"), TEXT("Hilde"), S::Nano, TEXT("apprendista fabbra, cugina di Brannoc"), .5f, .8f, .7f, .7f, .3f, .7f, .4f, .3f, .0f, .0f, true);
+	// --- HILDE, nana, cugina di Brannock, apprendista alla fucina. Schietta, coscienziosa, allegra. Romance: solo con nani (maschi o femmine).
+	{ auto X = Npc(TEXT("hilde"), TEXT("Hilde"), S::Nano, TEXT("apprendista fabbra, cugina di Brannock"), .5f, .8f, .7f, .7f, .3f, .7f, .4f, .3f, .0f, .0f, true);
 	  X.Kin.Add("brannoc"); X.Social = { {"brannoc", .9f}, {"ysolde", .7f}, {"ghorza", .5f}, {"nerys", -.2f} };
-	  X.Routine = { Rs(1, 0, 6, 19, TEXT("fucina"), TEXT("affila lame")), Rs(1, 0, 19, 24, TEXT("locanda"), TEXT("canta canzoni naniche")), Rs(5, 4, 5, 24, TEXT("assente"), TEXT("alla cava con Brannoc")) }; L.Add(X); }
+	  X.Routine = { Rs(1, 0, 6, 19, TEXT("fucina"), TEXT("affila lame")), Rs(1, 0, 19, 24, TEXT("locanda"), TEXT("canta canzoni naniche")), Rs(5, 4, 5, 24, TEXT("assente"), TEXT("alla cava con Brannock")) }; L.Add(X); }
 	return L;
 }
 FString FGolaNpcDB::SpecieName(EGolaSpecie Sp, bool bP) { switch (Sp) { case S::Umano: return bP ? TEXT("umani") : TEXT("umano"); case S::Elfo: return bP ? TEXT("elfi") : TEXT("elfo"); case S::Orco: return bP ? TEXT("orchi") : TEXT("orco"); case S::Nano: return bP ? TEXT("nani") : TEXT("nano"); case S::Fata: return bP ? TEXT("fate") : TEXT("fata"); case S::ElfoScuro: return bP ? TEXT("elfi scuri") : TEXT("elfo scuro"); default: return bP ? TEXT("demoni") : TEXT("demone"); } }

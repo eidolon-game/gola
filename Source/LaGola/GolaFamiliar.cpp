@@ -25,7 +25,7 @@ void AGolaFamiliar::Init(EFamiliarKind K, AGolaCharacter* P) {
 	switch (K) {
 		case EFamiliarKind::Corvo: Name = TEXT("Corvo di Sela"); C = FLinearColor(0.08f,0.08f,0.1f); Glow->SetIntensity(200); Body->SetRelativeScale3D(FVector(0.35f, 0.2f, 0.2f)); break;
 		case EFamiliarKind::Lucciola: Name = TEXT("Lucciola Amara"); C = FLinearColor(1.f,0.9f,0.4f); Glow->SetIntensity(3500); Glow->SetLightColor(FLinearColor(1.f,0.85f,0.4f)); Body->SetRelativeScale3D(FVector(0.15f)); break;
-		case EFamiliarKind::Salamandra: Name = TEXT("Salamandra di Brannoc"); C = FLinearColor(1.f,0.35f,0.05f); Glow->SetLightColor(FLinearColor(1.f,0.4f,0.1f)); Body->SetRelativeScale3D(FVector(0.4f, 0.22f, 0.18f)); break;
+		case EFamiliarKind::Salamandra: Name = TEXT("Salamandra di Brannock"); C = FLinearColor(1.f,0.35f,0.05f); Glow->SetLightColor(FLinearColor(1.f,0.4f,0.1f)); Body->SetRelativeScale3D(FVector(0.4f, 0.22f, 0.18f)); break;
 		case EFamiliarKind::Spettro: Name = TEXT("Spettro del Grigiore"); C = FLinearColor(0.5f,0.5f,0.6f,0.5f); Glow->SetLightColor(FLinearColor(0.6f,0.6f,0.8f)); Body->SetRelativeScale3D(FVector(0.3f, 0.3f, 0.6f)); break;
 	}
 	// la scala del switch è per la sfera segnaposto: il modello di Blender ha già le sue proporzioni (e i suoi materiali)

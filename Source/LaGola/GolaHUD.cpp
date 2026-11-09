@@ -1102,7 +1102,7 @@ void AGolaHUD::DrawShop(float W, float H) {
 		Circle(DX + DW * 0.5f, DY + 20 * S + Big * 0.5f, Big * 0.62f, FLinearColor(1.f, 0.8f, 0.4f, 0.05f + 0.03f * FMath::Sin(Clock * 3.f)), 32);
 		ShopIcon(R.Icon, DX + (DW - Big) * 0.5f, DY + 20 * S + Fl, Big, R.Tint);
 		const float Ty = DY + 34 * S + Big; Txt(R.N, DX + DW * 0.5f, Ty, FM(), 1.15f, CGold, 1);
-		const FString D = ShopTab == 0 && R.Icon < 4 ? FString(Desc[R.Icon]) : R.Mat.IsEmpty() ? FString(TEXT("Maud ti dà cinque monete per ogni materiale che porti su dalla Gola. Brannoc il fabbro però li userebbe per la tua arma...")) : FString::Printf(TEXT("%s: roba della Gola. A Maud vale cinque monete; Brannoc il fabbro la incastonerebbe nell'arma. Pensaci."), *R.Mat);
+		const FString D = ShopTab == 0 && R.Icon < 4 ? FString(Desc[R.Icon]) : R.Mat.IsEmpty() ? FString(TEXT("Maud ti dà cinque monete per ogni materiale che porti su dalla Gola. Brannock il fabbro però li userebbe per la tua arma...")) : FString::Printf(TEXT("%s: roba della Gola. A Maud vale cinque monete; Brannock il fabbro la incastonerebbe nell'arma. Pensaci."), *R.Mat);
 		Wrap(D, DX + 18 * S, Ty + 34 * S, DW - 36 * S, FS(), 1.0f, CText, 20 * S);
 		const FString Act = R.bLocked ? (ShopTab == 0 && P->Monete < R.Price ? TEXT("monete insufficienti") : TEXT("non disponibile")) : ShopTab == 0 ? FString::Printf(TEXT("%s  compra"), *K(TEXT("conferma"))) : FString::Printf(TEXT("%s  vendi"), *K(TEXT("conferma")));
 		Box(DX + DW * 0.2f, DY + DH - 44 * S, DW * 0.6f, 32 * S, R.bLocked ? FLinearColor(0.1f, 0.08f, 0.07f, 0.9f) : FLinearColor(0.32f, 0.2f, 0.07f, 0.95f), R.bLocked ? CEdge : Trim);
@@ -1144,15 +1144,15 @@ void AGolaHUD::DrawForge(float W, float H) {
 	struct FFR { FString N, Sub, Price, Detail; bool bLocked = false; int32 Icon = 5; int32 Act = 0; int32 Idx = 0; FString Mat; FLinearColor Tint = FLinearColor::White; };   // Act 1 ripara, 2 gemma, 3 evolvi
 	TArray<FFR> Rows;
 	if (ForgeTab == 0) { FFR R; R.N = TEXT("Ripara l'arma"); R.Act = 1; R.Icon = 5; R.Sub = FString::Printf(TEXT("durata %.0f / 100"), P->WeaponWHP); R.Price = P->WeaponWHP >= 100.f ? TEXT("integra") : TEXT("10 monete"); R.bLocked = P->WeaponWHP >= 100.f || P->Monete < 10;
-		R.Detail = TEXT("Un'arma consumata colpisce a un quarto della forza. Brannoc la rimette in sesto con dieci monete e un grugnito."); Rows.Add(R); }
+		R.Detail = TEXT("Un'arma consumata colpisce a un quarto della forza. Brannock la rimette in sesto con dieci monete e un grugnito."); Rows.Add(R); }
 	else if (ForgeTab == 1) { for (auto& Kv : GM->Materials) if (Kv.Value > 0) { FFR R; R.Act = 2; R.Icon = 9; R.Mat = Kv.Key; R.N = Kv.Key; const FString St = FGolaWeaponDB::GemStat(Kv.Key);
 			R.Sub = FString::Printf(TEXT("x%d   →   %s +%s"), Kv.Value, *St, St == TEXT("Attacco") ? TEXT("2") : TEXT("6")); R.Price = TEXT("1 pezzo"); const uint32 Hh = GetTypeHash(Kv.Key); R.Tint = FLinearColor::MakeFromHSV8((uint8)(Hh % 255), 120, 200);
-			R.Detail = FString::Printf(TEXT("Brannoc incastona %s nell'arma: diventa una gemma d'affinità (%s). Le affinità servono a far evolvere l'arma lungo i suoi rami."), *Kv.Key, *St); Rows.Add(R); }
+			R.Detail = FString::Printf(TEXT("Brannock incastona %s nell'arma: diventa una gemma d'affinità (%s). Le affinità servono a far evolvere l'arma lungo i suoi rami."), *Kv.Key, *St); Rows.Add(R); }
 		if (Rows.Num() == 0) { FFR R; R.N = TEXT("Nessun materiale"); R.Sub = TEXT("cadono dai mostri della Gola"); R.bLocked = true; R.Icon = 9; R.Price = TEXT("—"); R.Detail = TEXT("Porta su qualcosa dalla Gola: ogni pezzo diventa una gemma."); Rows.Add(R); } }
 	else { if (Node) for (int32 i = 0; i < Node->Branches.Num(); i++) { const FGolaEvoBranch& B = Node->Branches[i]; FString Miss; const int32 Ok = FGolaWeaponDB::BranchProgress(P->WStats, B, Miss);
 			FFR R; R.Act = 3; R.Idx = i; R.Icon = 6; R.N = B.To; R.Sub = Ok >= B.Req.Num() ? TEXT("PRONTA") : FString::Printf(TEXT("soglie %d/%d"), Ok, B.Req.Num()); R.Price = TEXT("5 materiali"); R.bLocked = Ok < B.Req.Num() || Tot < 5;
 			R.Detail = B.Desc + (Ok < B.Req.Num() ? FString(TEXT("  Mancano: ")) + Miss : FString(TEXT("  Il ferro è pronto."))); Rows.Add(R); }
-		if (Rows.Num() == 0) { FFR R; R.N = TEXT("Al massimo"); R.Sub = TEXT("non c'è altro ferro da darle"); R.bLocked = true; R.Icon = 6; R.Price = TEXT("—"); R.Detail = TEXT("Quest'arma ha raggiunto la sua forma finale. Brannoc la guarda come si guarda un figlio cresciuto."); Rows.Add(R); } }
+		if (Rows.Num() == 0) { FFR R; R.N = TEXT("Al massimo"); R.Sub = TEXT("non c'è altro ferro da darle"); R.bLocked = true; R.Icon = 6; R.Price = TEXT("—"); R.Detail = TEXT("Quest'arma ha raggiunto la sua forma finale. Brannock la guarda come si guarda un figlio cresciuto."); Rows.Add(R); } }
 	int32& Sel = GM->MenuSel; Sel = FMath::Clamp(Sel, 0, FMath::Max(0, Rows.Num() - 1));
 	if (Down()) Sel = (Sel + 1) % Rows.Num(); if (Up()) Sel = (Sel - 1 + Rows.Num()) % Rows.Num();
 	if (ShopOpenT > 0.2f && (Right() || JP({ EKeys::Tab, EKeys::Gamepad_RightShoulder }))) { ForgeTab = (ForgeTab + 1) % 3; Sel = 0; }
@@ -1185,21 +1185,21 @@ void AGolaHUD::DrawForge(float W, float H) {
 		if (ForgeTab == 2 && Node) Wrap(P->WeaponSheet(), DX + 18 * S, DY + DH - 120 * S, DW - 36 * S, FS(), 0.8f, CDim, 16 * S, 0, 300);
 		Box(DX + DW * 0.2f, DY + DH - 44 * S, DW * 0.6f, 32 * S, R.bLocked ? FLinearColor(0.1f, 0.08f, 0.07f, 0.9f) : FLinearColor(0.4f, 0.15f, 0.05f, 0.95f), R.bLocked ? CEdge : Ember);
 		Txt(R.bLocked ? TEXT("non ancora") : FString::Printf(TEXT("%s  %s"), *K(TEXT("conferma")), ForgeTab == 0 ? TEXT("ripara") : ForgeTab == 1 ? TEXT("incastona") : TEXT("evolvi")), DX + DW * 0.5f, DY + DH - 37 * S, FS(), 1.05f, R.bLocked ? CDim : FLinearColor::White, 1); }
-	// Brannoc: barba rossa, elmo di ferro
+	// Brannock: barba rossa, elmo di ferro
 	const float BY = PY + PH - 92 * S; Box(PX + 16 * S, BY, PW - 32 * S, 80 * S, Iron, CEdge);
 	{ const float Fx = PX + 30 * S, Fy = BY + 8 * S, Fs = 64 * S; Box(Fx, Fy, Fs, Fs, FLinearColor(0.05f, 0.04f, 0.03f, 1), Ember);
 	  Circle(Fx + Fs * 0.5f, Fy + Fs * 0.42f, Fs * 0.2f, FLinearColor(0.8f, 0.58f, 0.45f), 16); DrawRect(FLinearColor(0.4f, 0.4f, 0.44f), Fx + Fs * 0.28f, Fy + Fs * 0.16f, Fs * 0.44f, Fs * 0.14f);
 	  Circle(Fx + Fs * 0.5f, Fy + Fs * 0.68f, Fs * 0.24f, FLinearColor(0.55f, 0.2f, 0.08f), 16); DrawRect(FLinearColor(0.55f, 0.2f, 0.08f), Fx + Fs * 0.3f, Fy + Fs * 0.55f, Fs * 0.4f, Fs * 0.42f);
 	  for (int e = -1; e <= 1; e += 2) DrawRect(FLinearColor(0.1f, 0.07f, 0.05f), Fx + Fs * (0.5f + e * 0.08f) - 2 * S, Fy + Fs * 0.4f, 4 * S, 3 * S); }
 	if (ForgeLine.IsEmpty()) { static const TCHAR* G[] = { TEXT("«Tocchi il ferro, paghi il ferro. Cosa vuoi?»"), TEXT("«Il fuoco è acceso. Il mio umore no. Sbrigati.»"), TEXT("«Fammi vedere la lama. ...Mh. Poteva andare peggio.»") }; ForgeLine = G[FMath::Abs((int32)GetTypeHash(GM->World.Day)) % 3]; }
-	if (ForgeLine != LastForgeLine) { LastForgeLine = ForgeLine; GM->VoiceLine(TEXT("Brannoc"), ForgeLine, false); }
-	Txt(TEXT("Brannoc"), PX + 108 * S, BY + 10 * S, FS(), 1.05f, FLinearColor(1.f, 0.7f, 0.35f)); Wrap(ForgeLine, PX + 108 * S, BY + 32 * S, PW - 150 * S, FS(), 1.0f, CText, 19 * S);
+	if (ForgeLine != LastForgeLine) { LastForgeLine = ForgeLine; GM->VoiceLine(TEXT("Brannock"), ForgeLine, false); }
+	Txt(TEXT("Brannock"), PX + 108 * S, BY + 10 * S, FS(), 1.05f, FLinearColor(1.f, 0.7f, 0.35f)); Wrap(ForgeLine, PX + 108 * S, BY + 32 * S, PW - 150 * S, FS(), 1.0f, CText, 19 * S);
 	Txt(TEXT("frecce: scegli  ·  sinistra/destra: scheda  ·  Invio: conferma  ·  Esc: esci"), PX + PW * 0.5f, PY + PH + 6 * S, FS(), 0.85f, CDim, 1);
 	if (bGo && Rows.IsValidIndex(Sel)) { const FFR R = Rows[Sel];
 		if (R.bLocked) ForgeLine = R.Act == 1 && P->WeaponWHP < 100.f ? TEXT("«Dieci monete. Non faccio credito, nemmeno ai bravi.»") : R.Act == 3 ? TEXT("«Non è pronta. Il ferro non mente: guarda le soglie.»") : TEXT("«Non c'è niente da fare, qui. Torna quando c'è.»");
-		else if (R.Act == 1) { P->Monete -= 10; P->WeaponWHP = 100.f; GM->Msg(TEXT("Brannoc ripara l'arma (−10 monete).")); ForgeLine = TEXT("«Ecco. Ora non romperla subito, che mi offendo.»"); }
-		else if (R.Act == 2) { if (int32* V = GM->Materials.Find(R.Mat)) if (*V > 0) { FString Out; P->ApplyGem(R.Mat, Out); (*V)--; GM->Msg(TEXT("Brannoc incastona: ") + Out); ForgeLine = TEXT("«Buon pezzo. Sento ancora il freddo di laggiù, dentro.»"); GM->NpcEvent(TEXT("brannoc"), TEXT("aiuto"), 0.1f, TEXT("gli hai portato materiali")); } }
-		else if (R.Act == 3) { FString Out; if (P->TryEvolve(R.Idx, Out)) { int32 Left = 5; for (auto& Kv : GM->Materials) { const int32 Tk = FMath::Min(Kv.Value, Left); Kv.Value -= Tk; Left -= Tk; } GM->Msg(TEXT("Brannoc: ") + Out); ForgeLine = TEXT("«...Bella. Non dirlo a nessuno, ma è bella.»"); GM->NpcEvent(TEXT("brannoc"), TEXT("aiuto"), 0.4f, TEXT("gli hai dato lavoro")); Sel = 0; } else ForgeLine = TEXT("«Il ferro non è d'accordo.» ") + Out; } }
+		else if (R.Act == 1) { P->Monete -= 10; P->WeaponWHP = 100.f; GM->Msg(TEXT("Brannock ripara l'arma (−10 monete).")); ForgeLine = TEXT("«Ecco. Ora non romperla subito, che mi offendo.»"); }
+		else if (R.Act == 2) { if (int32* V = GM->Materials.Find(R.Mat)) if (*V > 0) { FString Out; P->ApplyGem(R.Mat, Out); (*V)--; GM->Msg(TEXT("Brannock incastona: ") + Out); ForgeLine = TEXT("«Buon pezzo. Sento ancora il freddo di laggiù, dentro.»"); GM->NpcEvent(TEXT("brannoc"), TEXT("aiuto"), 0.1f, TEXT("gli hai portato materiali")); } }
+		else if (R.Act == 3) { FString Out; if (P->TryEvolve(R.Idx, Out)) { int32 Left = 5; for (auto& Kv : GM->Materials) { const int32 Tk = FMath::Min(Kv.Value, Left); Kv.Value -= Tk; Left -= Tk; } GM->Msg(TEXT("Brannock: ") + Out); ForgeLine = TEXT("«...Bella. Non dirlo a nessuno, ma è bella.»"); GM->NpcEvent(TEXT("brannoc"), TEXT("aiuto"), 0.4f, TEXT("gli hai dato lavoro")); Sel = 0; } else ForgeLine = TEXT("«Il ferro non è d'accordo.» ") + Out; } }
 	if (Back()) { GM->CloseMenu(); LastMenuKind = 0; ForgeLine.Empty(); }
 }
 
@@ -1874,16 +1874,19 @@ void AGolaHUD::DrawMappa(float W, float H) {
 			else if (K == TEXT("fire")) SimboloMappa(9, Q.X, Q.Y, Rm * 0.9f);
 			else if (K.StartsWith(TEXT("raccolta:")) && MappaZoom > 1.9f) SimboloMappa(10, Q.X, Q.Y, Rm * 0.55f); }
 		for (TActorIterator<AGolaChest> Ch(GetWorld()); Ch; ++Ch) if (!Ch->bOpened) { const FIntPoint T = Tl(Ch->GetActorLocation()); if (Vis(T) && Pt(T, Q)) SimboloMappa(3, Q.X, Q.Y, Rm * (Ch->bBig ? 1.f : 0.8f)); }
-		if (Vis(GM->StairsUp) && Pt(GM->StairsUp, Q)) SimboloMappa(1, Q.X, Q.Y, Rm);
+		const bool bPietra = GM->CurrentFloor % 5 == 0 || GM->CurrentFloor == 1;
+		if (bPietra && Vis(GM->StairsUp) && Pt(GM->StairsUp, Q)) { SimboloMappa(1, Q.X, Q.Y, Rm); Nomi.Add({ Q, TEXT("Pietra del Ritorno") }); }
+		if (GM->CordaSuAttore.IsValid() && Vis(GM->CordaSu) && Pt(GM->CordaSu, Q)) { SimboloMappa(1, Q.X, Q.Y, Rm); Nomi.Add({ Q, TEXT("Corda di risalita") }); }
 		if (Vis(GM->StairsDown) && Pt(GM->StairsDown, Q)) { SimboloMappa(2, Q.X, Q.Y, Rm * 1.15f, Clock); Nomi.Add({ Q, GM->CurrentFloor >= 91 ? TEXT("La Bocca") : TEXT("Uscita") }); }
 		// i MOSTRI: i comuni sono puntini, i più forti hanno il loro teschio (élite arancio, capi viola, PADRONI rossi con la corona e il nome)
 		for (TActorIterator<AGolaFoe> Fo(GetWorld()); Fo; ++Fo) if (!Fo->bDead && Fo->bHostile && !Fo->bPhantom) { const FIntPoint T = Tl(Fo->GetActorLocation()); if (!Vis(T) || !Pt(T, Q)) continue;
 			if (Fo->bBoss) { SimboloMappa(5, Q.X, Q.Y, Rm * 1.45f, Clock); if (!Fo->BossName.IsEmpty()) Nomi.Add({ Q, Fo->BossName }); }
 			else if (Fo->bMini) { SimboloMappa(6, Q.X, Q.Y, Rm * 1.15f); if (!Fo->BossName.IsEmpty()) Nomi.Add({ Q, Fo->BossName }); }
 			else if (Fo->bElite || Fo->NemesisIdx >= 0) SimboloMappa(7, Q.X, Q.Y, Rm * 0.85f);
-			else if (!GM->bMappaPiano || FVector::DistSquared2D(Fo->GetActorLocation(), P->GetActorLocation()) < 4000.f * 4000.f) { Circle(Q.X, Q.Y, Rm * 0.42f, FLinearColor(0.15f, 0.03f, 0.02f), 10); Circle(Q.X, Q.Y, Rm * 0.3f, FLinearColor(0.75f, 0.12f, 0.08f), 10); } }
+			else if (!GM->bMappaPiano || FVector::DistSquared2D(Fo->GetActorLocation(), P->GetActorLocation()) < 4000.f * 4000.f) SimboloMappa(11, Q.X, Q.Y, Rm * 0.6f); }
 		// i nomi (padroni, tana, uscita) con un cartiglio, senza accavallarsi
-		{ TArray<FBox2D> Occ; for (const TPair<FVector2D, FString>& Nm : Nomi) { const float Tw = TxtW(Nm.Value, FS(), 0.75f); float Lx = Nm.Key.X + Rm + 6 * S; if (Lx + Tw > MX + Sz - 6 * S) Lx = Nm.Key.X - Rm - 6 * S - Tw;
+		{ TArray<FBox2D> Occ; Occ.Add(FBox2D(FVector2D(MX + 10 * S, MY + 8 * S), FVector2D(MX + 280 * S, MY + 52 * S))); Occ.Add(FBox2D(FVector2D(MX + Sz - 80 * S, MY), FVector2D(MX + Sz, MY + 80 * S)));   // il cartiglio del titolo e la rosa dei venti
+		  for (const TPair<FVector2D, FString>& Nm : Nomi) { const float Tw = TxtW(Nm.Value, FS(), 0.75f); float Lx = Nm.Key.X + Rm + 6 * S; if (Lx + Tw > MX + Sz - 6 * S) Lx = Nm.Key.X - Rm - 6 * S - Tw;
 			const FBox2D Rq(FVector2D(Lx - 4 * S, Nm.Key.Y - 10 * S), FVector2D(Lx + Tw + 4 * S, Nm.Key.Y + 9 * S)); bool bO = false; for (const FBox2D& Oq : Occ) if (Oq.Intersect(Rq)) { bO = true; break; } if (bO) continue; Occ.Add(Rq);
 			DrawRect(FLinearColor(0.93f, 0.86f, 0.68f, 0.92f), Rq.Min.X, Rq.Min.Y, Rq.Max.X - Rq.Min.X, Rq.Max.Y - Rq.Min.Y); DrawRect(FLinearColor(0.3f, 0.2f, 0.1f, 0.9f), Rq.Min.X, Rq.Max.Y - 1.5f * S, Rq.Max.X - Rq.Min.X, 1.5f * S);
 			Txt(Nm.Value, Lx, Nm.Key.Y - 9 * S, FS(), 0.75f, FLinearColor(0.2f, 0.1f, 0.05f), 0, false); } }
@@ -1902,7 +1905,7 @@ void AGolaHUD::DrawMappa(float W, float H) {
 		  Txt(TEXT("N"), Rx, Ry - Rr - 18 * S, FS(), 0.8f, FLinearColor(0.65f, 0.06f, 0.04f), 1, false); }
 		// LEGENDA: si apre e si chiude (L / L3)
 		if (JP({ EKeys::L, EKeys::Gamepad_LeftThumbstick })) bLegenda = !bLegenda;
-		if (bLegenda) { static const TCHAR* Voci[] = { TEXT("Tu"), TEXT("Da dove sei arrivato"), TEXT("Uscita del piano"), TEXT("Forziere"), TEXT("Segreto / pagina / indizio"), TEXT("PADRONE (il più forte)"), TEXT("Capo del blocco"), TEXT("Élite o Nemesi"), TEXT("Tana del padrone"), TEXT("Bivacco"), TEXT("Punto di raccolta (zoom)"), TEXT("Mostro visto") };
+		if (bLegenda) { static const TCHAR* Voci[] = { TEXT("Tu"), TEXT("Corda di risalita / Pietra"), TEXT("Uscita (porta o corda)"), TEXT("Forziere"), TEXT("Segreto / pagina / indizio"), TEXT("PADRONE (il più forte)"), TEXT("Capo del blocco"), TEXT("Élite o Nemesi"), TEXT("Tana del padrone"), TEXT("Bivacco"), TEXT("Punto di raccolta (zoom)"), TEXT("Mostro visto") };
 			static const int32 Tipi[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 };
 			const float Lw = 290 * S, Lh = (36 + 12 * 24) * S, Lx = MX + Sz - Lw - 12 * S, Ly = MY + Sz - Lh - 12 * S;
 			DrawRect(FLinearColor(0.15f, 0.1f, 0.05f, 0.6f), Lx + 4 * S, Ly + 5 * S, Lw, Lh); DrawRect(FLinearColor(0.93f, 0.86f, 0.68f, 0.97f), Lx, Ly, Lw, Lh); DrawRect(FLinearColor(0.35f, 0.22f, 0.1f, 1.f), Lx, Ly, Lw, 2 * S); DrawRect(FLinearColor(0.35f, 0.22f, 0.1f, 1.f), Lx, Ly + Lh - 2 * S, Lw, 2 * S);
@@ -1954,6 +1957,16 @@ void AGolaHUD::Manina(float X, float Y, bool bPresa, float Sz) {
 //  punti cardinali sul bordo che girano con la mappa, cornice diversa per ogni bioma, nome della zona sotto.
 //  La texture si ridisegna già ruotata e ritagliata a cerchio pixel per pixel (Canvas non sa ritagliare).
 // ============================================================================
+// colori del terreno e della roccia per bioma (minimappa e cartina) e rumore "pittorico" ancorato al mondo
+static const FLinearColor GolaTerraBio[10] = { FLinearColor(0.88f, 0.84f, 0.74f), FLinearColor(0.62f, 0.68f, 0.45f), FLinearColor(0.62f, 0.7f, 0.72f), FLinearColor(0.92f, 0.93f, 0.95f), FLinearColor(0.58f, 0.7f, 0.76f),
+	FLinearColor(0.66f, 0.68f, 0.58f), FLinearColor(0.95f, 0.88f, 0.6f), FLinearColor(0.74f, 0.7f, 0.64f), FLinearColor(0.82f, 0.55f, 0.52f), FLinearColor(0.62f, 0.5f, 0.58f) };
+static const FLinearColor GolaRocciaBio[10] = { FLinearColor(0.62f, 0.56f, 0.46f), FLinearColor(0.38f, 0.32f, 0.2f), FLinearColor(0.36f, 0.42f, 0.44f), FLinearColor(0.55f, 0.36f, 0.25f), FLinearColor(0.34f, 0.4f, 0.42f),
+	FLinearColor(0.42f, 0.42f, 0.36f), FLinearColor(0.12f, 0.1f, 0.1f), FLinearColor(0.48f, 0.44f, 0.4f), FLinearColor(0.45f, 0.18f, 0.18f), FLinearColor(0.25f, 0.16f, 0.22f) };
+static float GolaHashM(int32 X, int32 Y) { uint32 H = (uint32)(X * 374761393 + Y * 668265263); H = (H ^ (H >> 13)) * 1274126177u; return ((H ^ (H >> 16)) & 1023) / 1023.f; }
+static float GolaRumM(float X, float Y) { const int32 X0 = FMath::FloorToInt(X), Y0 = FMath::FloorToInt(Y); const float Ax = FMath::SmoothStep(0.f, 1.f, X - X0), Ay = FMath::SmoothStep(0.f, 1.f, Y - Y0);
+	return FMath::Lerp(FMath::Lerp(GolaHashM(X0, Y0), GolaHashM(X0 + 1, Y0), Ax), FMath::Lerp(GolaHashM(X0, Y0 + 1), GolaHashM(X0 + 1, Y0 + 1), Ax), Ay); }
+static float GolaPittura(float X, float Y) { return GolaRumM(X * 0.35f, Y * 0.35f) * 0.5f + GolaRumM(X * 1.1f, Y * 1.1f) * 0.3f + GolaRumM(X * 3.3f, Y * 3.3f) * 0.2f; }   // pennellate a tre scale
+
 void AGolaHUD::DrawMinimappaRotonda(float W, float H) {
 	if (!GM || !P) return; const int32 N = GM->MapN; if (GM->Seen.Num() != N * N || GM->Map.Num() != N * N) return;
 	const int32 T = 128; const float VR = 24.f;   // lato della texture, raggio visto in caselle
@@ -1971,12 +1984,14 @@ void AGolaHUD::DrawMinimappaRotonda(float W, float H) {
 				if (R2 > 1.f) { O = FColor(0, 0, 0, 0); continue; }   // fuori dal disco: trasparente
 				const float Ox = (Fw.X * -V + Rt.X * U) * VR, Oy = (Fw.Y * -V + Rt.Y * U) * VR;   // in alto = dove guardi
 				const int32 Tx = FMath::FloorToInt(Pfx + Ox + 0.5f), Ty = FMath::FloorToInt(Pfy + Oy + 0.5f); const int32 C = Cella(Tx, Ty);
-				FLinearColor L;
+				FLinearColor L; const float Wx = Pfx + Ox, Wy = Pfy + Oy; const float Pt = GolaPittura(Wx, Wy);   // pennellate ancorate al mondo: girano con la mappa
+				const int32 BiP = FMath::Clamp((GM->CurrentFloor - 1) / 10, 0, 9);
 				if (C == 2) { const bool bBordo = Cella(Tx + 1, Ty) == 1 || Cella(Tx - 1, Ty) == 1 || Cella(Tx, Ty + 1) == 1 || Cella(Tx, Ty - 1) == 1;
-					L = bBordo ? FLinearColor(0.36f, 0.25f, 0.15f) : FLinearColor(0.86f, 0.77f, 0.58f); }   // pergamena chiara, contorno a inchiostro
-				else if (C == 1) L = FLinearColor(0.52f, 0.42f, 0.29f);
-				else if (C == 3) L = FLinearColor(0.02f, 0.02f, 0.035f);   // il baratro della Gola
-				else L = FLinearColor(0.2f, 0.16f, 0.11f);   // non esplorato: pergamena bruciata
+					L = GolaTerraBio[BiP] * (0.78f + 0.32f * Pt); if (bBordo) L *= 0.72f;   // il sentiero dipinto, più scuro dove tocca la roccia
+					if (BiP == 1 && GolaRumM(Wx * 2.5f, Wy * 2.5f) > 0.82f) L = FLinearColor(0.2f, 0.28f, 0.12f); }   // ciuffi d'erba nel Bosco
+				else if (C == 1) { L = GolaRocciaBio[BiP] * (0.55f + 0.45f * Pt); const float Ch = GolaRumM(Wx * 1.6f, Wy * 1.6f); if (Ch > 0.62f) L *= 0.7f; }   // roccia a macchie (come chiome viste dall'alto)
+				else if (C == 3) { L = GolaRocciaBio[BiP] * (0.3f + 0.2f * Pt); if (FMath::Frac((Wx + Wy) * 1.5f) < 0.3f) L *= 0.6f; }   // l'affaccio sul baratro: dirupo tratteggiato
+				else L = FLinearColor(0.16f, 0.12f, 0.08f) * (0.8f + 0.4f * Pt);   // non esplorato: buio dipinto
 				const float Vig = FMath::Clamp(1.15f - R2 * 0.45f, 0.f, 1.f); L *= Vig;   // vignettatura verso il bordo
 				O = L.ToFColor(true); O.A = 245; } }
 		Mip.BulkData.Unlock(); RotTex->UpdateResource(); }
@@ -1997,13 +2012,15 @@ void AGolaHUD::DrawMinimappaRotonda(float W, float H) {
 		if (Lg > 0.9f) { if (!bBloccaAlBordo) return false; U *= 0.9f / Lg; V *= 0.9f / Lg; } Out = FVector2D(Cx + U * Rad, Cy + V * Rad); return true; };
 	auto Visto = [&](const FVector& L) { const int32 X = FMath::RoundToInt(L.X / GM->Tile) + N / 2, Y = FMath::RoundToInt(L.Y / GM->Tile) + N / 2; return X >= 0 && Y >= 0 && X < N && Y < N && GM->Seen[Y * N + X]; };
 	FVector2D Q;
-	for (TActorIterator<AGolaChest> C(GetWorld()); C; ++C) if (!C->bOpened && Visto(C->GetActorLocation()) && SuDisco(C->GetActorLocation(), Q, false)) { DrawRect(FLinearColor(0.2f, 0.12f, 0.04f), Q.X - 4 * S, Q.Y - 3 * S, 8 * S, 6 * S); DrawRect(C->bBig ? FLinearColor(1.f, 0.8f, 0.2f) : FLinearColor(0.85f, 0.62f, 0.3f), Q.X - 3 * S, Q.Y - 2 * S, 6 * S, 4 * S); }
+	for (TActorIterator<AGolaChest> C(GetWorld()); C; ++C) if (!C->bOpened && Visto(C->GetActorLocation()) && SuDisco(C->GetActorLocation(), Q, false)) SimboloMappa(3, Q.X, Q.Y, (C->bBig ? 5.5f : 4.5f) * S);
 	for (TActorIterator<AGolaFoe> F(GetWorld()); F; ++F) if (!F->bDead && F->bHostile && Visto(F->GetActorLocation()) && SuDisco(F->GetActorLocation(), Q, false)) { const bool bB = F->bBoss || F->bMini;
 		if (!bB && GM->bMappaPiano && FVector::DistSquared2D(F->GetActorLocation(), PL) > 4000.f * 4000.f) continue;   // la mappa del piano mostra padroni e casse, non ogni mostro
-		if (bB) { Circle(Q.X, Q.Y, 6 * S, FLinearColor(0.1f, 0.02f, 0.05f), 12); Circle(Q.X, Q.Y, 4.5f * S, FLinearColor(0.9f, 0.1f, 0.5f), 12); DrawLine(Q.X - 3 * S, Q.Y - 3 * S, Q.X + 3 * S, Q.Y + 3 * S, FLinearColor::Black, 1.5f * S); DrawLine(Q.X + 3 * S, Q.Y - 3 * S, Q.X - 3 * S, Q.Y + 3 * S, FLinearColor::Black, 1.5f * S); }   // il teschio del padrone
-		else Circle(Q.X, Q.Y, 2.6f * S, FLinearColor(0.75f, 0.1f, 0.08f), 8); }
-	for (int32 s = 0; s < 2; s++) { const FIntPoint St = s == 0 ? GM->StairsDown : GM->StairsUp; if (!GM->Seen.IsValidIndex(St.Y * N + St.X) || !GM->Seen[St.Y * N + St.X]) continue;
-		if (SuDisco(GM->TileToWorld(St), Q, s == 0)) { const FLinearColor Sc = s == 0 ? FLinearColor(0.85f, 0.15f, 0.1f) : FLinearColor(0.25f, 0.65f, 0.3f); DrawRect(FLinearColor::Black, Q.X - 5 * S, Q.Y - 5 * S, 10 * S, 10 * S); DrawRect(Sc, Q.X - 4 * S, Q.Y - 4 * S, 8 * S, 8 * S); } }   // l'uscita già vista resta sul bordo, come una bussola
+		if (bB) SimboloMappa(F->bBoss ? 5 : 6, Q.X, Q.Y, (F->bBoss ? 6.5f : 5.5f) * S, Clock);   // il teschio del padrone (con la corona) o del capo
+		else if (F->bElite) SimboloMappa(7, Q.X, Q.Y, 4.5f * S);
+		else SimboloMappa(11, Q.X, Q.Y, 3.6f * S); }
+	for (int32 s = 0; s < 2; s++) { const bool bPiet = GM->CurrentFloor % 5 == 0 || GM->CurrentFloor == 1; if (s == 1 && !bPiet && !GM->CordaSuAttore.IsValid()) continue;
+		const FIntPoint St = s == 0 ? GM->StairsDown : (bPiet ? GM->StairsUp : GM->CordaSu); if (!GM->Seen.IsValidIndex(St.Y * N + St.X) || !GM->Seen[St.Y * N + St.X]) continue;
+		if (SuDisco(GM->TileToWorld(St), Q, s == 0)) SimboloMappa(s == 0 ? 2 : 1, Q.X, Q.Y, 6.f * S, Clock); }   // l'uscita già vista resta sul bordo, come una bussola
 	// le ORME DEL PORTATORE: per due minuti un segnalino dorato indica chi ha la chiave (sul bordo se è lontano)
 	if (GM->KeyHintT > 0.f) { GM->KeyHintT -= RealDt; for (TActorIterator<AGolaFoe> F(GetWorld()); F; ++F) if (F->bCarriesKey && !F->bDead && SuDisco(F->GetActorLocation(), Q, true)) {
 		const float Pu = 1.f + 0.25f * FMath::Sin(Clock * 6.f); Circle(Q.X, Q.Y, 7.f * S * Pu, FLinearColor(0.15f, 0.1f, 0.02f), 12); Circle(Q.X, Q.Y, 5.f * S * Pu, FLinearColor(1.f, 0.8f, 0.25f), 12); break; } }
@@ -2013,7 +2030,8 @@ void AGolaHUD::DrawMinimappaRotonda(float W, float H) {
 		const float Bx = Cx + U / Lg * (Rad + 6 * S), By = Cy + V / Lg * (Rad + 6 * S); Circle(Bx, By, 9 * S, Cs, 14); Circle(Bx, By, 7.5f * S, c == 0 ? FLinearColor(0.6f, 0.1f, 0.08f) : FLinearColor(0.12f, 0.1f, 0.08f), 14);
 		Txt(Card[c], Bx, By - 8 * S, FS(), 0.8f, FLinearColor(0.95f, 0.9f, 0.8f), 1); }
 	// la tua freccia, ferma al centro e puntata in alto
-	{ const FVector2D A0(Cx, Cy - 9 * S), A1(Cx - 6 * S, Cy + 6 * S), A2(Cx + 6 * S, Cy + 6 * S), A3(Cx, Cy + 2 * S);
+	if (UTexture2D* Cu = TexUI(TEXT("Mappa/cursore"))) { const float Lt = 26.f * S; DrawTexture(Cu, Cx - Lt * 0.5f, Cy - Lt * 0.5f, Lt, Lt, 0, 0, 1, 1, FLinearColor::White, BLEND_Translucent); }
+	else { const FVector2D A0(Cx, Cy - 9 * S), A1(Cx - 6 * S, Cy + 6 * S), A2(Cx + 6 * S, Cy + 6 * S), A3(Cx, Cy + 2 * S);
 	  for (float Tk : { 4.f, 2.f }) { const FLinearColor Ac = Tk > 3.f ? FLinearColor(0.15f, 0.1f, 0.05f) : FLinearColor(1.f, 0.85f, 0.4f); DrawLine(A0.X, A0.Y, A1.X, A1.Y, Ac, Tk * S); DrawLine(A1.X, A1.Y, A3.X, A3.Y, Ac, Tk * S); DrawLine(A3.X, A3.Y, A2.X, A2.Y, Ac, Tk * S); DrawLine(A2.X, A2.Y, A0.X, A0.Y, Ac, Tk * S); } }
 	// sotto: nome della zona, piano e chiave
 	static const TCHAR* Bio[] = { TEXT("Le Cripte di Sale"), TEXT("Il Bosco Rovesciato"), TEXT("Il Lago degli Annegati"), TEXT("La Caldera Bianca"), TEXT("Il Mare Sepolto"), TEXT("La Pietra che Respira"), TEXT("Il Sole Nero"), TEXT("Il Tempo Rotto"), TEXT("Il Ventre"), TEXT("La Bocca") };
@@ -2046,16 +2064,15 @@ void AGolaHUD::CartaAggiorna() {
 	auto Rumore = [&](float X, float Y) { const int32 X0 = FMath::FloorToInt(X), Y0 = FMath::FloorToInt(Y); const float Ax = X - X0, Ay = Y - Y0;
 		return FMath::Lerp(FMath::Lerp(Hash(X0, Y0), Hash(X0 + 1, Y0), Ax), FMath::Lerp(Hash(X0, Y0 + 1), Hash(X0 + 1, Y0 + 1), Ax), Ay); };
 	FTexture2DMipMap& Mip = CartaTex->GetPlatformData()->Mips[0]; FColor* Px = static_cast<FColor*>(Mip.BulkData.Lock(LOCK_READ_WRITE)); if (!Px) return;
-	const float Pcx = GM->PitC.X + 0.5f, Pcy = GM->PitC.Y + 0.5f;
 	for (int32 y = 0; y < T; y++) for (int32 x = 0; x < T; x++) {
 		const float Fx = (x + 0.5f) / Kp - 0.5f, Fy = (y + 0.5f) / Kp - 0.5f;   // centro casella = intero
 		const float Fibra = Rumore(x * 0.11f, y * 0.11f) * 0.6f + Rumore(x * 0.03f, y * 0.03f) * 0.4f;   // macchie e fibre della carta
 		FLinearColor L = Carta * (0.88f + 0.18f * Fibra);
 		const float Kn = Bil(Nota, Fx, Fy), Kw = Bil(Cam, Fx, Fy), Kv = Bil(Vuo, Fx, Fy);
 		if (Kn > 0.25f) {
-			if (Kv > 0.5f) {   // il baratro: buio con i cerchi che scendono
-				const float Dd = FMath::Sqrt(FMath::Square(Fx + 0.5f - Pcx) + FMath::Square(Fy + 0.5f - Pcy)); const float Ring = FMath::Abs(FMath::Frac(Dd * 0.45f) - 0.5f);
-				L = FMath::Lerp(FLinearColor(0.05f, 0.04f, 0.05f), FLinearColor(0.16f, 0.12f, 0.1f), FMath::Clamp(Dd / FMath::Max(1, GM->PitR), 0.f, 1.f)); if (Ring < 0.05f) L *= 1.6f; }
+			if (Kv > 0.5f) {   // l'affaccio sul baratro: un dirupo disegnato a penna (tratteggio fitto incrociato), non un buco nero
+				L = FMath::Lerp(L, Roccia[Bi] * 0.55f, 0.7f); if (((x + y) % 3) == 0 || ((x - y + 3000) % 3) == 0) L *= 0.55f;
+				if (FMath::Abs(Kv - 0.5f) < 0.13f) L = Ink; }
 			else if (Kw > 0.5f) {   // il terreno percorribile
 				L = FMath::Lerp(L, Terra[Bi], 0.75f) * (0.92f + 0.12f * Rumore(x * 0.25f, y * 0.25f));
 				const int32 Tc = Tocco[Bi]; const float Hh = Hash(x / 3, y / 3);
@@ -2070,6 +2087,10 @@ void AGolaHUD::CartaAggiorna() {
 				if (FMath::Abs(Kw - 0.5f) < 0.13f) L = Ink; }
 			if (Kn < 0.6f) L = FMath::Lerp(Carta * (0.88f + 0.18f * Fibra), L, (Kn - 0.25f) / 0.35f);   // il noto sfuma nel bianco
 		}
+		// LA PARETE DELLA GOLA: il piano è un grande cerchio; fuori, la roccia del pozzo disegnata scura, con un anello d'inchiostro
+		if (GM->CurrentFloor != 69) { const float Rg = N * 0.5f - 3.f; const float Dc = FMath::Sqrt(FMath::Square(Fx + 0.5f - N * 0.5f) + FMath::Square(Fy + 0.5f - N * 0.5f));
+			if (Dc > Rg + 0.6f) { L = FMath::Lerp(Carta * 0.55f, Roccia[Bi] * 0.45f, 0.5f) * (0.85f + 0.2f * Fibra); if (((x + 2 * y) % 7) == 0) L *= 0.75f; }
+			if (FMath::Abs(Dc - (Rg + 0.6f)) < 0.35f) L = Ink; }
 		// i bordi della carta: bruciacchiati
 		const float Bx = FMath::Min(x, T - 1 - x) / (float)T, By = FMath::Min(y, T - 1 - y) / (float)T; const float Bd = FMath::Min(Bx, By) + Rumore(x * 0.05f, y * 0.05f) * 0.02f;
 		if (Bd < 0.035f) L *= FMath::Clamp(Bd / 0.035f, 0.25f, 1.f) * 0.8f;
@@ -2078,6 +2099,12 @@ void AGolaHUD::CartaAggiorna() {
 }
 // i simboli della mappa, disegnati come timbri d'inchiostro: 1 ingresso, 2 uscita, 3 forziere, 4 segreto, 5 padrone, 6 capo, 7 élite, 8 tana, 9 bivacco, 10 raccolta
 void AGolaHUD::SimboloMappa(int32 Tipo, float X, float Y, float R, float Pulse) {
+	{ static const TCHAR* NomiIc[] = { TEXT(""), TEXT("ingresso"), TEXT("uscita"), TEXT("forziere"), TEXT("segreto"), TEXT("padrone"), TEXT("teschio"), TEXT("teschio"), TEXT("tana"), TEXT("bivacco"), TEXT("raccolta"), TEXT("nemico") };
+	  if (Tipo > 0 && Tipo <= 11) if (UTexture2D* Ic = TexUI(FString(TEXT("Mappa/")) + NomiIc[Tipo])) {   // pittogrammi resi in Blender (Content_Raw/UI/Mappa)
+		if (Tipo == 5) Circle(X, Y, R * (1.25f + 0.1f * FMath::Sin(Pulse * 5.f)) + 2.f * S, FLinearColor(0.85f, 0.1f, 0.05f, 0.3f), 22);   // il padrone pulsa
+		if (Tipo == 2) Circle(X, Y, R * (1.1f + 0.12f * FMath::Sin(Pulse * 4.f)) + 3.f * S, FLinearColor(0.7f, 0.15f, 0.08f, 0.3f), 20);
+		const FLinearColor Tn = Tipo == 6 ? FLinearColor(0.85f, 0.7f, 1.f) : Tipo == 7 ? FLinearColor(1.f, 0.8f, 0.55f) : FLinearColor::White;   // capo violaceo, élite arancio
+		const float Lt = R * 2.6f; DrawTexture(Ic, X - Lt * 0.5f, Y - Lt * 0.5f, Lt, Lt, 0, 0, 1, 1, Tn, BLEND_Translucent); return; } }
 	const FLinearColor Ombra(0.12f, 0.07f, 0.03f, 0.85f), Crema(0.95f, 0.9f, 0.76f);
 	auto Disco = [&](FLinearColor Fondo) { Circle(X + 1.5f * S, Y + 2.f * S, R + 2.f * S, FLinearColor(0, 0, 0, 0.35f), 20); Circle(X, Y, R + 1.6f * S, Ombra, 20); Circle(X, Y, R, Fondo, 20); Circle(X, Y, R * 0.78f, Fondo * 1.12f, 20); };
 	switch (Tipo) {
@@ -2103,5 +2130,6 @@ void AGolaHUD::SimboloMappa(int32 Tipo, float X, float Y, float R, float Pulse) 
 		DrawLine(X + R * 0.25f, Y + R * 0.45f, X + R * 0.45f, Y + R * 0.25f, Ma, 2.f * S); DrawLine(X - R * 0.25f, Y + R * 0.45f, X - R * 0.45f, Y + R * 0.25f, Ma, 2.f * S); break; }
 	case 9: Disco(FLinearColor(0.35f, 0.2f, 0.1f)); Circle(X, Y + R * 0.1f, R * 0.38f, FLinearColor(1.f, 0.55f, 0.15f), 10); Circle(X, Y - R * 0.12f, R * 0.22f, FLinearColor(1.f, 0.85f, 0.4f), 8); break;
 	case 10: Circle(X, Y, R + 1.f * S, Ombra, 10); Circle(X, Y, R, FLinearColor(0.35f, 0.6f, 0.3f), 10); break;
+	case 11: Circle(X, Y, R * 0.42f + 1.f * S, FLinearColor(0.15f, 0.03f, 0.02f), 10); Circle(X, Y, R * 0.42f, FLinearColor(0.75f, 0.12f, 0.08f), 10); break;   // nemico (ripiego)
 	default: break; }
 }

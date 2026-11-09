@@ -33,14 +33,14 @@ Ogni famiglia ha un trucco da imparare a riconoscere:
 - Chi ha attacchi a distanza **resta tra 6 e 13 m** e tira mentre gli altri ti tengono occupato.
 
 ## 2. Missioni con storia (Gilda)
-Ogni missione ha chi la chiede e perché. Ci sono 16 storie su 8 committenti: famiglia Varro, Tempio del Concilio, la vedova Irma, i mercanti di sale, la Vigilanza, Brannoc, gli esuli elfi e un Discensore ferito.
+Ogni missione ha chi la chiede e perché. Ci sono 16 storie su 8 committenti: famiglia Varro, Tempio del Concilio, la vedova Irma, i mercanti di sale, la Vigilanza, Brannock, gli esuli elfi e un Discensore ferito.
 - In bacheca si legge la **premessa**. Alla consegna arriva l'**epilogo**.
-- L'NPC legato alla missione registra l'aiuto nella sua memoria (Aldo, Irma, Garin, Dorn, Brannoc, Sela).
+- L'NPC legato alla missione registra l'aiuto nella sua memoria (Aldo, Irma, Garin, Dorn, Brannock, Sela).
 - La storia è salvata con la missione: `QuestsSer` ha ora un 11° campo, l'indice della storia.
 
 ## 3. Città e menu
 - **Bottega di Maud**: schede Compra/Vendi, icone, scheda di dettaglio, ritratto e battute.
-- **Fucina di Brannoc** (menu 4, dopo la prima chiacchierata): schede Ripara (10 monete), Incastona (1 materiale diventa una gemma d'affinità) ed Evolvi (5 materiali, mostra le soglie mancanti).
+- **Fucina di Brannock** (menu 4, dopo la prima chiacchierata): schede Ripara (10 monete), Incastona (1 materiale diventa una gemma d'affinità) ed Evolvi (5 materiali, mostra le soglie mancanti).
 - **Bestiario** (tasto L, poi sinistra/destra): ogni specie uccisa entra con famiglia, numero di uccisi, trucco, debolezza e una frase sentita. Viene salvato.
 - **NPC**: battute personali per ognuno, in base a piano raggiunto, rango, taglia, prigione e Grigiore.
 - **Diario**: 19 pagine, 5 nuove intercalate nella storia.

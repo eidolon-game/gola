@@ -22,7 +22,7 @@ const TArray<FGolaWeaponNode>& FGolaWeaponDB::All() {
 		Br(TEXT("Mannaia del Cacciatore"), { R(TEXT("Attacco"), 75), R(TEXT("Gelo"), 50), R(TEXT("Bestia"), 60) }, TEXT("")) }));
 	DB.Add(W(TEXT("Lama del Sale"), C::Spadaccino, 2, 30, TEXT("+50% danni ai Non morti"), TEXT("Spada_Corta"), TEXT("Le lapidi elfiche la riconoscono."), {
 		Br(TEXT("Spada dei Nomi"), { R(TEXT("Attacco"), 65), R(TEXT("NonMorto"), 80), R(TEXT("Sacro"), 50) }, TEXT("Ogni Non morto ucciso sussurra il proprio nome: +1 Onore ogni 10.")) }));
-	DB.Add(W(TEXT("Mannaia del Cacciatore"), C::Spadaccino, 3, 78, TEXT("Colpo pesante: stordisce sempre"), TEXT("Spada_Corta"), TEXT("Brannoc ne ha forgiate tre. Due sono nella Gola."), {
+	DB.Add(W(TEXT("Mannaia del Cacciatore"), C::Spadaccino, 3, 78, TEXT("Colpo pesante: stordisce sempre"), TEXT("Spada_Corta"), TEXT("Brannock ne ha forgiate tre. Due sono nella Gola."), {
 		Br(TEXT("Giudizio delle Bestie"), { R(TEXT("Attacco"), 140), R(TEXT("Bestia"), 150), R(TEXT("Fuoco"), 80) }, TEXT("Leggendaria: i predatori fuggono alla sua vista.")) }));
 	DB.Add(W(TEXT("Lingua di Surtr"), C::Spadaccino, 3, 90, TEXT("Danni +1% per punto di Vuoto"), TEXT("Spada_Corta"), TEXT("Abbracciare la Gola ha un filo."), {
 		Br(TEXT("Lama del Patto"), { R(TEXT("Attacco"), 160), R(TEXT("Vuoto"), 150), R(TEXT("Fuoco"), 120) }, TEXT("Leggendaria: ogni colpo mangia un pezzo di Patto.")) }));

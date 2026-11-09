@@ -72,14 +72,18 @@ public:
 	UPROPERTY() AGolaFoe* Leader = nullptr;          // il capo che lo comanda (nullptr = libero)
 	UPROPERTY(VisibleAnywhere) class UPointLightComponent* AuraLight = nullptr;
 	EGolaOrder Order = EGolaOrder::Libero; int32 Slot = 0; int32 SlotCount = 1; float Morale = 1.f, CommandT = 2.f, WarbandT = 0.f, AuraT = 0.f;
-	bool bHasToken = true;                           // con un capo, solo chi ha il "gettone" attacca: gli altri accerchiano
+	float Esitazione = 0.f; bool EsitaPronto = true; float SyncT = 0.f;
+	uint8 Indole = 0; bool bProvocato = false;
+	bool bRinforziFatti = false; float RinforziCheckT = 1.f, RinforziT = 0.f;   // l'ultimo del gruppo scappa e torna coi rinforzi (una volta sola)   // 0 aggressivo, 1 neutrale (risponde se colpito), 2 pauroso (scappa)  // branchi: esitazione dei goblin senza capo, segnale d'ondata del re
+	bool bHasToken = true;                          // con un capo, solo chi ha il "gettone" attacca: gli altri accerchiano
 	void ThinkWarband(AGolaCharacter* P);            // gregario: cerca un capo e ne esegue l'ordine
 	void LeadWarband(AGolaCharacter* P);             // capo: legge la situazione e dà ordini
 	void OnLeaderDied(AGolaFoe* Dead);
 	TArray<AGolaFoe*> Followers() const;
 	float AuraBonus() const;                         // danno extra se vicino a un capo
 	// ---- corpo riggato (Blender v4) + animazioni ----
-	FString CreatureAsset;                          // nome asset in /Game/LaGola/Creatures/<Nome>
+	FString CreatureRoot = TEXT("/Game/LaGola/Creatures");   // cartella del modello: Nemici (provvisori animati) o Creatures
+	FString CreatureAsset;                       // nome asset in /Game/LaGola/Creatures/<Nome>
 	FString CurAnim; float AnimLock = 0.f;          // animazione corrente; lock = non interrompere (attacchi, colpito)
 	bool bRigged = false;
 	float SpecialT = 6.f, CurseT = -1.f; bool bRake = false; int32 WaterSeen = -1;   // poteri unici dei mostri del folklore

@@ -7,10 +7,10 @@ Ogni giro funziona così: compilo il gioco, lo collaudo con i "video" (sequenze 
 ## Novità di gioco
 - **Edifici in cui si entra**
   - Si entra in Gilda, Fucina, Erborista, Locanda, Tempio e nelle case degli esuli. Sopra ogni porta apribile c'è una lanterna calda.
-  - Dentro trovi una stanza arredata con il padrone dietro il bancone (Orwen, Brannoc, Garin…) e una porta per uscire.
+  - Dentro trovi una stanza arredata con il padrone dietro il bancone (Orwen, Brannock, Garin…) e una porta per uscire.
 - **Monete**
   - I nemici morti si dissolvono in una nube di fumo e lasciano monete, che vengono attirate verso di te.
-  - Si spendono in: cavalcature (alla stalla), erbe curative dall'erborista (15), riparazioni da Brannoc (10), zuppa e letto alla locanda (8, riporta al massimo vita, stamina e sete).
+  - Si spendono in: cavalcature (alla stalla), erbe curative dall'erborista (15), riparazioni da Brannock (10), zuppa e letto alla locanda (8, riporta al massimo vita, stamina e sete).
   - Se muori perdi metà delle monete.
 - **Cavalcature da comprare**: cavallo 60, cinghiale 140, cervo bianco 180.
   - Si richiamano ovunque col **tasto 1**.

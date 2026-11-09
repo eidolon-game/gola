@@ -32,10 +32,10 @@ FGolaDialogue FGolaDialogueDB::Get(const FString& Id, const TSet<FString>& F, in
 		};
 	} else if (Id == "brannoc") {
 		D.Nodes = {
-			N(TEXT("Brannoc"), TEXT("Forgia, riparazione, evoluzione. Pago in materiali, non in chiacchiere. Cosa vuoi?"), { C(TEXT("Ripara l'arma."), -1, TEXT(""), 0, TEXT("act_repair")), C(TEXT("Evolvi l'arma."), -1, TEXT(""), 0, TEXT("act_evolve")), C(TEXT("Perché vendi armi a tutti?"), 1) }),
-			N(TEXT("Brannoc"), TEXT("Perché quando la guerra finisce, uno dei due ha ancora bisogno di un fabbro. E io sarò lì. Non è cinismo, ragazzo. È sopravvivenza. I nani vivono poco, come voi. Per colpa vostra, dicono gli elfi."), { C(TEXT("Ci credi?"), 2), C(TEXT("Lasciamo perdere."), -1) }),
-			N(TEXT("Brannoc"), TEXT("Credo nell'acciaio. Ma ho visto il Re delle Ossa, una volta, al piano dieci. Aveva una corona umana. Fai tu."), { C(TEXT("Grazie, Brannoc."), -1, TEXT("Nani"), 2), C(TEXT("Quella salamandra nella forgia... la vendi?"), 3, TEXT("Nani"), 0, TEXT("fam_salamandra"), TEXT("exam_done_once")) }),
-			N(TEXT("Brannoc"), TEXT("Non si vende. Ma hai passato l'esame della Gilda, quindi non sei del tutto inutile. Prendila. Morde. Ogni tanto si mette davanti ai colpi: non chiedermi perché."), {}),
+			N(TEXT("Brannock"), TEXT("Forgia, riparazione, evoluzione. Pago in materiali, non in chiacchiere. Cosa vuoi?"), { C(TEXT("Ripara l'arma."), -1, TEXT(""), 0, TEXT("act_repair")), C(TEXT("Evolvi l'arma."), -1, TEXT(""), 0, TEXT("act_evolve")), C(TEXT("Perché vendi armi a tutti?"), 1) }),
+			N(TEXT("Brannock"), TEXT("Perché quando la guerra finisce, uno dei due ha ancora bisogno di un fabbro. E io sarò lì. Non è cinismo, ragazzo. È sopravvivenza. I nani vivono poco, come voi. Per colpa vostra, dicono gli elfi."), { C(TEXT("Ci credi?"), 2), C(TEXT("Lasciamo perdere."), -1) }),
+			N(TEXT("Brannock"), TEXT("Credo nell'acciaio. Ma ho visto il Re delle Ossa, una volta, al piano dieci. Aveva una corona umana. Fai tu."), { C(TEXT("Grazie, Brannock."), -1, TEXT("Nani"), 2), C(TEXT("Quella salamandra nella forgia... la vendi?"), 3, TEXT("Nani"), 0, TEXT("fam_salamandra"), TEXT("exam_done_once")) }),
+			N(TEXT("Brannock"), TEXT("Non si vende. Ma hai passato l'esame della Gilda, quindi non sei del tutto inutile. Prendila. Morde. Ogni tanto si mette davanti ai colpi: non chiedermi perché."), {}),
 		};
 	} else if (Id == "gilda") {
 		D.Nodes = {

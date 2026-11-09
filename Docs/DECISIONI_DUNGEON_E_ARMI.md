@@ -34,3 +34,10 @@ Scelte: **A + B + C + D + E**, tutte insieme.
   - Benedizione e maledizione **invertono il valore**: Sacro +20 → Vuoto +20 (e viceversa).
   - Nel menu armi, nell'inventario e nei negozi compare la dicitura **"arma benedetta"** o **"arma maledetta"**.
 - **Si possono vendere tutti gli oggetti tranne le armi base e i vestiti base.**
+
+## Forma del piano e discesa (Brendon, 8 nov sera)
+- **Tutto il piano è la Gola**: il piano è un grande cerchio (le pareti del pozzo tutt'attorno). Niente buco nero al centro.
+- Qua e là (6-10 per piano) ci sono **affacci**: crepacci e balconate da cui si vede il baratro sotto, con la staccionata e il fondo buio con le luci dei piani di sotto. Sulla mappa sono disegnati come dirupi tratteggiati, non come buchi neri.
+- **Si scende in modo diverso a seconda del bioma**: Bosco, Caldera, Mare e Tempo hanno la **corda** legata a un palo su un affaccio; gli altri hanno la **porta con la scala** scavata nella parete. Nella Bocca resta la bocca del mostro con l'argano.
+- **Corda di risalita**: la Gilda la cala ogni tanto per chi vuole tornare su. Cade **dopo 10 minuti di gioco** sul piano (la pausa ferma il tempo), in un punto a caso lontano dall'arrivo, e va cercata. Nei piani della Pietra del Ritorno (1 e multipli di 5) c'è la Pietra all'arrivo.
+- **Fine del piano**: aperta la porta (o legata la corda), davanti a te cade una corda di risalita e scegli: Interagisci con l'uscita per scendere, oppure prendi la corda per tornare su.

@@ -1,15 +1,15 @@
 # La Gola — Catalogo delle armi
 
-Dati generati da `Tools\genera_armi.py` (deterministico, seed 20261108) in `Content_Raw\Dati\armi.json` (versione 2, ~14,7 MB, compatto) e `Content_Raw\Dati\armi_campione.csv` (216 righe leggibili: le 16 armi base, due alberi completi in entrambe le nature e un campione per categoria e livello; si apre con Excel, separatore `;`).
+Dati generati da `Tools\genera_armi.py` (deterministico, seed 20261108) in `Content_Raw\Dati\armi.json` (versione 2, ~16,2 MB, compatto) e `Content_Raw\Dati\armi_campione.csv` (216 righe leggibili: le 16 armi base, due alberi completi in entrambe le nature e un campione per categoria e livello; si apre con Excel, separatore `;`).
 **Il gioco non usa ancora questi dati**: il collegamento al codice è descritto in fondo (lo farà la sessione principale).
 
 Rigenerare:
 ```bash
 "D:\Epic Games\UE_5.8\Engine\Binaries\ThirdParty\Python3\Win64\python.exe" -I D:\LaGola\Tools\genera_armi.py --livelli 4
 ```
-Opzioni: `--livelli N` (numero di livelli dell'albero), `--seed`, `--senza-scudi`, `--campione 200`, `--albero SPA FU 1 B` (stampa in markdown l'albero di una linea: codice categoria, elemento, linea 1–10, natura B/M), `--base SPA` (stampa l'arma base di una categoria con i suoi 8 rami).
+Opzioni: `--livelli N` (numero di livelli dell'albero), `--seed`, `--senza-scudi`, `--campione 200`, `--albero SPA FU 1 B` (stampa in markdown l'albero di una linea: codice categoria, elemento, linea 0–10, natura B/M; la linea 0 è quella dell'arma base), `--base SPA` (stampa l'arma base di una categoria con i suoi 8 rami).
 
-**Conteggi attuali (4 livelli)**: 16 armi base (15 + lo scudo), ognuna con **8 rami** (uno per elemento) × 2 nature = 16 passaggi; **10.800 forme di armi = 21.600 armi** (benedette + maledette); 720 forme di scudi = 1.440 scudi. Totale 23.056 voci. Profili elementali delle armi: **1 elemento 50%** (5.373), **2 elementi 33%** (3.584), **3 elementi 12%** (1.270), **4 elementi 5%** (573). Nomi doppi: 0.
+**Conteggi attuali (4 livelli)**: 16 armi base (15 + lo scudo), ognuna con **8 rami** (uno per elemento) × 2 nature = 16 passaggi verso la sua **linea 0**; forme di armi **11.880 = 23.760 armi** (benedette + maledette), di cui 10.800 delle linee 1–10 e **1.080 della linea 0** (15 categorie × 8 elementi × 9 forme); scudi 792 forme = 1.584 (di cui 72 della linea 0). Totale 25.360 voci. Profili elementali delle armi: **1 elemento 49%** (5.876), **2 elementi 33%** (3.969), **3 elementi 12%** (1.389), **4 elementi 5%** (646). Nomi doppi: 0. Rigenerazione deterministica (stesso file byte per byte).
 
 ---
 
@@ -22,10 +22,11 @@ Opzioni: `--livelli N` (numero di livelli dell'albero), `--seed`, `--senza-scudi
 
 Restano aperte le domande 3, 5, 6, 8 e 9 qui sotto (la 1, la 2, la 4 e la 7 hanno risposta).
 
-**Applicato nel generatore (8 nov, sera)**: punti 2 e 3 sopra. Vedi "Arma base: gli otto rami" e "Profilo elementale" nelle regole. Scelte da confermare con Brendon:
-- L'arma base evolve nella **prima arma della linea 1** di ogni elemento (non in una linea dedicata "dell'arma base": sarebbero altre 1.080 forme con nomi nuovi). Se la vuoi, si può aggiungere una "linea 0" per elemento che parte dall'arma base e ne tiene il nome.
-- Il valore Sacro/Vuoto della **natura** è un asse a parte: non conta nella somma dei punti elementali e può superare il dominante (es. Brando Tenace: Fuoco 7, Gelo 4, Sacro 10). Il dominante è sempre il più alto tra gli **altri** elementi.
-- I nomi delle reliquie restano quelli di prima (es. "Spada della Campana Spergiura", "Spada dell'Abisso Vegliato"): "reliquia maledetta" / "reliquia benedetta" è l'**etichetta** (come "arma benedetta") e c'è una frase apposta nella descrizione. Se vuoi la parola "Reliquia" anche nel nome, si cambia una riga.
+**Applicato nel generatore (8 nov, sera)**: punti 2 e 3 sopra. Vedi "Arma base: la linea 0 e gli otto rami" e "Profilo elementale" nelle regole.
+- ~~Arma base: linea 1 o linea sua?~~ **Risolta (Brendon, 8 nov sera): l'arma base ha una LINEA SUA, la "linea 0"**, che tiene il nome dell'arma base ("Lama del Discensore…") e si evolve per conto suo in 8 rami, uno per elemento, con le stesse regole delle altre linee (4 livelli, profili 1/2/3+ elementi, benedetta/maledetta, gemme che decidono il ramo). +1.080 forme (+72 di scudi). Le linee 1–10 si trovano (negozi, avamposti, forzieri).
+- ~~"Reliquia" nel nome?~~ **Risolta (Brendon, 8 nov sera): "reliquia" resta solo nell'etichetta**, non nel nome (es. "Spada della Campana Spergiura", etichetta "reliquia maledetta"), più una frase apposta nella descrizione.
+- Da confermare: il valore Sacro/Vuoto della **natura** è un asse a parte: non conta nella somma dei punti elementali e può superare il dominante (es. Brando Tenace: Fuoco 7, Gelo 4, Sacro 10). Il dominante è sempre il più alto tra gli **altri** elementi.
+- Da confermare: le forme della linea 0 **non si vendono** (`vendibile: false`), come l'arma base da cui nascono; hanno comunque un prezzo (per il riparo / i riti al 50%).
 
 ## Domande aperte per Brendon
 
@@ -35,7 +36,7 @@ Restano aperte le domande 3, 5, 6, 8 e 9 qui sotto (la 1, la 2, la 4 e la 7 hann
    - 6 livelli (… → 80): 25.200 forme, × 2 = 50.400. Possibile, ma il json passa i 30 MB.
 2. **Armi di categoria Sacro e Vuoto**: la natura di queste armi coincide con il loro elemento. Proposta: la spada Sacro maledetta diventa una reliquia **profanata** (tutto il suo Sacro diventa Vuoto; nome tipo "Spada dell'Altare Profanato"), la spada Vuoto benedetta diventa **redenta** ("… dell'Abisso Redento"). Restano diverse dalle armi dell'altro elemento perché tengono abilità e bersagli propri (la reliquia profanata spezza ancora i non morti). Va bene?
 3. **Livello 1, natura non ancora fissata**: le armi trovate hanno Sacro 3 (benedetta) o Vuoto 3 (maledetta). Finché non evolvono, una pietra può ribaltare la natura e l'arma cambia nome (da "…Votiva" a "…Empia"). Alla prima evoluzione la natura si fissa. Va bene così?
-4. **Armi base**: proposta: l'arma base di ogni categoria (statistiche più basse del gioco, non vendibile) può evolvere nella **prima arma di qualunque elemento** della sua categoria, mettendo una pietra di quell'elemento e una pietra Sacra o del Vuoto. Le linee 2–10 invece si trovano (negozi, avamposti, forzieri). Va bene?
+4. ~~**Armi base**~~ **Risolta (8 nov sera): linea 0 propria dell'arma base, 8 rami per elemento** (vedi le regole). Proposta originale: l'arma base di ogni categoria (statistiche più basse del gioco, non vendibile) può evolvere nella **prima arma di qualunque elemento** della sua categoria, mettendo una pietra di quell'elemento e una pietra Sacra o del Vuoto. Le linee 2–10 invece si trovano (negozi, avamposti, forzieri). Va bene?
 5. **Scudi**: generati come le armi (8 elementi × 10 linee × albero = 720 forme × 2). Lo scudo base è lo "Scudo di Tavole". Lo scudo si sblocca dall'albero delle abilità: lo diamo dall'inizio nell'inventario o solo allo sblocco?
 6. **Nomi**: sono di 4–5 parole (testa che cambia a ogni livello + aggettivo del ramo + "del/della" + cuore della linea + aggettivo della natura), es. "Gladio Tremendo della Brace Votiva". Ti piacciono o li vuoi più corti nelle forme alte?
 7. **Benedire / maledire**: quanto costa dal prete e dal tizio del Mercato Nero? Proposta: il 10% del prezzo dell'arma (minimo 200 monete), e il rituale del pentacolo chiede anche qualcosa di vivo (vita massima −5 per un piano?).
@@ -48,7 +49,7 @@ Restano aperte le domande 3, 5, 6, 8 e 9 qui sotto (la 1, la 2, la 4 e la 7 hann
 
 - **15 categorie** (l'ordine di `EGolaArmaTipo`): spada, spadone, ascia, mazza, lancia, pugnali, arco, balestra, bastone, pistola, pistola pesante, doppie pistole, lama lunga, spada corta, doppie lame. Più gli **scudi**, che evolvono come le armi (le armature no: solo incastonature).
 - **8 elementi**: Fuoco, Gelo, Tuono, Vento, Sacro, Vuoto, Acqua, Erba.
-- Per ogni categoria ed elemento: **10 armi di partenza** ("linee" 1–10), ognuna con il suo albero.
+- Per ogni categoria ed elemento: **10 armi di partenza** ("linee" 1–10), ognuna con il suo albero, più la **linea 0** che nasce dall'arma base.
 - **Albero**: si alternano 2 diramazioni e 1 evoluzione: livello 1 (1 forma) → livello 2 (si divide in 2) → livello 3 (ognuna evolve in 1) → livello 4 (si divide in 2) → livello 5 (1) → …
 - **Benedetta / maledetta**: ogni forma esiste in due versioni. Il valore di natura (`natv`) è Sacro nella benedetta e Vuoto nella maledetta.
   - **Senza Sacro o Vuoto un'arma non evolve**: ogni ramo chiede una soglia di Sacro (benedetta) o di Vuoto (maledetta).
@@ -56,12 +57,12 @@ Restano aperte le domande 3, 5, 6, 8 e 9 qui sotto (la 1, la 2, la 4 e la 7 hann
   - Solo il **prete** (benedice) e il **tizio losco del Mercato Nero** (maledice, rituale del pentacolo) la invertono: **Sacro +20 ↔ Vuoto +20**; l'arma diventa la sua versione specchiata (stessa forma, id `…-B` ↔ `…-M`).
   - Menu armi, inventario e negozi mostrano l'**etichetta** (campo `etichetta` di ogni versione): "**arma benedetta**" o "**arma maledetta**"; le armi di Sacro maledette sono "**reliquia maledetta**", le armi del Vuoto benedette "**reliquia benedetta**" (gli scudi: "scudo benedetto/maledetto", stesse reliquie).
 - **1 arma base per categoria** a inizio gioco, con le statistiche più basse del gioco; **non si vende** (neanche al medico del dungeon). Nemmeno i vestiti base.
-- **Arma base: gli otto rami.** Ha un ramo per elemento (8), ognuno in due nature (16 passaggi nel json: `rami[]` con `ramo` = elemento, `natura` = B/M, `etichetta`). Ogni ramo porta alla **prima arma della linea 1** di quell'elemento (`SPA-FU-01-1-B`, …). L'arma base non ha elementi: **quello che porti avanti con le gemme decide il ramo**. Soglie: Attacco base + 4; l'elemento dominante della forma di arrivo a 4, i suoi secondari a 2–3 (in proporzione); Sacro 3 (benedetta) o Vuoto 3 (maledetta). Rami Sacro e Vuoto: benedetta di Sacro = Sacro 6; **reliquia maledetta** = Vuoto 6 + Sacro 3; maledetta del Vuoto = Vuoto 6; **reliquia benedetta** = Sacro 6 + Vuoto 3 (il segno di Sacro−Vuoto dà la natura, il resto la stirpe).
+- **Arma base: la linea 0 e gli otto rami.** Ha un ramo per elemento (8), ognuno in due nature (16 passaggi nel json: `rami[]` con `ramo` = elemento, `natura` = B/M, `etichetta`). Ogni ramo porta alla **prima forma della linea 0** di quell'elemento (`SPA-FU-00-1-B`, …): la linea dell'arma base, che **ne tiene il nome** ("Lama del Discensore Rovente Vigile", poi "Brando Ardente del Discensore Rovente Vigile", "Gladio Crudele del Discensore…") e poi evolve come tutte le altre (9 forme per elemento, 4 livelli, profili, nature, gemme). Potenza: parte dal piano 0 (pe = 6 × (livello − 1)), quindi un po' sotto la linea 1; `dove` = "evoluzione dell'arma base"; **non si vende**; dote della linea col nome della coda ("Memoria del Discensore"); leggenda "L'arma con cui hai cominciato: …" per elemento. Nel ramo "elemento potenziato" l'aggettivo è Ardente/Algido/Fragoroso/Sibilante/Fulgido/Tenebroso/Fluente/Rigoglioso (Rovente ecc. è già nel nome). L'arma base non ha elementi: **quello che porti avanti con le gemme decide il ramo**. Soglie: Attacco base + 4; l'elemento dominante della forma di arrivo a 4, i suoi secondari a 2–3 (in proporzione); Sacro 3 (benedetta) o Vuoto 3 (maledetta). Rami Sacro e Vuoto: benedetta di Sacro = Sacro 6; **reliquia maledetta** = Vuoto 6 + Sacro 3; maledetta del Vuoto = Vuoto 6; **reliquia benedetta** = Sacro 6 + Vuoto 3 (il segno di Sacro−Vuoto dà la natura, il resto la stirpe).
 - **Profilo elementale.** In ogni arma **domina l'elemento della linea** (campo `dom`): è il più alto tra gli elementi (Sacro/Vuoto della natura a parte). Ogni forma ha un budget di punti elementali `pel` (= il vecchio valore dell'elemento: 4 + 0,55·pe + 3 per livello, × categoria, × ramo "elemento potenziato" o "arcano") diviso secondo il profilo `prof`:
   - **1 elemento** (100%) ~50% delle armi; **2 elementi** (60/40, "due forti") ~33%; **3 elementi** (45/30/25) e **4** (40/22/20/18, forza divisa) ~17%.
   - Gli elementi secondari sono tra Fuoco, Gelo, Tuono, Vento, Acqua, Erba (Sacro e Vuoto sono la natura). Ogni linea ha un secondario "preferito" che torna spesso.
   - **Il ramo preso cambia il profilo**: "elemento potenziato" → tutto su 1 elemento; "arcano" → 3–4 elementi; "velenoso" → entra l'Erba; il ramo A tende a tenere il profilo del genitore, il ramo B la metà delle volte **cambia il secondo elemento**. L'evoluzione singola non lo cambia.
-  - Bilanciamento: a parità di livello la somma media dei punti è la stessa, salvo il bonus dei rami "elemento potenziato" (che finiscono quasi tutti a 1 elemento): liv. 1 = 24,3 / 24,4 / 25,5 (1 / 2 / 3+ elementi), liv. 2 = 33,6 / 30,6 / 31,5, liv. 3 = 40,5 / 37,2 / 38,0, liv. 4 = 47,6 / 44,1 / 46,3. Il generatore stampa queste medie a ogni giro e controlla che il dominante sia sempre davanti.
+  - Bilanciamento: a parità di livello la somma media dei punti è la stessa, salvo il bonus dei rami "elemento potenziato" (che finiscono quasi tutti a 1 elemento): liv. 1 = 22,6 / 22,3 / 23,9 (1 / 2 / 3+ elementi), liv. 2 = 31,6 / 28,7 / 29,6, liv. 3 = 38,5 / 35,3 / 36,1, liv. 4 = 45,8 / 42,2 / 44,0 (linee 0–10 insieme). Il generatore stampa queste medie a ogni giro e controlla che il dominante sia sempre davanti.
   - Linee Sacro e Vuoto: la quota del dominante sta dentro `natv` (come prima); i secondari stanno in `el`.
 - **Rami diversi = armi diverse**: il ramo **A** dà più danno (Furia, Crudeltà/critici, Barcollamento, Sanguinamento, elemento potenziato); il ramo **B** dà altro: velocità, **vampirismo** (vita, mana, vigore), **danni maggiorati contro una categoria** (bestie, non morti, **solo scheletri**, spiriti, demoni, draghi, erranti, **padroni/boss**), difesa e spine, magia, furto, ABS, veleno, rigenerazione.
 - **Ogni arma ha abilità proprie**: un'innata dell'elemento (che cresce di nome e forza a ogni livello), una **dote della linea** (con il nome della linea, es. "Presagio della Brace"), un'abilità per ogni ramo attraversato, e quelle della natura (benedetta: Grazia, poi Voto; maledetta: Fame, poi Patto di Sangue).
@@ -77,7 +78,8 @@ Restano aperte le domande 3, 5, 6, 8 e 9 qui sotto (la 1, la 2, la 4 e la 7 hann
 | 4 | 4 | diramazione AA AB BA BB | testa 4 + aggettivo nuovo: "Gladio Tremendo…", "Gladio Instancabile…" |
 | 5 | 4 | evoluzione singola (solo con `--livelli 5`) | testa 5: "Acciaro Tremendo…" |
 
-- **Id della forma**: `CAT-EL-LL-NR` (es. `SPA-FU-01-4AB`: spada, Fuoco, linea 1, livello 4, ramo A poi B). **Id della versione**: `…-B` o `…-M`. Arma base: `SPA-BASE`.
+- **Id della forma**: `CAT-EL-LL-NR` (es. `SPA-FU-01-4AB`: spada, Fuoco, linea 1, livello 4, ramo A poi B; `SPA-FU-00-…` = linea 0 dell'arma base). **Id della versione**: `…-B` o `…-M`. Arma base: `SPA-BASE`.
+- **Nomi della linea 0**: testa (al livello 1 quella dell'arma base, poi quelle della tabella) + aggettivo del ramo + coda del nome base ("del Discensore", "di Cava", …) + aggettivo dell'elemento + aggettivo della natura, tutti accordati alla testa: "Lama del Discensore Rovente Vigile", "Brando Velenoso del Discensore Rovente Vigile".
 - **Nomi tutti diversi** (il generatore lo controlla: 0 doppi): la testa cambia per categoria e livello (spada → brando → ferro → gladio → acciaro → fiamberga; pugnali → coltelli → stiletti → misericordie…), il cuore cambia per elemento e linea (Brace, Rogo, Vampa… Abisso, Baratro, Eclissi…), l'aggettivo del ramo per ramo, l'aggettivo della natura per natura (Votiva/Empia, Santo/Nero…; per il Vuoto benedetto Redento/Placato…, per il Sacro maledetto Profanato/Spergiuro…).
 - **Descrizione**: una riga di leggenda della linea + una del ramo + (dal livello 2) una della natura.
 
@@ -125,34 +127,105 @@ Due mani = più danno e portata ma scoperti; doppie pistole = le più veloci; un
 
 ## Arma base con gli otto rami (dal generatore: `--base SPA`)
 
-Dall'arma base si va nella prima arma della linea 1 dell'elemento che hai portato avanti con le gemme (ogni ramo in due nature; la natura la decide il segno di Sacro − Vuoto).
+Dall'arma base si va nella prima forma della **linea 0** dell'elemento che hai portato avanti con le gemme (ogni ramo in due nature; la natura la decide il segno di Sacro − Vuoto).
 
 - **Lama del Discensore** (`SPA-BASE`, arma base) — Att 8 · Res 8 · Vel 48 · Mag 4 · nessun elemento · WHP 36 · slot 2 · non si vende
   - _La spada con cui scendono tutti. Non si perde mai._
   - **Ramo Fuoco**
-    - ⟶ **Spada della Brace Votiva** (`SPA-FU-01-1-B`, arma benedetta) se: Attacco 12, Fuoco 4, Gelo 3, Sacro 3 — Att 11 · Fuoco 3, Gelo 2 · Sacro 3 · domina Fuoco, 2 elementi
-    - ⟶ **Spada della Brace Empia** (`SPA-FU-01-1-M`, arma maledetta) se: Attacco 12, Fuoco 4, Gelo 3, Vuoto 3 — Att 11 · Fuoco 3, Gelo 2 · Vuoto 3 · domina Fuoco, 2 elementi
+    - ⟶ **Lama del Discensore Rovente Vigile** (`SPA-FU-00-1-B`, arma benedetta) se: Attacco 12, Fuoco 4, Gelo 3, Acqua 2, Sacro 3 — Att 10 · Fuoco 2, Gelo 1, Acqua 1 · Sacro 3 · domina Fuoco, 3 elementi (forza divisa)
+    - ⟶ **Lama del Discensore Rovente Infame** (`SPA-FU-00-1-M`, arma maledetta) se: Attacco 12, Fuoco 4, Gelo 3, Acqua 2, Vuoto 3 — Att 10 · Fuoco 2, Gelo 1, Acqua 1 · Vuoto 3 · domina Fuoco, 3 elementi (forza divisa)
   - **Ramo Gelo**
-    - ⟶ **Spada della Brina Benedetta** (`SPA-GE-01-1-B`, arma benedetta) se: Attacco 12, Gelo 4, Vento 3, Sacro 3 — Att 11 · Gelo 3, Vento 2 · Sacro 3 · domina Gelo, 2 elementi
-    - ⟶ **Spada della Brina Maledetta** (`SPA-GE-01-1-M`, arma maledetta) se: Attacco 12, Gelo 4, Vento 3, Vuoto 3 — Att 11 · Gelo 3, Vento 2 · Vuoto 3 · domina Gelo, 2 elementi
+    - ⟶ **Lama del Discensore Gelida Votiva** (`SPA-GE-00-1-B`, arma benedetta) se: Attacco 12, Gelo 4, Sacro 3 — Att 10 · Gelo 4 · Sacro 3 · domina Gelo, 1 elemento
+    - ⟶ **Lama del Discensore Gelida Empia** (`SPA-GE-00-1-M`, arma maledetta) se: Attacco 12, Gelo 4, Vuoto 3 — Att 10 · Gelo 4 · Vuoto 3 · domina Gelo, 1 elemento
   - **Ramo Tuono**
-    - ⟶ **Spada del Tuono Puro** (`SPA-TU-01-1-B`, arma benedetta) se: Attacco 12, Tuono 4, Sacro 3 — Att 12 · Tuono 5 · Sacro 3 · domina Tuono, 1 elemento
-    - ⟶ **Spada del Tuono Torvo** (`SPA-TU-01-1-M`, arma maledetta) se: Attacco 12, Tuono 4, Vuoto 3 — Att 12 · Tuono 5 · Vuoto 3 · domina Tuono, 1 elemento
+    - ⟶ **Lama del Discensore Tonante Benedetta** (`SPA-TU-00-1-B`, arma benedetta) se: Attacco 12, Tuono 4, Acqua 3, Sacro 3 — Att 10 · Tuono 3, Acqua 2 · Sacro 3 · domina Tuono, 2 elementi
+    - ⟶ **Lama del Discensore Tonante Maledetta** (`SPA-TU-00-1-M`, arma maledetta) se: Attacco 12, Tuono 4, Acqua 3, Vuoto 3 — Att 10 · Tuono 3, Acqua 2 · Vuoto 3 · domina Tuono, 2 elementi
   - **Ramo Vento**
-    - ⟶ **Spada del Vento Mondo** (`SPA-VE-01-1-B`, arma benedetta) se: Attacco 12, Vento 4, Tuono 3, Sacro 3 — Att 11 · Vento 3, Tuono 2 · Sacro 3 · domina Vento, 2 elementi
-    - ⟶ **Spada del Vento Sordo** (`SPA-VE-01-1-M`, arma maledetta) se: Attacco 12, Vento 4, Tuono 3, Vuoto 3 — Att 11 · Vento 3, Tuono 2 · Vuoto 3 · domina Vento, 2 elementi
+    - ⟶ **Lama del Discensore Ululante Pura** (`SPA-VE-00-1-B`, arma benedetta) se: Attacco 12, Vento 4, Sacro 3 — Att 9 · Vento 4 · Sacro 3 · domina Vento, 1 elemento
+    - ⟶ **Lama del Discensore Ululante Torva** (`SPA-VE-00-1-M`, arma maledetta) se: Attacco 12, Vento 4, Vuoto 3 — Att 9 · Vento 4 · Vuoto 3 · domina Vento, 1 elemento
   - **Ramo Sacro**
-    - ⟶ **Spada della Campana Pia** (`SPA-SA-01-1-B`, arma benedetta) se: Attacco 12, Sacro 6 — Att 12 · Sacro 5 · domina Sacro, 1 elemento
-    - ⟶ **Spada della Campana Spergiura** (`SPA-SA-01-1-M`, reliquia maledetta) se: Attacco 12, Vuoto 6, Sacro 3 — Att 12 · Vuoto 5 · domina Sacro, 1 elemento
+    - ⟶ **Lama del Discensore Radiosa Monda** (`SPA-SA-00-1-B`, arma benedetta) se: Attacco 12, Gelo 2, Vento 2, Fuoco 2, Sacro 6 — Att 11 · Gelo 1, Vento 1, Fuoco 1 · Sacro 3 · domina Sacro, 4 elementi (forza divisa)
+    - ⟶ **Lama del Discensore Radiosa Maledetta** (`SPA-SA-00-1-M`, reliquia maledetta) se: Attacco 12, Gelo 2, Vento 2, Fuoco 2, Vuoto 6, Sacro 3 — Att 11 · Gelo 1, Vento 1, Fuoco 1 · Vuoto 3 · domina Sacro, 4 elementi (forza divisa)
   - **Ramo Vuoto**
-    - ⟶ **Spada dell'Abisso Vegliato** (`SPA-VU-01-1-B`, reliquia benedetta) se: Attacco 12, Tuono 3, Sacro 6, Vuoto 3 — Att 11 · Tuono 2 · Sacro 4 · domina Vuoto, 2 elementi
-    - ⟶ **Spada dell'Abisso Profanato** (`SPA-VU-01-1-M`, arma maledetta) se: Attacco 12, Tuono 3, Vuoto 6 — Att 11 · Tuono 2 · Vuoto 4 · domina Vuoto, 2 elementi
+    - ⟶ **Lama del Discensore Abissale Sigillata** (`SPA-VU-00-1-B`, reliquia benedetta) se: Attacco 12, Acqua 3, Sacro 6, Vuoto 3 — Att 9 · Acqua 2 · Sacro 4 · domina Vuoto, 2 elementi
+    - ⟶ **Lama del Discensore Abissale Marcia** (`SPA-VU-00-1-M`, arma maledetta) se: Attacco 12, Acqua 3, Vuoto 6 — Att 9 · Acqua 2 · Vuoto 4 · domina Vuoto, 2 elementi
   - **Ramo Acqua**
-    - ⟶ **Spada della Marea Pietosa** (`SPA-AC-01-1-B`, arma benedetta) se: Attacco 12, Acqua 4, Sacro 3 — Att 12 · Acqua 5 · Sacro 3 · domina Acqua, 1 elemento
-    - ⟶ **Spada della Marea Dannata** (`SPA-AC-01-1-M`, arma maledetta) se: Attacco 12, Acqua 4, Vuoto 3 — Att 12 · Acqua 5 · Vuoto 3 · domina Acqua, 1 elemento
+    - ⟶ **Lama del Discensore Profonda Consacrata** (`SPA-AC-00-1-B`, arma benedetta) se: Attacco 12, Acqua 4, Gelo 3, Fuoco 2, Sacro 3 — Att 10 · Acqua 2, Gelo 1, Fuoco 1 · Sacro 3 · domina Acqua, 3 elementi (forza divisa)
+    - ⟶ **Lama del Discensore Profonda Profanata** (`SPA-AC-00-1-M`, arma maledetta) se: Attacco 12, Acqua 4, Gelo 3, Fuoco 2, Vuoto 3 — Att 10 · Acqua 2, Gelo 1, Fuoco 1 · Vuoto 3 · domina Acqua, 3 elementi (forza divisa)
   - **Ramo Erba**
-    - ⟶ **Spada del Rovo Santo** (`SPA-ER-01-1-B`, arma benedetta) se: Attacco 12, Erba 4, Vento 3, Tuono 2, Sacro 3 — Att 11 · Erba 2, Vento 1, Tuono 1 · Sacro 3 · domina Erba, 3 elementi (forza divisa)
-    - ⟶ **Spada del Rovo Nero** (`SPA-ER-01-1-M`, arma maledetta) se: Attacco 12, Erba 4, Vento 3, Tuono 2, Vuoto 3 — Att 11 · Erba 2, Vento 1, Tuono 1 · Vuoto 3 · domina Erba, 3 elementi (forza divisa)
+    - ⟶ **Lama del Discensore Selvaggia Pietosa** (`SPA-ER-00-1-B`, arma benedetta) se: Attacco 12, Erba 4, Vento 3, Sacro 3 — Att 9 · Erba 3, Vento 2 · Sacro 3 · domina Erba, 2 elementi
+    - ⟶ **Lama del Discensore Selvaggia Dannata** (`SPA-ER-00-1-M`, arma maledetta) se: Attacco 12, Erba 4, Vento 3, Vuoto 3 — Att 9 · Erba 3, Vento 2 · Vuoto 3 · domina Erba, 2 elementi
+
+### Linea 0 di Fuoco della spada, benedetta (`--albero SPA FU 0 B`)
+
+- **Lama del Discensore Rovente Vigile** (`SPA-FU-00-1-B`, arma benedetta, liv. 1) — Att 10 · Res 9 · Vel 51 · Mag 4 · Fuoco 2, Gelo 1, Acqua 1 · Sacro 3 · anti-Bestia 2 · WHP 40 · slot 2 · 150 monete · piano 1 (evoluzione dell'arma base)
+  - _L'arma con cui hai cominciato: ora, dove la stringi, il ferro e' caldo._
+  - Scintilla: 6% di incendiare: 1 danni di Fuoco al secondo per 3 s
+  - Eco del Discensore: 4% che il colpo si ripeta a meta' forza un attimo dopo
+  - ⟶ evolve in Brando Ardente del Discensore Rovente Vigile se: Attacco 16, Fuoco 14, Sacro 6
+  - ⟶ evolve in Brando Velenoso del Discensore Rovente Vigile se: Attacco 13, Fuoco 10, Erba 6, Gelo 5, Sacro 6
+  - **Brando Ardente del Discensore Rovente Vigile** (`SPA-FU-00-2A-B`, arma benedetta, liv. 2, ramo A) — Att 17 · Res 16 · Vel 51 · Mag 7 · Fuoco 14 · Sacro 9 · anti-Bestia 3 · WHP 45 · slot 3 · 1020 monete · piano 8 (evoluzione dell'arma base)
+    - _L'arma con cui hai cominciato: ora, dove la stringi, il ferro e' caldo. Il suo elemento e' piu' forte che in qualunque altra. Porta il segno della Fiamma Vigile._
+    - Scottatura: 9% di incendiare: 2 danni di Fuoco al secondo per 4 s
+    - Eco del Discensore: 6% che il colpo si ripeta a meta' forza un attimo dopo
+    - Cuore di Fuoco: +10% danni di Fuoco
+    - Grazia: (benedetta) ogni uccisione ti cura di 5 vita
+    - ⟶ evolve in Ferro Ardente del Discensore Rovente Vigile se: Attacco 24, Fuoco 24, Sacro 17
+    - **Ferro Ardente del Discensore Rovente Vigile** (`SPA-FU-00-3A-B`, arma benedetta, liv. 3, ramo A) — Att 24 · Res 22 · Vel 52 · Mag 10 · Fuoco 22 · Sacro 15 · anti-Bestia 3 · WHP 50 · slot 3 · 2820 monete · piano 16 (evoluzione dell'arma base)
+      - _L'arma con cui hai cominciato: ora, dove la stringi, il ferro e' caldo. Il suo elemento e' piu' forte che in qualunque altra. Benedetta dal prete di Soglia._
+      - Ustione: 11% di incendiare: 4 danni di Fuoco al secondo per 4 s
+      - Eco del Discensore: 9% che il colpo si ripeta a meta' forza un attimo dopo
+      - Cuore di Fuoco: +13% danni di Fuoco
+      - Grazia: (benedetta) ogni uccisione ti cura di 7 vita
+      - ⟶ evolve in Gladio Crudele del Discensore Rovente Vigile se: Attacco 32, Velocita' 57, Fuoco 34, Sacro 25
+      - ⟶ evolve in Gladio Ferreo del Discensore Rovente Vigile se: Attacco 27, Resistenza 28, Fuoco 34, Sacro 25
+      - **Gladio Crudele del Discensore Rovente Vigile** (`SPA-FU-00-4AA-B`, arma benedetta, liv. 4, ramo AA) — Att 33 · Res 29 · Vel 55 · Mag 13 · Fuoco 27 · Sacro 20 · anti-Bestia 4 · WHP 55 · slot 4 · 5490 monete · piano 24 (evoluzione dell'arma base)
+        - _L'arma con cui hai cominciato: ora, dove la stringi, il ferro e' caldo. Cerca il punto debole da sola. Benedetta dal prete di Soglia._
+        - Vampata: 14% di incendiare: 6 danni di Fuoco al secondo per 5 s
+        - Eco del Discensore: 11% che il colpo si ripeta a meta' forza un attimo dopo
+        - Cuore di Fuoco: +16% danni di Fuoco
+        - Punto Debole: +6% probabilita' di critico; i critici fanno x1.6
+        - Grazia: (benedetta) ogni uccisione ti cura di 9 vita
+        - Voto: (benedetta) -10% danni di Vuoto subiti; +10% danni a chi porta il Vuoto
+      - **Gladio Ferreo del Discensore Rovente Vigile** (`SPA-FU-00-4AB-B`, arma benedetta, liv. 4, ramo AB) — Att 30 · Res 39 · Vel 53 · Mag 13 · Fuoco 27 · Sacro 20 · anti-Bestia 4 · WHP 69 · slot 4 · 5490 monete · piano 24 (evoluzione dell'arma base)
+        - _L'arma con cui hai cominciato: ora, dove la stringi, il ferro e' caldo. Non si piega e non si spezza. Porta il segno della Fiamma Vigile._
+        - Vampata: 14% di incendiare: 6 danni di Fuoco al secondo per 5 s
+        - Eco del Discensore: 11% che il colpo si ripeta a meta' forza un attimo dopo
+        - Cuore di Fuoco: +16% danni di Fuoco
+        - Spine di Ferro: si consuma il 17% piu' piano; chi ti colpisce in mischia prende il 6% dei danni (spine)
+        - Grazia: (benedetta) ogni uccisione ti cura di 9 vita
+        - Voto: (benedetta) -10% danni di Vuoto subiti; +10% danni a chi porta il Vuoto
+  - **Brando Velenoso del Discensore Rovente Vigile** (`SPA-FU-00-2B-B`, arma benedetta, liv. 2, ramo B) — Att 17 · Res 16 · Vel 51 · Mag 7 · Fuoco 5, Erba 3, Gelo 3 · Sacro 9 · anti-Bestia 3 · WHP 45 · slot 3 · 1020 monete · piano 8 (evoluzione dell'arma base)
+    - _L'arma con cui hai cominciato: ora, dove la stringi, il ferro e' caldo. Il taglio e' piccolo. Il resto lo fa il veleno. Calda come una candela accesa._
+    - Scottatura: 9% di incendiare: 2 danni di Fuoco al secondo per 4 s
+    - Eco del Discensore: 6% che il colpo si ripeta a meta' forza un attimo dopo
+    - Veleno: 12% di avvelenare: 2 danni al secondo per 5 s
+    - Grazia: (benedetta) ogni uccisione ti cura di 5 vita
+    - ⟶ evolve in Ferro Velenoso del Discensore Rovente Vigile se: Attacco 24, Fuoco 15, Erba 10, Gelo 9, Sacro 17
+    - **Ferro Velenoso del Discensore Rovente Vigile** (`SPA-FU-00-3B-B`, arma benedetta, liv. 3, ramo B) — Att 23 · Res 22 · Vel 52 · Mag 10 · Fuoco 7, Erba 5, Gelo 4 · Sacro 15 · anti-Bestia 3 · WHP 50 · slot 3 · 2820 monete · piano 16 (evoluzione dell'arma base)
+      - _L'arma con cui hai cominciato: ora, dove la stringi, il ferro e' caldo. Il taglio e' piccolo. Il resto lo fa il veleno. Al suo passaggio i cani smettono di abbaiare._
+      - Ustione: 11% di incendiare: 4 danni di Fuoco al secondo per 4 s
+      - Eco del Discensore: 9% che il colpo si ripeta a meta' forza un attimo dopo
+      - Veleno: 16% di avvelenare: 3 danni al secondo per 5 s
+      - Grazia: (benedetta) ogni uccisione ti cura di 7 vita
+      - ⟶ evolve in Gladio Ardente del Discensore Rovente Vigile se: Attacco 31, Fuoco 23, Sacro 25
+      - ⟶ evolve in Gladio Sapiente del Discensore Rovente Vigile se: Attacco 26, Magia 16, Fuoco 19, Erba 13, Gelo 11, Sacro 25
+      - **Gladio Ardente del Discensore Rovente Vigile** (`SPA-FU-00-4BA-B`, arma benedetta, liv. 4, ramo BA) — Att 31 · Res 29 · Vel 53 · Mag 13 · Fuoco 31 · Sacro 20 · anti-Bestia 4 · WHP 55 · slot 4 · 5490 monete · piano 24 (evoluzione dell'arma base)
+        - _L'arma con cui hai cominciato: ora, dove la stringi, il ferro e' caldo. Il suo elemento e' piu' forte che in qualunque altra. Benedetta dal prete di Soglia._
+        - Vampata: 14% di incendiare: 6 danni di Fuoco al secondo per 5 s
+        - Eco del Discensore: 11% che il colpo si ripeta a meta' forza un attimo dopo
+        - Veleno: 19% di avvelenare: 5 danni al secondo per 5 s
+        - Anima di Fuoco: +11% danni di Fuoco
+        - Grazia: (benedetta) ogni uccisione ti cura di 9 vita
+        - Voto: (benedetta) -10% danni di Vuoto subiti; +10% danni a chi porta il Vuoto
+      - **Gladio Sapiente del Discensore Rovente Vigile** (`SPA-FU-00-4BB-B`, arma benedetta, liv. 4, ramo BB) — Att 30 · Res 29 · Vel 53 · Mag 15 · Fuoco 10, Erba 7, Gelo 6 · Sacro 20 · anti-Bestia 4 · WHP 55 · slot 4 · 5490 monete · piano 24 (evoluzione dell'arma base)
+        - _L'arma con cui hai cominciato: ora, dove la stringi, il ferro e' caldo. Impara da ogni nemico che uccide. Benedetta dal prete di Soglia._
+        - Vampata: 14% di incendiare: 6 danni di Fuoco al secondo per 5 s
+        - Eco del Discensore: 11% che il colpo si ripeta a meta' forza un attimo dopo
+        - Veleno: 19% di avvelenare: 5 danni al secondo per 5 s
+        - Apprendistato: +17% ABS dalle uccisioni
+        - Grazia: (benedetta) ogni uccisione ti cura di 9 vita
+        - Voto: (benedetta) -10% danni di Vuoto subiti; +10% danni a chi porta il Vuoto
 
 ## Tre alberi completi (dal generatore)
 

@@ -8,7 +8,7 @@
 
 ## Quali battute
 Lo script legge `Source\LaGola\*.cpp` e prende ciò che il gioco doppia davvero (`VoiceLine`):
-- il testo fra « » di ogni stringa (messaggi con `Msg`, Maud, Brannoc, righe di dialogo con le virgolette);
+- il testo fra « » di ogni stringa (messaggi con `Msg`, Maud, Brannock, righe di dialogo con le virgolette);
 - le righe di dialogo intere senza « »: `N(...)` in `GolaDialogue.cpp`, `FamilyLine`, `Say`/`MiraNode` della famiglia, `Nd2.Line`/`N.Line` in `GolaGameMode.cpp`, pagine del diario (`GLore`) e indizi della setta (`GIndizi`);
 - le battute con un nome dentro, espanse con gli elenchi del codice: puledri dell'Allevatore (12×12 nomi), «È nato! Figlio di …» (12), famigli di Baba (8), pesci del Cuoco (18);
 - come rete di sicurezza, le righe "voce mancante" dei log (solo se il testo non è troncato e l'hash torna).

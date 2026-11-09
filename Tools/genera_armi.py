@@ -5,13 +5,13 @@ genera_armi.py - CATALOGO DELLE ARMI di La Gola (dati, niente codice del gioco).
 Regole di Brendon (Docs/DECISIONI_DUNGEON_E_ARMI.md, Eredita/richieste_per_claude_code.md punti 12-13):
   - 15 categorie x 8 elementi; per ognuna 10 armi di partenza (le "linee").
   - Albero che alterna 2 diramazioni e 1 evoluzione: 10 -> 20 -> 20 -> 40 -> 40 -> 80 ...
-    Con --livelli 4: 90 forme per categoria/elemento = 10.800 forme.  Con --livelli 5: 130 = 15.600.
+    Con --livelli 4: 90 forme per categoria/elemento = 10.800 forme (+ 1.080 della linea 0).  Con --livelli 5: 130 = 15.600.
   - Ogni forma esiste BENEDETTA (Sacro) e MALEDETTA (Vuoto): x2.
   - Senza Sacro o Vuoto un'arma non evolve: ogni ramo chiede una soglia di Sacro (benedetta) o Vuoto (maledetta).
   - Diramazioni: ramo A "piu' danno", ramo B "altro" (velocita', vampirismo, ammazza-categoria, magia, difesa...).
   - Gli scudi evolvono come le armi (blocco "scudi", a parte dalle 10.800).
   - 1 arma base per categoria (statistiche piu' basse del gioco, non vendibile), con 8 rami di evoluzione
-    (uno per elemento, verso la linea 1 di quell'elemento): l'elemento portato avanti con le gemme decide il ramo.
+    (uno per elemento, verso la LINEA 0 di quell'elemento: la linea dell'arma base, che ne tiene il nome): l'elemento portato avanti con le gemme decide il ramo.
   - Profilo elementale (8 nov pomeriggio): in ogni arma domina l'elemento della linea; ~meta' delle armi ha 1 elemento,
     ~un terzo 2, il resto 3-4 con la forza divisa. La somma dei punti elementali e' la stessa a parita' di livello/potenza.
     Le soglie dei rami chiedono gli elementi del profilo del figlio (in proporzione) + Sacro/Vuoto della natura.
@@ -783,7 +783,7 @@ NOMI_BASE = {"SPA": "Lama del Discensore", "SPD": "Spadone di Cava", "ASC": "Acc
 DESC_BASE = {"SPA": "La spada con cui scendono tutti. Non si perde mai.", "SCU": "Quattro tavole e una maniglia. Meglio di niente."}
 
 def soglie_base(v, f1, ei, nat):
-    """Soglie dall'arma base alla prima forma (linea 1, livello 1) dell'elemento ei.
+    """Soglie dall'arma base alla prima forma (linea 0, livello 1) dell'elemento ei.
     L'arma base non ha elementi: quello che il giocatore porta avanti con le gemme decide il ramo."""
     el = {}
     q_dom = max(f1["prof"].values())
@@ -800,7 +800,7 @@ def soglie_base(v, f1, ei, nat):
     return dict(att=v["att"] + 4, el=el)
 
 def arma_base(cat, prime, scudo=False):
-    """prime: {indice elemento: forma linea 1 livello 1}. Otto rami (uno per elemento) x 2 nature."""
+    """prime: {indice elemento: forma linea 0 livello 1}. Otto rami (uno per elemento) x 2 nature."""
     c = curva(0) * 0.85
     v = dict(att=max(1, r1(c * cat["att"])), res=max(1, r1(c * 0.9 * cat["res"])), vel=r1(cat["vel"] * 0.95), mag=max(1, r1(c * 0.7 * cat["mag"])), el={}, anti={})
     rami = []
@@ -843,11 +843,11 @@ def genera(nliv, con_scudi=True):
     armi, scudi = [], []
     for cat in CATEGORIE:
         for ei in range(8):
-            for linea in range(1, 11):
+            for linea in range(0, 11):       # linea 0 = la linea dell'arma base
                 armi.extend(genera_linea(cat, ei, linea, nliv))
     if con_scudi:
         for ei in range(8):
-            for linea in range(1, 11):
+            for linea in range(0, 11):
                 scudi.extend(genera_linea(SCUDO, ei, linea, nliv, scudo=True))
     cat_di = {c["tipo"]: c for c in CATEGORIE + [SCUDO]}
     for lista, sc in ((armi, False), (scudi, True)):
@@ -859,7 +859,7 @@ def genera(nliv, con_scudi=True):
         for f in lista:
             f.pop("_figli", None)
     def prime(lista, cod):
-        return {ei: next(f for f in lista if f["id"] == id_forma(dict(cod=cod), ei, 1, 1, "")) for ei in range(8)}
+        return {ei: next(f for f in lista if f["id"] == id_forma(dict(cod=cod), ei, 0, 1, "")) for ei in range(8)}
     base = [arma_base(c, prime(armi, c["cod"])) for c in CATEGORIE] + ([arma_base(SCUDO, prime(scudi, "SCU"), scudo=True)] if con_scudi else [])
     return armi, scudi, base
 

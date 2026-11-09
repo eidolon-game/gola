@@ -78,7 +78,7 @@ private:
 	void DrawArgano(float W, float H); void DrawCucina(float W, float H); void DrawPesca(float W, float H); void DrawTaverna(float W, float H); void DrawArmi(float W, float H); void DrawNegozio(float W, float H); void DrawBaule(float W, float H); int32 BauleCol = 0; void DrawCielo(float W, float H); int32 CieloAb = 0, CieloSel = 0, LivSel = 0;
 	int32 ArmiSel = 0, ArmiCol = 0, BorsaSel = 0;   // menu armi Dark Cloud
 	UPROPERTY() class UTexture2D* MiniTex = nullptr; int32 MiniN = 0; float MiniT = 0.f;   // minimappa come texture
-   // l'Argano della Gola: scendi a un piano già conquistato   // fucina di Brannoc: ripara, incastona, evolvi (stesso stile della bottega)
+   // l'Argano della Gola: scendi a un piano già conquistato   // fucina di Brannock: ripara, incastona, evolvi (stesso stile della bottega)
 	int32 DiaryTab = 1;   // 0 pagine del diario (spente per ora), 1 bestiario
 	int32 ForgeTab = 0; FString ForgeLine, LastForgeLine;   // bottega dell'erborista, stile Dark Cloud rimodernato
 	void Circle(float X, float Y, float R, FLinearColor C, int32 Sides = 24);

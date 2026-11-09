@@ -119,7 +119,7 @@ void AGolaFoe::PlayAnim(const FString& Act, bool bLoop, float Lock, float Strike
 	static TMap<FString, TWeakObjectPtr<UAnimSequence>> Cache; static TSet<FString> Mancano;
 	auto Carica = [](const FString& Pth) -> UAnimSequence* { if (Mancano.Contains(Pth)) return nullptr; if (TWeakObjectPtr<UAnimSequence>* W = Cache.Find(Pth)) if (W->IsValid()) return W->Get();
 		UAnimSequence* A = LoadObject<UAnimSequence>(nullptr, *Pth, nullptr, LOAD_NoWarn | LOAD_Quiet); if (A) { A->AddToRoot(); Cache.Add(Pth, A); } else Mancano.Add(Pth); return A; };   // AddToRoot: il garbage collector liberava l'animazione mentre l'istanza la usava ancora -> crash in SetAnimationAsset/IsChildOf (8 nov, 3 volte)
-	const FString P = FString::Printf(TEXT("/Game/LaGola/Creatures/%s/A_%s_%s.A_%s_%s"), *CreatureAsset, *CreatureAsset, *Act, *CreatureAsset, *Act);
+	const FString P = FString::Printf(TEXT("%s/%s/A_%s_%s.A_%s_%s"), *CreatureRoot, *CreatureAsset, *CreatureAsset, *Act, *CreatureAsset, *Act);
 	UAnimSequence* S = Carica(P);
 	if (!S && Act == TEXT("Run")) S = Carica(P.Replace(TEXT("_Run"), TEXT("_Walk")));
 	if (!S) return;
@@ -151,7 +151,9 @@ void AGolaFoe::Build() {
 	if (Def.Name == TEXT("Regina delle Succubi") && !CreatureFor(BossName).IsEmpty()) CreatureAsset = CreatureFor(BossName);   // ogni regina ha il suo modello (capelli del suo elemento)
 	if (Def.Name == TEXT("Pesta")) { bRake = (GetTypeHash(this) % 2) == 0; CreatureAsset = bRake ? TEXT("Pesta_Rastrello") : TEXT("Pesta_Scopa"); }
 	if (!CreatureAsset.IsEmpty()) {
-		auto LoadSK = [](const FString& A) { return LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/SK_%s.SK_%s"), *A, *A, *A)); };
+		// (8 nov) prima i NEMICI PROVVISORI animati (Quaternius CC0, /Game/LaGola/Nemici): si sostituiranno coi modelli veri; poi le creature di prima
+		auto LoadSK = [this](const FString& A) { USkeletalMesh* Sk = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Nemici/%s/SK_%s.SK_%s"), *A, *A, *A), nullptr, LOAD_NoWarn | LOAD_Quiet);
+			if (Sk) { CreatureRoot = TEXT("/Game/LaGola/Nemici"); return Sk; } CreatureRoot = TEXT("/Game/LaGola/Creatures"); return LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/SK_%s.SK_%s"), *A, *A, *A)); };
 		USkeletalMesh* SKf = LoadSK(CreatureAsset);
 		if (!SKf && CreatureAsset != CreatureFor(Def.Name)) { CreatureAsset = CreatureFor(Def.Name); SKf = LoadSK(CreatureAsset); }   // forma evoluta senza asset: usa quella base
 		// RICOSTRUZIONE a metà partita (diventa élite mangiando, nuovo re della banda): se il modello è già quello non si tocca.
@@ -195,6 +197,14 @@ void AGolaFoe::Init(const FGolaMobDef& D, int32 InFloor, bool bInElite) {
 	if (D.Name.Contains(TEXT("Succub")) || D.Name == TEXT("Matrona del Velluto")) { bSeduce = true; bHostile = false;
 		if (const AGolaGameMode* Gv = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) if (Gv->bVellutoGuerra) { bSeduce = false; bHostile = true; } }   // a guerra iniziata, chi arriva combatte subito
 	Def = D; Floor = InFloor; bElite = bInElite;
+	// INDOLE (Brendon, 8 nov): non tutto ti attacca. Gli erbivori non ti badano (neutri: se li colpisci rispondono), i timidi scappano;
+	// tra i predatori piccoli qualcuno è neutrale finché non lo provochi. Élite, capi e chi porta la chiave restano aggressivi.
+	Indole = 0; bProvocato = false;
+	if (!bInElite && D.Rank == 0 && D.Leadership <= 0.f) {
+		if (!D.bCarnivore) Indole = D.bCraven ? 2 : 1;
+		else if (D.Tier <= 1 && FMath::FRand() < 0.2f) Indole = 1;
+		else if (D.bCraven && FMath::FRand() < 0.25f) Indole = 2; }
+	if (FParse::Param(FCommandLine::Get(), TEXT("collaudo"))) Indole = 0;   // le prove di combattimento vogliono nemici che attaccano
 	const float M = GolaStatMul(InFloor) * (bElite ? 2.2f : 1.f);
 	MaxHP = HP = D.HP * M;
 	for (auto& A : Def.Attacks) A.Damage *= GolaStatMul(InFloor) * (bElite ? 1.4f : 1.f);
@@ -223,7 +233,7 @@ void AGolaFoe::Evolve(const FGolaBossDef& B) {
 
 void AGolaFoe::Hurt(float Dmg, AGolaCharacter* By) {
 	LastHitter = By;
-	if (By) { Target = nullptr; RethinkT = 4.f; bLeashing = false; }   // chi ti colpisce diventa il bersaglio per qualche secondo
+	if (By) { Target = nullptr; RethinkT = 4.f; bLeashing = false; bProvocato = true; if (Indole == 2) bFleeing = true; }   // chi ti colpisce diventa il bersaglio per qualche secondo; il neutrale ora risponde, il pauroso scappa
 	if (bDead) return;
 	if (bGuard) { bHostile = true; if (auto* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) { if (GM->World.Wanted < 2) GM->AddCrime(TEXT("aggressione"), 2, true, GetActorLocation()); if (HP - Dmg <= 0) GM->AddCrime(TEXT("omicidio"), 3, true, GetActorLocation()); } }
 	if (bArresa) return;   // una succube che si è arresa non si tocca più
@@ -357,7 +367,7 @@ void AGolaFoe::Tick(float Dt) {
 			Tk.Z = Gs.ImpactPoint.Z + GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 10.f; if (GetWorld()->FindTeleportSpot(this, Tk, Rr) && TeleportTo(Tk, Rr, false, true)) { GetCharacterMovement()->Velocity = FVector::ZeroVector; break; } } }
 	if ((bBoss || bMini) && Aware == EGolaAware::Allerta && Windup <= 0.f && ExhaustT <= 0.f && StaggerT <= 0.f) {   // ANTI-INCASTRO: se vuole avvicinarsi ma non si sposta da 1,5 s, salta in un punto libero verso di te
 		const float DPst = FVector::Dist2D(GetActorLocation(), P->GetActorLocation()); const float RngSt = Def.Attacks.Num() ? Def.Attacks[0].Range : 200.f;
-		if (DPst > RngSt * 0.85f && FVector::Dist2D(GetActorLocation(), StuckPos) < 25.f) { StuckT += Dt;
+		if (DPst > RngSt * 0.85f && DPst < 2500.f && FVector::Dist2D(GetActorLocation(), StuckPos) < 25.f) {   /* solo da vicino: un padrone nato a 300 m "incastrato" saltava accanto a te (sesto piano "a 2 m") */ StuckT += Dt;
 			if (StuckT > 1.5f) { StuckT = 0.f; const FVector DirSt = (GetActorLocation() - P->GetActorLocation()).GetSafeNormal2D(); FVector ToSt = P->GetActorLocation() + DirSt * FMath::Max(120.f, RngSt * 0.6f); ToSt.Z = GetActorLocation().Z;
 				FRotator RotSt = GetActorRotation(); bool bOkSt = false;
 				for (int32 k = 0; k < 8 && !bOkSt; k++) { FVector Tk = P->GetActorLocation() + DirSt.RotateAngleAxis(k * 45.f, FVector::UpVector) * FMath::Max(120.f, RngSt * 0.6f); Tk.Z = GetActorLocation().Z;
@@ -395,8 +405,17 @@ void AGolaFoe::Tick(float Dt) {
 		}
 	}
 	// ---- ECOLOGIA: ogni 1.5 s decide se preferisce un altro mostro al giocatore ----
-	RethinkT -= Dt; if (RethinkT <= 0) { RethinkT = 1.5f; Target = PickFoeTarget(); }
+	RethinkT -= Dt; if (RethinkT <= 0) { RethinkT = 1.5f; const bool bInLite = Target && IsValid(Target) && !Target->bDead && FVector::Dist(Target->GetActorLocation(), GetActorLocation()) < 1500.f && FMath::FRand() < 0.85f;   // una lite iniziata di solito si finisce
+		if (!bInLite) Target = PickFoeTarget(); }
 	if (Target && (Target->bDead || !IsValid(Target))) { if (Target && Target->bDead && Def.bCarnivore && FVector::Dist(Target->GetActorLocation(), GetActorLocation()) < 220.f) Eat(Target); Target = nullptr; }
+	// ---- L'ULTIMO RIMASTO (Brendon, 8 nov): se hai ucciso tutti i suoi compagni si spaventa, scappa e chiama rinforzi. Solo la prima volta. ----
+	if (!bRinforziFatti && !bBoss && !bMini && !bCarriesKey && Aware == EGolaAware::Allerta) { RinforziCheckT -= Dt;
+		if (RinforziCheckT <= 0.f) { RinforziCheckT = 1.f; int32 Vivi = 0, Morti = 0;
+			for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) { if (*It == this) continue; const bool bCompagno = (!Def.Clan.IsEmpty() && It->Def.Clan == Def.Clan) || It->Def.Name == Def.Name || (Leader && It->Leader == Leader);
+				if (!bCompagno || FVector::Dist(It->GetActorLocation(), GetActorLocation()) > 2500.f) continue; if (It->bDead) Morti++; else Vivi++; }
+			if (Vivi == 0 && Morti >= 2) { bRinforziFatti = true; bFleeing = true; RinforziT = 6.f; GolaSfx(this, Def.Name.Contains(TEXT("Goblin")) ? TEXT("Urlo_Goblin") : TEXT("Ruggito"), GetActorLocation(), 0.9f, 1.3f);
+				if (auto* GMr = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GMr->Shout(this, TEXT("No... NO! Aiuto! AIUTO!")); } } }
+	if (RinforziT > 0.f) { RinforziT -= Dt; if (RinforziT <= 0.f) { bFleeing = false; if (auto* GMr = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GMr->ChiamaRinforzi(this); } }
 	// ---- fuga dei codardi ----
 	if (Def.bCraven && HP < MaxHP * 0.25f && !bBoss && !bMini) { bFleeing = true; }
 	if (bFleeing) { const FVector Away = (GetActorLocation() - P->GetActorLocation()).GetSafeNormal2D(); if (AAIController* AI = Cast<AAIController>(GetController())) AI->MoveToLocation(GetActorLocation() + Away * 900.f, 50.f); if (HP > MaxHP * 0.5f || FVector::Dist(P->GetActorLocation(), GetActorLocation()) > 2500.f) { bFleeing = false; RallyAfterFlight(P); } HP = FMath::Min(MaxHP, HP + Dt * 2.f); return; }
@@ -405,6 +424,9 @@ void AGolaFoe::Tick(float Dt) {
 		AActor* Food = nullptr; float BD = 1400.f; for (TActorIterator<AActor> It(GetWorld()); It; ++It) if (It->Tags.Contains("cibo") && It->GetActorScale3D().X > 0.4f) { const float D = FVector::Dist(It->GetActorLocation(), GetActorLocation()); if (D < BD) { BD = D; Food = *It; } }
 		if (Food) { if (BD > 160.f) { if (AAIController* AI = Cast<AAIController>(GetController())) AI->MoveToActor(Food, 100.f); } else { Food->SetActorScale3D(Food->GetActorScale3D() - FVector(0.01f)); HP = FMath::Min(MaxHP, HP + Dt * 3.f); Fed = FMath::Min(3.f, Fed + Dt * 0.02f); } return; }
 	}
+	// INDOLE: il pauroso scappa se ti avvicini; il neutrale fa la sua vita finché non lo provochi (o non porta la chiave)
+	if (Indole == 2 && !bCarriesKey && FVector::Dist(P->GetActorLocation(), GetActorLocation()) < 900.f) { bFleeing = true; return; }
+	if (Indole == 1 && !bProvocato && !bCarriesKey && !Target) { IdleLife(Dt, P); return; }
 	// non sa dove sei: vive la sua vita, o ti cerca dove ti ha visto l'ultima volta
 	if (!Target && Aware != EGolaAware::Allerta) { IdleLife(Dt, P); return; }
 	if (!Leader && GetCharacterMovement()->MaxWalkSpeed < Def.Speed) GetCharacterMovement()->MaxWalkSpeed = Def.Speed;
@@ -438,7 +460,20 @@ void AGolaFoe::Tick(float Dt) {
 		if (AAIController* AI = Cast<AAIController>(GetController())) { if (Dist > Reach * 2.5f) AI->MoveToActor(Goal, Reach * 0.6f); else AI->MoveToLocation(Goal->GetActorLocation() + Side, 40.f); }
 	} else {
 		SetActorRotation(FRotator(0, (Goal->GetActorLocation() - GetActorLocation()).Rotation().Yaw, 0));
-		if (AtkTimer <= 0) { if (AAIController* AI = Cast<AAIController>(GetController())) AI->StopMovement(); StartAttack(P); }
+		// BRANCHI (Brendon, 8 nov): i piccoli (goblin) vanno in gruppo. SENZA capo attaccano scoordinati: esitano a caso, si pestano i piedi
+		// (se un compagno sta già caricando lì accanto aspettano), a volte partono in ritardo. Con un HOBGOBLIN si danno il turno (gettoni);
+		// con il RE dei goblin attaccano a ONDATE sincronizzate da più lati (SyncT condiviso, vedi LeadWarband).
+		bool bAspetta = false;
+		if (AtkTimer <= 0 && !bBoss && !bMini && !Def.Clan.IsEmpty() && Def.Rank == 0) {
+			const AGolaFoe* Capo = (Leader && IsValid(Leader) && !Leader->bDead) ? Leader : nullptr;
+			if (!Capo) {   // scoordinati
+				if (Esitazione <= 0.f && EsitaPronto) { Esitazione = FMath::FRandRange(0.f, 1.4f); EsitaPronto = false; }
+				if (Esitazione > 0.f) { Esitazione -= Dt; bAspetta = true; }
+				else { for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (*It != this && !It->bDead && It->Def.Clan == Def.Clan && It->Windup > 0.f && FVector::Dist2D(It->GetActorLocation(), GetActorLocation()) < 140.f && FMath::FRand() < 0.5f) { bAspetta = true; Esitazione = FMath::FRandRange(0.2f, 0.6f); break; } }
+			}
+			else if (Capo->Def.Rank >= 2 && bHasToken && SyncT > GetWorld()->GetTimeSeconds()) bAspetta = true;   // il re: aspetta il segnale e colpiscono insieme
+		}
+		if (AtkTimer <= 0 && !bAspetta) { EsitaPronto = true; if (AAIController* AI = Cast<AAIController>(GetController())) AI->StopMovement(); StartAttack(P); }
 		else { // in attesa del cooldown gira attorno al bersaglio (strafe) e si tiene a distanza se è un tiratore
 			const bool bRanged = Def.Attacks.Num() && Def.Attacks[0].Kind == EGolaAtk::Proiettile; const FVector To = (Goal->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
 			const FVector Strafe = FVector::CrossProduct(To, FVector::UpVector) * ((GetTypeHash(this) % 2) ? 1.f : -1.f);
@@ -454,8 +489,11 @@ AGolaFoe* AGolaFoe::PickFoeTarget() {
 	if (Def.Fam == EGolaFam::Errante) return nullptr;
 	if (LastAttacker && IsValid(LastAttacker) && !LastAttacker->bDead && Grudge > 0 && FVector::Dist(LastAttacker->GetActorLocation(), GetActorLocation()) < 1500.f) return LastAttacker;  // rancore: risponde a chi l'ha morso
 	AGolaFoe* Best = nullptr; float BestScore = 0;
+	// (Brendon, 8 nov) si attaccano tra loro solo OGNI TANTO: di solito il bersaglio sei tu; la fame (le carcasse) e il rancore restano
+	const bool bLite = FMath::FRand() < 0.2f;
 	for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) {
 		AGolaFoe* O = *It; if (O == this || O->bPhantom) continue;
+		if (!bLite && !O->bDead) continue;
 		const float D = FVector::Dist(O->GetActorLocation(), GetActorLocation()); if (D > 1400.f) continue;
 		if (O->bDead) { if (Def.bCarnivore && GolaHostility(Def.Fam, O->Def.Fam) == 2 && Fed < 3.f && D < 900.f) { const float S = 3.f - D / 900.f; if (S > BestScore) { BestScore = S; Best = O; } } continue; }
 		if (Def.bPack && O->Def.Name == Def.Name) continue;                       // stesso branco
@@ -562,6 +600,7 @@ void AGolaFoe::LeadWarband(AGolaCharacter* P) {
 		// gettoni d'attacco: quanti colpiscono insieme (più il capo è sveglio, più attacchi a ondate coordinate)
 		const int32 Tokens = O == EGolaOrder::Assalto ? N : FMath::Clamp(1 + Def.Rank, 1, 3);
 		for (int32 i = 0; i < N; i++) F[i]->bHasToken = ((i + (int32)(GetWorld()->GetTimeSeconds() / 4.f)) % FMath::Max(1, N)) < Tokens;
+		if (Def.Rank >= 2) { const float Segnale = GetWorld()->GetTimeSeconds() + 0.9f; for (AGolaFoe* X : F) X->SyncT = Segnale; GolaSfx(this, TEXT("Ruggito"), GetActorLocation(), 0.5f, 1.2f); }   // il re dà il segnale: l'ondata parte tutta insieme
 		if (!Line.IsEmpty()) { PlayAnim(TEXT("Command"), false, 1.2f); if (auto* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GM->Shout(this, Line); }
 	}
 	// il re promuove un gregario élite a capo quando i capi cadono

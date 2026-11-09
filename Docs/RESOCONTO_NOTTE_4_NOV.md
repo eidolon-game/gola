@@ -27,7 +27,7 @@ Secondo bug: le morph spostavano il corpo ma **non lo scheletro**. Le ossa resta
 - Pesta: cappuccio.
 
 **NPC.**
-- 13 NPC di Soglia riggati con vestiti, capelli e oggetti di mestiere (Brannoc col martello, Dorn con scudo e mantello rosso, Nerys con le ali, Padre Aldo col bastone del sole...).
+- 13 NPC di Soglia riggati con vestiti, capelli e oggetti di mestiere (Brannock col martello, Dorn con scudo e mantello rosso, Nerys con le ali, Padre Aldo col bastone del sole...).
 - 6 cittadini generici per la folla.
 
 **Ambienti.**
@@ -64,7 +64,7 @@ Anteprime: `Docs/Anteprime/forme_evolute.jpg` e `forme_evolute_boss.jpg`.
 
 **Effetti che non venivano usati.** Quattro mesh di effetti erano pronte ma mai chiamate. Ora sono collegate: la cupola dello scudo quando lo Scudiero alza lo scudo, le catene che inchiodano il nemico dopo una parata perfetta, il lampo dove colpiscono frecce e proiettili, la meteora sotto di te negli attacchi ad area dei boss demoni.
 
-**Famigli rifatti.** Erano blocchi grigi. Ora: il corvo di Sela ha le ali spiegate penna per penna e gli occhi d'ambra, e batte le ali; la lucciola ha l'addome che brilla e le ali di vetro; la salamandra di Brannoc ha zampe vere e una cresta di fuoco; lo spettro ha cappuccio, maniche e mani d'ossa. Guardano dove vanno (`Docs/Anteprime/famigli.jpg`).
+**Famigli rifatti.** Erano blocchi grigi. Ora: il corvo di Sela ha le ali spiegate penna per penna e gli occhi d'ambra, e batte le ali; la lucciola ha l'addome che brilla e le ali di vetro; la salamandra di Brannock ha zampe vere e una cresta di fuoco; lo spettro ha cappuccio, maniche e mani d'ossa. Guardano dove vanno (`Docs/Anteprime/famigli.jpg`).
 
 **Erranti e fonte benedetta.** Gli Erranti in piazza sono ora persone vere, svuotate: curve, braccia abbandonate, la testa che pende, nel sudario grigio. La fonte benedetta del dungeon è una vasca ottagonale con la coppa, il sole d'oro del Concilio, l'acqua che cade e le candele sul bordo.
 

@@ -1,0 +1,23 @@
+[
+{"categoria":"Biomi","nome":"b01_cripte_di_sale_v2","titolo":"Cripte di Sale (piani 1-10)","w":1216,"h":832,
+ "prompt":"underground catacombs carved into black rock completely crusted with thick white salt crystals like frost and stalactites of salt, ancient elven tombstones covered in salt, skeletons fused into the white salt walls, a single iron brazier with orange fire reflecting on wet salt, cold white and black palette with one warm light, narrow corridor opening onto a vaulted burial chamber, wide establishing shot, no people",
+ "neg":"orange walls, lava, brick"},
+{"categoria":"Biomi","nome":"b02_bosco_rovesciato_v2","titolo":"Bosco Rovesciato (piani 11-20)","w":1216,"h":832,
+ "prompt":"surreal upside-down forest inside a gigantic cavern, whole trees hang inverted from the rocky ceiling with their trunks pointing down and their crowns of leaves hanging toward the floor like chandeliers, roots buried in the ceiling rock above, floating boulders and crystals in mid air, glowing pale fungi, thick mist, a tiny broken wooden shrine on the ground, wide establishing shot, no people",
+ "neg":"trees growing from the ground, normal forest"},
+{"categoria":"Biomi","nome":"b03_lago_degli_annegati_v2","titolo":"Lago degli Annegati (piani 21-30)","w":1216,"h":832,
+ "prompt":"a vast pitch dark underground cavern with a black still lake, the top of a drowned medieval stone bell tower rises from the water with old bronze bells, roofs of a sunken village just under the surface, half-submerged stone bridge, pale drowned bodies drifting under the water, faint green bioluminescent algae, mist on the water, rocky cave ceiling with stalactites, wide establishing shot",
+ "neg":"sky, clouds, castle, lily pads, flowers, daylight"},
+{"categoria":"Biomi","nome":"b06_pietra_che_respira_v2","titolo":"Pietra che Respira (piani 51-60)","w":1216,"h":832,
+ "prompt":"a buried countryside inside a huge grey cavern, farmhouses and fences turned to grey stone, dozens of grey stone statues of peasants in simple home clothes standing in rows with clasped hands and closed eyes, petrified stone trees, the rock surfaces subtly swelling as if breathing, thin dust in the air, cold grey diffused light, wide establishing shot",
+ "neg":"living people, colors, fire, monks"},
+{"categoria":"Biomi","nome":"b07_sole_nero_v2","titolo":"Sole Nero (piani 61-70)","w":1216,"h":832,
+ "prompt":"a vast dark cavern dominated by a huge black sun hanging in the air, a perfect black disc with a thin pale corona and black rays radiating darkness, below it ruined Mesoamerican stone temple stairs, human shadows detached from their bodies walking alone on the ground, eerie inverted lighting with pale rim light, wide establishing shot",
+ "neg":"bright sun, daylight, blue sky"},
+{"categoria":"Biomi","nome":"b08_tempo_rotto_v2","titolo":"Tempo Rotto (piani 71-80)","w":1216,"h":832,
+ "prompt":"a ruined medieval royal throne hall where time is broken, hundreds of stones and shards of pottery frozen in mid air, a shattered vase reassembling, falling water frozen in place, candles burning with flames pointing downward, a giant cracked hourglass in the center, ghostly afterimages of a king walking, amber dusty light, wide establishing shot",
+ "neg":"people in the foreground"},
+{"categoria":"Biomi","nome":"b09_ventre_v2","titolo":"Ventre (piani 81-90)","w":1216,"h":832,
+ "prompt":"inside the stomach of a colossal sleeping giant, a huge organic cavern with walls of wet pink and dark red flesh, ribbed muscle folds and veins, mucus strands hanging from the ceiling, pools of steaming yellow digestive fluid, half-digested rusted armor and bones, a fossilized stone fetus embedded in the fleshy wall, dim red light, wet glistening surfaces, body horror, wide establishing shot",
+ "neg":"rocks, stone cave, lava, fire"}
+]

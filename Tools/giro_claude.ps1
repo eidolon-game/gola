@@ -1,4 +1,4 @@
-param([switch]$SoloCollaudo)
+﻿param([switch]$SoloCollaudo)
 $UE = "D:\Epic Games\UE_5.8"; $PROJ = "D:\LaGola\LaGola.uproject"; $S = "D:\LaGola\Saved"
 $st = "$S\cc_giro.txt"
 "INIZIO $(Get-Date)" | Out-File $st -Encoding utf8

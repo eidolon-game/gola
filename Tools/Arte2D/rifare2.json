@@ -1,0 +1,23 @@
+[
+{"categoria":"Padroni","nome":"p70_bakunawa_studio_v2","titolo":"Bakunawa Mangialune (piano 70) - frontale","w":832,"h":1216,
+ "prompt":"full view of Bakunawa, a colossal legless serpent dragon from Philippine myth, a giant sea snake body with no legs and no arms, coiled upright in a spiral, dark iridescent blue-black scales, ragged fin crest along the spine, long whiskers, a huge open mouth and deep inside its throat a pale glowing full moon lights its teeth from within, ancient sad eyes, isolated on plain neutral grey studio background, creature design reference for 3D modeling",
+ "neg":"legs, arms, claws, feet, wings, lizard, western dragon, sky, moon in the background"},
+{"categoria":"Padroni","nome":"p70_bakunawa_ambiente_v2","titolo":"Bakunawa nella sua tana sotto il Sole Nero (piano 70)","w":1216,"h":832,
+ "prompt":"inside a vast dark cavern lair, a colossal legless serpent dragon coiled tightly around a giant pale glowing moon resting on the ground, the moon lights its scales from below, captured adventurers in leather armor held limp in its coils, a skeleton sitting against the wall with an old lantern, a black sun radiating darkness high in the cavern, eerie cold light",
+ "neg":"legs, claws, wings, night sky, clouds, mountains"},
+{"categoria":"Padroni","nome":"p90_falag_studio_v2","titolo":"Falag (piano 90) - frontale","w":832,"h":1216,
+ "prompt":"full view of Falag, a colossal limbless subterranean worm rearing up like a giant sandworm, segmented body of ridged pale flesh with dark chitin plates, the head is only a huge round lamprey mouth opening like a flower with concentric rings of hooked teeth, no eyes, wet slime, scars, isolated on plain neutral grey studio background, creature design reference for 3D modeling",
+ "neg":"legs, arms, claws, feet, eyes, lizard, crocodile, dinosaur, tongue, cute, cartoon"},
+{"categoria":"Padroni","nome":"p90_falag_ambiente_v2","titolo":"Falag nel Ventre (piano 90)","w":1216,"h":832,
+ "prompt":"inside a giant organic stomach cavern whose walls are ribbed flesh and muscle, a colossal limbless lamprey worm with a round mouth full of rings of teeth bursting out of the fleshy wall, pools of steaming digestive fluid, half-digested armor and bones, dim red light, wet glistening surfaces, a tiny adventurer with a torch for scale",
+ "neg":"legs, claws, feet, eyes, lizard, crocodile, dinosaur"},
+{"categoria":"Padroni","nome":"p100_erebo_studio","titolo":"Erebo (piano 100) - frontale","w":832,"h":1216,
+ "prompt":"full body front view of Erebus, primordial god of darkness, a very tall gaunt man with a pale ascetic face and black eyes, long black hair, wearing heavy robes made of absolute black void whose edges slowly burn away like paper consumed by a dark flame, thin wisps of dying light drifting from the burning edges, bare long hands, a melancholic stern expression, standing centered, isolated on plain neutral grey studio background, character design reference for 3D modeling",
+ "neg":"woman, female, armor, helmet, horns, lanterns"},
+{"categoria":"Padroni","nome":"p100_nyx_studio","titolo":"Nyx (piano 100) - frontale","w":832,"h":1216,
+ "prompt":"full body front view of Nyx, goddess of the night, a tall serene pale woman with silver-grey eyes, long black hair under a translucent dark veil, long flowing midnight blue robes with long sleeves embroidered with tiny silver stars, a belt of small round moon lanterns, mouth slightly open as if singing a lullaby, hands folded, fully clothed, standing centered, isolated on plain neutral grey studio background, character design reference for 3D modeling",
+ "neg":"paper lanterns, chinese lanterns, moon in the background, two people, man, cleavage, bare shoulders"},
+{"categoria":"Padroni","nome":"p100_erebo_e_nyx_ambiente_v2","titolo":"Erebo e Nyx nella Bocca (piano 100)","w":1216,"h":832,
+ "prompt":"at the bottom of an abyss shaped like a colossal throat of stone flesh, a tall gaunt god of darkness in black robes burning away at the edges and a pale goddess in star-embroidered midnight robes singing stand hand in hand on a stone tongue, behind them an enormous sleeping giant face carved in the rock with closed eyes, walls covered in faces of the lost, faint embers of stolen skies drifting above, solemn and tragic",
+ "neg":"lava, fire river, open eyes, glowing eyes"}
+]

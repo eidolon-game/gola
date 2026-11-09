@@ -370,7 +370,8 @@ void AGolaCharacter::TestTick(float Dt) {
 		if (Once(1, i == 3 ? 2.5f : 0.6f) && GM) { bool bF = false; for (auto& I : GM->Interactables) if (I.Actor && I.Kind == Kinds[i]) { const FVector L = I.Actor->GetActorLocation(); SetActorLocation(FVector(L.X + 120.f, L.Y, L.Z + 60.f)); if (PC) PC->SetControlRotation(FRotator(-10, 180, 0)); GT.Npc = I.Label; bF = true; break; }
 			if (!bF) { Res(Names[i], false, FString::Printf(TEXT("nessun '%s' qui (piano %d)"), Kinds[i], GM->CurrentFloor)); Next(); break; } }
 		if (Once(2, (i == 3 ? 2.5f : 0.6f) + 0.6f) && GM) { GM->WorldMsgT = 0.f; FInteractable* Fi = GM->FocusInteractable(this); GT.Npc += FString::Printf(TEXT(" | a fuoco: %s"), Fi ? *Fi->Label : TEXT("niente")); Press(IA_Interact); }
-		if (Once(3, (i == 3 ? 2.5f : 0.6f) + 3.5f) && GM) {
+		if (Once(3, (i == 3 ? 2.5f : 0.6f) + 2.6f) && GM && i == 2 && GM->bPortaAperta && GM->CurrentFloor == 1) Press(IA_Interact);   // (8 nov) la porta si apre e poi si sceglie: di nuovo Interagisci per scendere
+		if (Once(4, (i == 3 ? 2.5f : 0.6f) + 3.8f) && GM) {
 			bool bOk = false; FString Det;
 			if (i == 0) { bOk = GM->Flags.Contains("obj_gilda"); Det = GM->InDialogue() ? GM->CurDlg.Nodes[GM->DlgNode].Speaker : GM->WorldMsg; for (int k = 0; k < 12 && GM->InDialogue(); k++) GM->Choose(0); }
 			else if (i == 1) { bOk = GM->CurrentFloor == 1; Det = FString::Printf(TEXT("piano %d  %s"), GM->CurrentFloor, *GM->WorldMsg); }
@@ -428,9 +429,9 @@ void AGolaCharacter::TestTick(float Dt) {
 	case 50: if (Once(0, 0.f) && GM) { int32 WithStory = 0; FString Ex; for (int32 k = 0; k < 12; k++) { const FGolaQuest Q = GM->MakeQuest(FMath::RandRange(0, 2), this); const FString St = GM->QuestStory(Q, false); if (!St.IsEmpty() && !St.Contains(TEXT("{"))) { WithStory++; if (Ex.IsEmpty()) Ex = St.Left(60); } }
 			const TArray<FGolaQuest> Keep = GM->Quests; GM->Quests.Empty(); FGolaQuest Q2 = GM->MakeQuest(0, this); Q2.Story = 3; GM->Quests.Add(Q2); const FString Ser = GM->SerializeQuests(); GM->LoadQuests(Ser); const int32 Back = GM->Quests.Num() ? GM->Quests[0].Story : -9; GM->Quests = Keep;
 			Res(TEXT("Missioni con storia"), WithStory >= 10 && Back == 3, FString::Printf(TEXT("%d/12 con storia, salvataggio %d; es. %s"), WithStory, Back, *Ex)); Next(); } break;
-	// --- fucina di Brannoc: si apre come menu e la gemma alza l'affinità dell'arma ---
+	// --- fucina di Brannock: si apre come menu e la gemma alza l'affinità dell'arma ---
 	case 51: if (Once(0, 0.f) && GM) { GM->EnterCity(); GM->Flags.Add(TEXT("brannoc_seen")); GM->OpenMenu(4); GT.Acq = GM->MenuKind; const FString St = FGolaWeaponDB::GemStat(TEXT("Sale nero")); const float B0 = WStats.Get(St); FString Out; ApplyGem(TEXT("Sale nero"), Out); const float B1 = WStats.Get(St); GM->CloseMenu();
-			Res(TEXT("Fucina di Brannoc (menu e gemme)"), GT.Acq == 4 && B1 > B0, FString::Printf(TEXT("menu %d, %s %.0f -> %.0f"), GT.Acq, *St, B0, B1)); Next(); } break;
+			Res(TEXT("Fucina di Brannock (menu e gemme)"), GT.Acq == 4 && B1 > B0, FString::Printf(TEXT("menu %d, %s %.0f -> %.0f"), GT.Acq, *St, B0, B1)); Next(); } break;
 	// --- salvataggio: scrive e rilegge monete, materiali, missioni e segni (su uno slot di prova, mai quello vero) ---
 	case 52: if (Once(0, 0.f) && GM) { const int32 M0 = Monete; GM->Materials.FindOrAdd(TEXT("Zanna")) = 7; GM->Flags.Add(TEXT("prova_salvataggio")); GM->SaveGame(TEXT("collaudo"));
 			Monete = M0 + 999; GM->Materials.FindOrAdd(TEXT("Zanna")) = 0; GM->Flags.Remove(TEXT("prova_salvataggio")); const bool bL = GM->LoadGame();
@@ -612,7 +613,8 @@ void AGolaCharacter::TestTick(float Dt) {
 			bHasFloorKey = true; Press(IA_Interact); }
 		if (Once(5, 5.9f) && GM) { GT.Acq2 = (GM->PortaApreT > 0.f && GM->CurrentFloor == 1) ? 1 : 0; GT.Z0 = GM->ExitLeaf.IsValid() ? GM->ExitLeaf->GetActorLocation().Z : 0.f; }   // l'animazione è partita, non sei ancora sceso
 		if (Once(6, 6.5f) && GM) { GT.Z1 = GM->ExitLeaf.IsValid() ? GM->ExitLeaf->GetActorLocation().Z : -9999.f; }   // l'anta sta scendendo
-		if (Once(7, 8.5f) && GM) { const bool bScesi = GM->CurrentFloor == 2;
+		if (Once(7, 8.0f) && GM) { GT.Acq2 += GM->bPortaAperta && GM->CurrentFloor == 1 ? 10 : 0; Press(IA_Interact); }   // la porta resta aperta (si sceglie): di nuovo Interagisci per scendere
+		if (Once(8, 9.0f) && GM) { const bool bScesi = GM->CurrentFloor == 2; if (GT.Acq2 >= 10) GT.Acq2 -= 10;
 			const bool bOk = GT.Acq > 0 && GT.Pot == 0 && GT.HP > 0.f && GT.Yaw > 0.f && GT.Acq2 == 1 && GT.Z1 < GT.Z0 && bScesi;
 			Res(TEXT("Piano completo: chiave, porta, piano 2"), bOk, FString::Printf(TEXT("uccisi %d, vivi %d, chiave %d, sigillata senza chiave %d, animazione %d, anta %.0f->%.0f, piano %d"), GT.Acq, GT.Pot, GT.HP > 0.f, GT.Yaw > 0.f, GT.Acq2, GT.Z0, GT.Z1, GM->CurrentFloor));
 			bGodMode = false; Next(); } break;

@@ -14,7 +14,7 @@ enum class EFamiliarKind : uint8 {
 };
 
 /** Famiglio: compagno fluttuante che segue il Portatore. Si ottiene da Sela (corvo), dall'erborista (lucciola),
- *  da Brannoc (salamandra) o dal Vuoto stesso (spettro). Livella con l'XP del giocatore. Uno per volta. */
+ *  da Brannock (salamandra) o dal Vuoto stesso (spettro). Livella con l'XP del giocatore. Uno per volta. */
 UCLASS()
 class LAGOLA_API AGolaFamiliar : public AActor {
 	GENERATED_BODY()
