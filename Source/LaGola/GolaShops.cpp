@@ -6,10 +6,22 @@
 #include "GolaCharacter.h"
 #include "Kismet/GameplayStatics.h"
 
+// IL CATALOGO NEI NEGOZI (Docs\CATALOGO_ARMI.md): solo armi di livello 1. Linee 1-3 a Soglia, 4-5 al primo avamposto, 6-7 al secondo, 8 al terzo, 9 al quarto;
+// la linea 10 solo nei forzieri e dai padroni. Benedette e maledette. Ogni giorno la bottega espone una scelta diversa (8 pezzi), solo fin dove sei sceso.
+static void GolaCatalogoInNegozio(AGolaGameMode* GM, int32 LMin, int32 LMax, bool bArchi, float Mul) {
+	TArray<const FGolaArmaDef*> Cand;
+	for (const FGolaArmaDef& D : FGolaGear::Armi()) if (D.bCatalogo && D.bVendibile && D.Livello == 1 && D.Linea >= LMin && D.Linea <= LMax && D.PianoMin <= FMath::Max(1, GM->DeepestFloor) + 10
+		&& ((D.Tipo == EGolaArmaTipo::Arco || D.Tipo == EGolaArmaTipo::Balestra) == bArchi)) Cand.Add(&D);
+	FRandomStream Rs(GM->World.Day * 7919 + LMin * 31 + (bArchi ? 5 : 0));
+	for (int32 k = 0; k < 8 && Cand.Num(); k++) { const int32 i = Rs.RandRange(0, Cand.Num() - 1); GM->NegozioVoci.Add({ 0, Cand[i]->Nome, FMath::RoundToInt(Cand[i]->Prezzo * Mul) }); Cand.RemoveAtSwap(i); }
+}
 void AGolaGameMode::NegozioApri(const FString& Kind) {
 	NegozioKind = Kind; NegozioTab = 0; MenuSel = 0; NegozioVoci.Empty();
+	if (Kind == TEXT("fabbri") || Kind == TEXT("frecciaio")) GolaCatalogoInNegozio(this, 1, 3, Kind == TEXT("frecciaio"), 1.f);
+	else if (Kind.StartsWith(TEXT("avamposto"))) { const int32 Na = FMath::Clamp(FCString::Atoi(*Kind.Mid(9)), 1, 4); static const int32 Lm[4][2] = { { 4, 5 }, { 6, 7 }, { 8, 8 }, { 9, 9 } };
+		GolaCatalogoInNegozio(this, Lm[Na - 1][0], Lm[Na - 1][1], false, 1.f + 0.25f * Na); GolaCatalogoInNegozio(this, Lm[Na - 1][0], Lm[Na - 1][1], true, 1.f + 0.25f * Na); }
 	if (Kind == TEXT("fabbri") || Kind == TEXT("frecciaio")) { const bool bArchi = Kind == TEXT("frecciaio");
-		for (const FGolaArmaDef& D : FGolaGear::Armi()) if (D.Prezzo > 0 && ((D.Tipo == EGolaArmaTipo::Arco || D.Tipo == EGolaArmaTipo::Balestra) == bArchi)) NegozioVoci.Add({ 0, D.Nome, D.Prezzo }); }
+		for (const FGolaArmaDef& D : FGolaGear::Armi()) if (!D.bCatalogo && D.Prezzo > 0 && ((D.Tipo == EGolaArmaTipo::Arco || D.Tipo == EGolaArmaTipo::Balestra) == bArchi)) NegozioVoci.Add({ 0, D.Nome, D.Prezzo }); }
 	else if (Kind == TEXT("armaiolo") || Kind == TEXT("sarto")) { const bool bPes = Kind == TEXT("armaiolo");
 		for (const FGolaArmatura& A : FGolaGear::Armature()) if (A.Posto != EGolaPosto::Anello1 && A.Posto != EGolaPosto::Anello2 && A.Posto != EGolaPosto::Amuleto && A.bPesante == bPes) NegozioVoci.Add({ 1, A.Nome, A.Prezzo }); }
 	else if (Kind == TEXT("gioielliere")) {
@@ -18,7 +30,7 @@ void AGolaGameMode::NegozioApri(const FString& Kind) {
 	else if (Kind.StartsWith(TEXT("avamposto"))) {   // AVAMPOSTI: merce di valore più alto a ogni avamposto (armi evolute, gemme, pezzi pesanti), prezzi da fondo della Gola
 		const int32 N = FMath::Clamp(FCString::Atoi(*Kind.Mid(9)), 1, 4); const float Mul = 1.f + 0.25f * N;
 		const float AtkMin = 25.f + 15.f * (N - 1), AtkMax = 45.f + 25.f * N;
-		for (const FGolaArmaDef& D : FGolaGear::Armi()) if (D.Nome != TEXT("Spada Reale di Ardovan") && D.Nome != TEXT("Lama dello Stagno") && D.Base.Attacco >= AtkMin && D.Base.Attacco <= AtkMax)
+		for (const FGolaArmaDef& D : FGolaGear::Armi()) if (!D.bCatalogo && D.Nome != TEXT("Spada Reale di Ardovan") && D.Nome != TEXT("Lama dello Stagno") && D.Base.Attacco >= AtkMin && D.Base.Attacco <= AtkMax)
 			NegozioVoci.Add({ 0, D.Nome, FMath::RoundToInt(FMath::Max(D.Prezzo, (int32)(D.Base.Attacco * 45.f)) * Mul) });
 		for (const FGolaArmatura& A : FGolaGear::Armature()) if (A.Prezzo >= 300 + 300 * (N - 1)) NegozioVoci.Add({ 1, A.Nome, FMath::RoundToInt(A.Prezzo * Mul) });
 		for (const FGolaAccessorio& X : FGolaGear::Accessori()) if (!X.bSfera && (X.Prezzo >= 2000 || (N == 1 && X.Prezzo >= 300))) { if (N < 3 && X.Prezzo >= 8000) continue; NegozioVoci.Add({ 2, X.Nome, FMath::RoundToInt(X.Prezzo * Mul) }); } }

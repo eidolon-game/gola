@@ -101,4 +101,4 @@ if __name__ == "__main__":
             genera(j, s, a.forza or bool(solo))
         except Exception as e:
             print("ERRORE", j["nome"], e, flush=True)
-            if "10061" in str(e) or "refused" in str(e).lower(): sys.exit(2)
+            if "10061" in str(e) or "refused" in str(e).lower() or "timed out" in str(e): sys.exit(2)

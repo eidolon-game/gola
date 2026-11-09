@@ -6,6 +6,8 @@ function Pronto { try { Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8188
 $args2 = @("-u", "D:\LaGola\Tools\Arte2D\genera.py", $Lavori)
 for ($t = 1; $t -le $Tentativi; $t++) {
     if (-not (Pronto)) {
+        Get-CimInstance Win32_Process -Filter "name='python.exe'" | Where-Object { $_.CommandLine -like '*Arte2D\avvia.py*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+        Start-Sleep 5
         Start-Process -WindowStyle Hidden cmd.exe -ArgumentList '/c', 'D:\LaGola\Tools\Arte2D\avvia_comfy.bat'
         while (-not (Pronto)) { Start-Sleep 10 }
     }

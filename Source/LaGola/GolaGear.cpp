@@ -1,4 +1,9 @@
 #include "GolaGear.h"
+#include "Dom/JsonObject.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 
 // ============================================================================
 //  EQUIPAGGIAMENTO — regole e catalogo provvisorio (numeri a sentimento: si bilanciano giocando)
@@ -93,13 +98,58 @@ const TArray<FGolaArmaDef>& FGolaGear::Armi() {
 	Add(TEXT("Lama dello Stagno"), T::Spada, Val(18, 30, 55, 12, { { GE, 8 } }, { { DR, 6 } }), 55, 3, 0, {}, TEXT("Una lama di pescatore. Cresce ogni volta che il Re dello Stagno esce dall'acqua."));
 	// unica: la spada del principe Calen (si ottiene solo uccidendolo nella Gola, dopo la rivolta)
 	Add(TEXT("Spada Reale di Ardovan"), T::Spada, Val(95, 60, 65, 40, { { SA, 40 }, { TU, 25 } }, { { DE, 30 }, { NM, 30 }, { ER, 30 } }, GolaAbil::Critico | GolaAbil::AssorbiVita | GolaAbil::NonSiSpezza), 99, 5, 0, {}, TEXT("La spada dei re di Soglia. Non si spezza, non si sporca, non perdona."));
+	CaricaCatalogo(A);
 	return A;
+}
+// IL CATALOGO DELLE ARMI (8 nov): 23.760 armi benedette e maledette generate da Tools\genera_armi.py. Le armi fatte a mano qui sopra restano
+// (sono le "uniche"); le armi base ricevono gli 8 rami del catalogo, uno per elemento. Si legge una volta sola (json ~16 MB).
+void FGolaGear::CaricaCatalogo(TArray<FGolaArmaDef>& A) {
+	FString Testo; const FString P1 = FPaths::ProjectContentDir() / TEXT("Dati/armi.json"), P2 = FPaths::ProjectDir() / TEXT("Content_Raw/Dati/armi.json");
+	if (!FFileHelper::LoadFileToString(Testo, *P1) && !FFileHelper::LoadFileToString(Testo, *P2)) { UE_LOG(LogTemp, Warning, TEXT("[ARMI] catalogo non trovato")); return; }
+	TSharedPtr<FJsonObject> Root; const TSharedRef<TJsonReader<>> Rd = TJsonReaderFactory<>::Create(Testo);
+	if (!FJsonSerializer::Deserialize(Rd, Root) || !Root.IsValid()) { UE_LOG(LogTemp, Warning, TEXT("[ARMI] catalogo illeggibile")); return; }
+	static const TCHAR* ElN[8] = { TEXT("Fuoco"), TEXT("Gelo"), TEXT("Tuono"), TEXT("Vento"), TEXT("Sacro"), TEXT("Vuoto"), TEXT("Acqua"), TEXT("Erba") };
+	static const TCHAR* AnN[6] = { TEXT("Bestia"), TEXT("NonMorto"), TEXT("Spirito"), TEXT("Demone"), TEXT("Drago"), TEXT("Errante") };
+	auto Valori = [&](const TSharedPtr<FJsonObject>& O) { FGolaArmaValori V; if (!O.IsValid()) return V;
+		double D = 0; if (O->TryGetNumberField(TEXT("att"), D)) V.Attacco = (float)D; if (O->TryGetNumberField(TEXT("res"), D)) V.Resistenza = (float)D; if (O->TryGetNumberField(TEXT("vel"), D)) V.Velocita = (float)D; if (O->TryGetNumberField(TEXT("mag"), D)) V.Magia = (float)D;
+		const TSharedPtr<FJsonObject>* E = nullptr; if (O->TryGetObjectField(TEXT("el"), E)) for (int32 i = 0; i < 8; i++) if ((*E)->TryGetNumberField(ElN[i], D)) V.Elem[i] = (float)D;
+		if (O->TryGetObjectField(TEXT("anti"), E)) for (int32 i = 0; i < 6; i++) if ((*E)->TryGetNumberField(AnN[i], D)) V.Anti[i] = (float)D;
+		return V; };
+	auto Tipo = [](const FString& S, EGolaArmaTipo& Out) { const UEnum* En = StaticEnum<EGolaArmaTipo>(); const int64 v = En ? En->GetValueByNameString(S) : INDEX_NONE; if (v == INDEX_NONE) return false; Out = (EGolaArmaTipo)v; return true; };
+	TMap<FString, FString> IdNome;   // per tradurre i rami (che puntano agli id) nei nomi usati dal gioco
+	TArray<TPair<int32, TArray<TSharedPtr<FJsonValue>>>> RamiDaFare;
+	int32 Aggiunte = 0;
+	const TArray<TSharedPtr<FJsonValue>>* Arr = nullptr;
+	if (Root->TryGetArrayField(TEXT("armi"), Arr)) for (const TSharedPtr<FJsonValue>& Jv : *Arr) {
+		const TSharedPtr<FJsonObject> F = Jv->AsObject(); if (!F.IsValid()) continue; EGolaArmaTipo Tp; if (!Tipo(F->GetStringField(TEXT("tipo")), Tp)) continue;
+		const FGolaArmaValori Vb = Valori(F->GetObjectField(TEXT("v"))); const float Natv = (float)F->GetNumberField(TEXT("natv"));
+		for (const TCHAR* Ver : { TEXT("B"), TEXT("M") }) { const TSharedPtr<FJsonObject>* Vo = nullptr; if (!F->TryGetObjectField(Ver, Vo)) continue;
+			FGolaArmaDef X; X.Nome = (*Vo)->GetStringField(TEXT("nome")); X.Id = (*Vo)->GetStringField(TEXT("id")); X.Etichetta = (*Vo)->GetStringField(TEXT("etichetta")); X.Desc = (*Vo)->GetStringField(TEXT("desc"));
+			X.Tipo = Tp; X.Base = Vb; X.Natura = Ver[0] == TEXT('B') ? 1 : -1; X.Base.Elem[X.Natura > 0 ? 4 : 5] += Natv;
+			X.WHPMax = (float)F->GetNumberField(TEXT("whp")); X.Slot = F->GetIntegerField(TEXT("slot")); X.Prezzo = F->GetIntegerField(TEXT("prezzo")); X.Livello = F->GetIntegerField(TEXT("liv")); X.Linea = F->GetIntegerField(TEXT("linea"));
+			X.PianoMin = F->GetIntegerField(TEXT("piano")); X.Dove = F->GetStringField(TEXT("dove")); X.ElemDom = F->GetStringField(TEXT("dom")); bool bV = true; F->TryGetBoolField(TEXT("vendibile"), bV); X.bVendibile = bV; X.bCatalogo = true;
+			IdNome.Add(X.Id, X.Nome); const TArray<TSharedPtr<FJsonValue>>* Ra = nullptr; const int32 Ix = A.Add(X); Aggiunte++;
+			if ((*Vo)->TryGetArrayField(TEXT("rami"), Ra)) RamiDaFare.Add({ Ix, *Ra }); } }
+	// le armi base: stessi nomi delle iniziali di oggi -> ricevono i rami del catalogo (uno per elemento, benedetto e maledetto)
+	if (Root->TryGetArrayField(TEXT("armi_base"), Arr)) for (const TSharedPtr<FJsonValue>& Jv : *Arr) {
+		const TSharedPtr<FJsonObject> F = Jv->AsObject(); if (!F.IsValid()) continue; const FString Nm = F->GetStringField(TEXT("nome")); int32 Ix = INDEX_NONE;
+		for (int32 i = 0; i < A.Num(); i++) if (A[i].Nome == Nm && !A[i].bCatalogo) { Ix = i; break; }
+		if (Ix == INDEX_NONE) { EGolaArmaTipo Tp; if (!Tipo(F->GetStringField(TEXT("tipo")), Tp)) continue; FGolaArmaDef X; X.Nome = Nm; X.Tipo = Tp; X.Base = Valori(F->GetObjectField(TEXT("v"))); X.WHPMax = (float)F->GetNumberField(TEXT("whp")); X.Slot = F->GetIntegerField(TEXT("slot")); X.Prezzo = 0; X.Desc = F->GetStringField(TEXT("desc")); Ix = A.Add(X); }
+		A[Ix].Etichetta = TEXT("arma base"); A[Ix].bVendibile = false;
+		const TArray<TSharedPtr<FJsonValue>>* Ra = nullptr; if (F->TryGetArrayField(TEXT("rami"), Ra)) RamiDaFare.Add({ Ix, *Ra }); }
+	for (const TPair<int32, TArray<TSharedPtr<FJsonValue>>>& Rp : RamiDaFare) for (const TSharedPtr<FJsonValue>& Rv : Rp.Value) {
+		const TSharedPtr<FJsonObject> R = Rv->AsObject(); if (!R.IsValid()) continue; const FString* Nm = IdNome.Find(R->GetStringField(TEXT("verso"))); if (!Nm) continue;
+		FGolaRamo Rr; Rr.Verso = *Nm; Rr.Soglie = Valori(R->GetObjectField(TEXT("soglie"))); A[Rp.Key].Rami.Add(Rr); }
+	UE_LOG(LogTemp, Warning, TEXT("[ARMI] catalogo: %d armi aggiunte (in tutto %d)"), Aggiunte, A.Num());
 }
 bool FGolaGear::DueMani(EGolaArmaTipo T) { using X = EGolaArmaTipo; return T == X::Spadone || T == X::Ascia || T == X::Lancia || T == X::Arco || T == X::Balestra || T == X::Bastone || T == X::PistolaPesante || T == X::DoppiePistole || T == X::DoppieLame; }
 bool FGolaGear::DaFuoco(EGolaArmaTipo T) { using X = EGolaArmaTipo; return T == X::Pistola || T == X::PistolaPesante || T == X::DoppiePistole; }
 bool FGolaGear::ConScudo(EGolaArmaTipo T) { using X = EGolaArmaTipo; return T == X::Spada || T == X::SpadaCorta || T == X::Mazza || T == X::LamaLunga; }
 const TCHAR* FGolaGear::NomeTipo(EGolaArmaTipo T) { static const TCHAR* N[] = { TEXT("spada"), TEXT("spadone"), TEXT("ascia"), TEXT("mazza"), TEXT("lancia"), TEXT("pugnali"), TEXT("arco"), TEXT("balestra"), TEXT("bastone"), TEXT("pistola"), TEXT("pistola pesante"), TEXT("doppie pistole"), TEXT("lama lunga"), TEXT("spada corta"), TEXT("doppie lame") }; const int32 i = (int32)T; return i >= 0 && i < UE_ARRAY_COUNT(N) ? N[i] : TEXT("arma"); }
-const FGolaArmaDef* FGolaGear::Arma(const FString& N) { for (const FGolaArmaDef& D : Armi()) if (D.Nome == N) return &D; return nullptr; }
+const FGolaArmaDef* FGolaGear::Arma(const FString& N) {   // con 23.000 armi serve un indice: nome (o id) -> posizione
+	static TMap<FString, int32> Ix; const TArray<FGolaArmaDef>& A = Armi();
+	if (Ix.Num() == 0) for (int32 i = 0; i < A.Num(); i++) { if (!Ix.Contains(A[i].Nome)) Ix.Add(A[i].Nome, i); if (!A[i].Id.IsEmpty()) Ix.Add(A[i].Id, i); }
+	const int32* P = Ix.Find(N); return P && A.IsValidIndex(*P) ? &A[*P] : nullptr; }
 
 const TArray<FGolaAccessorio>& FGolaGear::Accessori() {
 	static TArray<FGolaAccessorio> X;

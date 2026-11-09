@@ -60,6 +60,15 @@ Parla sempre **italiano**. Brendon fa il tester e dà review; il codice lo scriv
 - Manina e gemme da PNG resi in Blender (`Content_Raw\UI\*.png`, caricati a runtime con `TexUI`); se mancano resta il disegno vecchio.
 - Fab: 26 asset gratuiti in libreria (vedi `Docs\ASSET_FAB.md`), download in `D:\Fab_Download`. Armi: risposte di Brendon in `Docs\CATALOGO_ARMI.md`, generatore con 8 rami dell'arma base.
 
+## Fatto la sera/notte 8→9 nov
+- **Piano rotondo** (tutto il piano è la Gola): `NelCerchio`, niente baratro centrale (`PitRT = 0`), 6-10 **affacci** (`BuchiVuoto`, fondo e luci sotto ognuno). **Discesa per bioma**: corda su un affaccio in Bosco/Caldera/Mare/Tempo (`bScendiCorda`), porta nella parete altrove. **Corda di risalita** (`CordaSuCala`) dopo 600 s di gioco o all'apertura dell'uscita (`PortaApertaECorda`, `bPortaAperta`: si interagisce di nuovo per scendere). Pietra del Ritorno solo ai piani 1 e multipli di 5.
+- Icone mappa resi in Blender (`Content_Raw\UI\Mappa\*.png`, `Tools\Blender\icone_mappa.py`), minimappa dipinta (`GolaPittura`), cerchio della Gola sulla cartina.
+- Padroni: ultime parole al rallentatore (`Content_Raw\Dati\ultime_parole.txt`), luce del blocco ×1,45 dopo la morte, anti-incastro solo entro 25 m (era la causa del "sesto piano a 2 m").
+- Nemici: goblin a scala 0,62; branchi senza capo scoordinati (`Esitazione`), con Hobgoblin a turni, col Re a ondate (`SyncT`); **indole** (`Indole`: 0 aggressivo, 1 neutrale, 2 pauroso; in `-collaudo` tutti aggressivi); l'ultimo rimasto chiama rinforzi una volta per piano (`ChiamaRinforzi`, `RinforziPiano`); liti tra mostri solo il 20% delle volte.
+- **Modelli provvisori animati** (Quaternius CC0) in `/Game/LaGola/Nemici/<Nome>` (import `Content\Python\gola_nemici_import.py`, elenco `Docs\ASSET_NEMICI.md`): `AGolaFoe::CreatureRoot` li preferisce alle Creatures; colorati col tinto del mostro.
+- Pareti per bioma con texture Poly Haven CC0 (`TexMatFor` Forza 20-29, file `T_Gola_PH*`). Prove a qualità media (`scalability 1` in `BeginPlay` con -collaudo/-foto/-partita). Lore completa e rivista in `Docs\Lore\`. Brannoc → Brannock nei testi.
+- Collaudo 125/125. La partita automatica di 3 minuti non arriva più al piano 2 (i piani rotondi sono grandi): normale.
+
 ## Lavoro aperto
 - **Da decidere con Brendon** (vedi `Docs\RESOCONTO_NOTTE_8_NOV.md`): spirale di morti al piano 1 per il padrone vagante che evolve a ogni morte (limite di piano o tregua?); struttura del dungeon (proposte A–E); grafica iperrealistica (GPU / PC remoto); installare Piper su D: per le voci mancanti (serve il suo ok per scaricarlo).
 - Icone vere nel negozio (rimandato: estetica; nella bottega di Maud le icone sono ancora sigle). Armatura indossata non visibile sul personaggio (estetica).

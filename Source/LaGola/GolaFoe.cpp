@@ -167,7 +167,8 @@ void AGolaFoe::Build() {
 	}
 	if (!bRigged) if (UStaticMesh* SM = MeshFor(BossName.IsEmpty() ? Def.Name : (bEvolved ? BossName : Def.Name))) { Body->SetStaticMesh(SM); Body->SetRelativeScale3D(FVector(0.6f)); /* FBX da Blender già in cm */ Body->SetRelativeLocation(FVector(0,0,-90)); Head->SetVisibility(false); }
 	const bool bVelluto = CreatureAsset.StartsWith(TEXT("Succube")) || CreatureAsset.StartsWith(TEXT("Regina_")) || CreatureAsset.StartsWith(TEXT("Cortigiana_")) || CreatureAsset == TEXT("Morrigan") || CreatureAsset == TEXT("Marito") || CreatureAsset == TEXT("Matrona_Velluto");
-	if (bRigged) if (AGolaGameMode* GMt = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) AGolaGameMode::TexturizeCreature(GetMesh(), GMt->BaseMat, Def.Tint, bVelluto);   // trama vera su pelle, ossa, stracci (prima: grigio piatto)
+	if (bRigged) if (AGolaGameMode* GMt = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) {
+		AGolaGameMode::TexturizeCreature(GetMesh(), GMt->BaseMat, Def.Tint, bVelluto); }   // trama vera su pelle, ossa, stracci (anche sui modelli provvisori: prendono la tinta del mostro)
 	BodyMID = bRigged ? nullptr : Body->CreateAndSetMaterialInstanceDynamic(0);
 	if (BodyMID) BodyMID->SetVectorParameterValue("Color", Def.Tint);
 	if (UMaterialInstanceDynamic* HM = Head->CreateAndSetMaterialInstanceDynamic(0)) HM->SetVectorParameterValue("Color", Def.Tint * 0.6f);

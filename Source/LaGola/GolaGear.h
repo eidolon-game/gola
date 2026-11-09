@@ -74,6 +74,9 @@ struct FGolaArmaDef {
 	UPROPERTY() int32 Prezzo = 300;
 	UPROPERTY() TArray<FGolaRamo> Rami;
 	UPROPERTY() FString Desc;
+	// CATALOGO (Tools\genera_armi.py -> Content\Dati\armi.json): id della versione, etichetta ("arma benedetta", "reliquia maledetta"...), natura +1/-1
+	UPROPERTY() FString Id; UPROPERTY() FString Etichetta; UPROPERTY() int32 Natura = 0; UPROPERTY() int32 Livello = 0; UPROPERTY() int32 Linea = 0;
+	UPROPERTY() int32 PianoMin = 1; UPROPERTY() FString Dove; UPROPERTY() bool bCatalogo = false; UPROPERTY() bool bVendibile = true; UPROPERTY() FString ElemDom;
 };
 
 /** Un'arma posseduta. */
@@ -131,7 +134,8 @@ struct FGolaColpo {
 
 struct FGolaGear {
 	static const TArray<FGolaArmaDef>& Armi();
-	static const FGolaArmaDef* Arma(const FString& Nome);
+	static const FGolaArmaDef* Arma(const FString& Nome);   // per nome o per id del catalogo
+	static void CaricaCatalogo(TArray<FGolaArmaDef>& A);
 	static bool DueMani(EGolaArmaTipo T);        // due mani: niente scudo né magia nell'altra mano
 	static bool DaFuoco(EGolaArmaTipo T);        // pistole: stile a colpi e ricarica
 	static bool ConScudo(EGolaArmaTipo T);       // armi che si possono portare con lo scudo

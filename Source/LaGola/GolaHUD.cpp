@@ -563,7 +563,7 @@ void AGolaHUD::DrawArmi(float W, float H) {
 	  Txt(TEXT("WHP"), WX, SY + 2 * S, FS(), 0.95f, CText); DrawRect(FLinearColor(0, 0, 0, 0.5f), WX + 44 * S, SY + 6 * S, WW, 12 * S); DrawRect(Fr < 0.25f ? FLinearColor(0.95f, 0.25f, 0.2f) : FLinearColor(0.35f, 0.85f, 0.45f), WX + 44 * S, SY + 6 * S, WW * Fr, 12 * S);
 	  Txt(FString::Printf(TEXT("%.0f/%.0f"), A.WHP, A.WHPMax), WX + 50 * S + WW, SY + 2 * S, FS(), 0.9f, CText);
 	  if (P->ArmaSel == ArmiSel && (P->OlioT > 0.f || P->CoteT > 0.f)) Txt(FString::Printf(TEXT("%s%s"), P->OlioT > 0.f ? *FString::Printf(TEXT("olio %.0fs  "), P->OlioT) : TEXT(""), P->CoteT > 0.f ? *FString::Printf(TEXT("cote %.0fs"), P->CoteT) : TEXT("")), WX + 44 * S, SY + 20 * S, FS(), 0.8f, CGold); }
-	if (D) Txt(D->Desc, SX, SY + 30 * S, FS(), 0.95f, CDim);
+	if (D) Txt((D->Etichetta.IsEmpty() ? FString() : FString::Printf(TEXT("[%s]  "), *D->Etichetta)) + D->Desc, SX, SY + 30 * S, FS(), 0.95f, CDim);   /* arma benedetta, maledetta, reliquia */
 	auto Barra = [&](const FString& N, float V, float Max, float X, float Y, FLinearColor C) { Txt(N, X, Y, FS(), 0.95f, CText); DrawRect(FLinearColor(1, 1, 1, 0.08f), X + 90 * S, Y + 5 * S, BW, 10 * S);
 		DrawRect(C, X + 90 * S, Y + 5 * S, BW * FMath::Clamp(V / Max, 0.f, 1.f), 10 * S); Txt(FString::Printf(TEXT("%.0f"), V), X + 96 * S + BW, Y, FS(), 0.95f, CText); };
 	const FLinearColor CS(0.85f, 0.75f, 0.5f);
@@ -764,7 +764,7 @@ void AGolaHUD::DrawNegozio(float W, float H) {
 	FString Nm, De;
 	if (NegozioPan == 0 && GM->NegozioVoci.IsValidIndex(Sel)) { const auto& V = GM->NegozioVoci[Sel]; Nm = FString::Printf(TEXT("\"%s\"   %d monete"), *V.Nome, GM->ShopPrice(V.Prezzo, P));
 		if (V.Tipo == 0) { if (const FGolaArmaDef* D = FGolaGear::Arma(V.Nome)) { const FGolaArma* Ca = P->ArmaInMano(); const FGolaArmaValori C = Ca ? Ca->Totale() : FGolaArmaValori();
-			De = FString::Printf(TEXT("Attacco %.0f (%+.0f)  ·  WHP %.0f  ·  %d slot.  %s"), D->Base.Attacco, D->Base.Attacco - C.Attacco, D->WHPMax, D->Slot, *D->Desc);
+			De = FString::Printf(TEXT("%sAttacco %.0f (%+.0f)  ·  WHP %.0f  ·  %d slot.  %s"), D->Etichetta.IsEmpty() ? TEXT("") : *FString::Printf(TEXT("[%s]  "), *D->Etichetta), D->Base.Attacco, D->Base.Attacco - C.Attacco, D->WHPMax, D->Slot, *D->Desc);
 			for (int32 e = 0; e < GOLA_NELEM; e++) if (D->Base.Elem[e] > 0.f) De += FString::Printf(TEXT("  %s %.0f"), FGolaGear::ElemNome(e), D->Base.Elem[e]); } }
 		else if (V.Tipo == 1) { for (const FGolaArmatura& A : FGolaGear::Armature()) if (A.Nome == V.Nome) { De = FString::Printf(TEXT("Difesa %.0f, %s. Si indossa subito."), A.Difesa, A.bPesante ? TEXT("pesante") : TEXT("leggera")); FString Rp, Dp; for (int32 e = 0; e < GOLA_NELEM; e++) { if (A.Res[e] > 0.f) Rp += FString::Printf(TEXT("%s%s %.0f%%"), Rp.IsEmpty() ? TEXT("") : TEXT(", "), FGolaGear::ElemNome(e), A.Res[e] * 100.f); if (A.Res[e] < 0.f) Dp += FString::Printf(TEXT("%s%s %.0f%%"), Dp.IsEmpty() ? TEXT("") : TEXT(", "), FGolaGear::ElemNome(e), -A.Res[e] * 100.f); } if (!Rp.IsEmpty()) De += TEXT("  Resiste: ") + Rp + TEXT("."); if (!Dp.IsEmpty()) De += TEXT("  Debole: ") + Dp + TEXT("."); break; } }   // profilo elementale dell'armatura
 		else if (V.Tipo == 3) De = AGolaCharacter::DescOggetto(V.Nome) + TEXT("  Va nella borsa degli oggetti.");

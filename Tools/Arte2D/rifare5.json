@@ -1,0 +1,14 @@
+[
+{"categoria":"Padroni","nome":"p20_chimera_studio_v3","titolo":"Chimera dai Tre Cuori (piano 20) - frontale","w":832,"h":1216,
+ "prompt":"full body front view of a single giant medieval undead monster with one massive body and three human heads growing from its shoulders like a three-headed giant, the three heads are gaunt pale bearded human faces with sunken eyes, one wide hunched torso of grey stitched corpse flesh with three sewn scars over three hearts, four long arms, wrapped in frayed hemp climbing ropes and old leather harnesses, ragged medieval wool cloth, bare feet, standing centered, isolated on plain neutral grey studio background, creature design reference for 3D modeling",
+ "neg":"three people, group, separate bodies, jeans, modern clothes, boots, sneakers, horns, animal head, lion, goat"},
+{"categoria":"Padroni","nome":"p30_nuckelavee_studio_v3","titolo":"Nuckelavee Scorticato (piano 30) - tre quarti","w":832,"h":1216,
+ "prompt":"full body three quarter view of a skinless demonic centaur, the lower body is a skinless horse and from its back grows a skinless human torso with very long thin arms reaching to the ground and a heavy drooping head, both made of exposed dark red muscle fibers and pale tendons like an anatomical ecorche sculpture, black veins, wet glistening, one huge fiery eye in the horse head, standing centered, isolated on plain neutral grey studio background, creature design reference for 3D modeling",
+ "neg":"saddle, armor, knight, clothes, bridle, skin, fur, extra legs, wings"},
+{"categoria":"Padroni","nome":"p30_nuckelavee_ambiente_v3","titolo":"Nuckelavee nel Lago degli Annegati (piano 30)","w":1216,"h":832,
+ "prompt":"a skinless demonic centaur made of exposed red muscle, a horse body with a long-armed skinless human torso growing from its back, wading through a black lake inside a vast dark underground cavern, the top of a drowned stone bell tower with bronze bells rising from the water behind it, pale drowned bodies under the surface, sickly green bioluminescence, mist, stalactites",
+ "neg":"sky, moon, clouds, castle, saddle, armor, knight, brown horse, fur"},
+{"categoria":"Padroni","nome":"p50_hafgufa_studio_v3","titolo":"Hafgufa (piano 50) - vista laterale","w":1216,"h":832,
+ "prompt":"side view of a colossal ancient humpback whale monster floating in empty space, long pectoral fins, fluked tail, an enormous gaping jaw with rows of needle teeth, its whole back covered with small rocky islands, barnacles, coral, seaweed and tiny dead trees like an archipelago, scarred grey hide with old harpoons stuck in it, whole creature visible, isolated on plain neutral grey studio background, creature design reference for 3D modeling",
+ "neg":"legs, claws, feet, shark fin on back, dinosaur, dragon, horns, ground, standing"}
+]

@@ -283,7 +283,7 @@ void AGolaCharacter::TestTick(float Dt) {
 			ManoSx = 1;   /* lo scudo nell'altra mano (7 novembre: non viene più da solo con la mazza) */ SetClass(EGolaClass::Scudiero); const FVector D = Flat(F->GetActorLocation() - GetActorLocation()); SetActorRotation(FRotator(0, D.Rotation().Yaw, 0)); HP = MaxHP; Stamina = MaxStamina; IFrames = 0.f; bRolling = false; }
 		if (Ph == 1 && TestT < 1.2f) Inj(IA_Block, FVector(1, 0, 0));
 		if (Once(1, 0.8f)) { FGolaAttackDef A; A.Kind = EGolaAtk::Normale; A.Damage = 30.f; GT.HP = HP; GT.Stam = Stamina; IFrames = 0.f; const FVector D = Flat(F->GetActorLocation() - GetActorLocation()); SetActorRotation(FRotator(0, D.Rotation().Yaw, 0)); ReceiveHit(F, A, F->GetActorLocation());
-			Res(TEXT("Scudo alzato (clic destro)"), bBlocking && GT.HP - HP < 10.f && Stamina < GT.Stam, FString::Printf(TEXT("danno %.0f su 30, stamina %.0f -> %.0f, scudo visibile %d"), GT.HP - HP, GT.Stam, Stamina, ShieldMesh->IsVisible() ? 1 : 0)); }
+			Res(TEXT("Scudo alzato (clic destro)"), bBlocking && GT.HP - HP < 10.f && (Stamina < GT.Stam || GT.HP - HP < 0.5f) /* parata perfetta: niente stamina */, FString::Printf(TEXT("danno %.0f su 30, stamina %.0f -> %.0f, scudo visibile %d"), GT.HP - HP, GT.Stam, Stamina, ShieldMesh->IsVisible() ? 1 : 0)); }
 		if (Once(2, 1.6f)) { Res(TEXT("Scudo abbassato"), !bBlocking, TEXT("")); ManoSx = 0; Next(); } } break;
 	case 22: {   // Arciere: carica e tira
 		if (Once(0, 0.f)) { int32 Ai = -1; for (int32 i = 0; i < Armi.Num(); i++) if (const FGolaArmaDef* Da = FGolaGear::Arma(Armi[i].Def)) if (Da->Tipo == EGolaArmaTipo::Arco) Ai = i;   // senza classi l'arco viene dall'arma in mano
@@ -880,6 +880,28 @@ void AGolaCharacter::TestTick(float Dt) {
 			bMed = GM->MedicoGola.IsValid() && !GM->MedicoGola->bHostile && Pr == 75 && Vendi == 2;
 			Det += FString::Printf(TEXT("; camera storta %d; medico nella Gola %d (erba curativa %d monete, compra il sale a %d)"), bAlcol, GM->MedicoGola.IsValid(), Pr, Vendi);
 			Res(TEXT("Bassifondi, medici, alcol"), bTox && bStoria && bMed && bAlcol, Det); bGodMode = false; Next(); } } break;
+	// --- (8 nov, sera) INDOLE, RINFORZI, PIANO ROTONDO E CORDE ---
+	case 97: { static FString Det; static bool bInd = false, bRinf = false, bForma = false, bCorde = false;
+		if (Once(0, 0.f) && GM) { bGodMode = true; GM->EnterFloor(12); }   // Bosco: si scende con la corda
+		if (Once(1, 1.5f) && GM) {
+			// indole: un neutrale non insegue finché non lo colpisci; un pauroso scappa se ti avvicini
+			AGolaFoe* Fo = nullptr; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead && It->bHostile && !It->bBoss && !It->bMini && !It->bCarriesKey && It->Def.Clan.IsEmpty()) { Fo = *It; break; }
+			if (Fo) { Fo->MaxHP = Fo->HP = 100000.f; Fo->Indole = 1; Fo->bProvocato = false; SetActorLocation(Fo->GetActorLocation() + FVector(-250, 0, 40)); Fo->Hurt(1.f, this); const bool bProv = Fo->bProvocato;
+				Fo->Indole = 2; Fo->bFleeing = false; Fo->Hurt(1.f, this); bInd = bProv && Fo->bFleeing; Fo->Indole = 0; Fo->bFleeing = false; }
+			// rinforzi: una sola volta per piano
+			int32 Prima = 0; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead) Prima++;
+			if (Fo) { GM->RinforziPiano = -1; GM->ChiamaRinforzi(Fo); } int32 Dopo1 = 0; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead) Dopo1++;
+			if (Fo) GM->ChiamaRinforzi(Fo); int32 Dopo2 = 0; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead) Dopo2++;
+			bRinf = Fo && Dopo1 >= Prima + 3 && Dopo2 == Dopo1;
+			// piano rotondo: niente camminabile fuori dal cerchio, qualche affaccio
+			int32 Fuori = 0; const int32 N = GM->MapN; const float Rg = N * 0.5f - 3.f; for (int32 y = 0; y < N; y++) for (int32 x = 0; x < N; x++) if (GM->Map[y * N + x] && FMath::Square(x - N / 2) + FMath::Square(y - N / 2) > FMath::Square(Rg + 1.f)) Fuori++;
+			bForma = Fuori == 0 && GM->BuchiVuoto.Num() >= 3;
+			// corde: al 12 si scende con la corda; la corda di risalita cala dopo 10 minuti di gioco
+			const bool bCordaGiu = GM->bScendiCorda; GM->TimeOnFloor = 601.f; Det = FString::Printf(TEXT("indole %d; rinforzi %d->%d->%d; fuori dal cerchio %d, affacci %d; scendi con la corda %d"), bInd, Prima, Dopo1, Dopo2, Fuori, GM->BuchiVuoto.Num(), bCordaGiu);
+			GT.Acq = bCordaGiu ? 1 : 0; }
+		if (Once(2, 2.3f) && GM) { bCorde = GT.Acq == 1 && GM->CordaSuAttore.IsValid(); Det += FString::Printf(TEXT(", corda di risalita calata %d"), GM->CordaSuAttore.IsValid());
+			GM->EnterFloor(1); const bool bPorta = !GM->bScendiCorda; Det += FString::Printf(TEXT(", piano 1 con la porta %d"), bPorta);
+			Res(TEXT("Indole, rinforzi, piano rotondo, corde"), bInd && bRinf && bForma && bCorde && bPorta, Det); bGodMode = false; Next(); } } break;
 	default: {
 		TestLog.Add(FString::Printf(TEXT("TOTALE: %d ok, %d ko"), GT.Ok, GT.Ko));
 		FFileHelper::SaveStringArrayToFile(TestLog, *(FPaths::ProjectSavedDir() / TEXT("collaudo.txt")), FFileHelper::EEncodingOptions::ForceUTF8);
