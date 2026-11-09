@@ -890,9 +890,10 @@ void AGolaCharacter::TestTick(float Dt) {
 				Fo->Indole = 2; Fo->bFleeing = false; Fo->Hurt(1.f, this); bInd = bProv && Fo->bFleeing; Fo->Indole = 0; Fo->bFleeing = false; }
 			// rinforzi: una sola volta per piano
 			int32 Prima = 0; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead) Prima++;
-			if (Fo) { GM->RinforziPiano = -1; GM->ChiamaRinforzi(Fo); } int32 Dopo1 = 0; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead) Dopo1++;
-			if (Fo) GM->ChiamaRinforzi(Fo); int32 Dopo2 = 0; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead) Dopo2++;
-			bRinf = Fo && Dopo1 >= Prima + 3 && Dopo2 == Dopo1;
+			AGolaFoe* Fr = nullptr; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead && *It != Fo && It->bHostile && !It->bBoss && !It->bMini && !It->bPhantom) { Fr = *It; break; }   // un mostro intatto (quello dell'indole ha preso i colpi di prova)
+			if (Fr) { GM->RinforziPiano = -1; GM->ChiamaRinforzi(Fr); } int32 Dopo1 = 0; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead) Dopo1++;
+			if (Fr) GM->ChiamaRinforzi(Fr); int32 Dopo2 = 0; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead) Dopo2++;
+			bRinf = Fr && Dopo1 >= Prima + 3 && Dopo2 == Dopo1;
 			// piano rotondo: niente camminabile fuori dal cerchio, qualche affaccio
 			int32 Fuori = 0; const int32 N = GM->MapN; const float Rg = N * 0.5f - 3.f; for (int32 y = 0; y < N; y++) for (int32 x = 0; x < N; x++) if (GM->Map[y * N + x] && FMath::Square(x - N / 2) + FMath::Square(y - N / 2) > FMath::Square(Rg + 1.f)) Fuori++;
 			bForma = Fuori == 0 && GM->BuchiVuoto.Num() >= 3;
