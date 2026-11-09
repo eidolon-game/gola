@@ -154,7 +154,9 @@ public:
 	TArray<uint8> VoidMap; FIntPoint PitC = FIntPoint(78, 78); int32 PitR = 0;   // ANELLO SUL VUOTO (8 nov): il baratro della Gola al centro di ogni piano (1 = vuoto)
 	bool IsVoid(FIntPoint T) const { return VoidMap.Num() == MapN * MapN && T.X >= 0 && T.Y >= 0 && T.X < MapN && T.Y < MapN && VoidMap[T.Y * MapN + T.X] != 0; }
 	TArray<FBox2D> BuchiVuoto;   // gli affacci sul baratro (in caselle: min incluso, max escluso)
-	void ChiamaRinforzi(class AGolaFoe* Chi); int32 RinforziPiano = -1;   // l'ultimo rimasto torna con 3-5 compagni (che non richiamano a loro volta)
+	void ChiamaRinforzi(class AGolaFoe* Chi); int32 RinforziPiano = -1;
+	// IL RITO (Brendon, 8 nov): il prete benedice, il pentacolo del Mercato Nero maledice. 50% del prezzo + metà vita per un piano (a scelta) del bioma in cui sei
+	void RitiCostruisci(); void RitoApri(bool bBenedici); bool RitoScelta(const FString& F); int32 RitoPianoPenale = -1; float RitoVitaSalvata = 0.f;   // l'ultimo rimasto torna con 3-5 compagni (che non richiamano a loro volta)
 	FIntPoint CordaSu = FIntPoint(-1, -1); bool bScendiCorda = false; TWeakObjectPtr<AActor> CordaSuAttore; void CordaSuCala(); bool bPortaAperta = false; void PortaApertaECorda();   // la corda di risalita (da cercare) e se in questo bioma si scende con la corda
 	TArray<AActor*> LastraConBuco(float Z, float SzZ, FLinearColor C, bool bCollisione, bool bBaratro = true, bool bNicchie = false);   // lastra/soffitto su tutto il piano tranne il quadrato del baratro (e le nicchie delle scale)
 	// PORTE NELLA PARETE (8 nov): l'uscita è un buco nella roccia con la scala che scende; l'ingresso è addossato a un muro

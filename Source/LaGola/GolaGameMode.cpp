@@ -448,7 +448,8 @@ void AGolaGameMode::EnterCity() {
 	if (InInterior()) ExitInterior();
 	ClearFloor(); CurrentFloor = 0; TimeOnFloor = 0; BuildCity();
 	if (AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) { P->SetActorLocation(FVector(0, -200, 120)); CheckRank(P); }
-	ShowArea(TEXT("SOGLIA"), TEXT("la città sull'orlo della Gola")); SettaCitta(); BassifondiCostruisci();   // tossici di cenere, Lenzo, ospedale e carri medici
+	ShowArea(TEXT("SOGLIA"), TEXT("la città sull'orlo della Gola")); SettaCitta(); BassifondiCostruisci(); RitiCostruisci();   // tossici di cenere, Lenzo, ospedale e carri medici; l'altare del prete e il pentacolo del Mercato Nero
+	if (RitoVitaSalvata > 0.f) if (AGolaCharacter* Pr = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) { Pr->MaxHP = RitoVitaSalvata; RitoVitaSalvata = 0.f; }
 	StartAmbient(TEXT("Soglia"), nullptr);
 	GolaMood(GetWorld(), 0);
 }
@@ -891,7 +892,10 @@ void AGolaGameMode::EnterFloor(int32 F) {
 	if (InInterior()) { for (int32 i = Interactables.Num() - 1; i >= 0; i--) if (InteriorActors.Contains(Interactables[i].Actor)) Interactables.RemoveAt(i); for (AActor* A : InteriorActors) if (IsValid(A)) A->Destroy(); InteriorActors.Empty(); InteriorKind.Empty(); }
 	if (AGolaCharacter* Pr = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) Pr->bUltimoRespiroUsato = false; DaysAwayToday = true;   // l'amuleto si ricarica a ogni piano
 	if (F > DeepestFloor && DeepestFloor > 0) { FamilyDay(); ChaosStep(); }   // la famiglia cambia a ogni passo avanti nella Gola (non coi giorni: quelli servono solo alle routine)
-	ClearFloor(); bKeyOnMob = false; bMappaPiano = false; RinforziPiano = -1; KeyHintT = 0.f; IntroFloor = -1; HuntHintT = FMath::FRandRange(HuntFirstMin, HuntFirstMax); bHuntNear = false; CurrentFloor = F; TimeOnFloor = 0; KillsByTier.Empty(); EcoT = 0; FungoT = 30.f; DeepestFloor = FMath::Max(DeepestFloor, F);
+	ClearFloor(); bKeyOnMob = false; bMappaPiano = false; RinforziPiano = -1;
+	if (AGolaCharacter* Pr = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) {   // il prezzo del rito: metà vita per il piano scelto, poi torna
+		if (RitoVitaSalvata > 0.f) { Pr->MaxHP = RitoVitaSalvata; RitoVitaSalvata = 0.f; }
+		if (F == RitoPianoPenale) { RitoVitaSalvata = Pr->MaxHP; Pr->MaxHP *= 0.5f; Pr->HP = FMath::Min(Pr->HP, Pr->MaxHP); RitoPianoPenale = -1; Msg(TEXT("Il prezzo del rito: su questo piano hai metà della tua vita.")); } } KeyHintT = 0.f; IntroFloor = -1; HuntHintT = FMath::FRandRange(HuntFirstMin, HuntFirstMax); bHuntNear = false; CurrentFloor = F; TimeOnFloor = 0; KillsByTier.Empty(); EcoT = 0; FungoT = 30.f; DeepestFloor = FMath::Max(DeepestFloor, F);
 	BuildFloorGeometry(F); QuestFloor(F); SettaPiano(F); SuccubiPiano(F);
 	// lastra scura sotto tutto il piano: tra le mattonelle si vedevano righe bianche (il cielo sotto il pavimento)
 	LastraConBuco(-45.f, 0.5f, FLinearColor(0.02f, 0.018f, 0.016f), false, true, true);   // aperta sotto il baratro (lì si vede il fondo) e sotto la scala d'uscita
@@ -1347,6 +1351,8 @@ void AGolaGameMode::Interact(AGolaCharacter* P) {
 		GolaSfx2D(this, TEXT("Colpo_Metallo"), 0.6f, 1.4f); if (Best->Actor) Best->Actor->Destroy(); Best->Actor = nullptr; Best->Kind = TEXT("raccolto"); return; }
 	// i LUOGHI APERTI della città: prima rispondevano tutti "presto qui ci sarà qualcosa da fare"
 	if (K == TEXT("luogo:alimentari")) { if (World.Hour < 6.f || World.Hour > 20.f) { Msg(TEXT("Il mercato alimentare è chiuso: i banchi riaprono all'alba.")); return; } TavernaApri(); Msg(TEXT("«Pane nero, zuppa, pesce salato. Mangia: laggiù non trovi niente di buono.»")); return; }   // il cibo come alla taverna (coraggio, sazietà)
+	if (K == TEXT("rito:benedici")) { RitoApri(true); return; }
+	if (K == TEXT("rito:maledici")) { if (World.Hour > 5.f && World.Hour < 21.f) { Msg(TEXT("Il pentacolo è coperto da un telo. «Torna col buio», dice una voce da sotto la bancarella.")); return; } RitoApri(false); return; }
 	if (K == TEXT("luogo:mercatonero")) { if (World.Hour > 5.f && World.Hour < 21.f) { Msg(TEXT("Di giorno qui ci sono solo casse vuote. Il Mercato Nero apre col buio.")); return; } NegozioApri(TEXT("mercatonero")); return; }
 	if (K == TEXT("luogo:arena")) { EnterInterior(TEXT("arena"), TEXT("Arena — la fossa dei ratti del sale"), Best->Actor); return; }   // le scommesse sui ratti (la stessa fossa della bisca)
 	if (K == TEXT("luogo:addestramento")) {   // allenamento con le reclute di Dorn: monete in cambio di pratica con l'arma che impugni
@@ -1488,6 +1494,7 @@ void AGolaGameMode::Choose(int32 Idx) {
 	if (!Ch.RepRace.IsEmpty() && Ch.RepDelta) { Rep.FindOrAdd(Ch.RepRace) += Ch.RepDelta; Log.Insert(FString::Printf(TEXT("Reputazione %s %+d"), *Ch.RepRace, Ch.RepDelta), 0); }
 	if (Ch.Flag.StartsWith("mira_") && CurDlg.Id == TEXT("mira")) { MiraChoose(Ch.Flag); return; }
 	if (Ch.Flag.StartsWith("famd_")) { FamChoose(Ch.Flag); return; }
+	if (Ch.Flag.StartsWith("rito_") && RitoScelta(Ch.Flag)) return;   // benedizione e maledizione delle armi
 	if (Ch.Flag.StartsWith("tossico_") && TossicoScelta(Ch.Flag)) return;   // la storia di Lenzo nei bassifondi
 	if (Ch.Flag.StartsWith("fam_")) if (AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) P->SetFamiliar(Ch.Flag == "fam_corvo" ? 0 : Ch.Flag == "fam_lucciola" ? 1 : Ch.Flag == "fam_salamandra" ? 2 : 3);
 	if (Ch.Flag.StartsWith("guardia_")) { AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)); DlgNode = -1; DlgNpc.Empty();
@@ -2109,14 +2116,14 @@ TArray<AActor*> AGolaGameMode::LastraConBuco(float Z, float SzZ, FLinearColor C,
 }
 // RINFORZI: l'ultimo rimasto, scappato, torna con dei compagni (la prima volta sola: i nuovi non richiamano)
 void AGolaGameMode::ChiamaRinforzi(AGolaFoe* Chi) {
-	if (!Chi || Chi->bDead || CurrentFloor <= 0) return;
+	if (!Chi || Chi->bDead || CurrentFloor <= 0) { UE_LOG(LogTemp, Warning, TEXT("[RINFORZI] niente: chi %d morto %d piano %d"), Chi != nullptr, Chi ? Chi->bDead : 0, CurrentFloor); return; }
 	if (RinforziPiano == CurrentFloor) { Chi->Indole = 0; Chi->Aware = EGolaAware::Allerta; return; }   // una sola chiamata per piano: niente rinforzi a oltranza
 	RinforziPiano = CurrentFloor;
 	const int32 N = FMath::RandRange(3, 5); int32 Fatti = 0;
 	for (int32 k = 0; k < N; k++) { const FVector At = Chi->GetActorLocation() + FRotator(0, k * 360.f / N, 0).Vector() * 260.f + FVector(0, 0, 60);
 		AGolaFoe* F = GetWorld()->SpawnActorDeferred<AGolaFoe>(AGolaFoe::StaticClass(), FTransform(At), nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn); if (!F) continue;
 		F->Init(Chi->Def, CurrentFloor, false); F->bRinforziFatti = true; F->Indole = 0; F->Aware = EGolaAware::Allerta; F->FinishSpawning(FTransform(At)); FloorActors.Add(F); Fatti++; }
-	Chi->Indole = 0; Chi->Aware = EGolaAware::Allerta;
+	Chi->Indole = 0; Chi->Aware = EGolaAware::Allerta; UE_LOG(LogTemp, Warning, TEXT("[RINFORZI] %s ne chiama %d, arrivati %d"), *Chi->Def.Name, N, Fatti);
 	if (Fatti > 0) Msg(FString::Printf(TEXT("%s è tornato. E non è solo."), *Chi->Def.Name));
 }
 // FINE DEL PIANO (Brendon, 8 nov): aperta la porta (o legata la corda sul baratro), davanti a te cade una corda di risalita: proseguire o tornare su

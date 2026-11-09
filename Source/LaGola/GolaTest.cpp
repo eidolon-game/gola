@@ -902,6 +902,19 @@ void AGolaCharacter::TestTick(float Dt) {
 		if (Once(2, 2.3f) && GM) { bCorde = GT.Acq == 1 && GM->CordaSuAttore.IsValid(); Det += FString::Printf(TEXT(", corda di risalita calata %d"), GM->CordaSuAttore.IsValid());
 			GM->EnterFloor(1); const bool bPorta = !GM->bScendiCorda; Det += FString::Printf(TEXT(", piano 1 con la porta %d"), bPorta);
 			Res(TEXT("Indole, rinforzi, piano rotondo, corde"), bInd && bRinf && bForma && bCorde && bPorta, Det); bGodMode = false; Next(); } } break;
+	// --- IL RITO: un'arma maledetta del catalogo, benedetta dal prete -> diventa la versione benedetta; metà vita al piano scelto ---
+	case 98: if (Once(0, 0.f) && GM) {
+			const FGolaArmaDef* Dm = nullptr; for (const FGolaArmaDef& D : FGolaGear::Armi()) if (D.bCatalogo && D.Natura < 0 && D.Livello == 1 && D.Tipo == EGolaArmaTipo::Spada) { Dm = &D; break; }
+			FString Det; bool bOk = false;
+			if (Dm) { const int32 S0 = ArmaSel, M0 = Monete; Armi.Add(FGolaGear::Nuova(Dm->Nome)); ArmaSel = Armi.Num() - 1; Monete = 100000; const float Vu0 = Armi[ArmaSel].V.Elem[5];
+				GM->DeepestFloor = FMath::Max(GM->DeepestFloor, 15); GM->EnterCity(); GM->RitoApri(true); const bool bDlg = GM->InDialogue();
+				const bool bScelta = GM->RitoScelta(TEXT("rito_1_12")); const FGolaArmaDef* Dn = FGolaGear::Arma(Armi[ArmaSel].Def);
+				bOk = bDlg && bScelta && Dn && Dn->Natura > 0 && GM->RitoPianoPenale == 12 && Monete < 100000 && Armi[ArmaSel].V.Elem[4] >= Vu0;
+				Det = FString::Printf(TEXT("dialogo %d, ora %s (%s), piano penale %d, pagato %d"), bDlg, Dn ? *Dn->Nome : TEXT("-"), Dn ? *Dn->Etichetta : TEXT("-"), GM->RitoPianoPenale, 100000 - Monete);
+				GM->EnterFloor(12); const float Mh = MaxHP; Det += FString::Printf(TEXT(", vita max al 12: %.0f"), Mh); GM->EnterCity(); bOk = bOk && Mh < MaxHP;
+				Armi.RemoveAt(Armi.Num() - 1); ArmaSel = S0; Monete = M0; GM->RitoPianoPenale = -1; }
+			else Det = TEXT("nessuna spada maledetta nel catalogo");
+			Res(TEXT("Rito: benedire e maledire"), bOk, Det); Next(); } break;
 	default: {
 		TestLog.Add(FString::Printf(TEXT("TOTALE: %d ok, %d ko"), GT.Ok, GT.Ko));
 		FFileHelper::SaveStringArrayToFile(TestLog, *(FPaths::ProjectSavedDir() / TEXT("collaudo.txt")), FFileHelper::EEncodingOptions::ForceUTF8);
