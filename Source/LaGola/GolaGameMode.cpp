@@ -1043,6 +1043,9 @@ void AGolaGameMode::OnFoeDied(AGolaFoe* F) {
 	if (F && F->bHostile && Cast<AGolaCharacter>(F->LastHitter)) QuestKill(F);
 	if ((F->bBoss || F->bMini) && bExamActive) { Flags.Add("exam_done"); Msg(TEXT("Hai la zanna del guardiano. Torna da Orwen.")); }
 	if (F->bBoss && !bLairOpen && CurrentFloor % 10 == 0) { bLairOpen = true; for (FInteractable& I : Interactables) if (I.Kind == TEXT("lair_door") && I.Actor) { I.Actor->Destroy(); I.Actor = nullptr; } Interactables.RemoveAll([](const FInteractable& I) { return I.Kind == TEXT("lair_door"); }); }
+	if (F->bBoss) if (AGolaCharacter* Pw = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) if (Pw->Armi.Num() < 30) {   // il padrone lascia un'arma della LINEA 10 (non si vende in nessun negozio)
+		TArray<const FGolaArmaDef*> Cand; for (const FGolaArmaDef& D : FGolaGear::Armi()) if (D.bCatalogo && D.Linea == 10 && D.Livello == 1 && D.PianoMin <= CurrentFloor + 5) Cand.Add(&D);
+		if (Cand.Num()) { const FGolaArmaDef* D = Cand[FMath::RandRange(0, Cand.Num() - 1)]; Pw->Armi.Add(FGolaGear::Nuova(D->Nome)); Msg(FString::Printf(TEXT("Tra i resti del padrone: %s (%s)."), *D->Nome, *D->Etichetta)); } }
 	if (F->bBoss || F->bMini) {   // ULTIME PAROLE (Brendon, 8 nov): piccola scena: il tempo rallenta e il padrone dice la sua verità prima di cadere
 		static TMap<FString, FString> Parole; if (Parole.Num() == 0) { TArray<FString> Righe; FFileHelper::LoadFileToStringArray(Righe, *(FPaths::ProjectDir() / TEXT("Content_Raw/Dati/ultime_parole.txt")));
 			for (const FString& R : Righe) { FString Kp, Vp; if (!R.StartsWith(TEXT("#")) && R.Split(TEXT("|"), &Kp, &Vp)) Parole.Add(Kp.TrimStartAndEnd(), Vp.TrimStartAndEnd()); } if (Parole.Num() == 0) Parole.Add(TEXT("-"), TEXT("")); }

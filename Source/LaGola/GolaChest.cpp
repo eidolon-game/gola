@@ -41,6 +41,12 @@ void AGolaChest::Open(AGolaCharacter* P, int32 Mode) {
 		case EChestContent::Materials: { const int32 n = FMath::RandRange(1, 3); GM->Materials.FindOrAdd(TEXT("Sale nero")) += n; GM->Msg(FString::Printf(TEXT("+%d materiali"), n)); break; }
 		case EChestContent::Item:
 			if (Mode == 1 && FMath::FRand() < 0.35f) { GM->Msg(TEXT("Colpendola hai rotto quello che c'era dentro.")); break; }
+			// LE CASSE GRANDI a volte custodiscono un'arma del catalogo: livello 1 di solito, 2 o 3 raramente (mai il 4: quello si ottiene solo evolvendo)
+			if (bBig && FMath::FRand() < 0.4f && P->Armi.Num() < 30) {
+				const float Rl = FMath::FRand(); const int32 Liv = Rl < 0.04f ? 3 : Rl < 0.16f ? 2 : 1; TArray<const FGolaArmaDef*> Cand;
+				for (const FGolaArmaDef& D : FGolaGear::Armi()) if (D.bCatalogo && D.Livello == Liv && D.PianoMin <= Floor && D.PianoMin >= Floor - 25) Cand.Add(&D);
+				if (Cand.Num()) { const FGolaArmaDef* D = Cand[FMath::RandRange(0, Cand.Num() - 1)]; P->Armi.Add(FGolaGear::Nuova(D->Nome));
+					GM->Msg(FString::Printf(TEXT("Nella cassa: %s%s."), *D->Nome, D->Etichetta.IsEmpty() ? TEXT("") : *FString::Printf(TEXT(" (%s)"), *D->Etichetta))); break; } }
 			if (FMath::FRand() < 0.45f && P->AcquaBenedetta < 5) { P->AcquaBenedetta++; GM->Msg(TEXT("Acqua benedetta trovata (bevi con J)")); } else { P->Potions++; GM->Msg(TEXT("Erba amara trovata (usa con H)")); } break;
 		case EChestContent::Mimic: {
 			if (Mode == 1) { GM->Msg(TEXT("Era un MIMIC! Il colpo l'ha stordito.")); }
