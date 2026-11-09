@@ -532,7 +532,7 @@ void AGolaCharacter::TestTick(float Dt) {
 	case 65: if (Once(0, 0.f) && GM) { GM->EnterCity(); }
 		if (Once(1, 2.0f) && GM) { SetActorLocation(FVector(0, -200, 120)); GM->ThiefAgent = -1; int32 L = -1; for (int32 i = 0; i < GM->Crowd.Num(); i++) if (GM->Crowd[i].Role == TEXT("Ladro") && !GM->Crowd[i].bDead) { L = i; break; }
 			const int32 M0 = Monete; Monete = 1000; bool bStole = false, bBack = false; const float On0 = GM->World.Onore; const int32 Ch0 = GM->CityChaos; GM->CityChaos = 2;   // in piazza si scippa solo dopo la rivolta
-			if (L >= 0) { GM->Crowd[L].Pos = GetActorLocation() + FVector(80, 0, 0); GM->Crowd[L].Sched.Empty(); GM->Crowd[L].Sched.Add({ 0.f, TEXT("strada") }); GM->Crowd[L].Home = GM->Crowd[L].Pos + FVector(0, 400, 0);
+			if (L >= 0) { GM->Crowd[L].Pos = GetActorLocation() + FVector(80, 0, 0); GM->Crowd[L].bInside = false; GM->Crowd[L].FleeT = 0.f; GM->Crowd[L].Sched.Empty();   /* se era "in casa" non aveva un corpo e non poteva scippare (prova intermittente) */ GM->Crowd[L].Sched.Add({ 0.f, TEXT("strada") }); GM->Crowd[L].Home = GM->Crowd[L].Pos + FVector(0, 400, 0);
 				GM->CrowdAssignT = 0.f; GM->CrowdTick(0.016f, this); GM->Crowd[L].Pos = GetActorLocation() + FVector(80, 0, 0); GM->PickT = 999.f; GM->bScippoMio = true; GM->World.Wanted = 0; GM->CrowdTick(0.016f, this);
 				bStole = GM->ThiefAgent >= 0 && Monete < 1000; const int32 Bd = bStole ? GM->Crowd[GM->ThiefAgent].Body : -1;   /* può scipparti un altro criminale lì vicino, non per forza quello scelto */ bBack = Bd >= 0 && GM->TryCatchThief(Bd, this) && Monete == 1000 && GM->World.Onore > On0; }
 			Monete = M0; GM->World.Onore = On0; GM->CityChaos = Ch0;
