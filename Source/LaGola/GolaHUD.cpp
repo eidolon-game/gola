@@ -5,6 +5,7 @@
 //  Esc / B per tornare indietro, mouse opzionale. Le scritte dei tasti seguono il dispositivo usato per ultimo.
 // =====================================================================================
 #include "GolaHUD.h"
+#include "GolaProf.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "ImageUtils.h"
 #include "Misc/FileHelper.h"
@@ -122,7 +123,7 @@ FString AGolaHUD::K(const TCHAR* Act) const {
 }
 
 // ================================================================ DRAW
-void AGolaHUD::DrawHUD() {
+void AGolaHUD::DrawHUD() { GOLA_PROF("HUD");
 	Super::DrawHUD();
 	P = Cast<AGolaCharacter>(GetOwningPawn()); GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this)); PC = GetOwningPlayerController();
 	if (!P || !GM || !Canvas || !PC) return;
@@ -354,7 +355,7 @@ void AGolaHUD::DrawControls(float W, float H) {
 		{ TEXT("Schivare  (all'ultimo: schivata perfetta; poi attacca: affondo)"), TEXT("Spazio"), TEXT("B") }, { TEXT("Parlare / usare / aprire"), TEXT("E"), TEXT("A") },
 		{ TEXT("Afferrare / lanciare oggetti"), TEXT("Q  /  R"), TEXT("X  /  Y") }, { TEXT("Erba curativa"), TEXT("H"), TEXT("croce su") },
 		{ TEXT("Acqua benedetta (sete)"), TEXT("J"), TEXT("croce giù") }, { TEXT("Doni del Grigiore"), TEXT("Shift,  F,  G"), TEXT("LB,  RB,  L3") },
-		{ TEXT("Abilità"), TEXT("K"), TEXT("View") }, { TEXT("Bussola di sangue"), TEXT("B"), TEXT("croce sinistra") },
+		{ TEXT("Abilità"), TEXT("K"), TEXT("View") }, { TEXT("Mossa speciale (cambia con l'arma)"), TEXT("X"), TEXT("L1 + R1") }, { TEXT("Modalità (Berserk, Furtiva...)"), TEXT("T"), TEXT("L3 + R3") }, { TEXT("Bussola di sangue"), TEXT("B"), TEXT("croce sinistra") },
 		{ TEXT("Prima / terza persona"), TEXT("V"), TEXT("R3") }, { TEXT("Aggancia il nemico"), TEXT("Tab  o  rotellina"), TEXT("—") }, { TEXT("Pausa"), TEXT("Esc"), TEXT("Start") },
 		{ TEXT("Risposte nei dialoghi"), TEXT("frecce + E  (o 1-4)"), TEXT("croce + A") },
 		{ TEXT("Richiama / lascia la cavalcatura"), TEXT("1"), TEXT("—") }, { TEXT("Diario (pagine trovate)"), TEXT("L"), TEXT("—") }, { TEXT("Menu di prova (aree, monete, nemici)"), TEXT("F10"), TEXT("—") } };
@@ -1967,8 +1968,19 @@ static float GolaRumM(float X, float Y) { const int32 X0 = FMath::FloorToInt(X),
 	return FMath::Lerp(FMath::Lerp(GolaHashM(X0, Y0), GolaHashM(X0 + 1, Y0), Ax), FMath::Lerp(GolaHashM(X0, Y0 + 1), GolaHashM(X0 + 1, Y0 + 1), Ax), Ay); }
 static float GolaPittura(float X, float Y) { return GolaRumM(X * 0.35f, Y * 0.35f) * 0.5f + GolaRumM(X * 1.1f, Y * 1.1f) * 0.3f + GolaRumM(X * 3.3f, Y * 3.3f) * 0.2f; }   // pennellate a tre scale
 
+// (12 nov, ottimizzazione) il rumore delle pennellate si calcola UNA volta per piano (3 campioni per casella), non 16000 volte ogni 0,08 s
+static int32 GMiniPiano = -999; static TArray<float> GMiniPt, GMiniCh, GMiniEr; static constexpr int32 GMiniK = 3;
+// nemici e casse per la minimappa: cercati due volte al secondo, non a ogni fotogramma
+static TArray<TWeakObjectPtr<AGolaFoe>> GMiniFoes; static TArray<TWeakObjectPtr<AGolaChest>> GMiniChests; static double GMiniListeT = 0.0;
 void AGolaHUD::DrawMinimappaRotonda(float W, float H) {
 	if (!GM || !P) return; const int32 N = GM->MapN; if (GM->Seen.Num() != N * N || GM->Map.Num() != N * N) return;
+	const int32 NK = N * GMiniK;
+	if (GMiniPiano != GM->CurrentFloor || GMiniPt.Num() != NK * NK) { GMiniPiano = GM->CurrentFloor; GMiniPt.SetNumUninitialized(NK * NK); GMiniCh.SetNumUninitialized(NK * NK); GMiniEr.SetNumUninitialized(NK * NK);
+		for (int32 y = 0; y < NK; y++) for (int32 x = 0; x < NK; x++) { const float Wx = (x + 0.5f) / GMiniK, Wy = (y + 0.5f) / GMiniK; const int32 K = y * NK + x;
+			GMiniPt[K] = GolaPittura(Wx, Wy); GMiniCh[K] = GolaRumM(Wx * 1.6f, Wy * 1.6f); GMiniEr[K] = GolaRumM(Wx * 2.5f, Wy * 2.5f); } }
+	auto Camp = [&](const TArray<float>& A, float Wx, float Wy) { return A[FMath::Clamp(FMath::FloorToInt(Wy * GMiniK), 0, NK - 1) * NK + FMath::Clamp(FMath::FloorToInt(Wx * GMiniK), 0, NK - 1)]; };
+	if (FPlatformTime::Seconds() >= GMiniListeT) { GMiniListeT = FPlatformTime::Seconds() + 0.5; GMiniFoes.Reset(); GMiniChests.Reset();
+		for (TActorIterator<AGolaFoe> F(GetWorld()); F; ++F) GMiniFoes.Add(*F); for (TActorIterator<AGolaChest> C(GetWorld()); C; ++C) GMiniChests.Add(*C); }
 	const int32 T = 128; const float VR = 24.f;   // lato della texture, raggio visto in caselle
 	const float Rad = 92.f * S, Cx = W - 26.f * S - Rad, Cy = 26.f * S + Rad;
 	APlayerController* PCm = GetOwningPlayerController(); const float Yaw = PCm ? PCm->GetControlRotation().Yaw : P->GetActorRotation().Yaw;
@@ -1976,7 +1988,7 @@ void AGolaHUD::DrawMinimappaRotonda(float W, float H) {
 	const FVector PL = P->GetActorLocation(); const float Pfx = PL.X / GM->Tile + N / 2, Pfy = PL.Y / GM->Tile + N / 2;   // posizione in caselle (con la frazione: scorre liscia)
 	if (!RotTex) { RotTex = UTexture2D::CreateTransient(T, T, PF_B8G8R8A8); if (RotTex) { RotTex->Filter = TF_Bilinear; RotTex->SRGB = true; RotTex->UpdateResource(); } }
 	RotT -= RealDt;
-	if (RotTex && (RotT <= 0.f || FMath::Abs(FMath::FindDeltaAngleDegrees(RotYaw, Yaw)) > 1.f)) { RotT = 0.08f; RotYaw = Yaw;
+	if (RotTex && (RotT <= 0.f || FMath::Abs(FMath::FindDeltaAngleDegrees(RotYaw, Yaw)) > 2.5f)) { RotT = 0.15f; RotYaw = Yaw;
 		FTexture2DMipMap& Mip = RotTex->GetPlatformData()->Mips[0]; FColor* Px = static_cast<FColor*>(Mip.BulkData.Lock(LOCK_READ_WRITE));
 		if (Px) { auto Cella = [&](int32 X, int32 Y) -> int32 { if (X < 0 || Y < 0 || X >= N || Y >= N) return -1; const int32 K = Y * N + X; if (GM->VoidMap.Num() == N * N && GM->VoidMap[K]) return GM->Seen[K] ? 3 : 0; return GM->Seen[K] ? (GM->Map[K] != 0 ? 2 : 1) : 0; };   // 3 baratro, 2 calpestabile visto, 1 muro visto, 0 ignoto
 			for (int32 y = 0; y < T; y++) for (int32 x = 0; x < T; x++) {
@@ -1984,12 +1996,12 @@ void AGolaHUD::DrawMinimappaRotonda(float W, float H) {
 				if (R2 > 1.f) { O = FColor(0, 0, 0, 0); continue; }   // fuori dal disco: trasparente
 				const float Ox = (Fw.X * -V + Rt.X * U) * VR, Oy = (Fw.Y * -V + Rt.Y * U) * VR;   // in alto = dove guardi
 				const int32 Tx = FMath::FloorToInt(Pfx + Ox + 0.5f), Ty = FMath::FloorToInt(Pfy + Oy + 0.5f); const int32 C = Cella(Tx, Ty);
-				FLinearColor L; const float Wx = Pfx + Ox, Wy = Pfy + Oy; const float Pt = GolaPittura(Wx, Wy);   // pennellate ancorate al mondo: girano con la mappa
+				FLinearColor L; const float Wx = Pfx + Ox, Wy = Pfy + Oy; const float Pt = Camp(GMiniPt, Wx, Wy);   // pennellate ancorate al mondo: girano con la mappa
 				const int32 BiP = FMath::Clamp((GM->CurrentFloor - 1) / 10, 0, 9);
 				if (C == 2) { const bool bBordo = Cella(Tx + 1, Ty) == 1 || Cella(Tx - 1, Ty) == 1 || Cella(Tx, Ty + 1) == 1 || Cella(Tx, Ty - 1) == 1;
 					L = GolaTerraBio[BiP] * (0.78f + 0.32f * Pt); if (bBordo) L *= 0.72f;   // il sentiero dipinto, più scuro dove tocca la roccia
-					if (BiP == 1 && GolaRumM(Wx * 2.5f, Wy * 2.5f) > 0.82f) L = FLinearColor(0.2f, 0.28f, 0.12f); }   // ciuffi d'erba nel Bosco
-				else if (C == 1) { L = GolaRocciaBio[BiP] * (0.55f + 0.45f * Pt); const float Ch = GolaRumM(Wx * 1.6f, Wy * 1.6f); if (Ch > 0.62f) L *= 0.7f; }   // roccia a macchie (come chiome viste dall'alto)
+					if (BiP == 1 && Camp(GMiniEr, Wx, Wy) > 0.82f) L = FLinearColor(0.2f, 0.28f, 0.12f); }   // ciuffi d'erba nel Bosco
+				else if (C == 1) { L = GolaRocciaBio[BiP] * (0.55f + 0.45f * Pt); const float Ch = Camp(GMiniCh, Wx, Wy); if (Ch > 0.62f) L *= 0.7f; }   // roccia a macchie (come chiome viste dall'alto)
 				else if (C == 3) { L = GolaRocciaBio[BiP] * (0.3f + 0.2f * Pt); if (FMath::Frac((Wx + Wy) * 1.5f) < 0.3f) L *= 0.6f; }   // l'affaccio sul baratro: dirupo tratteggiato
 				else L = FLinearColor(0.16f, 0.12f, 0.08f) * (0.8f + 0.4f * Pt);   // non esplorato: buio dipinto
 				const float Vig = FMath::Clamp(1.15f - R2 * 0.45f, 0.f, 1.f); L *= Vig;   // vignettatura verso il bordo
@@ -2012,8 +2024,8 @@ void AGolaHUD::DrawMinimappaRotonda(float W, float H) {
 		if (Lg > 0.9f) { if (!bBloccaAlBordo) return false; U *= 0.9f / Lg; V *= 0.9f / Lg; } Out = FVector2D(Cx + U * Rad, Cy + V * Rad); return true; };
 	auto Visto = [&](const FVector& L) { const int32 X = FMath::RoundToInt(L.X / GM->Tile) + N / 2, Y = FMath::RoundToInt(L.Y / GM->Tile) + N / 2; return X >= 0 && Y >= 0 && X < N && Y < N && GM->Seen[Y * N + X]; };
 	FVector2D Q;
-	for (TActorIterator<AGolaChest> C(GetWorld()); C; ++C) if (!C->bOpened && Visto(C->GetActorLocation()) && SuDisco(C->GetActorLocation(), Q, false)) SimboloMappa(3, Q.X, Q.Y, (C->bBig ? 5.5f : 4.5f) * S);
-	for (TActorIterator<AGolaFoe> F(GetWorld()); F; ++F) if (!F->bDead && F->bHostile && Visto(F->GetActorLocation()) && SuDisco(F->GetActorLocation(), Q, false)) { const bool bB = F->bBoss || F->bMini;
+	for (const TWeakObjectPtr<AGolaChest>& Cw : GMiniChests) if (AGolaChest* C = Cw.Get()) if (!C->bOpened && Visto(C->GetActorLocation()) && SuDisco(C->GetActorLocation(), Q, false)) SimboloMappa(3, Q.X, Q.Y, (C->bBig ? 5.5f : 4.5f) * S);
+	for (const TWeakObjectPtr<AGolaFoe>& Fw2 : GMiniFoes) if (AGolaFoe* F = Fw2.Get()) if (!F->bDead && F->bHostile && Visto(F->GetActorLocation()) && SuDisco(F->GetActorLocation(), Q, false)) { const bool bB = F->bBoss || F->bMini;
 		if (!bB && GM->bMappaPiano && FVector::DistSquared2D(F->GetActorLocation(), PL) > 4000.f * 4000.f) continue;   // la mappa del piano mostra padroni e casse, non ogni mostro
 		if (bB) SimboloMappa(F->bBoss ? 5 : 6, Q.X, Q.Y, (F->bBoss ? 6.5f : 5.5f) * S, Clock);   // il teschio del padrone (con la corona) o del capo
 		else if (F->bElite) SimboloMappa(7, Q.X, Q.Y, 4.5f * S);

@@ -1,4 +1,5 @@
 #include "GolaFoe.h"
+#include "GolaProf.h"
 #include "GolaCharacter.h"
 #include "GolaGameMode.h"
 #include "Components/StaticMeshComponent.h"
@@ -329,7 +330,7 @@ void AGolaFoe::Poof() {
 		G->DropCoins(L, Coins); }
 	SetActorHiddenInGame(true); SetActorEnableCollision(false); SetLifeSpan(0.8f);
 }
-void AGolaFoe::Tick(float Dt) {
+void AGolaFoe::Tick(float Dt) { GOLA_PROF("Mostri");
 	Super::Tick(Dt);
 	UpdateAnim(Dt);
 	if (bDead) { DeadT += Dt; if (!bPoofed && DeadT > (bBoss ? 2.6f : 1.5f)) Poof(); return; }
@@ -338,9 +339,12 @@ void AGolaFoe::Tick(float Dt) {
 		AuraLight->SetVisibility(true); AuraLight->SetLightColor(FMath::Lerp(FGolaGear::ElemColore(E0), FGolaGear::ElemColore((E0 + 1) % GOLA_NELEM), Fr)); }
 	AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)); if (!P) return;
 	{ // CULLING: i mostri lontani che non ti hanno visto "dormono" (pensano 2 volte al secondo e non animano lo scheletro se non sono a schermo)
-	  const bool bLontano = !bBoss && !bMini && Aware == EGolaAware::Ignaro && FVector::DistSquared2D(GetActorLocation(), P->GetActorLocation()) > 7000.f * 7000.f;
-	  const float Want = bLontano ? 0.5f : 0.f; if (!FMath::IsNearlyEqual(GetActorTickInterval(), Want)) SetActorTickInterval(Want);
-	  if (GetMesh()) GetMesh()->VisibilityBasedAnimTickOption = bLontano ? EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered : EVisibilityBasedAnimTickOption::AlwaysTickPose; }
+	  // (12 nov) tre livelli, come gli open world: vicini sempre; oltre 25 m (se non ti ha visto) ogni 0,15 s; oltre 60 m ogni 0,5 s.
+	  // Anche il MOVIMENTO (CharacterMovement, che pesava a ogni fotogramma per tutti i ~150 mostri) segue lo stesso ritmo; le ossa solo se a schermo.
+	  const float D2p = FVector::DistSquared2D(GetActorLocation(), P->GetActorLocation()); const bool bLibero = !bBoss && !bMini && Aware == EGolaAware::Ignaro;
+	  const int32 Liv = !bLibero ? 0 : D2p > 6000.f * 6000.f ? 2 : D2p > 2500.f * 2500.f ? 1 : 0;
+	  const float Want = Liv == 2 ? 0.5f : Liv == 1 ? 0.15f : 0.f; if (!FMath::IsNearlyEqual(GetActorTickInterval(), Want)) { SetActorTickInterval(Want); if (GetCharacterMovement()) GetCharacterMovement()->SetComponentTickInterval(Want); }
+	  if (GetMesh()) { GetMesh()->VisibilityBasedAnimTickOption = Liv > 0 || !bBoss ? EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered : EVisibilityBasedAnimTickOption::AlwaysTickPose; GetMesh()->bEnableUpdateRateOptimizations = true; } }
 	if (FreezeT > 0) { FreezeT -= Dt; return; }
 	if (bBoss || bMini) BossAoeTick(Dt, P);   // i cerchi a terra esplodono anche mentre il boss è esausto
 	ComboCd = FMath::Max(0.f, ComboCd - Dt);

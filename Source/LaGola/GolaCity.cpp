@@ -23,6 +23,7 @@
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Kismet/GameplayStatics.h"
+UStaticMesh* GolaEnvMesh(const FString& Nome);   // GolaAssetReali.cpp: modello fotografico Poly Haven se c'è, altrimenti il vecchio kit
 
 void GolaGroundRig(ASkeletalMeshActor* SA, float GroundZ);
 
@@ -321,7 +322,7 @@ FVector AGolaGameMode::CityPlace(const FString& Kind) const {
 void AGolaGameMode::BuildCityDistricts(TFunctionRef<void(FVector, FVector, const TCHAR*, const TCHAR*, FLinearColor)> House) {
 	CityDoors.Empty(); CityHomes.Empty();
 	FRandomStream R(1717);
-	auto Env = [](const TCHAR* N) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Env/SM_%s.SM_%s"), N, N)); };
+	auto Env = [](const TCHAR* N) { return GolaEnvMesh(N); };
 	// terreno, mura rotonde e porte: le fa il borgo, attorno alla Gola (GolaBorgo.cpp)
 	// edifici speciali
 	TSet<FIntPoint> Used;
@@ -440,11 +441,13 @@ void AGolaGameMode::BuildCrowd() {
 		if (BaseMat) { UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(BaseMat, H); D->SetVectorParameterValue("Color", FLinearColor(0.25f, 0.22f, 0.2f)); I->SetMaterial(0, D); }
 		CrowdImpostors = I; FloorActors.Add(H); } }
 	// corpi animati riciclati (livelli 0 e 1), assegnati a chi si vede di più
-	for (int32 k = 0; k < CrowdPoolN; k++) {
+	const int32 CorpiUsati = FMath::Min(CrowdPoolN, 40);   // (12 nov) 70 corpi animati erano troppi: folla fitta e pochi fotogrammi
+	for (int32 k = 0; k < CorpiUsati; k++) {
 		const FString As = FString::Printf(TEXT("Cittadino_%d"), 1 + k % 6);
 		USkeletalMesh* SK = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/SK_%s.SK_%s"), *As, *As, *As)); if (!SK) break;
 		ASkeletalMeshActor* SA = GetWorld()->SpawnActor<ASkeletalMeshActor>(FVector(0, 0, -5000), FRotator::ZeroRotator); if (!SA) continue;
 		USkeletalMeshComponent* SMC = SA->GetSkeletalMeshComponent(); SMC->SetSkeletalMesh(SK); SMC->SetAnimationMode(EAnimationMode::AnimationSingleNode); SMC->SetCollisionEnabled(ECollisionEnabled::NoCollision); SMC->SetCanEverAffectNavigation(false);
+		SMC->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;   // fuori schermo niente calcolo delle ossa
 		SA->SetActorHiddenInGame(true); GolaGroundRig(SA, 0.f); FloorActors.Add(SA);
 		{ // pelle, capelli, vestiti con le trame vere (prima i corpi della folla restavano col materiale grezzo dell'import: omini grigi)
 		  static const FLinearColor Panni[] = { FLinearColor(0.35f, 0.22f, 0.12f), FLinearColor(0.18f, 0.25f, 0.33f), FLinearColor(0.4f, 0.12f, 0.1f), FLinearColor(0.25f, 0.3f, 0.16f), FLinearColor(0.45f, 0.38f, 0.26f), FLinearColor(0.28f, 0.2f, 0.3f), FLinearColor(0.15f, 0.15f, 0.17f) };
@@ -469,6 +472,7 @@ FString AGolaGameMode::CrowdWhere(const FGolaCrowdAgent& A, float H, float* Next
 
 void AGolaGameMode::CrowdTick(float Dt, AGolaCharacter* P) {
 	if (Crowd.Num() == 0 || !P) return; const float Dt0 = Dt;
+	CrowdMid = 4500.f; CrowdFar = 4500.f;   // (12 nov) i corpi solo entro 45 m; oltre la gente sfuma nella nebbia (prima 80 m di corpi e sagome fino a 150 m)
 	const float H = World.Hour; const FVector PL = P->GetActorLocation();
 	// 1) simulazione leggera di tutti: dove dovrebbe essere ognuno, e un passo lungo le strade (prima in X lungo la via, poi in Y)
 	// chi è lontano (senza corpo e oltre la media distanza) si aggiorna a turno: un ottavo per fotogramma, con il tempo moltiplicato.
@@ -512,11 +516,11 @@ void AGolaGameMode::CrowdTick(float Dt, AGolaCharacter* P) {
 		TArray<TPair<float, int32>> Vis;
 		for (int32 n = 0; n < Crowd.Num(); n++) { const int32 i = (CrowdRayCursor + n) % Crowd.Num(); FGolaCrowdAgent& A = Crowd[i];
 			if (A.bDead || A.bInside) continue; const FVector D = A.Pos - CamL; const float D2 = D.SizeSquared2D(); if (D2 > CrowdFar * CrowdFar) continue;
-			const bool bInFrustum = D2 < 400.f * 400.f || FVector::DotProduct(D.GetSafeNormal2D(), Fw) > (A.Body >= 0 ? 0.15f : 0.45f);   // chi ha già il corpo lo tiene un po' oltre il bordo (niente lampeggi)   // ~125° di campo, con margine (chi è appena dietro non sparisce di colpo)
+			const bool bInFrustum = D2 < 2500.f * 2500.f || FVector::DotProduct(D.GetSafeNormal2D(), Fw) > (A.Body >= 0 ? -0.35f : 0.1f);   /* (12 nov) entro 25 m sempre: girando la camera la gente non sparisce più */   // chi ha già il corpo lo tiene un po' oltre il bordo (niente lampeggi)   // ~125° di campo, con margine (chi è appena dietro non sparisce di colpo)
 			if (!bInFrustum) continue;
-			if (Rays < 24 && D2 > 900.f * 900.f) { Rays++; CrowdRayCursor = i + 1; FHitResult Hr; FCollisionQueryParams Q; Q.AddIgnoredActor(P);
+			if (Rays < 24 && D2 > 2500.f * 2500.f) { Rays++; CrowdRayCursor = i + 1; FHitResult Hr; FCollisionQueryParams Q; Q.AddIgnoredActor(P);
 				A.bOccluded = GetWorld()->LineTraceSingleByChannel(Hr, CamL, A.Pos + FVector(0, 0, 150), ECC_WorldStatic, Q); }
-			else if (D2 <= 900.f * 900.f) A.bOccluded = false;
+			else if (D2 <= 2500.f * 2500.f) A.bOccluded = false;
 			if (A.bOccluded && A.Body < 0) continue;   // dietro un muro non si accende, ma chi è già acceso non si spegne (lo copre il muro stesso)
 			Vis.Add({ D2, i }); }
 		Vis.Sort([](const TPair<float, int32>& X, const TPair<float, int32>& Y) { return X.Key < Y.Key; });
@@ -526,12 +530,13 @@ void AGolaGameMode::CrowdTick(float Dt, AGolaCharacter* P) {
 		const int32 Fissi = FMath::Max(0, CrowdPool.Num() - 12);
 		for (const auto& V : Vis) { if (Want.Num() >= Fissi) break; if (V.Key < CrowdMid * CrowdMid) Want.Add(V.Value); }
 		for (const auto& V : Vis) if (!Want.Contains(V.Value) && Crowd[V.Value].Body >= 0 && V.Key < CrowdMid * CrowdMid * 1.3f && Want.Num() < CrowdPool.Num()) Want.Add(V.Value);
-		for (const auto& V : Vis) { if (Want.Contains(V.Value)) continue; if (Want.Num() < CrowdPool.Num() && V.Key < CrowdMid * CrowdMid) Want.Add(V.Value); else if (Imp < 250) { Far.Add(V.Value); Imp++; } }
+		for (const auto& V : Vis) { if (Want.Contains(V.Value)) continue; if (Want.Num() < CrowdPool.Num() && V.Key < CrowdMid * CrowdMid) Want.Add(V.Value); else if (Imp < 0) { Far.Add(V.Value); Imp++; } }   // (12 nov) niente più sagome a cilindro: lampeggiavano
 		for (FGolaCrowdBody& B : CrowdPool) if (B.Agent >= 0 && !Want.Contains(B.Agent)) { Crowd[B.Agent].Body = -1; B.Agent = -1; if (B.Spada.IsValid()) { B.Spada->Destroy(); B.Spada = nullptr; } if (AActor* X = B.A.Get()) X->SetActorHiddenInGame(true); }
 		for (int32 Ai : Want) { if (Crowd[Ai].Body >= 0) continue; for (int32 b = 0; b < CrowdPool.Num(); b++) if (CrowdPool[b].Agent < 0) { CrowdPool[b].Agent = Ai; Crowd[Ai].Body = b; if (AActor* X = CrowdPool[b].A.Get()) { X->SetActorLocation(FVector(Crowd[Ai].Pos.X, Crowd[Ai].Pos.Y, X->GetActorLocation().Z)); X->SetActorHiddenInGame(false); } break; } }
 		// livello 1: oltre 30 m l'animazione si aggiorna meno spesso (come l'Animation Budget Allocator / URO)
 		for (FGolaCrowdBody& B : CrowdPool) if (B.Agent >= 0) if (ASkeletalMeshActor* SA = Cast<ASkeletalMeshActor>(B.A.Get())) {
-			const bool bLod1 = FVector::DistSquared2D(Crowd[B.Agent].Pos, PL) > 3000.f * 3000.f; SA->GetSkeletalMeshComponent()->SetComponentTickInterval(bLod1 ? 0.1f : 0.f); }
+			const float Dd2 = FVector::DistSquared2D(Crowd[B.Agent].Pos, PL); const bool bLod1 = Dd2 > 2000.f * 2000.f; USkeletalMeshComponent* K = SA->GetSkeletalMeshComponent();
+				K->SetComponentTickInterval(bLod1 ? 0.1f : 0.f); const bool bOmbra = Dd2 < 1800.f * 1800.f; if (K->CastShadow != bOmbra) K->SetCastShadow(bOmbra); }   // ombre solo per chi è vicino
 		// livello 2: sagome lontane (una sola chiamata di disegno per tutte)
 		// le sagome si spostano, non si rifanno da capo: svuotare e riempire l'istanza ogni 0,25 s la faceva sparire per un fotogramma (il lampeggio)
 		if (UHierarchicalInstancedStaticMeshComponent* I = CrowdImpostors.Get()) {

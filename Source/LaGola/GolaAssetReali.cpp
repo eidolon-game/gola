@@ -1,0 +1,45 @@
+// ASSET REALISTICI (12 nov): quando il codice chiede un pezzo del vecchio kit (/Game/LaGola/Env/SM_<nome>), se esiste un modello
+// fotografico Poly Haven (CC0) equivalente in /Game/LaGola/PH/<id>/<id>_2k si usa quello. Se non c'è (non ancora importato) resta il vecchio.
+// Si usa con: UStaticMesh* GolaEnvMesh(const FString& Nome);   (dichiarazione locale nei .cpp, nessun .h da cambiare)
+#include "CoreMinimal.h"
+#include "Engine/StaticMesh.h"
+#include "UObject/UObjectGlobals.h"
+
+static UStaticMesh* GolaPH(const TCHAR* Id)
+{
+	static TMap<FString, UStaticMesh*> Cache;
+	if (UStaticMesh** F = Cache.Find(Id)) return *F;
+	// l'import Interchange mette le mesh in PH/<id>/<id>_2k/StaticMeshes/: <id>_2k se il modello è in un pezzo solo, <id>_2k_Unito se unito dopo
+	UStaticMesh* M = nullptr;
+	for (const TCHAR* Suf : { TEXT("_2k"), TEXT("_2k_Unito"), TEXT("") }) {
+		const FString Nm = FString(Id) + Suf;
+		M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/PH/%s/%s_2k/StaticMeshes/%s.%s"), Id, Id, *Nm, *Nm), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (M) break; }
+	if (M) M->AddToRoot();   // come le altre risorse del progetto: mai liberate dal GC mentre la scena le usa
+	Cache.Add(Id, M); return M;
+}
+
+// i pezzi del kit che hanno un sostituto fotografico (con alternative: si prende il primo importato)
+static const TMap<FString, TArray<const TCHAR*>>& GolaSostituti()
+{
+	static const TMap<FString, TArray<const TCHAR*>> S = {
+		{ TEXT("Gend_Barrel"),          { TEXT("Barrel_01"), TEXT("barrel_03"), TEXT("wine_barrel_01") } },
+		{ TEXT("Gend_Crate_Wooden"),    { TEXT("wooden_crate_01"), TEXT("old_military_crate") } },
+		{ TEXT("Cassa_Piccola"),        { TEXT("wooden_crate_02"), TEXT("old_military_crate") } },
+		{ TEXT("Gend_Table_Large"),     { TEXT("WoodenTable_02"), TEXT("WoodenTable_01") } },
+		{ TEXT("Gend_Stool"),           { TEXT("wooden_stool_01"), TEXT("folding_wooden_stool") } },
+		{ TEXT("Gend_Chest_Wood"),      { TEXT("treasure_chest") } },
+		{ TEXT("Gend_Bucket_Wooden_1"), { TEXT("wooden_bucket_01") } },
+	};
+	return S;
+}
+
+UStaticMesh* GolaEnvMesh(const FString& Nome)
+{
+	if (const TArray<const TCHAR*>* Alt = GolaSostituti().Find(Nome))
+		for (const TCHAR* Id : *Alt) if (UStaticMesh* M = GolaPH(Id)) return M;
+	return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Env/SM_%s.SM_%s"), *Nome, *Nome), nullptr, LOAD_NoWarn | LOAD_Quiet);
+}
+
+// un modello Poly Haven qualsiasi per nome (per l'arredo nuovo); nullptr se non importato
+UStaticMesh* GolaMeshPH(const FString& Id) { return GolaPH(*Id); }

@@ -20,6 +20,7 @@
 #include "Animation/AnimSequence.h"
 #include "Engine/SkeletalMesh.h"
 #include "Components/PointLightComponent.h"
+UStaticMesh* GolaEnvMesh(const FString& Nome);   // GolaAssetReali.cpp: modello fotografico Poly Haven se c'è, altrimenti il vecchio kit
 
 static AGolaGameMode* GM_(const UObject* O) { return Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(O)); }
 
@@ -598,7 +599,7 @@ void AGolaGameMode::FaunaTick(float Dt, AGolaCharacter* P) {
 // ---------------------------------------------------------------- TRAPPOLE
 void AGolaGameMode::BuildTraps(int32 F, const TArray<FIntRect>& Rooms) {
 	Traps.Empty();
-	auto Env = [](const TCHAR* N) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Env/SM_%s.SM_%s"), N, N)); };
+	auto Env = [](const TCHAR* N) { return GolaEnvMesh(N); };
 	UStaticMesh* Pl = Env(TEXT("Trappola_Piastra")); UStaticMesh* Sp = Env(TEXT("Trappola_Punte")); UStaticMesh* Bl = Env(TEXT("Lama_Pendolo"));
 	if (!Pl || !Sp) return;
 	// i corridoi: caselle percorribili fuori da ogni stanza

@@ -3,6 +3,7 @@
 // - Mossa speciale: L1+R1 insieme (tastiera X). Una sola, cambia con l'arma in mano.
 // - Modalità: L3+R3 insieme (tastiera T). Legate agli alberi delle abilità (fasce 9/15/20), una alla volta, con durata e ricarica.
 #include "GolaCharacter.h"
+#include "GolaVfx.h"
 #include "GolaFoe.h"
 #include "GolaGameMode.h"
 #include "GolaGear.h"
@@ -80,6 +81,7 @@ void AGolaCharacter::LanciaMagia(bool bForte) {
 	const FGolaArma* A = ArmaInMano(); const float MagArma = A ? A->Totale().Magia : 0.f;
 	const float Pot = (10.f + Pg.Magia * 0.35f + StatSpirito * 2.5f + MagArma * 0.5f) * (bForte ? 2.2f : 1.f) * (ManoSx == 3 ? 1.35f : 1.f) * (bGratis ? 2.f : 1.f);
 	PlayerAnim(bForte ? TEXT("CastAOE") : TEXT("Cast"), false, bForte ? 0.7f : 0.35f); GolaSfx(this, TEXT("Magia"), GetActorLocation(), 0.8f, bForte ? 0.8f : 1.2f);
+	GolaVfx_MagiaLancio(GetWorld(), GetActorLocation() + GetActorForwardVector() * 50.f + FVector(0, 0, 40), GetActorForwardVector(), ElemMagia, bForte);
 	TArray<AGolaFoe*> Bers;
 	if (bForte) Bers = FoesInCone(420.f, 180.f);                                   // la magia forte esplode attorno a te
 	else { AGolaFoe* Best = (LockTarget.IsValid() && !LockTarget->bDead) ? LockTarget.Get() : nullptr; float Bd = 1e9f;
@@ -90,7 +92,7 @@ void AGolaCharacter::LanciaMagia(bool bForte) {
 	bColpoMagico = false;
 	UsaAbilita(EGolaAbilita::Distruzione, Pot / 12.f);
 	if (AGolaGameMode* G = GM_(this)) { const FVector To = Bers.Num() && !bForte ? Bers[0]->GetActorLocation() : GetActorLocation() + GetActorForwardVector() * 600.f;
-		G->SpawnVFX(TEXT("Sfera"), bForte ? GetActorLocation() : To, FRotator::ZeroRotator, 0.2f, bForte ? 2.2f : 0.8f, 0.35f); }
+		GolaVfx_MagiaImpatto(G->GetWorld(), bForte ? GetActorLocation() : To, ElemMagia, bForte ? 420.f : 160.f); }
 }
 
 // ------------------------------------------------------------------ COMBINAZIONI DI TASTI (L1+R1, L3+R3)

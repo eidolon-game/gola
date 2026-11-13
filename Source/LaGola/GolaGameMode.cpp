@@ -1,4 +1,6 @@
 #include "GolaGameMode.h"
+UStaticMesh* GolaMeshPH(const FString& Id);   // GolaAssetReali.cpp: modello Poly Haven per nome (nullptr se non importato)
+UStaticMesh* GolaEnvMesh(const FString& Nome);   // GolaAssetReali.cpp: modello fotografico Poly Haven se c'è, altrimenti il vecchio kit
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "GolaCharacter.h"
@@ -79,7 +81,7 @@ static void GolaMood(UWorld* W, int32 F, bool bLuceTornata = false) {
 		S.bOverride_ColorSaturation = true; S.ColorSaturation = bCity ? FVector4(1.05f, 1.03f, 1.f, 1.f) : FVector4(1.08f, 1.08f, 1.05f, 1.f);   // più colore: prima tutto sembrava seppia
 		S.bOverride_ColorGamma = true; S.ColorGamma = FVector4(0.96f, 0.96f, 0.98f, 1.f);
 		S.bOverride_VignetteIntensity = true; S.VignetteIntensity = bCity ? 0.45f : 0.4f;
-		S.bOverride_AutoExposureBias = true; S.AutoExposureBias = bCity ? -0.6f : bCielo ? 0.2f : 1.3f;   /* chiuso: più luce (foto ancora nere); cielo aperto: meno (pavimento del Velluto bruciato bianco) */ S.bOverride_AutoExposureMinBrightness = true; S.AutoExposureMinBrightness = bCity ? 0.03f : 0.6f * (1.f - 0.5f * Buio);   // l'occhio non si adatta al buio: niente nero pesto
+		S.bOverride_AutoExposureBias = true; S.AutoExposureBias = bCity ? -0.6f : bCielo ? 0.2f : (F <= 10 ? 1.85f : 1.3f);   /* (12 nov) le Cripte col kit fotografico (pietra scura) erano troppo buie */   /* chiuso: più luce (foto ancora nere); cielo aperto: meno (pavimento del Velluto bruciato bianco) */ S.bOverride_AutoExposureMinBrightness = true; S.AutoExposureMinBrightness = bCity ? 0.03f : 0.6f * (1.f - 0.5f * Buio);   // l'occhio non si adatta al buio: niente nero pesto
 		S.bOverride_BloomIntensity = true; S.BloomIntensity = 0.5f;
 		S.bOverride_FilmGrainIntensity = true; S.FilmGrainIntensity = 0.05f; }
 }
@@ -91,6 +93,8 @@ static FGolaMobDef Mob(const TCHAR* N, EGolaFam F, int32 Lo, int32 Hi, float W, 
 
 static FGolaMobDef Clan(FGolaMobDef M, const TCHAR* C, int32 Rank, float Lead, FLinearColor Aura, int32 Wits, int32 Tier = -1) { M.Clan = C; M.Rank = Rank; M.Leadership = Lead; M.Aura = Aura; M.Wits = Wits; if (Tier >= 0) M.Tier = Tier; return M; }
 static float GKitYaw = 0.f;
+static float GKitFabYaw = 180.f;   // (13 nov) le pareti del kit Crypt mostravano il retro piatto: girate di 180
+static FAutoConsoleVariableRef CVarKitFabYaw(TEXT("gola.KitFabYaw"), GKitFabYaw, TEXT("Rotazione extra (gradi) delle pareti dei kit Fab nel dungeon."));
 static FAutoConsoleVariableRef CVarKitYaw(TEXT("gola.KitYaw"), GKitYaw, TEXT("Correzione di rotazione (gradi) dei muri modulari di Blender se all'import guardano dalla parte sbagliata (prova 180)."));
 
 AGolaGameMode::AGolaGameMode() {
@@ -275,6 +279,23 @@ UMaterialInterface* AGolaGameMode::TexMatFor(UObject* Outer, FLinearColor Col, c
 		else if (Col.R > Col.B * 1.35f && Sat > 0.3f) { N = TEXT("Planks012"); Scala = 180.f; }   // casse, panche, pali
 		else N = TEXT("Rock030");
 	}
+	// (12 nov) MATERIALI PBR VERI (Poly Haven CC0: colore + rilievo + rugosità/occlusione) al posto della sola texture di colore, dove ci sono
+	{ static UMaterialInterface* MP = nullptr; static bool bTryP = false; static TMap<FString, TArray<UTexture*>> Px;
+	  if (!bTryP) { bTryP = true; MP = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/Tex/M_Gola_PBR.M_Gola_PBR"), nullptr, LOAD_NoWarn | LOAD_Quiet); if (MP) MP->AddToRoot(); }
+	  static const TMap<FString, FString> Mappa = { { TEXT("PavingStones131"), TEXT("cobblestone_floor_08") }, { TEXT("Ground054"), TEXT("muddy_tracks") }, { TEXT("PavingStones070"), TEXT("cobblestone_square") },
+		{ TEXT("Planks012"), TEXT("old_planks_02") }, { TEXT("Bricks075A"), TEXT("medieval_wall_01") }, { TEXT("Rock030"), TEXT("rock_wall_10") }, { TEXT("WoodFloor041"), TEXT("old_wood_floor") },
+		{ TEXT("Ground037"), TEXT("dirt_floor") }, { TEXT("Gravel022"), TEXT("stony_dirt_path") },
+		{ TEXT("PHmedievalblocks03"), TEXT("castle_wall_slates") }, { TEXT("PHrockface03"), TEXT("mossy_stone_wall") }, { TEXT("PHcoastsandrocks02"), TEXT("rock_wall_13") }, { TEXT("PHrockboulderdry"), TEXT("rocks_ground_05") },
+		{ TEXT("PHaerialrocks02"), TEXT("rock_wall_10") }, { TEXT("PHaerialrocks04"), TEXT("dry_ground_rocks") }, { TEXT("PHcrackedconcretewall"), TEXT("old_stone_wall") }, { TEXT("PHredbrick03"), TEXT("medieval_red_brick") },
+		{ TEXT("PHrockyterrain02"), TEXT("burned_ground_01") } };
+	  if (MP) if (const FString* Id = Mappa.Find(N)) {
+		TArray<UTexture*>* Set = Px.Find(*Id);
+		if (!Set) { TArray<UTexture*> V; for (const TCHAR* Sf : { TEXT("_C"), TEXT("_N"), TEXT("_ARM") }) { const FString Nm = FString::Printf(TEXT("T_PH2_%s%s"), **Id, Sf);
+				UTexture* Tx2 = LoadObject<UTexture>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Tex/PH2/%s.%s"), *Nm, *Nm), nullptr, LOAD_NoWarn | LOAD_Quiet); if (Tx2) Tx2->AddToRoot(); V.Add(Tx2); }
+			Set = &Px.Add(*Id, V); }
+		if ((*Set)[0] && (*Set)[1] && (*Set)[2]) { UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(MP, Outer);
+			D->SetTextureParameterValue("Tex", (*Set)[0]); D->SetTextureParameterValue("Nor", (*Set)[1]); D->SetTextureParameterValue("Arm", (*Set)[2]); D->SetScalarParameterValue("Scala", Scala * 1.2f);
+			D->SetVectorParameterValue("Color", FLinearColor(FMath::Lerp(0.5f, Col.R, 0.35f), FMath::Lerp(0.5f, Col.G, 0.35f), FMath::Lerp(0.5f, Col.B, 0.35f), 1.f)); return D; } } }
 	UTexture* X = T(N); if (!X) return nullptr;
 	UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(MT, Outer); D->SetTextureParameterValue("Tex", X); D->SetScalarParameterValue("Scala", Scala);
 	D->SetVectorParameterValue("Color", FLinearColor(FMath::Lerp(0.5f, Col.R, 0.45f), FMath::Lerp(0.5f, Col.G, 0.45f), FMath::Lerp(0.5f, Col.B, 0.45f), 1.f));   // la tinta del codice resta, ma leggera
@@ -287,6 +308,8 @@ AActor* AGolaGameMode::Prop(UStaticMesh* M, FVector Loc, FVector Scale, FLinearC
 	// modelli importati 100 volte troppo grandi (es. il falò: centinaia di metri di "lastre" in mezzo alla piazza): si riportano a misura
 	if (M && M != CubeMesh && M != CylMesh && M != SphereMesh && M != PlaneMesh && M->GetBounds().BoxExtent.GetMax() * Scale.GetMax() > 8000.f) { UE_LOG(LogTemp, Warning, TEXT("[Gola] %s fuori scala (%.0f cm): ridotto di 100x"), *M->GetName(), M->GetBounds().BoxExtent.GetMax()); Scale /= 100.f; }
 	UStaticMeshComponent* C = A->GetStaticMeshComponent(); C->SetStaticMesh(M); A->SetActorScale3D(Scale);
+	if (M) { const float Rg = M->GetBounds().SphereRadius * Scale.GetMax();   // (12 nov) distanza di disegno: i pezzi piccoli non si disegnano a centinaia di metri
+		if (Rg < 120.f) { C->SetCullDistance(6000.f); C->bCastDynamicShadow = Rg > 40.f; } else if (Rg < 500.f) C->SetCullDistance(15000.f); }
 	if (BaseMat && Col.A > 0.f) { /* alpha 0 = tieni i materiali importati da Blender */
 		UMaterialInterface* Tm = (M == CubeMesh || M == CylMesh || M == PlaneMesh) ? TexMatFor(A, Col, Scale) : nullptr;
 		if (Tm) C->SetMaterial(0, Tm); else { UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(BaseMat, A); MID->SetVectorParameterValue("Color", Col); C->SetMaterial(0, MID); } }
@@ -335,7 +358,7 @@ void AGolaGameMode::BuildCity() {
 		Prop(CylMesh, FVector(0, 1000, 330), FVector(0.3f, 0.3f, 3.5f), Wood);
 	  } }
 	// kit di Soglia modellato in Blender (Content_Raw/Env/SM_Soglia_*): se importato sostituisce i cubi
-	auto Env = [](const TCHAR* N) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Env/SM_%s.SM_%s"), N, N)); };
+	auto Env = [](const TCHAR* N) { return GolaEnvMesh(N); };
 	UStaticMesh* SCasa = Env(TEXT("Soglia_Casa")); UStaticMesh* STempio = Env(TEXT("Soglia_Tempio")); UStaticMesh* STorre = Env(TEXT("Soglia_Torre"));
 	auto House = [&](FVector P, FVector S, const TCHAR* Kind, const TCHAR* Label, FLinearColor Wall) {
 		const bool bTemple = Kind && FString(Kind) == TEXT("temple"); const bool bTower = Kind && FString(Kind) == TEXT("prigione");
@@ -358,6 +381,15 @@ void AGolaGameMode::BuildCity() {
 		const FString KS = Kind ? FString(Kind) : FString();
 		const bool bEnterable = !KS.IsEmpty() && KS != TEXT("stable") && KS != TEXT("prigione");   // città grande: in quasi tutti gli edifici si entra
 		if (Kind) Interactables.Add({Door, bEnterable ? TEXT("door:") + KS : KS, bEnterable ? FString(TEXT("Entra — ")) + Label : FString(Label)});
+		if (bEnterable && HM) {   // (13 nov) una PORTA VERA dove prima c'era solo il segnaposto invisibile: legno fotografico 1,4 x 2,4 m sulla facciata
+			const FVector DoorAt = P + FVector(0, -S.Y * 50 - 6, 0);
+			if (UStaticMesh* DM = GolaMeshPH(TEXT("large_castle_door"))) {
+				const FBox Bd = DM->GetBoundingBox(); const FVector Ed = Bd.GetExtent(); const bool bSottileX = Ed.X < Ed.Y;   // la faccia larga della porta deve stare lungo X (facciata a -Y)
+				const float Larg = FMath::Max(1.f, (float)(bSottileX ? Ed.Y : Ed.X)), Alt = FMath::Max(1.f, (float)Ed.Z);
+				const FVector ScD(140.f / (2.f * Larg), 140.f / (2.f * Larg), 240.f / (2.f * Alt));
+				if (AActor* Dv = Prop(DM, DoorAt, ScD, FLinearColor(1, 1, 1, 0), false)) { Dv->SetActorRotation(FRotator(0, bSottileX ? 90.f : 0.f, 0));
+					const FVector Off = Dv->GetActorRotation().RotateVector(FVector(Bd.GetCenter().X * ScD.X, Bd.GetCenter().Y * ScD.Y, Bd.Min.Z * ScD.Z)); Dv->SetActorLocation(DoorAt - Off); } }
+			else Prop(CubeMesh, DoorAt + FVector(0, 0, 120), FVector(1.4f, 0.12f, 2.4f), FLinearColor(0.2f, 0.12f, 0.06f), false); }
 		if (bEnterable) {   // lanterna calda sopra ogni porta in cui si può entrare: si riconoscono da lontano
 			APointLight* DL = GetWorld()->SpawnActor<APointLight>(P + FVector(0, -S.Y*50 - 70, 260), FRotator::ZeroRotator); DL->PointLightComponent->SetIntensity(2600); DL->PointLightComponent->SetLightColor(FLinearColor(1.f, 0.72f, 0.38f)); DL->PointLightComponent->SetAttenuationRadius(520.f); FloorActors.Add(DL);
 			Prop(CubeMesh, P + FVector(0, -S.Y*50 - 40, 255), FVector(0.12f, 0.12f, 0.18f), FLinearColor(1.f, 0.75f, 0.35f), false);
@@ -665,8 +697,28 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 	const float Grey = (F >= 41 && F <= 100) ? 0.f : FMath::Clamp(F / 40.f, 0.f, 0.6f); Wall = FMath::Lerp(Wall, FLinearColor(0.3f,0.3f,0.3f), Grey); Floor = FMath::Lerp(Floor, FLinearColor(0.2f,0.2f,0.2f), Grey);
 	// ---- KIT MODULARE DI BLENDER (Content_Raw/Env): se importato, i cubi restano solo come collisione invisibile ----
 	const TCHAR* Kit = F <= 10 ? TEXT("Sale") : F <= 20 ? TEXT("Bosco") : F <= 30 ? TEXT("Lago") : F <= 40 ? TEXT("Caldera") : F <= 50 ? TEXT("Mare") : F <= 60 ? TEXT("Pietra") : F <= 70 ? TEXT("Sole") : F <= 80 ? TEXT("Tempo") : F <= 90 ? TEXT("Ventre") : TEXT("Bocca");
-	auto Env = [](const FString& N) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Env/SM_%s.SM_%s"), *N, *N)); };
+	auto Env = [](const FString& N) { return GolaEnvMesh(N); };
 	UStaticMesh* KWall = Env(FString(Kit) + TEXT("_Muro")); UStaticMesh* KFloor = Env(FString(Kit) + TEXT("_Pavimento"));
+	// (12 nov) KIT FOTOGRAFICI (Fab): nelle Cripte di Sale pareti e pavimenti in pietra del kit Medieval Dungeon (serie Crypt).
+	// Le misure non si conoscono a priori: ogni pezzo viene adattato alla casella leggendone i limiti (vedi Inst). Se manca, resta il kit di Blender.
+	bool bKitFab = false;
+	if (F <= 10) { UStaticMesh* Cw = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/MedievalDungeon/Meshes/Architecture/Crypt/SM_Crypt_Wall.SM_Crypt_Wall"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		UStaticMesh* Cf = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/MedievalDungeon/Meshes/Architecture/Crypt/SM_Crypt_Floor.SM_Crypt_Floor"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (Cw && Cf) { Cw->AddToRoot(); Cf->AddToRoot(); KWall = Cw; KFloor = Cf; bKitFab = true; } }
+	// adattamento di un pezzo esterno alla casella: centrato, scalato (pavimento = casella intera; muro = lato della casella x 420 di altezza),
+	// girato in modo che il lato lungo del muro stia sull'asse X locale (la convenzione del kit di Blender)
+	TMap<UStaticMesh*, FTransform> KitFit;
+	auto Adatta = [&](UStaticMesh* MK, bool bMuro) -> FTransform {
+		if (const FTransform* Fx = KitFit.Find(MK)) return *Fx;
+		const FBox BK = MK->GetBoundingBox(); const FVector EK = BK.GetExtent(), CtK = BK.GetCenter();
+		FTransform RK;
+		if (bMuro) { const bool bLungoY = EK.Y > EK.X; const float Lungo = FMath::Max(1.f, bLungoY ? EK.Y : EK.X), Spess = FMath::Max(1.f, bLungoY ? EK.X : EK.Y);
+			const float Sl = (Tile + 10.f) / (2.f * Lungo), Sz = 420.f / (2.f * FMath::Max(1.f, EK.Z)), Ss = FMath::Clamp(Sl, 0.2f, 3.f) * FMath::Min(1.f, 40.f / (2.f * Spess * Sl));
+			const FVector ScK = bLungoY ? FVector(Ss, Sl, Sz) : FVector(Sl, Ss, Sz);
+			RK = FTransform(FQuat::Identity, FVector(-CtK.X, -CtK.Y, -BK.Min.Z)) * FTransform(FQuat::Identity, FVector::ZeroVector, ScK) * FTransform(FRotator(0, (bLungoY ? 90.f : 0.f) + GKitFabYaw, 0).Quaternion()); }
+		else { const FVector ScK(Tile / (2.f * FMath::Max(1.f, EK.X)), Tile / (2.f * FMath::Max(1.f, EK.Y)), 1.f);
+			RK = FTransform(FQuat::Identity, FVector(-CtK.X, -CtK.Y, -BK.Max.Z)) * FTransform(FQuat::Identity, FVector::ZeroVector, FVector(ScK.X, ScK.Y, (ScK.X + ScK.Y) * 0.5f)); }
+		KitFit.Add(MK, RK); return RK; };
 	if (!KFloor) KFloor = Env(F <= 80 ? TEXT("Pietra_Pavimento") : TEXT("Ventre_Pavimento"));
 	AActor* KitActor = GetWorld()->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator); FloorActors.Add(KitActor);
 	USceneComponent* KitRoot = NewObject<USceneComponent>(KitActor, TEXT("KitRoot")); KitActor->SetRootComponent(KitRoot); KitRoot->RegisterComponent();
@@ -675,11 +727,20 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 		if (!M) return; UHierarchicalInstancedStaticMeshComponent*& C = KitISM.FindOrAdd(M);
 		if (!C) { C = NewObject<UHierarchicalInstancedStaticMeshComponent>(KitActor); C->SetMobility(EComponentMobility::Movable); C->SetStaticMesh(M); C->SetCullDistances(0, 14000);   // costruito tutto, ma oltre ~140 m non si disegna
 			 C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetupAttachment(KitRoot); C->RegisterComponent();
-			 if (M == KWall) if (UMaterialInterface* Tm = TexMatFor(KitActor, Wall, FVector(4, 1, 4), 20 + FMath::Clamp((F - 1) / 10, 0, 9))) for (int32 i = 0; i < C->GetNumMaterials(); i++) C->SetMaterial(i, Tm);
+			 if (M == KWall && !bKitFab) if (UMaterialInterface* Tm = TexMatFor(KitActor, Wall, FVector(4, 1, 4), 20 + FMath::Clamp((F - 1) / 10, 0, 9))) for (int32 i = 0; i < C->GetNumMaterials(); i++) C->SetMaterial(i, Tm);
 			 if (M == KFloor && F == 69 && BaseMat) { UMaterialInstanceDynamic* Mq = UMaterialInstanceDynamic::Create(BaseMat, KitActor); Mq->SetVectorParameterValue("Color", FLinearColor(0.32f, 0.015f, 0.04f)); for (int32 i = 0; i < C->GetNumMaterials(); i++) C->SetMaterial(i, Mq); } }   // il Velluto: moquette rossa (non il pavimento abbagliante del sole nero)   // pareti: mattoni nelle cripte di sale e nel tempo, roccia viva altrove (prima: intonaco liscio)
-		C->AddInstance(T);
+		C->AddInstance(bKitFab && (M == KWall || M == KFloor) ? Adatta(M, M == KWall) * T : T);
 	};
 	const bool bKit = KWall != nullptr;
+	// (12 nov) CAVERNE VERE: nei piani 11-70 i muri vengono rivestiti a tratti da massi fotografici (pacchetto Lava Tube di Fab), girati e scalati a caso
+	TArray<UStaticMesh*> Massi; TMap<UStaticMesh*, FBox> MassiB;
+	if (F >= 11 && F <= 70) { static const TCHAR* NomiMassi[] = { TEXT("SM_Rockfall01A"), TEXT("SM_Rockfall01C"), TEXT("SM_Rockfall01E"), TEXT("SM_Rockfall01G"), TEXT("SM_Rockfall02A"), TEXT("SM_Rockfall02C"),
+			TEXT("SM_Rockfall03A"), TEXT("SM_Rockfall03B"), TEXT("SM_Rockfall04A"), TEXT("SM_Rockfall05A"), TEXT("SM_Rockfall06A") };
+		for (const TCHAR* NMs : NomiMassi) { const FString Pth = FString::Printf(TEXT("/Game/BillemotdonggulLavaTubePack/Mesh/%s.%s"), NMs, NMs);
+			UStaticMesh* MsL = LoadObject<UStaticMesh>(nullptr, *Pth, nullptr, LOAD_NoWarn | LOAD_Quiet);
+			if (!MsL) { const FString Pth2 = FString::Printf(TEXT("/Game/BillemotdonggulLavaTubePack/%s.%s"), NMs, NMs); MsL = LoadObject<UStaticMesh>(nullptr, *Pth2, nullptr, LOAD_NoWarn | LOAD_Quiet); }
+			if (MsL) { MsL->AddToRoot(); Massi.Add(MsL); MassiB.Add(MsL, MsL->GetBoundingBox()); } }
+		UE_LOG(LogTemp, Log, TEXT("[Gola] massi delle caverne caricati: %d"), Massi.Num()); }
 	UStaticMesh* Staccionata = Env(TEXT("Soglia_Staccionata")); if (!Staccionata) Staccionata = Env(TEXT("Borgo_Prop_WoodenFence_Single"));   // l'orlo del baratro, come in città
 	TArray<FVector> Torce;   // dove stanno le torce a muro: ognuna avrà la sua luce calda che trema
 	for (AActor* FloorCube : LastraConBuco(-50.f, 1.f, Floor, true, false, true))   // pavimento (collisione) intero, anche sotto i ponti, tranne il buco della scala d'uscita
@@ -703,13 +764,17 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 			if (IsNicchia(FIntPoint(x + D.X, y + D.Y))) continue;   // lì si apre il buco con la scala: niente muro
 			if (IsVoid(FIntPoint(x + D.X, y + D.Y))) { Inst(Staccionata, FTransform(FRotator(0, Yaw + 90.f, 0), C + FVector(D.X, D.Y, 0) * (Tile * 0.5f - 10.f), FVector(0.9f))); continue; }   // verso il baratro: la staccionata dell'orlo, non un muro (né torce)
 			Inst(KWall, FTransform(FRotator(0, Yaw, 0), C + FVector(D.X, D.Y, 0) * (Tile * 0.5f + 25.f), FVector(1)));
+			if (Massi.Num() && FMath::FRand() < 0.34f) { UStaticMesh* Ms = Massi[FMath::RandRange(0, Massi.Num() - 1)]; const FBox& Bm = MassiB[Ms]; const FVector Em = Bm.GetExtent();
+				const float ScMs = FMath::FRandRange(0.8f, 1.35f) * Tile / (2.f * FMath::Max3(1.f, (float)Em.X, (float)Em.Y)); const FRotator RotMs(0, FMath::FRandRange(0.f, 360.f), 0);
+				const FVector OffMs = RotMs.RotateVector(FVector(Bm.GetCenter().X, Bm.GetCenter().Y, Bm.Min.Z) * ScMs);
+				Inst(Ms, FTransform(RotMs, C + FVector(D.X, D.Y, 0) * (Tile * 0.5f - 20.f) - FVector(OffMs.X, OffMs.Y, OffMs.Z + 15.f), FVector(ScMs))); }
 			if (FMath::FRand() < 0.09f) if (UStaticMesh* T = Env(TEXT("Torcia_Muro"))) { Inst(T, FTransform(FRotator(0, Yaw, 0), C + FVector(D.X, D.Y, 0) * (Tile * 0.5f - 15.f) + FVector(0, 0, 0), FVector(1))); Torce.Add(C + FVector(D.X, D.Y, 0) * (Tile * 0.5f - 60.f) + FVector(0, 0, 230)); }
 		}
 	}
 	// LE TORCE fanno luce davvero: una luce arancione piccola per torcia (le lontane le spegne LuciTick, quelle vicine tremano come fiamme)
 	{ int32 Nt = 0; for (const FVector& Tp : Torce) { if (Nt >= 220) break;
 		if (APointLight* L = GetWorld()->SpawnActor<APointLight>(Tp, FRotator::ZeroRotator)) { UPointLightComponent* Lc = L->PointLightComponent; Lc->SetMobility(EComponentMobility::Movable);
-			Lc->SetIntensity(2600.f); Lc->SetAttenuationRadius(950.f); Lc->SetCastShadows(false); Lc->SetLightColor(FLinearColor(1.f, 0.55f, 0.22f)); L->Tags.Add(TEXT("torcia"));
+			Lc->SetIntensity(3400.f); Lc->SetAttenuationRadius(820.f); Lc->SetCastShadows(false); Lc->MaxDrawDistance = 4300.f; Lc->MaxDistanceFadeRange = 1200.f; Lc->bAffectTranslucentLighting = false;   /* (12 nov) si spengono sfumando con la distanza */ Lc->SetLightColor(FLinearColor(1.f, 0.55f, 0.22f)); L->Tags.Add(TEXT("torcia"));
 			FloorActors.Add(L); FloorLights.Add(L); Nt++; } } }
 	// arredo per bioma: 1-3 pezzi per stanza (lapidi, alberi rovesciati, campane annegate, guglie, relitti, clessidre, costole, denti)
 	{ TArray<FString> Dec;
@@ -1129,20 +1194,21 @@ void AGolaGameMode::EnterInterior(const FString& Kind, const FString& Label, AAc
 	const FVector O(200000.f, 0.f, 0.f); const bool bPiacere = Kind == TEXT("piacere");   // lontano da tutto: a 40000 la campagna del borgo arrivava fin lì e un albero spuntava dentro la Casa del Peccato
 	const bool bTemple = Kind == TEXT("temple"), bInn = Kind == TEXT("inn"), bSmith = Kind == TEXT("smith"), bShop = Kind == TEXT("shop"), bGuild = Kind == TEXT("guild"), bHome = Kind.StartsWith(TEXT("casa_"));
 	// ogni edificio ha la sua sala: la Gilda è un salone di pietra alto, la Locanda una sala di legno bassa e calda (prima erano la stessa stanza)
-	const float W = bPiacere ? 3000.f : bGuild ? 1500.f : bInn ? 1400.f : 1100.f, D = bPiacere ? 2600.f : bGuild ? 1100.f : bInn ? 1000.f : 900.f, Hh = bPiacere ? 560.f : bGuild ? 600.f : bInn ? 380.f : 420.f;   // la Casa del Peccato è grande: trenta cortigiane
-	const FLinearColor Wood(0.32f, 0.2f, 0.11f), Plank(0.42f, 0.28f, 0.16f), StoneC(0.36f, 0.34f, 0.32f), WallC = bTemple ? FLinearColor(0.7f, 0.68f, 0.62f) : bSmith ? FLinearColor(0.28f, 0.25f, 0.24f) : bGuild ? FLinearColor(0.42f, 0.4f, 0.38f) : FLinearColor(0.48f, 0.4f, 0.32f);
+	const float W = bPiacere ? 3600.f : bGuild ? 2200.f : bInn ? 2000.f : bTemple ? 1800.f : bSmith || bShop ? 1500.f : 1300.f, D = bPiacere ? 3000.f : bGuild ? 1600.f : bInn ? 1500.f : bTemple ? 1700.f : bSmith || bShop ? 1200.f : 1100.f, Hh = bPiacere ? 620.f : bGuild ? 700.f : bInn ? 420.f : bTemple ? 900.f : 440.f;   /* (13 nov) interni più grandi: Gilda 22x16 m, Locanda 20x15, Tempio 18x17 alto 9 */   // la Casa del Peccato è grande: trenta cortigiane
+	const FLinearColor Wood(0.32f, 0.2f, 0.11f), Plank(0.42f, 0.28f, 0.16f), StoneC(0.36f, 0.34f, 0.32f), WallC = bPiacere ? FLinearColor(0.16f, 0.02f, 0.05f) : bTemple ? FLinearColor(0.7f, 0.68f, 0.62f) : bSmith ? FLinearColor(0.28f, 0.25f, 0.24f) : bGuild ? FLinearColor(0.42f, 0.4f, 0.38f) : FLinearColor(0.48f, 0.4f, 0.32f);   /* la Casa del Peccato: velluto scuro */
 	auto Add = [&](AActor* A) { if (A) InteriorActors.Add(A); return A; };
 	auto Box = [&](FVector L, FVector Sz, FLinearColor C, bool bCol = true) { return Add(Prop(CubeMesh, O + L, Sz / 100.f, C, bCol)); };
 	auto BoxT = [&](FVector L, FVector Sz, FLinearColor C, int32 Forza, bool bCol = true) {   // come Box, ma con la texture scelta (pietra, legno, assi del pavimento...)
 		AActor* A = Box(L, Sz, C, bCol); if (AStaticMeshActor* Sm = Cast<AStaticMeshActor>(A)) if (UMaterialInterface* Tm = TexMatFor(Sm, C, Sz / 100.f, Forza)) Sm->GetStaticMeshComponent()->SetMaterial(0, Tm); return A; };
 	auto Pz = [&](const TCHAR* N, FVector L, float Yaw, float Sc = 1.f) -> AActor* {   // modelli veri del kit (barili, panche, stendardi...)
-		UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Env/SM_%s.SM_%s"), N, N), nullptr, LOAD_NoWarn | LOAD_Quiet); if (!M) return nullptr;
+		UStaticMesh* M = GolaEnvMesh(N); if (!M) return nullptr;
 		AActor* X = Add(Prop(M, O + L, FVector(Sc), FLinearColor(1, 1, 1, 0))); if (X) X->SetActorRotation(FRotator(0, Yaw, 0)); return X; };
 	// guscio
 	if (bGuild) BoxT(FVector(0, 0, -10), FVector(W, D, 20), StoneC, 4);   // lastricato di pietra
 	else if (bInn) BoxT(FVector(0, 0, -10), FVector(W, D, 20), Plank, 8);   // assi di legno consumate
+	else if (bPiacere) BoxT(FVector(0, 0, -10), FVector(W, D, 20), FLinearColor(0.16f, 0.07f, 0.05f), 8);   // legno scuro lucido
 	else Box(FVector(0, 0, -10), FVector(W, D, 20), bTemple ? StoneC : Plank);
-	Box(FVector(0, 0, Hh + 10), FVector(W, D, 20), Wood);
+	Box(FVector(0, 0, Hh + 10), FVector(W, D, 20), bPiacere ? FLinearColor(0.05f, 0.02f, 0.035f) : Wood);
 	const int32 WallTex = bInn ? 5 : 0;   // la Locanda ha le pareti di legno, la Gilda di pietra
 	BoxT(FVector(0, D / 2 + 10, Hh / 2), FVector(W, 20, Hh), WallC, WallTex); BoxT(FVector(0, -D / 2 - 10, Hh / 2), FVector(W, 20, Hh), WallC, WallTex);
 	BoxT(FVector(W / 2 + 10, 0, Hh / 2), FVector(20, D, Hh), WallC, WallTex); BoxT(FVector(-W / 2 - 10, 0, Hh / 2), FVector(20, D, Hh), WallC, WallTex);
@@ -1173,6 +1239,52 @@ void AGolaGameMode::EnterInterior(const FString& Kind, const FString& Label, AAc
 				if (UAnimSequence* An = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/A_%s_Idle.A_%s_Idle"), *As, *As, *As))) SA->GetSkeletalMeshComponent()->PlayAnimation(An, true);
 				InteriorActors.Add(SA); FloorActors.Add(SA); } }
 	else { AActor* Bed = Box(FVector(-350, 250, 30), FVector(200, 110, 60), FLinearColor(0.45f, 0.3f, 0.25f)); Interactables.Add({Bed, Kind, Label}); }
+	// (12 nov) ARREDO FOTOGRAFICO (Poly Haven CC0): oggetti veri per ogni edificio; se un modello non è importato quel pezzo non compare
+	{ auto Ph = [&](const TCHAR* Id, FVector L, float Yaw, float Sc = 1.f, bool bCol = false) -> AActor* { UStaticMesh* M = GolaMeshPH(Id); if (!M) return nullptr;
+		AActor* X = Add(Prop(M, O + L, FVector(Sc), FLinearColor(1, 1, 1, 0), bCol)); if (X) X->SetActorRotation(FRotator(0, Yaw, 0)); return X; };
+	  const float Hw = W / 2.f, Hd = D / 2.f;
+	  if (bInn) { Ph(TEXT("lantern_chandelier_01"), FVector(-W / 4.f, 0, Hh - 140), 0.f); Ph(TEXT("lantern_chandelier_01"), FVector(W / 4.f, 0, Hh - 140), 45.f);
+		Ph(TEXT("wine_barrel_01"), FVector(-Hw + 90, -Hd + 260, 0), 30.f, 1.f, true); Ph(TEXT("wooden_barrels_01"), FVector(Hw - 120, -Hd + 160, 0), -20.f, 1.f, true);
+		for (int a = -1; a <= 1; a += 2) for (int b = 0; b < 2; b++) { const FVector Tl(a * 430.f, -300.f + b * 300.f, 78.f);
+			Ph(TEXT("wooden_bowl_01"), Tl + FVector(-30, 10, 0), 0.f); Ph(TEXT("wooden_spoon"), Tl + FVector(-10, 25, 0), 70.f); if ((a + b) & 1) Ph(TEXT("wine_bottles_01"), Tl + FVector(35, -10, 0), 15.f); }
+		Ph(TEXT("wooden_broom"), FVector(Hw - 30, Hd - 60, 0), 10.f); }
+	  if (bGuild) { Ph(TEXT("wooden_bookshelf_worn"), FVector(-Hw + 40, -150, 0), 90.f, 1.f, true); Ph(TEXT("book_encyclopedia_set_01"), FVector(380, -120, 86), 0.f);
+		Ph(TEXT("wooden_candlestick"), FVector(330, -190, 86), 0.f); Ph(TEXT("brass_candleholders"), FVector(0, Hd - 170, 116), 0.f); Ph(TEXT("lantern_chandelier_01"), FVector(0, 0, Hh - 160), 0.f); }
+	  if (bSmith) { Ph(TEXT("sledgehammer_01"), FVector(-260, 120, 0), 20.f); Ph(TEXT("wooden_hammer_01"), FVector(-330, 140, 122), 80.f); Ph(TEXT("handsaw_wood"), FVector(Hw - 40, 60, 140), -90.f);
+		Ph(TEXT("wooden_bucket_02"), FVector(-200, 230, 0), 0.f, 1.f, true); Ph(TEXT("wooden_axe"), FVector(Hw - 40, -60, 120), -90.f); Ph(TEXT("wooden_barrels_01"), FVector(Hw - 120, Hd - 120, 0), 40.f, 1.f, true); }
+	  if (bShop) { Ph(TEXT("painted_wooden_shelves"), FVector(Hw - 50, 0, 0), -90.f, 1.f, true); Ph(TEXT("ceramic_pot"), FVector(-120, Hd - 170, 112), 0.f); Ph(TEXT("brass_pot_01"), FVector(60, Hd - 175, 112), 30.f);
+		Ph(TEXT("wicker_basket_01"), FVector(-Hw + 120, -Hd + 140, 0), 0.f, 1.f, true); Ph(TEXT("wicker_basket_02"), FVector(-Hw + 230, -Hd + 120, 0), 40.f, 1.f, true); Ph(TEXT("pot_enamel_01"), FVector(160, Hd - 170, 112), 0.f); }
+	  if (bTemple) { Ph(TEXT("brass_candleholders"), FVector(-110, Hd - 170, 112), 0.f); Ph(TEXT("brass_candleholders"), FVector(110, Hd - 170, 112), 0.f); Ph(TEXT("wooden_candlestick"), FVector(-420, Hd - 120, 0), 0.f); Ph(TEXT("wooden_candlestick"), FVector(420, Hd - 120, 0), 0.f); }
+	  if (bHome) { Ph(TEXT("spinning_wheel_01"), FVector(Hw - 140, -Hd + 160, 0), -30.f, 1.f, true); Ph(TEXT("wooden_broom"), FVector(-Hw + 30, -Hd + 60, 0), 5.f); Ph(TEXT("wooden_bucket_01"), FVector(Hw - 90, 120, 0), 0.f, 1.f, true);
+		Ph(TEXT("wooden_lantern_01"), FVector(200, -100, 80), 0.f); }
+	  if (Kind == TEXT("casa_mia")) { Ph(TEXT("old_bed_frame"), FVector(-Hw + 140, Hd - 130, 0), 0.f, 1.f, true); Ph(TEXT("wooden_bookshelf_worn"), FVector(Hw - 40, 0, 0), -90.f, 0.8f, true); } }
+	// (13 nov) PERSONE DENTRO GLI EDIFICI: avventori, fedeli, apprendisti e qualche volto noto di Soglia. Seduti, che bevono, mangiano, parlano o lavorano.
+	{ auto Persona = [&](const TCHAR* As, FVector L, float Yaw, const TCHAR* Anim, const FString& Chi) {
+		USkeletalMesh* SK = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/SK_%s.SK_%s"), As, As, As), nullptr, LOAD_NoWarn | LOAD_Quiet); if (!SK) return;
+		ASkeletalMeshActor* SA = GetWorld()->SpawnActor<ASkeletalMeshActor>(O + L, FRotator(0, Yaw, 0)); if (!SA) return;
+		USkeletalMeshComponent* K = SA->GetSkeletalMeshComponent(); K->SetSkeletalMesh(SK); K->SetCollisionEnabled(ECollisionEnabled::NoCollision); K->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+		K->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered; GolaGroundRig(SA, 0.f);
+		if (FString(As).StartsWith(TEXT("Cittadino"))) TintByName(K, BaseMat, GetTypeHash(Chi), FLinearColor::MakeFromHSV8((uint8)(GetTypeHash(Chi) % 255), 110, 90));
+		UAnimSequence* An = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/A_%s_%s.A_%s_%s"), As, As, Anim, As, Anim), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!An) An = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/A_%s_Idle.A_%s_Idle"), As, As, As), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (An) {
+#if WITH_EDITOR
+			An->WaitOnExistingCompression(true); if (!An->IsCompressedDataValid()) An = nullptr;
+#endif
+			if (An) { An->AddToRoot(); K->PlayAnimation(An, true); K->SetPosition(FMath::FRandRange(0.f, 2.f)); } }
+		InteriorActors.Add(SA); FloorActors.Add(SA); Interactables.Add({ SA, TEXT("avventore:") + Chi, TEXT("Parla — ") + Chi }); };
+	  static const TCHAR* Cit[] = { TEXT("Cittadino_1"), TEXT("Cittadino_2"), TEXT("Cittadino_3"), TEXT("Cittadino_4"), TEXT("Cittadino_5"), TEXT("Cittadino_6") };
+	  if (bInn) { for (int a = -1; a <= 1; a += 2) for (int b = 0; b < 2; b++) { const FVector Tl(a * 430.f, -300.f + b * 300.f, 0);
+			Persona(Cit[(a + 1 + b * 2) % 6], Tl + FVector(-70.f, -85.f, 0), 20.f, b ? TEXT("Eat") : TEXT("Drink"), b ? TEXT("Un mulattiere") : TEXT("Una lavandaia"));
+			Persona(Cit[(a + 3 + b) % 6], Tl + FVector(70.f, 85.f, 0), 200.f, TEXT("Sit"), a > 0 ? TEXT("Un vecchio minatore") : TEXT("Un pellegrino")); }
+		Persona(TEXT("NPC_Ghorza"), FVector(-W / 2 + 320.f, -D / 2 + 360.f, 0), 60.f, TEXT("Drink"), TEXT("Ghorza"));
+		Persona(Cit[4], FVector(W / 2 - 350.f, 0, 0), -90.f, TEXT("Talk"), TEXT("Un mercante di sale")); }
+	  if (bGuild) { Persona(Cit[0], FVector(-W / 2 + 380.f, -420.f, 0), 60.f, TEXT("Idle"), TEXT("Una Discensore di rango E"));   /* lontana dalla bacheca: davanti copriva la E */
+		Persona(Cit[2], FVector(330.f, -250.f, 0), 40.f, TEXT("Talk"), TEXT("Un Discensore ferito")); Persona(Cit[5], FVector(450.f, -230.f, 0), 220.f, TEXT("Talk"), TEXT("Una cartografa"));
+		Persona(TEXT("NPC_Capitano_Dorn"), FVector(-300.f, -D / 2 + 300.f, 0), 70.f, TEXT("Idle"), TEXT("Capitano Dorn")); }
+	  if (bTemple) for (int32 r2 = 0; r2 < 3; r2++) Persona(Cit[(r2 * 2) % 6], FVector((r2 % 2 ? 200.f : -200.f), -80.f - r2 * 110.f, 0), 90.f, TEXT("Sit"), r2 == 1 ? TEXT("Una vedova in preghiera") : TEXT("Un devoto della Fiamma"));
+	  if (bSmith) Persona(Cit[3], FVector(-200.f, 60.f, 0), 120.f, TEXT("Work"), TEXT("L'apprendista di Brannock"));
+	  if (bShop) { Persona(Cit[1], FVector(-150.f, -150.f, 0), 80.f, TEXT("Talk"), TEXT("Una madre con la febbre in casa")); Persona(TEXT("NPC_Sela"), FVector(W / 2 - 260.f, -D / 2 + 260.f, 0), 135.f, TEXT("Idle"), TEXT("Sela")); } }
 	// arredo per tipo
 	FRandomStream R(GetTypeHash(Kind));
 	auto Table = [&](FVector L) { Box(L + FVector(0, 0, 75), FVector(160, 90, 8), Plank); for (int a = -1; a <= 1; a += 2) for (int b = -1; b <= 1; b += 2) Box(L + FVector(a * 70, b * 36, 36), FVector(8, 8, 72), Wood, false); for (int a = -1; a <= 1; a += 2) Box(L + FVector(a * 120, 0, 24), FVector(40, 40, 48), Wood); };
@@ -1390,6 +1502,16 @@ void AGolaGameMode::Interact(AGolaCharacter* P) {
 	if (K.StartsWith(TEXT("baba:"))) { BabaBuy(FCString::Atoi(*K.Mid(5)), P); return; }
 	if (K == TEXT("letto")) { World.Hour = 7.f; World.Day++; P->HP = P->MaxHP; SaveGame(TEXT("letto")); Msg(TEXT("Hai dormito a casa tua. Partita salvata.")); return; }
 	if (K == TEXT("baule")) { BauleTab = 0; OpenMenu(12); return; }   // deposito
+	if (K.StartsWith(TEXT("avventore:"))) { const FString Chi = K.Mid(10);   // (13 nov) le persone dentro gli edifici
+		static const TMap<FString, TArray<FString>> Mie = {
+			{ TEXT("Ghorza"), { TEXT("«Bevo per quelli che non tornano. Stanotte bevo parecchio.»"), TEXT("«Gli umani contano i piani. Noi contiamo i morti.»") } },
+			{ TEXT("Capitano Dorn"), { TEXT("«Anche la Vigilanza ha sete, Discensore. Non dirlo in giro.»"), TEXT("«Se qualcuno sale dalla Gola senza la Gilda, voglio saperlo.»") } },
+			{ TEXT("Sela"), { TEXT("«La malva nera cresce solo dove qualcuno ha pianto.»"), TEXT("«Maud vende, io raccolgo. Così almeno nessuna delle due mente.»") } } };
+		static const TArray<FString> Comuni = { TEXT("«Dicono che al piano tre canti qualcuno. Io dico che è il vento nelle ossa.»"), TEXT("«La birra del Mulo è l'unica cosa onesta di Soglia.»"),
+			TEXT("«Mio fratello è sceso col rango F. È tornato col rango S... e senza un occhio.»"), TEXT("«Non guardare troppo a lungo nella Gola. Guarda indietro.»"), TEXT("«Il sale si mangia anche la luce, laggiù.»"),
+			TEXT("«Se vedi un Errante in città non toccarlo: chiama la Vigilanza.»"), TEXT("«Ho venduto il mio cavallo per una mappa. La mappa era sbagliata.»") };
+		const TArray<FString>* LMie = Mie.Find(Chi); const FString TFrase = LMie ? (*LMie)[FMath::RandRange(0, LMie->Num() - 1)] : Comuni[FMath::RandRange(0, Comuni.Num() - 1)];
+		Msg(FString::Printf(TEXT("%s: %s"), *Chi, *TFrase)); return; }
 	if (K.StartsWith(TEXT("door:"))) { FString L = Best->Label; L.RemoveFromStart(TEXT("Entra — ")); EnterInterior(K.Mid(5), L, Best->Actor); return; }
 	if (K == "exit") { ExitInterior(); return; }
 	if (K == "bacheca") { OpenMenu(1); return; }   // bacheca delle missioni della Gilda (menu)
@@ -1693,8 +1815,10 @@ bool AGolaGameMode::CurrentObjective(AGolaCharacter* P, FString& Text, FVector& 
 }
 void AGolaGameMode::TogglePause() { bPaused = !bPaused; UGameplayStatics::SetGamePaused(this, bPaused); }
 
+#include "GolaProf.h"
+void GolaSentinellaTick(AGolaGameMode* GM, float Dt);   // GolaSentinella.cpp: prestazioni e stati anomali
 void AGolaGameMode::Tick(float Dt) {
-	Super::Tick(Dt);
+	Super::Tick(Dt); GolaSentinellaTick(this, Dt);
 	AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)); if (!P) return;
 	if (CurrentFloor > 0) RevealAround(P->GetActorLocation());
 	WorldMsgT -= Dt; ShoutT -= Dt; AreaT -= Dt; TimeOnFloor += Dt;
@@ -1710,8 +1834,12 @@ void AGolaGameMode::Tick(float Dt) {
 		if (AActor* Lf = ExitLeaf.Get()) Lf->SetActorLocation(ExitLeaf0 + FVector(FMath::Sin(K * 60.f) * 2.f * (1.f - K), 0, -330.f * FMath::InterpEaseInOut(0.f, 1.f, K, 2.f)));
 		if (PortaApreT <= 0.f) { PortaApreT = 0.f; P->GetCharacterMovement()->SetMovementMode(MOVE_Walking); PortaApertaECorda(); } return; }   // (8 nov) la porta resta aperta e cade la corda di risalita: scegli tu se scendere o tornare su   // sotto il 100: il fondo, Abel;   // dopo i padroni dei piani 20/40/60/80: l'avamposto
 	if (BoccaDescent > 0) { BoccaDescent -= Dt; P->AddActorWorldOffset(FVector(0, 0, -90.f * Dt), false); P->AddControllerYawInput(14.f * Dt); if (FMath::Fmod(BoccaDescent, 2.f) < Dt) { static const TCHAR* W[] = { TEXT("...non scendere..."), TEXT("...resta con noi..."), TEXT("...anche tu, presto..."), TEXT("...ci ricordiamo di te...") }; Shout(nullptr, W[FMath::RandRange(0,3)]); } if (BoccaDescent <= 0) { P->GetCharacterMovement()->SetMovementMode(MOVE_Walking); EnterFloor(BoccaTarget); } return; }
-	LuciTick(Dt, P); EsecuzioneTick(Dt, P); FedeTick(Dt, P); WorldTick(Dt, P); CiboTick(Dt, P); SettaTick(Dt, P); CutsceneTick(Dt, P); CoppiaTick(Dt, P); FinaleTick(Dt, P); BossIntroTick(P); MountTick(Dt, P); SewerNightTick(Dt, P); if (CurrentFloor == 0 && !InInterior()) CultTick(Dt, P); if (CurrentFloor > 0 && !InInterior()) { EcologyTick(Dt, P); NoiseTick(Dt, P); DirectorTick(Dt, P); HazardTick(Dt, P); } VfxTick(Dt); CoinsTick(Dt, P); if (CurrentFloor == 0) { CitizensTick(Dt, P); if (!InInterior() && P->UIState == 3) CrowdTick(Dt, P); }
- else { FaunaTick(Dt, P); TrapTick(Dt, P); }
+	{ GOLA_PROF("Luci"); LuciTick(Dt, P); } { GOLA_PROF("Varie"); EsecuzioneTick(Dt, P); FedeTick(Dt, P); WorldTick(Dt, P); CiboTick(Dt, P); SettaTick(Dt, P); CutsceneTick(Dt, P); CoppiaTick(Dt, P); FinaleTick(Dt, P); BossIntroTick(P); MountTick(Dt, P); SewerNightTick(Dt, P); }
+	if (CurrentFloor == 0 && !InInterior()) { GOLA_PROF("Culto"); CultTick(Dt, P); }
+	if (CurrentFloor > 0 && !InInterior()) { { GOLA_PROF("Ecologia"); EcologyTick(Dt, P); } { GOLA_PROF("Rumore"); NoiseTick(Dt, P); } { GOLA_PROF("Regista"); DirectorTick(Dt, P); } { GOLA_PROF("Pericoli"); HazardTick(Dt, P); } }
+	{ GOLA_PROF("Vfx+monete"); VfxTick(Dt); CoinsTick(Dt, P); }
+	if (CurrentFloor == 0) { { GOLA_PROF("Cittadini"); CitizensTick(Dt, P); } if (!InInterior() && P->UIState == 3) { GOLA_PROF("Folla"); CrowdTick(Dt, P); } }
+	else { GOLA_PROF("Fauna+trappole"); FaunaTick(Dt, P); TrapTick(Dt, P); }
 	{ // MENU PRINCIPALE leggero: dietro il titolo la città è solo uno sfondo. Niente folla, metà risoluzione, 30 fotogrammi; tutto torna come prima appena si gioca
 	  const bool bMenu = P->UIState != 3;
 	  if (bMenu != bMenuLeggero) { bMenuLeggero = bMenu;
@@ -1749,9 +1877,9 @@ void AGolaGameMode::Tick(float Dt) {
 	World.Hour += Dt / 60.f; if (World.Hour >= 24.f) { World.Hour -= 24.f; World.Day++; ScuderiaGiorno(); PeccatoGiorno(); World.WantedDecay += 1; if (World.Wanted > 0 && World.WantedDecay >= 3 && World.Wanted < 4) { World.Wanted--; World.WantedDecay = 0; Msg(TEXT("La Vigilanza si è un po' dimenticata di te.")); } if (Flags.Contains("argano_rotto") && World.Day % 7 == 0) World.ErrantiInCitta++; }
 	World.SlowT -= Dt; if (World.SlowT <= 0) { World.SlowT = 10.f; SlowWorldTick(); }
 	if (bInPrison) { World.PrisonT -= Dt; if (World.PrisonT <= 0) { bInPrison = false; World.Wanted = 0; World.Taglia = 0; World.Day += 3; P->Lacer = FMath::Min(100.f, P->Lacer + 3.f); for (auto& Kv : Materials) Kv.Value /= 2; P->SetActorLocation(FVector(-1900, 800, 120)); Msg(TEXT("Tre giorni di cella. Esci con metà dei materiali, +3 Grigiore e nessuna taglia.")); for (auto& N : Npcs) if (N.ValOnore > 0.5f) FGolaNpcBrain::Event(N, "crimine_visto", 0.5f, TEXT("è stato in prigione"), View()); else if (N.ValAvidita > 0.5f) FGolaNpcBrain::Event(N, "aiuto", 0.3f, TEXT("ha fatto la galera senza fare nomi"), View()); } return; }
-	{ const float T = GetWorld()->GetTimeSeconds(); for (AActor* A : FloorActors) if (A && A->Tags.Contains("fluttuante")) { const float Ph = (float)(GetTypeHash(A) % 628) / 100.f; A->AddActorWorldOffset(FVector(0, 0, FMath::Sin(T * 0.7f + Ph) * 8.f * Dt)); A->AddActorWorldRotation(FRotator(0, 6.f * Dt, 3.f * Dt)); } }
-	if (CurrentFloor > 0) { SpawnT -= Dt; int32 N = 0; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead && !It->bBoss && !It->bMini) N++; if (SpawnT <= 0 && N < 40 + CurrentFloor) { SpawnT = 15.f; SpawnMob(CurrentFloor, true); } }
-	if (CurrentFloor > 0) NemesisTick(Dt, P);
+	{ GOLA_PROF("Fluttuanti"); const float T = GetWorld()->GetTimeSeconds(); for (AActor* A : FloorActors) if (A && A->Tags.Contains("fluttuante")) { const float Ph = (float)(GetTypeHash(A) % 628) / 100.f; A->AddActorWorldOffset(FVector(0, 0, FMath::Sin(T * 0.7f + Ph) * 8.f * Dt)); A->AddActorWorldRotation(FRotator(0, 6.f * Dt, 3.f * Dt)); } }
+	if (CurrentFloor > 0) { GOLA_PROF("ContaMostri"); SpawnT -= Dt; int32 N = 0; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead && !It->bBoss && !It->bMini) N++; if (SpawnT <= 0 && N < 40 + CurrentFloor) { SpawnT = 15.f; SpawnMob(CurrentFloor, true); } }
+	if (CurrentFloor > 0) { GOLA_PROF("Nemesi"); NemesisTick(Dt, P); }
 	if (ActiveBoss && !ActiveBoss->bDead) { BossBarPct = ActiveBoss->HP / ActiveBoss->MaxHP; BossBarName = ActiveBoss->BossName + ActiveBoss->BossTitolo; const int32 B = MajorBrainOf(CurrentFloor); if (B >= 0 && ActiveBoss->HP < ActiveBoss->MaxHP * 0.3f && FMath::FRand() < Dt * 0.02f) AddEvo(B, 15); }
 }
 
@@ -2044,10 +2172,18 @@ void AGolaGameMode::LuciTick(float Dt, AGolaCharacter* P) {
 		const int32 Z = (x >= 0 && y >= 0 && x < MapN && y < MapN) ? ZoneMap[y * MapN + x] : 0;
 		if (Z > 0 && Z != ZonaAttuale) { ZonaAttuale = Z; Msg(FString::Printf(TEXT("AREA %d — %s"), Z, *NomeZona(Z))); } }
 	const FVector PL = P->GetActorLocation(); const FVector Fw = FRotator(0, P->GetControlRotation().Yaw, 0).Vector();
+	// (12 nov, ottimizzazione) le OMBRE delle luci puntiformi costano moltissimo: in città 63 luci su 77 le proiettavano (scheda video a 25 ms).
+	// Ora l'ombra ce l'hanno solo le 3 luci più vicine entro 15 m (con un margine, così non lampeggiano); le altre illuminano senza ombra.
+	{ TArray<TPair<float, UPointLightComponent*>> Vicine; const UWorld* Wl = GetWorld();
+	  for (TObjectIterator<UPointLightComponent> It; It; ++It) { UPointLightComponent* C = *It; if (!C || C->GetWorld() != Wl || !C->IsRegistered()) continue;
+		const float D2 = FVector::DistSquared(C->GetComponentLocation(), PL); const float Lim = C->CastShadows ? 1700.f : 1500.f;
+		if (D2 < Lim * Lim && C->IsVisible()) Vicine.Add({ D2, C }); else if (C->CastShadows) C->SetCastShadows(false); }
+	  Vicine.Sort([](const TPair<float, UPointLightComponent*>& X, const TPair<float, UPointLightComponent*>& Y) { return X.Key < Y.Key; });
+	  for (int32 i = 0; i < Vicine.Num(); i++) { const bool bOmbra = i < 3; if (Vicine[i].Value->CastShadows != bOmbra) Vicine[i].Value->SetCastShadows(bOmbra); } }
 	for (const TWeakObjectPtr<APointLight>& W : FloorLights) if (APointLight* L = W.Get()) { const FVector D = L->GetActorLocation() - PL; const float Dd = D.Size2D();
-		const bool bOn = Dd < 3500.f || (Dd < 9000.f && FVector::DotProduct(D.GetSafeNormal2D(), Fw) > 0.2f);   // vicine sempre; lontane solo se davanti a te
+		const bool bOn = Dd < (L->PointLightComponent->IsVisible() ? 4800.f : 4200.f);   /* (12 nov) solo la distanza, con un margine: girando la camera le luci non saltano più */ (void)Fw;
 		if (L->PointLightComponent->IsVisible() != bOn) L->PointLightComponent->SetVisibility(bOn);
-		if (bOn && Dd < 3500.f && L->Tags.Contains(TEXT("torcia"))) L->PointLightComponent->SetIntensity(FMath::FRandRange(1900.f, 3100.f)); }   // la fiamma trema
+		if (bOn && Dd < 3500.f && L->Tags.Contains(TEXT("torcia"))) L->PointLightComponent->SetIntensity(FMath::FRandRange(2700.f, 3900.f)); }   // la fiamma trema
 }
 
 void AGolaGameMode::FiltroSoglia(AGolaCharacter* P) {

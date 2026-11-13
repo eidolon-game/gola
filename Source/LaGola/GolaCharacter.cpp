@@ -1,4 +1,6 @@
 #include "GolaCharacter.h"
+#include "GolaVfx.h"
+#include "GolaProf.h"
 #include "GolaFoe.h"
 #include "GolaGameMode.h"
 #include "GolaChest.h"
@@ -595,7 +597,12 @@ void AGolaCharacter::DealDamage(AGolaFoe* F, float Dmg, bool bPerfect) {
 		else if (ElemC == 2) { F->Stagger(F->bBoss ? 0.3f : 0.9f); if (Gs) Gs->SpawnVFX(TEXT("Cerchio_Runico"), F->GetActorLocation() - FVector(0, 0, 70), FRotator::ZeroRotator, 0.3f, 0.6f, 0.4f, 90.f); }
 		else if (!F->bBoss && !F->bMini) F->LaunchCharacter((F->GetActorLocation() - GetActorLocation()).GetSafeNormal2D() * 1200.f + FVector(0, 0, 350.f), true, true); }
 	// feedback del colpo: scintille sul nemico, piccola spinta indietro, scossa della camera
-	if (auto* GMh = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GMh->SpawnVFX(TEXT("Sfera"), F->GetActorLocation() + FVector(0, 0, 40.f * F->GetActorScale3D().Z), FRotator::ZeroRotator, 0.08f, bPerfect ? 0.7f : 0.4f, 0.14f);
+	{ const FVector VxDir = (F->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();   /* (12 nov) effetti veri del colpo: GolaVfx.cpp */
+	  const FVector VxPos = F->GetActorLocation() + FVector(0, 0, 40.f * F->GetActorScale3D().Z) - VxDir * F->GetSimpleCollisionRadius() * 0.6f;
+	  GolaVfx_Colpo(GetWorld(), VxPos, VxDir, ElemC, Dmg * (bPerfect ? 1.5f : 1.f), bPopCrit);
+	  if (F->Def.Fam != EGolaFam::Spirito && F->Def.Fam != EGolaFam::NonMorto && !F->Def.Name.Contains(TEXT("Statua")) && !F->Def.Name.Contains(TEXT("Golem")))
+		GolaVfx_Sangue(GetWorld(), VxPos, VxDir, FMath::Clamp(Dmg / FMath::Max(1.f, F->MaxHP) * 3.f, 0.2f, 1.f));
+	  if (F->bDead) GolaVfx_Morte(GetWorld(), F->GetActorLocation(), ElemC, F->GetActorScale3D().Z, F->bBoss || F->bMini); }
 	if (!F->bDead && !F->bBoss && !F->bMini) F->LaunchCharacter((F->GetActorLocation() - GetActorLocation()).GetSafeNormal2D() * (bPerfect ? 650.f : Combo == 0 ? 420.f : 180.f), true, false);
 	Kick(F->bDead ? 11.f : bPerfect ? 14.f : Combo == 0 ? 8.f : 4.f, F->bDead ? 0.2f : 0.12f);
 	// "peso" del colpo: il mostro si blocca per un istante quando lo prendi (hit-stop), così il colpo si sente
@@ -701,7 +708,7 @@ bool AGolaCharacter::ReceiveHit(AGolaFoe* From, const FGolaAttackDef& Atk, const
 	if (IFrames > 0 || bRolling || bGodMode) return false;            // roll i-frames (e modalità invincibile del menu di prova)
 	if (bAvatar) { HP -= Atk.Damage * 0.3f; return true; } // Ultima Forma: no stagger
 	bool bPerfect;
-	if (TryParry(From, Atk, FromLoc, bPerfect)) { UsaAbilita(EGolaAbilita::Parata, Atk.Damage / 5.f); bAttacking = false; if (From) From->ParriedCount++; if (bPerfect && From) Riposte(From); else Say(TEXT("Parato")); return false; }
+	if (TryParry(From, Atk, FromLoc, bPerfect)) { GolaVfx_Parata(GetWorld(), GetActorLocation() + (FromLoc - GetActorLocation()).GetSafeNormal2D() * 50.f + FVector(0, 0, 30), FromLoc - GetActorLocation(), bPerfect); UsaAbilita(EGolaAbilita::Parata, Atk.Damage / 5.f); bAttacking = false; if (From) From->ParriedCount++; if (bPerfect && From) Riposte(From); else Say(TEXT("Parato")); return false; }
 	if (Cls == EGolaClass::Scudiero && bBlocking) {
 		FVector ToFoe = FromLoc - GetActorLocation(); ToFoe.Z = 0; ToFoe.Normalize();
 		const bool bFront = FVector::DotProduct(GetActorForwardVector(), ToFoe) >= FMath::Cos(FMath::DegreesToRadians(60.f));
@@ -709,7 +716,7 @@ bool AGolaCharacter::ReceiveHit(AGolaFoe* From, const FGolaAttackDef& Atk, const
 			const float Since = GetWorld()->GetTimeSeconds() - BlockRaisedAt;
 			const float PG = HasPerk("guardia_di_ferro") ? 0.25f : PerfectGuardWindow;
 			if (Since <= PG) { if (From) From->Stagger(HasPerk("guardia_di_ferro") ? 1.5f : 0.7f); if (HasPerk("urto_di_scudo") && From) { From->LaunchCharacter(ToFoe * 800.f + FVector(0,0,250), true, true); for (AGolaFoe* O : FoesInCone(300.f, 70.f)) if (O != From) O->Stagger(0.8f); } Say(TEXT("Guardia perfetta")); return false; }
-			const float Cost = Atk.Damage * (HasPerk("muro") ? 0.5f : 0.85f); Stamina -= Cost; HP -= Atk.Damage * 0.15f; GolaSfx(this, TEXT("Blocco"), GetActorLocation(), 1.f);
+			const float Cost = Atk.Damage * (HasPerk("muro") ? 0.5f : 0.85f); Stamina -= Cost; HP -= Atk.Damage * 0.15f; GolaVfx_Parata(GetWorld(), GetActorLocation() + ToFoe * 45.f + FVector(0, 0, 20), ToFoe, Since <= PG); GolaSfx(this, TEXT("Blocco"), GetActorLocation(), 1.f);
 			if (Stamina <= 0) { Stamina = 0; bBlocking = false; bStaggered = true; StaggerT = 1.2f; Say(TEXT("Guardia rotta!")); }
 			return true;
 		}
@@ -751,7 +758,7 @@ bool AGolaCharacter::ReceiveHit(AGolaFoe* From, const FGolaAttackDef& Atk, const
 	if (ModoAtt == 18 && Dmg > 0.f) { FineModalita(); }   // Sangue Rubato: finisce appena qualcuno ti ferisce   // Specchio: pari da solo e rimandi
 	if (ModoAtt == 15 && !bModoRespiro && HP - Dmg <= 0.f) { bModoRespiro = true; Dmg = 0.f; HP = MaxHP * 0.5f; IFrames = 1.f; Say(TEXT("ULTIMO RESPIRO: ti rialzi con metà vita.")); }
 	BarraMossa = FMath::Min(100.f, BarraMossa + Dmg * 0.6f); BarraModo = FMath::Min(100.f, BarraModo + Dmg * 0.4f);   // anche venire colpiti carica le barre
-	HP -= Dmg; bAttacking = false; Kick(FMath::Clamp(Dmg * 0.6f, 6.f, 22.f), 0.22f); GolaSfx(this, TEXT("Colpo_Giocatore"), GetActorLocation(), 0.9f); Pops.Add({ GetActorLocation() + FVector(0, 0, 90), Dmg, (float)GetWorld()->GetTimeSeconds(), true });
+	HP -= Dmg; if (Dmg > 0.f) GolaVfx_Sangue(GetWorld(), GetActorLocation() + FVector(0, 0, 40), GetActorLocation() - FromLoc, FMath::Clamp(Dmg / FMath::Max(1.f, MaxHP) * 4.f, 0.2f, 1.f)); bAttacking = false; Kick(FMath::Clamp(Dmg * 0.6f, 6.f, 22.f), 0.22f); GolaSfx(this, TEXT("Colpo_Giocatore"), GetActorLocation(), 0.9f); Pops.Add({ GetActorLocation() + FVector(0, 0, 90), Dmg, (float)GetWorld()->GetTimeSeconds(), true });
 	if ((Atk.Kind == EGolaAtk::Pesante || Atk.Kind == EGolaAtk::Carica) && ModoAtt != 0 && ModoAtt != 14) { bStaggered = true; StaggerT = 0.5f; }   // Berserk e Corazza Viva: non ti fermi
 	if (HP <= 0) Die();
 	return true;
@@ -822,7 +829,7 @@ void AGolaCharacter::VuotoTick(float Dt) {
 	if (HP <= 0) Die();
 }
 
-void AGolaCharacter::Tick(float Dt) {
+void AGolaCharacter::Tick(float Dt) { GOLA_PROF("Personaggio");
 	Super::Tick(Dt);
 	UpdatePlayerAnim(Dt); AuraTick(Dt); AdeguaStileAllArma(); StatiTick(Dt); GolaEbbrezzaTick(this);
 	if (FuriaT > 0.f) FuriaT -= Dt; if (OlioT > 0.f) { OlioT -= Dt; if (OlioT <= 0.f) Say(TEXT("L'olio sull'arma si è asciugato.")); } if (CoteT > 0.f) CoteT -= Dt;

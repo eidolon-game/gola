@@ -22,6 +22,8 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/Texture.h"
 #include "Components/StaticMeshComponent.h"
+UStaticMesh* GolaMeshPH(const FString& Id);   // GolaAssetReali.cpp
+UStaticMesh* GolaEnvMesh(const FString& Nome);   // GolaAssetReali.cpp: modello fotografico Poly Haven se c'è, altrimenti il vecchio kit
 
 void GolaGroundRig(ASkeletalMeshActor* SA, float GroundZ);
 
@@ -54,7 +56,7 @@ void AGolaGameMode::BuildBorgo(TSet<FIntPoint>& Used, TFunctionRef<void(FVector,
 	FRandomStream R(2611);
 	PiazzePos.Empty(); PiazzeNomi.Empty(); Edicole.Empty(); BottegaPos.Empty(); CampiPos.Empty(); OrtiPos.Empty(); FarmHomes.Empty(); PrivateHomes.Empty(); ServiziPos.Empty();
 	PiazzePos.Add(FVector(0, 900, 0)); PiazzeNomi.Add(TEXT("Piazza del Pozzo"));   // la piazza originale, attorno alla Gola
-	auto Env = [](const TCHAR* N) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Env/SM_%s.SM_%s"), N, N)); };
+	auto Env = [](const TCHAR* N) { return GolaEnvMesh(N); };
 	UStaticMesh* Casa = Env(TEXT("Soglia_Casa")); UStaticMesh* Baracca = Env(TEXT("Soglia_Baracca")); UStaticMesh* MStalla = Env(TEXT("Soglia_Stalla"));
 	UStaticMesh* Staccionata = Env(TEXT("Soglia_Staccionata")); UStaticMesh* Bancarella = Env(TEXT("Soglia_Bancarella")); UStaticMesh* Pozzo = Env(TEXT("Soglia_Pozzo"));
 	UStaticMesh* Lampione = Env(TEXT("Soglia_Lampione")); UStaticMesh* Carro = Env(TEXT("Soglia_Carro")); UStaticMesh* Statua = Env(TEXT("Pietra_Statua_1")); UStaticMesh* Candele = Env(TEXT("Candele"));
@@ -305,6 +307,40 @@ void AGolaGameMode::BuildBorgo(TSet<FIntPoint>& Used, TFunctionRef<void(FVector,
 		else { Add(IPrato, C + FVector(0, 0, -46), FVector(Plot * 0.45f / 50.f, Plot * 0.45f / 50.f, 0.05f)); for (int32 t = 0; t < 3; t++) Tree(C + FVector(R.FRandRange(-1300, 1300), R.FRandRange(-1300, 1300), 0), R.FRandRange(0.9f, 1.4f), false); }
 		if (R.FRand() < 0.25f) for (float h = -1500.f; h <= 1500.f; h += 260.f) Bush(C + FVector(h, 1580.f, 0), 1.1f);
 	}
+	// (12 nov) VITA DAVANTI ALLE CASE: botti, casse, secchi e ceste fotografici (Poly Haven CC0) di fianco agli ingressi.
+	// Istanze (una chiamata di disegno per modello) e distanza di disegno 50 m: quasi gratis per la scheda video.
+	{ static const TCHAR* Arredo[] = { TEXT("Barrel_01"), TEXT("barrel_03"), TEXT("wooden_crate_01"), TEXT("wooden_crate_02"), TEXT("wooden_bucket_01"), TEXT("wicker_basket_01"), TEXT("wicker_basket_02"), TEXT("old_military_crate") };
+	  TArray<UStaticMesh*> Mm; for (const TCHAR* IdA : Arredo) if (UStaticMesh* MA = GolaMeshPH(IdA)) Mm.Add(MA);
+	  if (Mm.Num() > 0) if (AActor* Host = GetWorld()->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator)) {
+		USceneComponent* Rt = NewObject<USceneComponent>(Host, TEXT("ArredoRoot")); Host->SetRootComponent(Rt); Rt->RegisterComponent(); FloorActors.Add(Host);
+		TMap<UStaticMesh*, UHierarchicalInstancedStaticMeshComponent*> Hm; FRandomStream Ra(4242); int32 Pezzi = 0;
+		for (const FVector& Hp : CityHomes) { if (Ra.FRand() > 0.6f) continue;
+			const FVector Dc2 = (BGola - Hp).GetSafeNormal2D(); const FVector Lat(-Dc2.Y, Dc2.X, 0.f); const int32 Nq = Ra.RandRange(1, 3); const float Lato = Ra.FRand() < 0.5f ? -1.f : 1.f;
+			for (int32 q = 0; q < Nq; q++) { UStaticMesh* MA = Mm[Ra.RandRange(0, Mm.Num() - 1)];
+				const FVector Pos = Hp + Dc2 * Ra.FRandRange(330.f, 430.f) + Lat * Lato * (Ra.FRandRange(380.f, 520.f) + q * 75.f) + FVector(0, 0, -2.f);   /* il terreno del borgo arriva a circa z = 0 */
+				if (SuStrada(Pos, 150.f)) continue;
+				UHierarchicalInstancedStaticMeshComponent*& CA = Hm.FindOrAdd(MA);
+				if (!CA) { CA = NewObject<UHierarchicalInstancedStaticMeshComponent>(Host); CA->SetStaticMesh(MA); CA->SetupAttachment(Rt); CA->SetCullDistances(0, 5000); CA->SetCastShadow(true); CA->RegisterComponent(); }
+				CA->AddInstance(FTransform(FRotator(0, Ra.FRandRange(0.f, 360.f), 0), Pos)); Pezzi++; } }
+		UE_LOG(LogTemp, Log, TEXT("[Gola] arredo fotografico del borgo: %d pezzi, %d modelli"), Pezzi, Hm.Num()); } }
+	// (13 nov) VEGETAZIONE CUPA di Soglia: erba secca, ortiche, felci, rami secchi, ceppi e tronchi morti (Poly Haven CC0), negli spazi liberi.
+	{ struct FVeg { const TCHAR* Id; int32 N; float S0, S1; bool bCol; float Cull; };
+	  static const FVeg Veg[] = { { TEXT("grass_medium_01"), 420, 0.8f, 1.3f, false, 3500.f }, { TEXT("grass_medium_02"), 300, 0.8f, 1.3f, false, 3500.f }, { TEXT("nettle_plant"), 160, 0.8f, 1.2f, false, 3500.f },
+		{ TEXT("fern_02"), 110, 0.7f, 1.1f, false, 3500.f }, { TEXT("dry_branches_medium_01"), 90, 0.8f, 1.3f, false, 5000.f }, { TEXT("dandelion_01"), 80, 0.9f, 1.2f, false, 2500.f },
+		{ TEXT("tree_stump_01"), 45, 0.8f, 1.3f, true, 9000.f }, { TEXT("tree_stump_02"), 35, 0.8f, 1.3f, true, 9000.f }, { TEXT("dead_tree_trunk"), 30, 0.7f, 1.1f, true, 12000.f },
+		{ TEXT("rock_07"), 40, 0.6f, 1.2f, true, 9000.f }, { TEXT("stone_01"), 60, 0.6f, 1.2f, true, 6000.f } };
+	  if (AActor* HostV = GetWorld()->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator)) {
+		USceneComponent* RtV = NewObject<USceneComponent>(HostV, TEXT("VegRoot")); HostV->SetRootComponent(RtV); RtV->RegisterComponent(); FloorActors.Add(HostV);
+		FRandomStream Rv(1313); int32 Messi = 0;
+		for (const FVeg& V : Veg) { UStaticMesh* MV = GolaMeshPH(V.Id); if (!MV) continue;
+			UHierarchicalInstancedStaticMeshComponent* CV = NewObject<UHierarchicalInstancedStaticMeshComponent>(HostV); CV->SetStaticMesh(MV); CV->SetupAttachment(RtV); CV->SetCullDistances(0, V.Cull);
+			CV->SetCollisionEnabled(V.bCol ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision); CV->SetCastShadow(V.bCol); CV->RegisterComponent();
+			for (int32 n = 0; n < V.N * 3 && CV->GetInstanceCount() < V.N; n++) {
+				const float Ang = Rv.FRandRange(0.f, 360.f), Rr = Rv.FRandRange(RG + 700.f, RMura + 2500.f); const FVector Pv = BPol(Rr, Ang);
+				if (SuStrada(Pv, 260.f)) continue; bool bVicina = false; for (const FVector& HhV : CityHomes) if (FVector::DistSquared2D(HhV, Pv) < 650.f * 650.f) { bVicina = true; break; } if (bVicina) continue;
+				if (FVector::Dist2D(Pv, Corte) < RCorte - 300.f && Rv.FRand() < 0.7f) continue;   // nella Corte dei nobili il verde è curato: poca sterpaglia
+				CV->AddInstance(FTransform(FRotator(0, Rv.FRandRange(0.f, 360.f), 0), Pv + FVector(0, 0, -3.f), FVector(Rv.FRandRange(V.S0, V.S1)))); Messi++; } }
+		UE_LOG(LogTemp, Log, TEXT("[Gola] vegetazione cupa di Soglia: %d piante"), Messi); } }
 	CityDoors.Add(TEXT("campi"), CampiPos.Num() ? CampiPos[0] : BPol(RMura + 4000.f, 270.f));
 	CityDoors.Add(TEXT("orti"), OrtiPos.Num() ? OrtiPos[0] : FVector::ZeroVector);
 	UE_LOG(LogTemp, Log, TEXT("[Gola] borgo: %d piazze, %d case (abitazioni), %d botteghe, %d case private, %d edicole, %d campi, %d fattorie"), PiazzePos.Num(), Homes, Botteghe, Private, Edicole.Num(), CampiPos.Num(), Farms);

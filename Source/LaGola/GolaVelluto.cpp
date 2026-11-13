@@ -10,10 +10,12 @@
 #include "Kismet/GameplayStatics.h"
 #include "Engine/PointLight.h"
 #include "Components/PointLightComponent.h"
+UStaticMesh* GolaMeshPH(const FString& Id);   // GolaAssetReali.cpp
+UStaticMesh* GolaEnvMesh(const FString& Nome);   // GolaAssetReali.cpp: modello fotografico Poly Haven se c'è, altrimenti il vecchio kit
 
 void AGolaGameMode::BuildVelluto(const TArray<FIntRect>& Rooms) {
 	bVellutoGuerra = false; bVellutoVinto = Flags.Contains(TEXT("velluto_vinto"));   // dopo la vittoria il Velluto ti accoglie da amico
-	auto Env = [](const TCHAR* N) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Env/SM_%s.SM_%s"), N, N)); };
+	auto Env = [](const TCHAR* N) { return GolaEnvMesh(N); };
 	const FLinearColor Velluto(0.42f, 0.02f, 0.06f), Viola(0.25f, 0.03f, 0.22f), Nero(0.03f, 0.02f, 0.025f), Oro(0.85f, 0.62f, 0.2f), Cromo(0.8f, 0.8f, 0.85f), Legno(0.18f, 0.08f, 0.05f);
 	auto Luce = [&](const FVector& At, float I, const FLinearColor& C, float R) { APointLight* L = GetWorld()->SpawnActor<APointLight>(At, FRotator::ZeroRotator); if (!L) return; L->PointLightComponent->SetIntensity(I); L->PointLightComponent->SetLightColor(C); L->PointLightComponent->SetAttenuationRadius(R); L->PointLightComponent->SetCastShadows(false); L->Tags.Add(TEXT("torcia")); FloorActors.Add(L); FloorLights.Add(L); };
 	// divanetto: seduta, schienale e braccioli di velluto, con cuscini
@@ -276,17 +278,59 @@ namespace { struct FCortigiana { const TCHAR* Nome; const TCHAR* Come; FLinearCo
 }
 FString AGolaGameMode::CortigianaNome(int32 i) { return GCortigiane[FMath::Clamp(i, 0, 29)].Nome; }
 void AGolaGameMode::CortigianeInterno(const FVector& O, float W, float D) {
-	const FLinearColor Velluto(0.42f, 0.02f, 0.06f), Oro(0.85f, 0.62f, 0.2f);
-	for (int32 k = 0; k < 30; k++) { const FCortigiana& C = GCortigiane[k]; const int32 Cx = k % 6, Ry = k / 6;
-		const FVector At = O + FVector(-W / 2 + 350 + Cx * ((W - 700) / 5.f), D / 2 - 300 - Ry * 330.f, 0.f);
-		// il suo divanetto, poi lei in piedi accanto
-		if (AActor* Dv = Prop(CubeMesh, At + FVector(0, 60, 22), FVector(1.6f, 0.7f, 0.44f), Ry % 2 ? Velluto : FLinearColor(0.25f, 0.03f, 0.22f))) InteriorActors.Add(Dv);
-		if (AActor* Sc = Prop(CubeMesh, At + FVector(0, 95, 62), FVector(1.6f, 0.14f, 0.8f), Oro * 0.6f)) InteriorActors.Add(Sc);
-		FGolaMobDef G; G.Name = FString(TEXT("Cortigiana ")) + C.Nome; G.Fam = EGolaFam::Errante; G.HP = 30; G.Speed = 0; G.Scale = 0.85f + 0.04f * (k % 5); G.XP = 0; G.Tint = C.Tinta; G.Attacks = { FGolaAttackDef{} };
-		G.Voice = { C.Frase };
-		const FTransform T(FRotator(0, -90, 0), At + FVector(0, -20, 110));
+	// (13 nov, Brendon) LA CASA DEL PECCATO come un locale da spogliarello medievale: palco con i pali a ovest, stanzini privati con la tenda
+	// lungo la parete est e ai lati dell'ingresso, il bancone a nord, e il CENTRO SGOMBRO (circa 20 x 18 m) per uno scontro con un padrone.
+	// Le ballerine sono sempre vestite: il locale è sensuale, mai esplicito (le scene private vanno in dissolvenza).
+	const FLinearColor Velluto(0.42f, 0.02f, 0.06f), Prugna(0.25f, 0.03f, 0.22f), Oro(0.85f, 0.62f, 0.2f), Legno(0.22f, 0.12f, 0.07f);
+	auto Bx = [&](FVector L, FVector Sz, FLinearColor C, bool bCol = true) -> AActor* { AActor* A = Prop(CubeMesh, O + L, Sz / 100.f, C, bCol); if (A) InteriorActors.Add(A); return A; };
+	auto Cy = [&](FVector L, FVector Sz, FLinearColor C, bool bCol = true) -> AActor* { AActor* A = Prop(CylMesh, O + L, Sz / 100.f, C, bCol); if (A) InteriorActors.Add(A); return A; };
+	auto Luce = [&](FVector L, float I, FLinearColor C, float R) { if (APointLight* Lp = GetWorld()->SpawnActor<APointLight>(O + L, FRotator::ZeroRotator)) {
+		Lp->PointLightComponent->SetIntensity(I); Lp->PointLightComponent->SetLightColor(C); Lp->PointLightComponent->SetAttenuationRadius(R); Lp->PointLightComponent->SetCastShadows(false); InteriorActors.Add(Lp); } };
+	auto Cortigiana = [&](int32 k, FVector At, float Yaw, bool bPalco) {
+		const FCortigiana& Cg = GCortigiane[FMath::Clamp(k, 0, 29)];
+		FGolaMobDef G; G.Name = FString(TEXT("Cortigiana ")) + Cg.Nome; G.Fam = EGolaFam::Errante; G.HP = 30; G.Speed = 0; G.Scale = 0.85f + 0.04f * (k % 5); G.XP = 0; G.Tint = Cg.Tinta; G.Attacks = { FGolaAttackDef{} };
+		G.Voice = { Cg.Frase };
+		const FTransform T(FRotator(0, Yaw, 0), O + At + FVector(0, 0, 110));
 		if (AGolaFoe* Cf = GetWorld()->SpawnActorDeferred<AGolaFoe>(AGolaFoe::StaticClass(), T)) { Cf->Init(G, 1, false); Cf->bHostile = false; Cf->bArresa = true; Cf->FinishSpawning(T); InteriorActors.Add(Cf);
-			Interactables.Add({ Cf, FString::Printf(TEXT("cortigiana:%d"), k), FString::Printf(TEXT("Scegli %s — %s"), C.Nome, C.Come) }); } }
-	// qualche luce calda sopra le file
-	for (int32 r = 0; r < 3; r++) if (APointLight* L = GetWorld()->SpawnActor<APointLight>(O + FVector(0, D / 2 - 300 - r * 600.f, 450.f), FRotator::ZeroRotator)) { L->PointLightComponent->SetIntensity(3800); L->PointLightComponent->SetLightColor(FLinearColor(1.f, 0.35f, 0.4f)); L->PointLightComponent->SetAttenuationRadius(1600.f); InteriorActors.Add(L); }
+			Interactables.Add({ Cf, FString::Printf(TEXT("cortigiana:%d"), k), bPalco ? FString::Printf(TEXT("%s balla sul palco — Scegli (%s)"), Cg.Nome, Cg.Come) : FString::Printf(TEXT("Scegli %s — %s"), Cg.Nome, Cg.Come) }); } };
+	// ---- IL PALCO (ovest): pedana rialzata col bordo dorato, tre pali, tre ballerine, luci rosa e viola dall'alto
+	const float Px = -W / 2 + 420.f, PW = 560.f, PD = 1100.f;
+	Bx(FVector(Px, 0, 30), FVector(PW, PD, 60), Prugna);
+	Bx(FVector(Px + PW / 2 + 6, 0, 32), FVector(12, PD + 20, 64), Oro * 0.7f, false);
+	for (int32 p = 0; p < 3; p++) { const FVector Pp(Px + 40.f, -340.f + p * 340.f, 0.f);
+		Cy(Pp + FVector(0, 0, 60 + 210), FVector(9, 9, 420), Oro, false); Cy(Pp + FVector(0, 0, 66), FVector(60, 60, 12), Oro * 0.5f, false);
+		Cortigiana(p, Pp + FVector(45.f, 0, 60.f), 0.f, true);
+		Luce(Pp + FVector(120, 0, 420), 5200.f, p == 1 ? FLinearColor(0.75f, 0.2f, 0.85f) : FLinearColor(1.f, 0.25f, 0.45f), 700.f); }
+	Bx(FVector(-W / 2 + 20, 0, 300), FVector(20, PD + 200, 600), Velluto * 0.8f, false);   // il drappo di velluto dietro il palco
+	// tavolini tondi a semicerchio davanti al palco (il resto della sala resta vuoto)
+	for (int32 t = 0; t < 4; t++) { const FVector Tp(Px + PW / 2 + 260.f, -480.f + t * 320.f, 0.f);
+		UStaticMesh* Tm = GolaMeshPH(TEXT("round_wooden_table_02")); UStaticMesh* Sg = GolaMeshPH(TEXT("wooden_stool_01"));
+		if (Tm) { if (AActor* A = Prop(Tm, O + Tp, FVector(1.f), FLinearColor(1, 1, 1, 0))) InteriorActors.Add(A); } else Cy(Tp + FVector(0, 0, 38), FVector(80, 80, 76), Legno);
+		if (Sg) for (int32 s2 = 0; s2 < 2; s2++) if (AActor* A = Prop(Sg, O + Tp + FVector(s2 ? 70.f : -70.f, 40.f, 0.f), FVector(1.f), FLinearColor(1, 1, 1, 0), false)) InteriorActors.Add(A); }
+	// ---- GLI STANZINI PRIVATI: 6 lungo la parete est, 4 ai lati dell'ingresso (sud). Pareti, tenda socchiusa, divanetto, lume rosso; la cortigiana aspetta sulla soglia
+	const float SW = 300.f, SD = 300.f, SH = 300.f;
+	auto Stanzino = [&](FVector C, float Yaw, int32 k) {   // C = centro dello stanzino; Yaw = verso dove si apre (la sala)
+		const FRotator R(0, Yaw, 0); auto Q = [&](FVector Loc) { return C + R.RotateVector(Loc); };
+		auto Pz = [&](FVector Loc, FVector Sz, FLinearColor Cl, bool bCol) { if (AActor* A = Bx(Q(Loc), Sz, Cl, bCol)) A->SetActorRotation(R); };
+		Pz(FVector(-SD / 2, 0, SH / 2), FVector(16, SW, SH), Velluto * 0.7f, true);               // fondo
+		Pz(FVector(0, -SW / 2, SH / 2), FVector(SD, 16, SH), Legno, true);                          // pareti laterali
+		Pz(FVector(0, SW / 2, SH / 2), FVector(SD, 16, SH), Legno, true);
+		Pz(FVector(SD / 2, -SW / 4 - 20, SH / 2 + 20), FVector(8, SW / 2 - 40, SH - 40), Velluto, false);   // tenda socchiusa
+		Pz(FVector(-SD / 2 + 70, 0, 25), FVector(90, SW - 70, 50), Prugna, true);                   // divanetto
+		Pz(FVector(-SD / 2 + 25, 0, 75), FVector(30, SW - 70, 70), Prugna * 0.8f, false);
+		Pz(FVector(0, 0, SH + 8), FVector(SD + 10, SW + 10, 16), Legno * 0.8f, true);               // tettoia
+		Luce(Q(FVector(-40, 0, SH - 60)), 900.f, FLinearColor(1.f, 0.2f, 0.18f), 300.f);
+		Cortigiana(k, Q(FVector(SD / 2 + 70, SW / 4, 0)), Yaw + 180.f, false); };
+	for (int32 s3 = 0; s3 < 6; s3++) Stanzino(FVector(W / 2 - SD / 2 - 20, -D / 2 + 520.f + s3 * (SW + 40.f), 0), 180.f, 3 + s3);
+	for (int32 s4 = 0; s4 < 2; s4++) { Stanzino(FVector(-W / 2 + 760.f + s4 * (SW + 40.f), -D / 2 + SD / 2 + 20, 0), 90.f, 9 + s4);
+		Stanzino(FVector(W / 2 - 1100.f + s4 * (SW + 40.f), -D / 2 + SD / 2 + 20, 0), 90.f, 11 + s4); }
+	// un giro di colonne dorate attorno al centro: delimitano l'arena senza ingombrarla (raggio ~ 9 m)
+	for (int32 c2 = 0; c2 < 10; c2++) { const float Ac = c2 * 36.f + 18.f; const FVector Cp(FMath::Cos(FMath::DegreesToRadians(Ac)) * 1050.f + 150.f, FMath::Sin(FMath::DegreesToRadians(Ac)) * 900.f, 0.f);
+		Cy(Cp + FVector(0, 0, 300), FVector(46, 46, 600), Oro * 0.45f); Cy(Cp + FVector(0, 0, 8), FVector(70, 70, 16), Oro * 0.3f, false); }
+	for (int32 l2 = -1; l2 <= 1; l2 += 2) if (UStaticMesh* Lm = GolaMeshPH(TEXT("lantern_chandelier_01"))) if (AActor* A = Prop(Lm, O + FVector(150.f + l2 * 500.f, 0, 430), FVector(1.4f), FLinearColor(1, 1, 1, 0), false)) InteriorActors.Add(A);
+	// luce della sala: bassa e calda, rossa ai margini; il centro resta in penombra (lo spazio dello scontro)
+	Luce(FVector(0, 0, 520), 2600.f, FLinearColor(0.9f, 0.45f, 0.35f), 1800.f);
+	Luce(FVector(W / 4, D / 4, 420), 2200.f, FLinearColor(0.8f, 0.15f, 0.3f), 1200.f);
+	Luce(FVector(W / 4, -D / 4, 420), 2200.f, FLinearColor(0.8f, 0.15f, 0.3f), 1200.f);
 }
+

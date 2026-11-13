@@ -15,7 +15,7 @@ Parla sempre **italiano**. Brendon fa il tester e dà review; il codice lo scriv
 
 ## Come si lavora sul codice
 - Sorgenti: `Source\LaGola\*.cpp/.h` (GolaCharacter, GolaGameMode, GolaHUD (UI su Canvas), GolaGear, GolaModi, GolaTest, GolaBorgo, GolaCity, …).
-- Compilazione: `"D:\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat" LaGolaEditor Win64 Development -Project="D:\LaGola\LaGola.uproject" -WaitMutex -NoHotReload -NoUBA`.
+- Compilazione: `"D:\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat" LaGolaEditor Win64 Development -Project="D:\LaGola\LaGola.uproject" -WaitMutex -NoHotReload -NoUBA -NoUBALocal -MaxParallelActions=4` (in 5.8 senza -NoUBALocal i compilatori restano fermi per decine di minuti).
 - Trappole note:
   - gli avvisi diventano errori: **niente variabili locali che oscurano altre** (rinomina, es. prefisso `Mz`);
   - un commento `//` messo a metà riga si mangia il codice dopo: usa `/* */`;
@@ -73,3 +73,13 @@ Parla sempre **italiano**. Brendon fa il tester e dà review; il codice lo scriv
 - **Da decidere con Brendon** (vedi `Docs\RESOCONTO_NOTTE_8_NOV.md`): spirale di morti al piano 1 per il padrone vagante che evolve a ogni morte (limite di piano o tregua?); struttura del dungeon (proposte A–E); grafica iperrealistica (GPU / PC remoto); installare Piper su D: per le voci mancanti (serve il suo ok per scaricarlo).
 - Icone vere nel negozio (rimandato: estetica; nella bottega di Maud le icone sono ancora sigle). Armatura indossata non visibile sul personaggio (estetica).
 - La partita automatica resta a lungo con la chiave in mano senza trovare l'uscita: i piani sono molto grandi (vedi proposta E). Il navmesh dei piani grandi a volte dà percorsi "parziali".
+
+## Fatto il 12 nov (Claude Code)
+- **Avvio**: la finestra nascosta "Attendere ZenServer?" bloccava il gioco → `-unattended` in GIOCA.bat e nelle prove; cache Zen spostata su D: (`[Zen.AutoLaunch] DataPath` in DefaultEngine.ini).
+- **Compilazione**: serve anche `-NoUBALocal` (senza, i cl.exe restano fermi per decine di minuti). Un solo processo Unreal alla volta (il PC si è bloccato con foto + import insieme).
+- **Prestazioni** (studio completo in `Docs\OTTIMIZZAZIONE.md`): ombre solo alle 3 luci puntiformi più vicine (Soglia da ~40 a 60 fps), CSM 2 cascade 1024, niente motion blur/DOF/SSR, cull distance sugli oggetti piccoli/medi, folla a 40 corpi con anello fisso di 25 m (niente più NPC che spariscono girando la camera, niente sagome a cilindro), mostri che "dormono" a 3 livelli (anche CharacterMovement), minimappa col rumore precalcolato, torce che sfumano con la distanza.
+- **Sentinella** (`GolaSentinella.cpp`): ogni 5 s `Saved\prestazioni.txt` (fps, ms gioco/scheda, attori, luci, e i 6 sottosistemi più pesanti via `GOLA_PROF` di `GolaProf.h`); stati anomali (sotto la mappa, incastrato, caduta infinita, fuori dalle caselle, bloccato) in `Saved\anomalie.txt` con rientro sull'ultima posizione sicura.
+- **Effetti** (`GolaVfx.cpp`, `Docs\VFX_E_MAGIE.md`): colpo/sangue/morte/parata/ferita/magia per gli 8 elementi, agganciati in GolaCharacter/GolaModi.
+- **Asset**: Poly Haven CC0 (modelli in `/Game/LaGola/PH/<id>/<id>_2k`, texture PBR `/Game/LaGola/Tex/PH2`, materiale `M_Gola_PBR` proiettato nel mondo) con `Content\Python\gola_pbr.py`; `GolaAssetReali.cpp` (`GolaEnvMesh`, `GolaMeshPH`) sostituisce i pezzi del vecchio kit. Lista di cosa prendere su Fab/Megascans: `Docs\ASSET_GRATIS_DA_PRENDERE.md`. Lumen provato: troppo pesante per la 1660 Ti.
+- **Scritto ma NON ancora compilato/provato**: arredo fotografico degli interni e davanti alle case, kit Crypt nei piani 1-10 (adattamento automatico alla casella), massi Lava Tube nelle caverne 11-70, gola_pbr.py che salta i modelli > 60 MB. Pronti da lanciare: `gola_lod.py` (LOD automatici), `Tools\build_cotta.ps1` + `Docs\BUILD_COTTA.md` (build cotta).
+- **Aperto**: bug "non riesco a uscire dal villaggio interno" (chiesto a Brendon dove resta bloccato).
