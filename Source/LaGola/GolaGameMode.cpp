@@ -19,6 +19,8 @@ UStaticMesh* GolaEnvMesh(const FString& Nome);   // GolaAssetReali.cpp: modello 
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Kismet/GameplayStatics.h"
+#include "Particles/ParticleSystem.h"
+#include "Particles/ParticleSystemComponent.h"
 #include "GolaSave.h"
 #include "NavigationSystem.h"
 #include "NavigationData.h"
@@ -73,7 +75,7 @@ static void GolaMood(UWorld* W, int32 F, bool bLuceTornata = false) {
 	const bool bCielo = GolaCieloAperto(F); const int32 Bm = F > 0 ? (F - 1) / 10 : 0;
 	static const FLinearColor Sole[10] = { FLinearColor(1.f, 0.95f, 0.85f), FLinearColor(0.8f, 1.f, 0.7f), FLinearColor(0.7f, 0.85f, 1.f), FLinearColor(0.85f, 0.95f, 1.f), FLinearColor(0.45f, 0.7f, 1.f),
 		FLinearColor(1.f, 0.9f, 0.75f), FLinearColor(0.55f, 0.35f, 0.8f), FLinearColor(1.f, 0.85f, 0.55f), FLinearColor(1.f, 0.5f, 0.45f), FLinearColor(0.9f, 0.6f, 0.9f) };
-	for (TActorIterator<ADirectionalLight> It(W); It; ++It) if (ULightComponent* C = It->GetLightComponent()) { C->SetIntensity(bCity ? 6.f : bCielo ? (Bm == 6 ? 2.f : 5.f) * (1.f - 0.5f * Buio) : 0.f); C->SetLightColor(bCity ? FLinearColor::White : Sole[FMath::Clamp(Bm, 0, 9)]); }
+	for (TActorIterator<ADirectionalLight> It(W); It; ++It) if (ULightComponent* C = It->GetLightComponent()) { C->ContactShadowLength = 0.03f; C->bEnableLightShaftBloom = true; C->BloomScale = 0.12f; C->BloomThreshold = 4.f; C->SetIntensity(bCity ? 6.f : bCielo ? (Bm == 6 ? 2.f : 5.f) * (1.f - 0.5f * Buio) : 0.f); C->SetLightColor(bCity ? FLinearColor::White : Sole[FMath::Clamp(Bm, 0, 9)]); }
 	for (TActorIterator<ASkyLight> It(W); It; ++It) if (USkyLightComponent* C = It->GetLightComponent()) { C->SetIntensity(bCity ? 1.f : (bCielo ? 2.1f : 3.f) * (1.f - 0.5f * Buio) + (bLuceTornata ? 0.3f : 0.f));   /* nelle foto i mostri del piano 1 erano invisibili nel nero */ C->SetLightColor(bCity ? FLinearColor::White : FMath::Lerp(FogC * 2.f, FLinearColor::White, 0.6f)); C->bLowerHemisphereIsBlack = false; C->RecaptureSky(); }   // dungeon ILLUMINATO: si vede bene anche sottoterra
 	for (TActorIterator<AExponentialHeightFog> It(W); It; ++It) if (UExponentialHeightFogComponent* C = It->GetComponent()) { C->SetFogDensity(bCity ? 0.006f : 0.009f * (1.f + 1.2f * Buio)); C->SetFogInscatteringColor(bCity ? FLinearColor(0.32f, 0.36f, 0.44f) : FogC * 0.7f); C->SetFogHeightFalloff(bCity ? 0.35f : 0.2f); }
 	// grading: un po' di contrasto, colori caldi e smorzati, vignetta, esposizione meno "slavata"
@@ -85,7 +87,9 @@ static void GolaMood(UWorld* W, int32 F, bool bLuceTornata = false) {
 		S.bOverride_AutoExposureBias = true; S.AutoExposureBias = bCity ? -0.6f : bCielo ? 0.2f : (F <= 10 ? 1.85f : 1.65f);   /* (12 nov) le Cripte col kit fotografico (pietra scura) erano troppo buie */   /* chiuso: più luce (foto ancora nere); cielo aperto: meno (pavimento del Velluto bruciato bianco) */ S.bOverride_AutoExposureMinBrightness = true; S.AutoExposureMinBrightness = bCity ? 0.03f : 0.6f * (1.f - 0.5f * Buio);   // l'occhio non si adatta al buio: niente nero pesto
 		if (!bCity) { S.bOverride_AutoExposureSpeedUp = true; S.AutoExposureSpeedUp = 0.6f; S.bOverride_AutoExposureSpeedDown = true; S.AutoExposureSpeedDown = 0.6f; }   /* (13 nov) nel video delle Cripte la luce saltava da marrone a bianco accecante: adattamento lento, niente flash */
 		S.bOverride_BloomIntensity = true; S.BloomIntensity = 0.5f;
-		S.bOverride_FilmGrainIntensity = true; S.FilmGrainIntensity = 0.05f; }
+		S.bOverride_FilmGrainIntensity = true; S.FilmGrainIntensity = 0.15f;
+		S.bOverride_FilmToe = true; S.FilmToe = 0.56f; S.bOverride_FilmShoulder = true; S.FilmShoulder = 0.26f; S.bOverride_FilmSlope = true; S.FilmSlope = 0.88f;   /* (13 nov) curva ACES cinematografica */
+		S.bOverride_ColorGammaShadows = true; S.ColorGammaShadows = FVector4(0.98f, 1.f, 1.03f, 1.f); S.bOverride_ColorGainHighlights = true; S.ColorGainHighlights = FVector4(1.03f, 1.f, 0.96f, 1.f); }   /* ombre fredde, luci calde */
 }
 
 
@@ -95,6 +99,7 @@ static FGolaMobDef Mob(const TCHAR* N, EGolaFam F, int32 Lo, int32 Hi, float W, 
 
 static FGolaMobDef Clan(FGolaMobDef M, const TCHAR* C, int32 Rank, float Lead, FLinearColor Aura, int32 Wits, int32 Tier = -1) { M.Clan = C; M.Rank = Rank; M.Leadership = Lead; M.Aura = Aura; M.Wits = Wits; if (Tier >= 0) M.Tier = Tier; return M; }
 static float GKitYaw = 0.f;
+static void GolaFiammeFalo(AActor* Fire);   /* definita piu sotto */
 static float GKitFabYaw = 180.f;   // (13 nov) le pareti del kit Crypt mostravano il retro piatto: girate di 180
 static FAutoConsoleVariableRef CVarKitFabYaw(TEXT("gola.KitFabYaw"), GKitFabYaw, TEXT("Rotazione extra (gradi) delle pareti dei kit Fab nel dungeon."));
 static FAutoConsoleVariableRef CVarKitYaw(TEXT("gola.KitYaw"), GKitYaw, TEXT("Correzione di rotazione (gradi) dei muri modulari di Blender se all'import guardano dalla parte sbagliata (prova 180)."));
@@ -451,7 +456,7 @@ void AGolaGameMode::BuildCity() {
 	House(FVector( 2200, -1500, 0), FVector(4, 3, 2.0f), TEXT("casa_sela"), TEXT("Quartiere degli esuli — baracca di Sela e Tam"), FLinearColor(0.25f,0.3f,0.35f));
 	House(FVector( 2200, -600, 0), FVector(4, 3, 2.0f), TEXT("casa_ghorza"), TEXT("Quartiere degli esuli — casa di Ghorza"), FLinearColor(0.3f,0.25f,0.2f));
 	// fuoco del bivacco cittadino
-	{ UStaticMesh* FalM = Env(TEXT("Falo_Bivacco")); AActor* Fire = FalM ? Prop(FalM, FVector(0, -400, 0), FVector(1.f), FLinearColor(1, 1, 1, 0)) : Prop(CylMesh, FVector(0, -400, 10), FVector(1.2f, 1.2f, 0.25f), FLinearColor(1.f,0.5f,0.1f)); Interactables.Add({Fire, TEXT("fire"), TEXT("Falò — Riposa e salva")}); }
+	{ UStaticMesh* FalM = Env(TEXT("Falo_Bivacco")); AActor* Fire = FalM ? Prop(FalM, FVector(0, -400, 0), FVector(1.f), FLinearColor(1, 1, 1, 0)) : Prop(CylMesh, FVector(0, -400, 10), FVector(1.2f, 1.2f, 0.25f), FLinearColor(1.f,0.5f,0.1f)); GolaFiammeFalo(Fire); Interactables.Add({Fire, TEXT("fire"), TEXT("Falò — Riposa e salva")}); }
 	// figure degli NPC (secondo la routine del giorno) e guardie della Vigilanza
 	BuildCityDistricts(House); BuildCrowd(); BuildTombini();
 	if (CityChaos >= 2 && !Flags.Contains(TEXT("rivolta_vista"))) { Flags.Add(TEXT("rivolta_vista")); FTimerHandle Tr; GetWorldTimerManager().SetTimer(Tr, [this]() { Msg(TEXT("Soglia brucia. I bassifondi sono insorti: il Re Ardovan è stato appeso alle porte del castello, la regina Ysmera è prigioniera del Re dei Banditi. Per le strade comandano loro.")); }, 2.5f, false); }
@@ -921,7 +926,7 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 		for (int32 t = 0; t < 30 && !Walk(T); t++) T = FIntPoint(FMath::RandRange(ZR.Min.X, ZR.Max.X - 1), FMath::RandRange(ZR.Min.Y, ZR.Max.Y - 1)); if (!Walk(T)) continue;
 		const int32 Ty = FMath::RandRange(0, 2); AActor* Rc = Prop(Ty == 1 ? CubeMesh : CylMesh, TileToWorld(T, 30), Ty == 1 ? FVector(0.8f, 0.8f, 0.6f) : FVector(0.6f, 0.6f, 0.4f), Cl[Ty], false);
 		if (Rc) Interactables.Add({Rc, FString::Printf(TEXT("raccolta:%s"), Tipi[Ty]), Lab[Ty]}); } }
-	if (F % 5 == 0) { UStaticMesh* FalM = Env(TEXT("Falo_Bivacco")); AActor* Fire = FalM ? Prop(FalM, TileToWorld(StairsUp + FIntPoint(2, 0), 0), FVector(1.f), FLinearColor(1, 1, 1, 0), false) : Prop(CylMesh, TileToWorld(StairsUp + FIntPoint(2, 0), 10), FVector(1.2f, 1.2f, 0.25f), FLinearColor(1.f,0.5f,0.1f)); Interactables.Add({Fire, TEXT("fire"), TEXT("Fuoco del bivacco — Riposa")}); APointLight* L = GetWorld()->SpawnActor<APointLight>(TileToWorld(StairsUp + FIntPoint(2,0), 150), FRotator::ZeroRotator); L->PointLightComponent->SetIntensity(5000); L->PointLightComponent->SetLightColor(FLinearColor(1.f,0.6f,0.25f)); FloorActors.Add(L); }
+	if (F % 5 == 0) { UStaticMesh* FalM = Env(TEXT("Falo_Bivacco")); AActor* Fire = FalM ? Prop(FalM, TileToWorld(StairsUp + FIntPoint(2, 0), 0), FVector(1.f), FLinearColor(1, 1, 1, 0), false) : Prop(CylMesh, TileToWorld(StairsUp + FIntPoint(2, 0), 10), FVector(1.2f, 1.2f, 0.25f), FLinearColor(1.f,0.5f,0.1f)); GolaFiammeFalo(Fire); Interactables.Add({Fire, TEXT("fire"), TEXT("Fuoco del bivacco — Riposa")}); APointLight* L = GetWorld()->SpawnActor<APointLight>(TileToWorld(StairsUp + FIntPoint(2,0), 150), FRotator::ZeroRotator); L->PointLightComponent->SetIntensity(5000); L->PointLightComponent->SetLightColor(FLinearColor(1.f,0.6f,0.25f)); FloorActors.Add(L); }
 	// fonte benedetta ogni 3 piani (non nella Caldera: lì l'acqua è ghiaccio)
 	// PAGINE DEL DIARIO: frammenti di lore lasciati da un Discensore; si trovano in ordine, scendendo
 	{ int32 Next = 0; while (Next < LorePageCount() && Flags.Contains(FString::Printf(TEXT("pagina_%d"), Next))) Next++;
@@ -965,6 +970,11 @@ GolaStanzeArreda(this, F, Wall);   /* (13 nov) forzieri, bracieri, altari e stat
 		if (UNavigationSystemV1* NS = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld())) { NS->OnNavigationBoundsUpdated(NB); if (!NS->GetDefaultNavDataInstance(FNavigationSystem::DontCreate)) { ANavigationData* ND = NS->GetDefaultNavDataInstance(FNavigationSystem::Create); UE_LOG(LogTemp, Warning, TEXT("[NAV] navmesh creato a runtime: %s"), ND ? *ND->GetName() : TEXT("FALLITO")); } } }
 }
 
+static void GolaFiammeFalo(AActor* Fire) {   /* (13 nov) il braciere vero del kit MedievalDungeon con le sue fiamme (Cascade P_Pit_Fire) */
+	if (!Fire) return; UStaticMeshComponent* C = Fire->FindComponentByClass<UStaticMeshComponent>(); if (!C || !C->GetStaticMesh() || C->GetStaticMesh()->GetName() != TEXT("SM_Fire_Pit")) return;
+	static UParticleSystem* PS = nullptr; if (!PS) { PS = LoadObject<UParticleSystem>(nullptr, TEXT("/Game/MedievalDungeon/Particles/P_Pit_Fire.P_Pit_Fire"), nullptr, LOAD_NoWarn | LOAD_Quiet); if (PS) PS->AddToRoot(); }
+	if (PS) UGameplayStatics::SpawnEmitterAttached(PS, C, NAME_None, FVector(0, 0, 25.f), FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, true);
+}
 static float GolaTaglioEsposizione = 0.f;   /* (13 nov) secondi in cui l esposizione si riallinea di colpo dopo un cambio di luogo */
 void AGolaGameMode::EnterFloor(int32 F) {
 	GolaTaglioEsposizione = 1.2f;
@@ -1836,6 +1846,7 @@ void AGolaGameMode::TogglePause() { bPaused = !bPaused; UGameplayStatics::SetGam
 void GolaSentinellaTick(AGolaGameMode* GM, float Dt);   // GolaSentinella.cpp: prestazioni e stati anomali
 void AGolaGameMode::Tick(float Dt) {
 	Super::Tick(Dt); GolaSentinellaTick(this, Dt);
+	{ extern void GolaVoragineTick(float Dt); GolaVoragineTick(Dt); }   /* il respiro rosso della Gola in città */
 	AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)); if (!P) return;
 	if (GolaTaglioEsposizione > 0.f) { GolaTaglioEsposizione -= FMath::Min(Dt, 0.05f); if (APlayerController* MzPc = UGameplayStatics::GetPlayerController(this, 0)) if (MzPc->PlayerCameraManager) MzPc->PlayerCameraManager->SetGameCameraCutThisFrame(); }   /* l arrivo nei piani era azzurro-bianco per secondi: l occhio partiva adattato al nero del caricamento */
 	if (CurrentFloor > 0) RevealAround(P->GetActorLocation());
@@ -2197,7 +2208,7 @@ void AGolaGameMode::LuciTick(float Dt, AGolaCharacter* P) {
 		const float D2 = FVector::DistSquared(C->GetComponentLocation(), PL); const float Lim = C->CastShadows ? 1700.f : 1500.f;
 		if (D2 < Lim * Lim && C->IsVisible()) Vicine.Add({ D2, C }); else if (C->CastShadows) C->SetCastShadows(false); }
 	  Vicine.Sort([](const TPair<float, UPointLightComponent*>& X, const TPair<float, UPointLightComponent*>& Y) { return X.Key < Y.Key; });
-	  for (int32 i = 0; i < Vicine.Num(); i++) { const bool bOmbra = i < 3; if (Vicine[i].Value->CastShadows != bOmbra) Vicine[i].Value->SetCastShadows(bOmbra); } }
+	  for (int32 i = 0; i < Vicine.Num(); i++) { const bool bOmbra = i < 3; if (Vicine[i].Value->CastShadows != bOmbra) { Vicine[i].Value->SetCastShadows(bOmbra); Vicine[i].Value->ContactShadowLength = bOmbra ? 0.05f : 0.f; Vicine[i].Value->MarkRenderStateDirty(); } }   /* (13 nov) contact shadow sulle 3 luci con ombra: oggetti e piedi appoggiati davvero */ }
 	for (const TWeakObjectPtr<APointLight>& W : FloorLights) if (APointLight* L = W.Get()) { const FVector D = L->GetActorLocation() - PL; const float Dd = D.Size2D();
 		const bool bOn = Dd < (L->PointLightComponent->IsVisible() ? 4800.f : 4200.f);   /* (12 nov) solo la distanza, con un margine: girando la camera le luci non saltano più */ (void)Fw;
 		if (L->PointLightComponent->IsVisible() != bOn) L->PointLightComponent->SetVisibility(bOn);

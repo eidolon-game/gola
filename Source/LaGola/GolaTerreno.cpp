@@ -1,0 +1,107 @@
+// TERRENO NATURALE DI SOGLIA (13 nov) — Brendon: "quale mondo è perfettamente piatto?"
+// Prima il suolo della città e della campagna erano grandi cubi piatti. Qui si costruisce una mesh di terreno con rilievi a più scale
+// (rumore di Perlin frattale): appena ondulato dentro le mura, colline dolci in campagna, un orlo rialzato e irregolare attorno alla Gola.
+// Poi tutto ciò che era appoggiato a z ~ 0 (case, alberi, lampioni, istanze di vegetazione) viene alzato/abbassato sull'altezza del terreno.
+// Uso (dichiarazione locale, nessun .h): void GolaTerrenoApplica(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cubo);
+#include "CoreMinimal.h"
+#include "ProceduralMeshComponent.h"
+#include "Engine/World.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Materials/MaterialInterface.h"
+#include "AI/NavigationSystemBase.h"
+
+static const FVector2D GtCentro(0.f, 10500.f);   // la Gola (BGola in GolaBorgo.cpp)
+static const float GtRGola = 6000.f, GtRMura = 19500.f, GtROut = 41000.f, GtRBuco = 6000.f - 150.f;
+
+static float GtFbm(const FVector2D& P, float Scala, int32 Ott)
+{
+	float A = 0.f, Amp = 1.f, Som = 0.f; FVector2D Q = P / Scala;
+	for (int32 i = 0; i < Ott; i++) { A += FMath::PerlinNoise2D(Q) * Amp; Som += Amp; Amp *= 0.5f; Q = Q * 2.03f + FVector2D(17.3f, -9.1f); }
+	return A / FMath::Max(Som, 0.001f);
+}
+
+float GolaTerrenoAltezza(float X, float Y)
+{
+	const FVector2D P(X, Y); const float R = FVector2D::Distance(P, GtCentro);
+	float H = GtFbm(P, 2600.f, 3) * 32.f;                                                   // dentro le mura: ondulazione leggera (si cammina, le case non si inclinano)
+	const float Fuori = FMath::SmoothStep(GtRMura + 600.f, GtRMura + 5500.f, R);
+	H += Fuori * (GtFbm(P + FVector2D(5000.f, 0.f), 9000.f, 4) * 380.f + 110.f);            // campagna: colline dolci
+	const float Orlo = 1.f - FMath::SmoothStep(0.f, 1100.f, FMath::Abs(R - (GtRGola + 700.f)));
+	H += Orlo * (22.f + GtFbm(P, 800.f, 2) * 18.f);                                          // l'orlo della Gola un po' rialzato, irregolare
+	return H;
+}
+
+static FVector GtNormale(float X, float Y)
+{
+	const float E = 60.f; const float Hx = GolaTerrenoAltezza(X + E, Y) - GolaTerrenoAltezza(X - E, Y), Hy = GolaTerrenoAltezza(X, Y + E) - GolaTerrenoAltezza(X, Y - E);
+	return FVector(-Hx, -Hy, 2.f * E).GetSafeNormal();
+}
+
+// una griglia di terreno: celle Passo, triangoli tenuti se Tieni(centro) ; i vertici dentro il buco della Gola vengono spinti sull'orlo
+static void GtGriglia(UProceduralMeshComponent* PM, int32 Sez, float Passo, float Mezzo, TFunctionRef<bool(float)> Tieni, UMaterialInterface* Mat)
+{
+	const int32 N = FMath::CeilToInt(2.f * Mezzo / Passo) + 1;
+	TArray<FVector> V; TArray<int32> T; TArray<FVector> Nr; TArray<FVector2D> UV; TArray<FLinearColor> Col; TArray<FProcMeshTangent> Tg;
+	TArray<int32> Idx; Idx.Init(-1, N * N);
+	auto Vert = [&](int32 i, int32 j) -> int32 {
+		int32& Id = Idx[j * N + i]; if (Id >= 0) return Id;
+		float X = GtCentro.X - Mezzo + i * Passo, Y = GtCentro.Y - Mezzo + j * Passo;
+		const FVector2D D(X - GtCentro.X, Y - GtCentro.Y); const float R = D.Size();
+		if (R < GtRBuco) { const FVector2D Dn = R > 1.f ? D / R : FVector2D(1.f, 0.f); X = GtCentro.X + Dn.X * GtRBuco; Y = GtCentro.Y + Dn.Y * GtRBuco; }   // orlo pulito, non a scalini
+		Id = V.Add(FVector(X, Y, GolaTerrenoAltezza(X, Y) - 2.f)); Nr.Add(GtNormale(X, Y)); UV.Add(FVector2D(X, Y) / 400.f); Col.Add(FLinearColor::White); Tg.Add(FProcMeshTangent(1.f, 0.f, 0.f));
+		return Id; };
+	for (int32 j = 0; j + 1 < N; j++) for (int32 i = 0; i + 1 < N; i++) {
+		const float Cx = GtCentro.X - Mezzo + (i + 0.5f) * Passo, Cy = GtCentro.Y - Mezzo + (j + 0.5f) * Passo;
+		const float Rc = FVector2D::Distance(FVector2D(Cx, Cy), GtCentro);
+		if (!Tieni(Rc)) continue;
+		// cella tutta dentro il buco: niente
+		bool bTuttoDentro = true; for (int32 k = 0; k < 4; k++) { const float Xk = GtCentro.X - Mezzo + (i + (k & 1)) * Passo, Yk = GtCentro.Y - Mezzo + (j + (k >> 1)) * Passo; if (FVector2D::Distance(FVector2D(Xk, Yk), GtCentro) >= GtRBuco) { bTuttoDentro = false; break; } }
+		if (bTuttoDentro) continue;
+		const int32 A = Vert(i, j), B = Vert(i + 1, j), C = Vert(i, j + 1), Dd = Vert(i + 1, j + 1);
+		T.Append({ A, C, B, B, C, Dd });
+	}
+	PM->CreateMeshSection_LinearColor(Sez, V, T, Nr, UV, Col, Tg, true);
+	if (Mat) PM->SetMaterial(Sez, Mat);
+	UE_LOG(LogTemp, Log, TEXT("[Gola] terreno sezione %d: %d vertici, %d triangoli"), Sez, V.Num(), T.Num() / 3);
+}
+
+void GolaTerrenoApplica(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cubo)
+{
+	if (!W) return;
+	// 1) i vecchi cubi piatti del suolo: se ne prende il materiale, poi spariscono (anche la collisione)
+	UMaterialInterface* MatDentro = nullptr; UMaterialInterface* MatFuori = nullptr; TSet<AActor*> Suolo;
+	for (AActor* A : FloorActors) { AStaticMeshActor* Sa = Cast<AStaticMeshActor>(A); if (!Sa) continue; UStaticMeshComponent* C = Sa->GetStaticMeshComponent();
+		if (!C || C->GetStaticMesh() != Cubo) continue; const FVector L = Sa->GetActorLocation(), S = Sa->GetActorScale3D();
+		if (L.Z > -60.f && L.Z < -48.f && FMath::Max(S.X, S.Y) > 30.f && S.Z < 1.5f) { Suolo.Add(Sa);
+			if (L.Z > -54.f) { if (!MatDentro) MatDentro = C->GetMaterial(0); } else if (!MatFuori) MatFuori = C->GetMaterial(0); } }
+	if (Suolo.Num() == 0) { UE_LOG(LogTemp, Warning, TEXT("[Gola] terreno: nessun suolo piatto trovato, lascio com'era")); return; }
+	// 2) la mesh del terreno: dentro le mura celle da 2 m, fuori da 7 m
+	AActor* TA = W->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator); if (!TA) return;
+	UProceduralMeshComponent* PM = NewObject<UProceduralMeshComponent>(TA, TEXT("Terreno")); TA->SetRootComponent(PM); PM->bUseAsyncCooking = false; PM->SetCastShadow(true);   /* registrato DOPO le sezioni: prima il navmesh lo ignorava ("Empty bounds") */
+	PM->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics); PM->SetCollisionObjectType(ECC_WorldStatic); PM->SetCollisionResponseToAllChannels(ECR_Block);
+	GtGriglia(PM, 0, 200.f, GtRMura + 400.f, [](float R) { return R < GtRMura; }, MatDentro);
+	GtGriglia(PM, 1, 700.f, GtROut, [](float R) { return R >= GtRMura; }, MatFuori ? MatFuori : MatDentro);
+	PM->RegisterComponent(); FNavigationSystem::UpdateComponentData(*PM);
+	for (AActor* A : Suolo) { A->SetActorHiddenInGame(true); A->SetActorEnableCollision(false); }
+	// 3) tutto ciò che stava appoggiato a terra segue il terreno
+	int32 Spostati = 0, Istanze = 0;
+	for (AActor* A : FloorActors) {
+		if (!A || Suolo.Contains(A)) continue; const FVector L = A->GetActorLocation();
+		TArray<UInstancedStaticMeshComponent*> Ism; A->GetComponents(Ism);
+		bool bIst = false;
+		for (UInstancedStaticMeshComponent* C : Ism) { const int32 Nn = C->GetInstanceCount(); if (Nn == 0) continue; bIst = true;
+			for (int32 k = 0; k < Nn; k++) { FTransform Tw; if (!C->GetInstanceTransform(k, Tw, true)) continue; const FVector P = Tw.GetLocation();
+				const float Rp = FVector2D::Distance(FVector2D(P), GtCentro); if (Rp < GtRBuco - 50.f || Rp > GtROut + 500.f || P.Z < -60.f || P.Z > 600.f) continue;
+				Tw.AddToTranslation(FVector(0, 0, GolaTerrenoAltezza(P.X, P.Y))); C->UpdateInstanceTransform(k, Tw, true, false, true); Istanze++; }
+			C->MarkRenderStateDirty(); }
+		if (bIst) continue;
+		const float R = FVector2D::Distance(FVector2D(L), GtCentro);
+		if (R < GtRBuco - 50.f || R > GtROut + 500.f || L.Z < -60.f || L.Z > 600.f) continue;
+		A->SetActorLocation(L + FVector(0, 0, GolaTerrenoAltezza(L.X, L.Y)), false, nullptr, ETeleportType::TeleportPhysics); Spostati++;
+	}
+	FloorActors.Add(TA);
+	UE_LOG(LogTemp, Log, TEXT("[Gola] terreno naturale: %d cubi piatti tolti, %d oggetti e %d istanze appoggiati sul terreno"), Suolo.Num(), Spostati, Istanze);
+}

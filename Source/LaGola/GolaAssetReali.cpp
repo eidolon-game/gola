@@ -11,6 +11,7 @@ static UStaticMesh* GolaPH(const TCHAR* Id)
 	if (UStaticMesh** F = Cache.Find(Id)) return *F;
 	// l'import Interchange mette le mesh in PH/<id>/<id>_2k/StaticMeshes/: <id>_2k se il modello è in un pezzo solo, <id>_2k_Unito se unito dopo
 	UStaticMesh* M = nullptr;
+	if (Id[0] == TEXT('/')) { M = LoadObject<UStaticMesh>(nullptr, Id, nullptr, LOAD_NoWarn | LOAD_Quiet); if (M) M->AddToRoot(); Cache.Add(Id, M); return M; }   /* (13 nov) percorso completo: pezzi dei pacchetti Fab */
 	for (const TCHAR* Suf : { TEXT("_2k"), TEXT("_2k_Unito"), TEXT("") }) {
 		const FString Nm = FString(Id) + Suf;
 		M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/PH/%s/%s_2k/StaticMeshes/%s.%s"), Id, Id, *Nm, *Nm), nullptr, LOAD_NoWarn | LOAD_Quiet);
@@ -30,6 +31,12 @@ static const TMap<FString, TArray<const TCHAR*>>& GolaSostituti()
 		{ TEXT("Gend_Stool"),           { TEXT("wooden_stool_01"), TEXT("folding_wooden_stool") } },
 		{ TEXT("Gend_Chest_Wood"),      { TEXT("treasure_chest") } },
 		{ TEXT("Gend_Bucket_Wooden_1"), { TEXT("wooden_bucket_01") } },
+		{ TEXT("Sale_Pilastro"),        { TEXT("/Game/MedievalDungeon/Meshes/Architecture/Crypt/SM_Crypt_Pillar.SM_Crypt_Pillar") } },
+		{ TEXT("Sale_Lapide"),          { TEXT("/Game/MedievalDungeon/Meshes/Props/SM_Stone_Coffin.SM_Stone_Coffin") } },
+		{ TEXT("Pietra_Statua_1"),      { TEXT("/Game/MedievalDungeon/Meshes/Props/SM_Statue_Hooded.SM_Statue_Hooded") } },
+		{ TEXT("Pietra_Statua_2"),      { TEXT("/Game/MedievalDungeon/Meshes/Props/SM_Gargoyle_Statue_On_Stand.SM_Gargoyle_Statue_On_Stand") } },
+		{ TEXT("Pietra_Statua_3"),      { TEXT("/Game/MedievalDungeon/Meshes/Props/SM_Statue_Hooded_Metal.SM_Statue_Hooded_Metal") } },
+		{ TEXT("Falo_Bivacco"),         { TEXT("/Game/MedievalDungeon/Meshes/Architecture/Dungeon/SM_Fire_Pit.SM_Fire_Pit") } },   /* (13 nov) il falò di Blender era cubi bianchi e assi piatte */
 	};
 	return S;
 }

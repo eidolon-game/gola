@@ -1,0 +1,120 @@
+// LA GOLA IN CITTÀ, RIFATTA (13 nov) — Brendon: "la Gola è un tot brutta, generala, falla sembrare inquietante".
+// Prima: 64 lastre-cubo verticali, un "labbro" di cubi inclinati e quattro anelli di massi. Ora:
+// - un pozzo di roccia fotogrammetrica (pareti del pacchetto Lava Tube) a raggio irregolare che si allarga e si stringe scendendo, fino a ~70 m;
+// - massi e speroni che sporgono dall'orlo verso il vuoto, catene che pendono nel buio;
+// - nebbia locale (Local Fog Volume) che riempie il pozzo dal basso: più si guarda giù, più è latte grigio-rosso;
+// - un bagliore rosso sul fondo che "respira" lentamente (GolaVoragineTick).
+// Uso (dichiarazioni locali, nessun .h): void GolaVoragineCostruisci(UWorld*, FVector GC, float RG, TArray<AActor*>&); void GolaVoragineTick(float Dt);
+#include "CoreMinimal.h"
+#include "Engine/World.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/PointLight.h"
+#include "Components/PointLightComponent.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Components/LocalFogVolumeComponent.h"
+#include "Engine/LocalFogVolume.h"
+#include "ProceduralMeshComponent.h"
+#include "Materials/MaterialInterface.h"
+
+static TWeakObjectPtr<UPointLightComponent> GvLuceFondo;
+static TWeakObjectPtr<UPointLightComponent> GvLuceMedia;
+static float GvT = 0.f;
+
+static UStaticMesh* GvMesh(const TCHAR* Cart, const TCHAR* N)
+{
+	UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s/%s.%s"), Cart, N, N), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (M) M->AddToRoot(); return M;
+}
+
+// raggio del pozzo all'angolo A (gradi) e alla quota Z (negativa): irregolare, con gole e pance
+static float GvRaggio(float RG, float A, float Z)
+{
+	const float Ar = FMath::DegreesToRadians(A);
+	const float Rumore = FMath::PerlinNoise2D(FVector2D(FMath::Cos(Ar) * 2.2f + 3.f, FMath::Sin(Ar) * 2.2f + Z / 2600.f)) * 520.f
+	                   + FMath::PerlinNoise2D(FVector2D(FMath::Cos(Ar) * 6.f, FMath::Sin(Ar) * 6.f + Z / 900.f)) * 160.f;
+	const float Pancia = FMath::Sin(-Z / 1900.f) * 380.f;           // si allarga e si stringe
+	const float Imbuto = FMath::Clamp((-Z - 4500.f) / 2500.f, 0.f, 1.f) * -1400.f;   // in fondo si chiude un poco
+	return RG + 120.f + Rumore + Pancia + Imbuto;
+}
+
+void GolaVoragineCostruisci(UWorld* W, FVector GC, float RG, TArray<AActor*>& FloorActors, UMaterialInterface* MatRoccia)
+{
+	if (!W) return;
+	const TCHAR* LT = TEXT("/Game/BillemotdonggulLavaTubePack/Mesh");
+	TArray<UStaticMesh*> Pareti; for (const TCHAR* N : { TEXT("SM_Wall01A"), TEXT("SM_Wall02A"), TEXT("SM_Wall02B"), TEXT("SM_Wall02C"), TEXT("SM_Wall02D"), TEXT("SM_Wall03A") }) if (UStaticMesh* M = GvMesh(LT, N)) Pareti.Add(M);
+	TArray<UStaticMesh*> Massi; for (const TCHAR* N : { TEXT("SM_Rockfall01A"), TEXT("SM_Rockfall02A"), TEXT("SM_Rockfall03A"), TEXT("SM_Rockfall04A"), TEXT("SM_Rockfall05A"), TEXT("SM_Rockfall06A") }) if (UStaticMesh* M = GvMesh(LT, N)) Massi.Add(M);
+	UStaticMesh* Catena = GvMesh(TEXT("/Game/MedievalDungeon/Meshes/Props"), TEXT("SM_Decor_Chains_A"));
+	AActor* Host = W->SpawnActor<AActor>(GC, FRotator::ZeroRotator); if (!Host) return;
+	USceneComponent* Rt = NewObject<USceneComponent>(Host, TEXT("Voragine")); Host->SetRootComponent(Rt); Rt->RegisterComponent(); Rt->SetWorldLocation(GC); FloorActors.Add(Host);   /* (14 nov) senza questo il tubo finiva centrato sull origine del mondo */
+	TMap<UStaticMesh*, UHierarchicalInstancedStaticMeshComponent*> Hm;
+	auto Inst = [&](UStaticMesh* M, const FTransform& T, float Cull) {
+		UHierarchicalInstancedStaticMeshComponent*& C = Hm.FindOrAdd(M);
+		if (!C) { C = NewObject<UHierarchicalInstancedStaticMeshComponent>(Host); C->SetStaticMesh(M); C->SetupAttachment(Rt); C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			C->SetCastShadow(false); C->SetCullDistances(0, Cull); C->RegisterComponent(); }
+		C->AddInstance(T, true); };
+	FRandomStream R(6661);
+	// 0) LA PARETE CONTINUA dietro i pezzi fotografici: un tubo di roccia a raggio irregolare che scende e si chiude a imbuto
+	//    (i pezzi Lava Tube sono gusci sottili: tra uno e l'altro si vedeva il cielo bianco). Normali verso l'interno.
+	if (MatRoccia) {
+		UProceduralMeshComponent* Tb = NewObject<UProceduralMeshComponent>(Host, TEXT("GolaTubo")); Tb->SetupAttachment(Rt); Tb->SetCollisionEnabled(ECollisionEnabled::NoCollision); Tb->SetCastShadow(false);
+		const int32 NA = 72, NZ = 26; const float Zfondo = -7600.f;
+		TArray<FVector> V; TArray<int32> T; TArray<FVector> N; TArray<FVector2D> UV; TArray<FLinearColor> Cl; TArray<FProcMeshTangent> Tg;
+		for (int32 j = 0; j <= NZ; j++) { const float Zj = -60.f + (Zfondo + 60.f) * j / NZ;
+			for (int32 i = 0; i <= NA; i++) { const float A = 360.f * i / NA; const float Ar = FMath::DegreesToRadians(A);
+				const float Rr = (j == NZ) ? 60.f : GvRaggio(RG, A, Zj) + 420.f + FMath::PerlinNoise2D(FVector2D(A / 9.f, Zj / 700.f)) * 260.f;
+				V.Add(FVector(FMath::Cos(Ar) * Rr, FMath::Sin(Ar) * Rr, Zj)); N.Add(FVector(-FMath::Cos(Ar), -FMath::Sin(Ar), 0.f)); UV.Add(FVector2D(A / 20.f, Zj / 600.f)); Cl.Add(FLinearColor::White); Tg.Add(FProcMeshTangent(-FMath::Sin(Ar), FMath::Cos(Ar), 0.f)); } }
+		for (int32 j = 0; j < NZ; j++) for (int32 i = 0; i < NA; i++) { const int32 a = j * (NA + 1) + i, b = a + 1, c = a + NA + 1, d = c + 1; T.Append({ a, b, c, b, d, c, a, c, b, b, c, d }); }   /* entrambe le facce: si vede da dentro comunque sia girata */
+		Tb->CreateMeshSection_LinearColor(0, V, T, N, UV, Cl, Tg, false); Tb->SetMaterial(0, MatRoccia); Tb->RegisterComponent(); }
+	// 1) LE PARETI: anelli sfalsati di pareti di caverna fotografiche, rivolte verso il centro, a raggio irregolare
+	int32 NP = 0;
+	if (Pareti.Num())
+		for (int32 Liv = 0; Liv < 7; Liv++) {
+			const float Z = -250.f - Liv * 1050.f; const int32 N = 22;
+			for (int32 q = 0; q < N; q++) {
+				const float A = (q + (Liv % 2) * 0.5f + R.FRandRange(-0.15f, 0.15f)) / N * 360.f; const float Ar = FMath::DegreesToRadians(A);
+				const FVector D(FMath::Cos(Ar), FMath::Sin(Ar), 0.f); const float Rr = GvRaggio(RG, A, Z);
+				UStaticMesh* M = Pareti[R.RandRange(0, Pareti.Num() - 1)]; const FVector E = M->GetBoundingBox().GetExtent();
+				const float Lato = FMath::Max3(1.f, (float)E.X, (float)E.Y) * 2.f; const float S = R.FRandRange(2000.f, 2600.f) / Lato;
+				const bool bSott = (R.FRand() < 0.5f); const FRotator Rot(R.FRandRange(-12.f, 12.f), A + 180.f + R.FRandRange(-25.f, 25.f), bSott ? 180.f : 0.f);
+				const FBox Bb = M->GetBoundingBox(); const float Sz = S * R.FRandRange(0.9f, 1.3f); const float Cima = (bSott ? -Bb.Min.Z : Bb.Max.Z) * Sz;   /* la cima del pezzo resta sotto l orlo */
+				const float Zc = (-80.f - Liv * 1050.f) - Cima;
+				Inst(M, FTransform(Rot, GC + D * (Rr - 150.f) + FVector(0, 0, Zc), FVector(S, S, Sz)), 22000.f); NP++; } }
+	// 2) L'ORLO: speroni e massi che sporgono sul vuoto, inclinati verso il basso (niente cerchio perfetto)
+	if (Massi.Num())
+		for (int32 q = 0; q < 70; q++) {
+			const float A = q / 70.f * 360.f + R.FRandRange(-2.f, 2.f); const float Ar = FMath::DegreesToRadians(A); const FVector D(FMath::Cos(Ar), FMath::Sin(Ar), 0.f);
+			UStaticMesh* M = Massi[R.RandRange(0, Massi.Num() - 1)]; const FVector E = M->GetBoundingBox().GetExtent();
+			const float S = R.FRandRange(500.f, 1100.f) / (2.f * FMath::Max3(1.f, (float)E.X, (float)E.Y));
+			const float Rr = RG + R.FRandRange(-450.f, 50.f), Z = R.FRandRange(-500.f, -80.f);
+			Inst(M, FTransform(FRotator(R.FRandRange(15.f, 45.f), A + 180.f, R.FRandRange(-30.f, 30.f)), GC + D * Rr + FVector(0, 0, Z), FVector(S)), 18000.f); }
+	// 3) CATENE che pendono nel buio da sotto l'orlo, a grappoli: qualcuno, un tempo, ci calava qualcosa
+	if (Catena) {
+		const FVector Ec = Catena->GetBoundingBox().GetExtent(); const float Hc = FMath::Max(1.f, (float)Ec.Z * 2.f);
+		for (int32 g = 0; g < 9; g++) { const float A0 = g * 40.f + R.FRandRange(0.f, 25.f);
+			for (int32 c = 0; c < 4; c++) { const float A = A0 + c * 1.6f; const float Ar = FMath::DegreesToRadians(A); const FVector D(FMath::Cos(Ar), FMath::Sin(Ar), 0.f);
+				const float L = R.FRandRange(900.f, 2600.f); const float Sz = L / Hc;
+				Inst(Catena, FTransform(FRotator(0, A, 0), GC + D * (RG - 380.f) + FVector(0, 0, -300.f - L * 0.5f), FVector(1.f, 1.f, Sz)), 14000.f); } } }
+	// 4) LA NEBBIA nel pozzo: riempie dal basso, color cenere con un velo rosso; dall'orlo si vede sparire tutto nel latte
+	if (ALocalFogVolume* F = W->SpawnActor<ALocalFogVolume>(GC + FVector(0, 0, -3500.f), FRotator::ZeroRotator)) {
+		const float Sc = (RG * 0.95f) / ULocalFogVolumeComponent::GetBaseVolumeSize();   /* la base (500) e il raggio: il volume resta dentro il pozzo */
+		F->SetActorScale3D(FVector(Sc, Sc, 2900.f / ULocalFogVolumeComponent::GetBaseVolumeSize()));   /* cima a ~ -6 m: niente nebbia sopra la città */
+		if (ULocalFogVolumeComponent* C = F->GetComponent()) {
+			C->SetRadialFogExtinction(0.06f); C->SetHeightFogExtinction(0.6f); C->SetHeightFogFalloff(1200.f); C->SetHeightFogOffset(-0.3f);   /* (14 nov) piu rada: dall alto era un disco pieno */
+			C->SetFogAlbedo(FLinearColor(0.02f, 0.016f, 0.016f)); C->SetFogEmissive(FLinearColor(0.012f, 0.0012f, 0.0008f)); C->SetFogPhaseG(0.2f);   /* (14 nov) nebbia scura che assorbe: prima chiara e illuminata dal cielo = latte bianco */ }
+		FloorActors.Add(F); }
+	// 5) LE LUCI: un rosso sul fondo che respira, e uno più debole a metà che illumina la nebbia da dentro
+	if (APointLight* L = W->SpawnActor<APointLight>(GC + FVector(0, 0, -5200.f), FRotator::ZeroRotator)) { UPointLightComponent* C = L->PointLightComponent;
+		C->SetIntensity(90000.f); C->SetLightColor(FLinearColor(0.75f, 0.06f, 0.03f)); C->SetAttenuationRadius(6500.f); C->SetCastShadows(false); GvLuceFondo = C; FloorActors.Add(L); }
+	if (APointLight* L = W->SpawnActor<APointLight>(GC + FVector(0, 0, -2200.f), FRotator::ZeroRotator)) { UPointLightComponent* C = L->PointLightComponent;
+		C->SetIntensity(12000.f); C->SetLightColor(FLinearColor(0.55f, 0.12f, 0.08f)); C->SetAttenuationRadius(4200.f); C->SetCastShadows(false); GvLuceMedia = C; FloorActors.Add(L); }
+	UE_LOG(LogTemp, Log, TEXT("[Gola] voragine: %d pareti, %d massi sull'orlo, catene %s, nebbia e respiro rosso"), NP, Massi.Num() ? 70 : 0, Catena ? TEXT("si") : TEXT("no"));
+}
+
+void GolaVoragineTick(float Dt)
+{
+	GvT += Dt;
+	// respiro lento e irregolare (~7 s), come qualcosa di vivo laggiù
+	const float B = 0.55f + 0.45f * FMath::Pow(0.5f + 0.5f * FMath::Sin(GvT * 0.9f + FMath::Sin(GvT * 0.23f) * 1.7f), 2.2f);
+	if (UPointLightComponent* C = GvLuceFondo.Get()) C->SetIntensity(90000.f * B);
+	if (UPointLightComponent* C = GvLuceMedia.Get()) C->SetIntensity(12000.f * (0.7f + 0.3f * B));
+}

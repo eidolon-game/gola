@@ -1,0 +1,107 @@
+# Piano estetica — La Gola (turno 13 → 16 nov, poi si prosegue)
+
+**Obiettivo:** il gioco deve sembrare il più fotorealistico possibile **sulla GTX 1660 Ti** (6 GB, niente RT/DLSS, 16 GB RAM), con **≥ 40 fps a Soglia e ≥ 50 nei piani** a 1080p (anche con upscaling). Tutto ciò che si fa deve restare valido con una GPU migliore (lì si accendono solo Lumen pieno/Nanite/VSM sopra lo stesso lavoro).
+
+Regole di Brendon: asset già fatti e di qualità prima (generati in Blender solo se mancano); di giorno RAM leggera, 1-8 di notte RAM libera ma **mai un crash**; un processo Unreal alla volta; **editor del personaggio per ultimo**; cinematiche: solo pianificate, non ora; cercare da soli strumenti/codice/tecniche esistenti.
+
+Fonti: tre ricerche del 13 nov (resa su 1660 Ti, generazione procedurale, archivi di asset) — link in fondo.
+
+---
+
+## Principio guida (Brendon, 13 nov): NIENTE PIATTO, NIENTE RETTILINEO
+"Le forme delle cose sono brutte, non basta cambiare texture… devono sembrare naturali, quale mondo è perfettamente piatto?"
+- Terreno di Soglia/campagna: mesh di terreno (DynamicMesh/ProceduralMesh) con rumore a più ottave, avvallamenti, sentieri incassati, orlo irregolare della Gola; materiale con blend per pendenza (erba/fango/roccia); case e oggetti appoggiati con raycast + zoccolo di pietra.
+- Edifici: modelli veri; quelli generati con imperfezioni (fuori squadra di 1-3°, tetti incurvati, piani sporgenti).
+- Dungeon: pavimenti di roccia irregolare (pezzi LavaTube `SM_Floor*`), dislivelli, detriti; pareti organiche; stanze non rettangolari.
+- Bordi: sassi/terra/cespugli dove gli oggetti toccano terra (PCG o scatter C++).
+
+## 0. Fondamenta tecniche (prima di tutto, perché cambiano il look ovunque)
+
+| Decisione | Scelta | Perché |
+|---|---|---|
+| RHI | **Provare DX12 + SM6** in una prova separata; se regge, tenerla | Serve per Lumen Lite. In DX11 Lumen non parte. Attenzione: regressione nota 5.8 su GTX 1660 in DX12 **con MegaLights/VSM** → quelle restano spente |
+| Luce globale | **Lumen Lite** (`sg.GlobalIlluminationQuality=1`, `sg.ReflectionQuality=1`, `r.Lumen.Reflections.Allow=0`). Tenerla se costa < 4-5 ms (`stat GPU`) | È il salto di realismo più grande; in 5.8 costa circa metà di Lumen High (quello provato). SSGI è deprecato in 5.8 |
+| Ripiego GI | Skylight Movable + **DFAO** + GTAO + luci di riempimento senza ombre (colore della superficie illuminata) + emissivi | Funziona anche in DX11; distance field per asset → va bene coi livelli generati |
+| Ombre | **CSM** 2 cascade 1024, distanza dinamica ~2000 uu, **Distance Field Shadows** oltre, **contact shadows** 0,05 su torce e sole; ombre solo alle 3 luci vicine (già); niente ombre sui piccoli oggetti | VSM senza Nanite dimezza gli fps; Nanite costa troppo sulla 1660 |
+| Nanite | **No** per ora (LOD con `gola_lod.py`) | Costo fisso alto senza vantaggi se non è tutto Nanite |
+| Upscaling | **TSR al 67%**, `sg.AntiAliasingQuality=2`, `r.TSR.History.ScreenPercentage=100`, `r.TSR.History.R11G11B10=1` | Più nitido del TAA a pari costo; FSR non dichiarato per 5.8 |
+| Texture | **Streaming Virtual Texture** sulle texture 4K Megascans | VRAM da ~8 a ~3,5 GB in casi simili |
+| Esposizione | **Manuale o range stretto per bioma** (Min≈Max) + compensazione per stanza | L'auto-esposizione larga è il look "videogioco" (e i lampi visti nei video) |
+| Post | ACES (Toe 0,55, Shoulder 0,26, Slope 0,88), film grain 0,15, vignetta 0,35, bloom 0,4, **una LUT per bioma**, saturazione < 1, ombre fredde/luci calde, Light Shafts sul sole | Look cinematografico a costo quasi zero |
+| Nebbia | Height fog + **Local Fog Volumes**; volumetrica solo con `r.VolumetricFog.GridPixelSize=16`, `GridSizeZ=64`, distanza 3000-6000 nei piani | Profondità e atmosfera; god ray con coni additivi (tecnica Souls) |
+| Istanze | **ISM** (non HISM) per ciò che si ripete non-Nanite; cull distance; warmup materiali al caricamento | Consiglio staff Epic 5.6+; meno scatti |
+
+**Verifica:** foto `-foto` e Sentinella (`Saved\prestazioni.txt`) prima/dopo, stessa inquadratura.
+
+## 1. Materiali (vale per tutto)
+- Megascans/Poly Haven 2K, ORM. **Macro variation** (rumore a scala mondo sull'albedo) + **detail normal** su tutto; **TextureVariation**/stochastic tiling (WitchDev/RandomizedTilingMaterials) su grandi pavimenti e pareti.
+- **Decal** deferred: sporco, muschio, sangue, crepe, fuliggine sotto le torce.
+- Via le tinte piatte: `TexMatFor` diventa l'ultima risorsa, non la regola. Niente oggetti bianchi (i "bianchi" visti sono materiali mancanti/tinte chiare sovraesposte).
+
+## 2. Soglia (la città) — prima area da rifare
+**Strumento:** PCG **Shape Grammar in editor, cotta nel livello** (costo zero a runtime) + kit veri.
+1. Asset: **Medieval Village Megascans Sample** (dal launcher, stanotte), Goddess Temple Megascans (tempio della Fiamma Vigile), Dark Ruins; Poly Haven per props. Se mancano pezzi a graticcio: scansioni Sketchfab CC0/CC-BY (es. *Maison à colombages*) decimate in Blender, oppure moduli generati in Blender.
+2. Esportare il layout attuale di Soglia (strade, sei piazze, lotti, buco della Gola) dal C++ in un livello (commandlet).
+3. Grafo PCG "casa": contorno del lotto → piani → facciata `[Zoccolo][Graticcio]*[Angolo]` → tetto; grafo "arredo": detriti, piante, carri, barili lungo i muri (filtri distanza/pendenza).
+4. Terreno: fango/ciottoli/erba a strati con blend + decal; strade lastricate vere.
+5. Folla: corpi MakeHuman con vestiti CC0 per ora (MetaHuman dopo).
+6. Prova fps a ogni passo (obiettivo ≥ 40).
+
+## 3. Dungeon per bioma
+**Strumento:** layout C++ esistente + **pezzi veri per bioma adattati alla casella** (come le Cripte) + **PCG GenerateLocal** dopo la costruzione per vestire (seed = piano). Il Surface Sampler non va su geometria creata a runtime (bug 5.7.3): il C++ passa al grafo spline/punti (muri, orli, angoli).
+
+| Piani | Bioma | Pezzi (già in Content) | Vestizione PCG |
+|---|---|---|---|
+| 1-10 | Cripte di sale | MedievalDungeon Crypt (fatto) | ossa, candele, bare, macerie, cristalli di sale |
+| 11-20 | Bosco sotterraneo | LavaTube `SM_Wall/Floor/Ceiling` + SoulCave alberi/radici | radici, funghi, foglie, Megaplant |
+| 21-30 | Lago | SoulCave rocce di fiume, cascate | pozze, ciottoli, nebbia bassa |
+| 31-40 | Caldera | LavaTube + LavaMat/Magma | lingue di lava, fuliggine, braci |
+| 41-50 | Mare pensile | SoulCave/RockSample + acqua | conchiglie, alghe, sale |
+| 51-60 | Selva di pietra | ApexNature dolomiti, RockSample | muschio, felci |
+| 61-70 | Sole nero | OldMine (travi, binari) + rocce scure | cristalli, detriti |
+| 71-80 | Cenere/tempo | UndergroundTunnel (mattoni, condotti) come rovine | cenere, oggetti fermi nel tempo |
+| 81-90 | Ventre | da generare (Blender: carne/ossa, triplanare) | membrane, ossa |
+| 91-100 | La bocca | da generare | denti, saliva/nebbia |
+- Caverne organiche: **pezzi di caverna cotti in editor** (Geometry Script/Blender: capsule → voxel → smooth → rumore → static mesh con LOD), composti a runtime con `Adatta`. Geometry Script a runtime solo per i raccordi, dopo misure.
+- Stanze fatte a mano (già 47): passare a template per bioma (Level Instance), stile Spelunky; studiare BenPyton/ProceduralDungeon (CeCILL-C) per il sistema porte.
+- Niente più pavimenti a scacchiera/esagoni.
+
+## 4. Luce e atmosfera per bioma
+- Una "ricetta luce" per bioma: colore e intensità skylight/sole, esposizione fissa, LUT, nebbia (colore/densità/volumi locali), luci di riempimento, particelle (polvere, cenere, spore, gocce: SoulCave ha effetti pronti).
+- Torce: luce calda tremolante + contact shadows; fuliggine decal sopra.
+
+## 5. Mostri e personaggi
+- **Paragon** (gratis su Fab, solo Unreal, senza marchio): Sevarog, Khaimera, Grux, Rampage… come padroni/élite realistici con animazioni. **Game Animation Sample** (500+ animazioni mocap) per giocatore e umanoidi.
+- Mostri comuni: sostituire i Quaternius più visibili; Sketchfab CC-BY solo se ben fatti (crediti nei titoli di coda: file `Docs\CREDITI_ASSET.md`).
+- Armatura visibile sul personaggio (estetica rimandata finora).
+- MetaHuman per gli NPC principali (dopo); MetaHumanCrowd per la folla (da valutare per prestazioni).
+- **Ultimo:** editor del personaggio.
+
+## 6. Cinematiche (solo pianificate — non ora)
+- Level Sequence fatte in editor con **binding per tag** (`SetBindingByTag`) → funzionano con padroni e piani generati; `ALevelSequenceActor` spawnato a runtime.
+- CineCamera + Rail/Crane; volti con **MetaHuman Animator** da video; trailer con **Movie Render Queue** (lento ma fattibile sulla 1660).
+- Prime candidate: arrivo a Soglia, apertura della Gola, morte di un padrone (già c'è il rallentatore), il 69 (dissolvenze), finale al 101.
+
+## 7. Ottimizzazione continua
+- Dopo ogni blocco: Sentinella + `stat GPU`; se < obiettivo: cull distance, LOD, ombre, densità PCG (`pcg.FrameTime`), risoluzione TSR.
+- PSO/shader: warmup dei materiali al caricamento del piano.
+
+## Asset: dove prenderli
+- **Senza account (subito):** Poly Haven, ambientCG, cgbookcase, ShareTextures, TextureCan (CC0), Smithsonian CC0 (teschi/minerali), API pubblica Sketchfab per cercare.
+- **Launcher Epic (sempre loggato, di notte con computer use):** Medieval Village Megascans, Goddess Temple, Dark Ruins, Paragon, Game Animation Sample.
+- **Serve un account (da proporre a Brendon solo quando chiede altri asset):** Sketchfab (download), Mixamo (Adobe ID), BlenderKit, Poliigon.
+- Scartati perché stilizzati: Kenney, Quaternius (in uso provvisorio), OpenGameArt, Poly Pizza, ElderBoom Hollow (fantasy colorato, 12 GB). Dungeon Architect: a pagamento.
+
+## Ordine di esecuzione
+1. **Fondamenta (§0)**: prova DX12 + Lumen Lite vs ripiego, TSR, esposizione per bioma, post. Foto prima/dopo + fps. *(il giorno 14)*
+2. **Notte 13→14**: launcher → Medieval Village Megascans (+ templi/rovine, Paragon, Game Animation Sample).
+3. **Soglia** (§2). 4. **Biomi 11-40** coi pezzi LavaTube/SoulCave (§3). 5. **Luce per bioma** (§4). 6. Biomi 41-100. 7. Mostri (§5). 8. Ottimizzazione finale. 9. Editor del personaggio.
+
+## Stato
+- 13 nov 19:20: inventario; ricerche fatte; piano scritto. Compilazione della correzione della rotolata in corso (si era bloccata due volte: riavviata pulita).
+- Notte: launcher alle 1:07 (programmato).
+- 20:25: compilazione riuscita (40 min: ffmpeg di Foodja occupava la CPU). `prova_leggera.ps1 -Qualita gioco` (1600x900, scalability 2) per le foto "prima/dopo". Il gioco oggi è **forzato in DX11** (`-d3d11`): la prova DX12+Lumen Lite richiede la compilazione degli shader SM6 → di notte.
+- 20:40 (scritto, da compilare dopo le foto "prima"): contact shadow 0,05 sulle 3 luci con ombra e 0,03 sul sole; light shaft bloom del sole; ACES Toe 0,56/Shoulder 0,26/Slope 0,88; ombre fredde/luci calde; grana 0,15; **TSR al 67%** (DefaultEngine.ini, prima TAA all'85%). Da fare: DFAO (serve GenerateMeshDistanceFields → notte), esposizione per bioma (misurare prima).
+
+## Fonti principali
+Lumen Performance Guide · Tom Looman, 5.8 performance highlights · note 5.8 · forum Epic: SSGI deprecato, regressione GTX 1660 DX12 5.8, Lumen e SM6, VSM vs CSM, ISM vs HISM · contact shadows, DFAO, TSR, volumetric fog, virtual texturing (doc Epic) · WitchDev/RandomizedTilingMaterials · PCG generation modes, Shape Grammar, Biome Core, Cassini, Electric Dreams · BenPyton/ProceduralDungeon · mxgmn/WaveFunctionCollapse · watabou TownGeneratorOS · Geometry Scripting · SetBindingByTag/Dynamic binding (Sequencer).

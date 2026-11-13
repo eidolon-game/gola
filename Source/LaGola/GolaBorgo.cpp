@@ -164,25 +164,10 @@ void AGolaGameMode::BuildBorgo(TSet<FIntPoint>& Used, TFunctionRef<void(FVector,
 	}
 	// ---- 3) LA GOLA AL CENTRO (come Orth attorno all'Abisso): la voragine, l'orlo, le piattaforme sul vuoto, gli argani dei Discensori
 	const FVector GC = GolaVoragine; const float RG = GolaRaggio; const float RMura = 19500.f;
-	{ Prop(CylMesh, GC + FVector(0, 0, -4500), FVector(RG / 50.f, RG / 50.f, 0.06f), FLinearColor(0.0004f, 0.0004f, 0.0005f), false);   // il nero del fondo, che non si vede mai (13 nov: a 45 m, non più a livello del terreno)
-	  // (13 nov) LE PARETI DELLA GOLA: quattro anelli di massi fotografici (Lava Tube) che scendono a gradoni nel buio, girati verso l'interno
-	  { static const TCHAR* NmG[] = { TEXT("SM_Rockfall01A"), TEXT("SM_Rockfall02A"), TEXT("SM_Rockfall03A"), TEXT("SM_Rockfall04A"), TEXT("SM_Rockfall05A"), TEXT("SM_Rockfall06A") };
-		TArray<UStaticMesh*> MsG; for (const TCHAR* Ng : NmG) if (UStaticMesh* Mg = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/BillemotdonggulLavaTubePack/Mesh/%s.%s"), Ng, Ng), nullptr, LOAD_NoWarn | LOAD_Quiet)) { Mg->AddToRoot(); MsG.Add(Mg); }
-		if (MsG.Num()) if (AActor* HostG = GetWorld()->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator)) {
-			USceneComponent* RtG = NewObject<USceneComponent>(HostG, TEXT("GolaPareti")); HostG->SetRootComponent(RtG); RtG->RegisterComponent(); FloorActors.Add(HostG);
-			TMap<UStaticMesh*, UHierarchicalInstancedStaticMeshComponent*> HmG; FRandomStream Rg(6006);
-			for (int32 Liv = 0; Liv < 4; Liv++) { const float Zl = -350.f - Liv * 850.f, Rl = RG - 250.f - Liv * 260.f; const int32 Nl = 44 - Liv * 4;
-				for (int32 q = 0; q < Nl; q++) { const float Aq = (q + Rg.FRand() * 0.6f) / Nl * 360.f; const FVector Dq = (BPol(1.f, Aq) - BGola).GetSafeNormal2D();
-					UStaticMesh* Mq = MsG[Rg.RandRange(0, MsG.Num() - 1)]; const FVector Eq = Mq->GetBoundingBox().GetExtent();
-					const float ScQ = Rg.FRandRange(900.f, 1400.f) / (2.f * FMath::Max3(1.f, (float)Eq.X, (float)Eq.Y));
-					UHierarchicalInstancedStaticMeshComponent*& Cq = HmG.FindOrAdd(Mq);
-					if (!Cq) { Cq = NewObject<UHierarchicalInstancedStaticMeshComponent>(HostG); Cq->SetStaticMesh(Mq); Cq->SetupAttachment(RtG); Cq->SetCollisionEnabled(ECollisionEnabled::NoCollision); Cq->SetCastShadow(false); Cq->SetCullDistances(0, 30000); Cq->RegisterComponent(); }
-					Cq->AddInstance(FTransform(FRotator(Rg.FRandRange(-20.f, 20.f), Aq + 180.f + Rg.FRandRange(-40.f, 40.f), Rg.FRandRange(-15.f, 15.f)), GC + Dq * Rl + FVector(0, 0, Zl), FVector(ScQ))); } } }
-		// dal fondo sale un bagliore rosso, debolissimo: si vede solo di notte, guardando giù
-		if (APointLight* Lg = GetWorld()->SpawnActor<APointLight>(GC + FVector(0, 0, -3200), FRotator::ZeroRotator)) { Lg->PointLightComponent->SetIntensity(60000.f); Lg->PointLightComponent->SetLightColor(FLinearColor(0.7f, 0.08f, 0.04f));
-			Lg->PointLightComponent->SetAttenuationRadius(4200.f); Lg->PointLightComponent->SetCastShadows(false); FloorActors.Add(Lg); } }
+	{ /* (14 nov) disco nero del fondo tolto: era un cerchio perfetto visibile; ora il tubo di roccia si chiude a imbuto */   // il nero del fondo, che non si vede mai (13 nov: a 45 m, non più a livello del terreno)
+	  { extern void GolaVoragineCostruisci(UWorld* W, FVector GC, float RG, TArray<AActor*>& FloorActors, UMaterialInterface* MatRoccia); UMaterialInstanceDynamic* MzBuio = BaseMat ? UMaterialInstanceDynamic::Create(BaseMat, this) : nullptr; if (MzBuio) MzBuio->SetVectorParameterValue("Color", FLinearColor(0.012f, 0.0105f, 0.01f)); GolaVoragineCostruisci(GetWorld(), GC, RG, FloorActors, MzBuio); }   /* (14 nov) parete di fondo quasi nera: fessure buie tra gli speroni */   /* (13 nov) la Gola rifatta: pareti fotografiche irregolari, speroni, catene, nebbia, respiro rosso (GolaVoragine.cpp) */
 	  for (int32 a = 0; a < 0; a++) /* (13 nov) veli tolti: col sole sembravano un pavimento grigio */ Prop(CylMesh, GC + FVector(0, 0, -1600 - a * 900), FVector((RG - 600.f * (a + 1)) / 50.f, (RG - 600.f * (a + 1)) / 50.f, 0.05f), FLinearColor(0.008f, 0.0075f, 0.008f) * (3 - a), false);   /* (13 nov) veli di buio sempre più in basso (sotto 0.03 restano neri: sopra TexMatFor li vestiva di terra) */
-	  for (int32 k = 0; k < 64; k++) { const float A = k / 64.f * 360.f; const FVector D = (BPol(1.f, A) - BGola).GetSafeNormal2D(); const FVector Scw(3.f, 6.6f, 44.f); const FLinearColor Cw(0.04f, 0.036f, 0.034f);   /* (13 nov) la parete del pozzo: roccia verticale dal bordo del terreno fino al fondo (prima tra terra e veli si vedeva il cielo) */
+	  for (int32 k = 0; k < 0; k++) { const float A = k / 64.f * 360.f;   /* (13 nov) lastre del pozzo tolte: ora pareti fotografiche */ const FVector D = (BPol(1.f, A) - BGola).GetSafeNormal2D(); const FVector Scw(3.f, 6.6f, 44.f); const FLinearColor Cw(0.04f, 0.036f, 0.034f);   /* (13 nov) la parete del pozzo: roccia verticale dal bordo del terreno fino al fondo (prima tra terra e veli si vedeva il cielo) */
 		if (AActor* PozzoW = Prop(CubeMesh, GC + D * RG + FVector(0, 0, -2260), Scw, Cw, false)) { PozzoW->SetActorRotation(FRotator(0, A, 0));
 			if (UMaterialInterface* Mw = TexMatFor(PozzoW, Cw, Scw, 21)) if (UStaticMeshComponent* Pc = PozzoW->FindComponentByClass<UStaticMeshComponent>()) Pc->SetMaterial(0, Mw); } }
 	  const int32 NR = 96;
@@ -190,7 +175,6 @@ void AGolaGameMode::BuildBorgo(TSet<FIntPoint>& Used, TFunctionRef<void(FVector,
 		const FVector Rp = GC + D * RG;
 		if (NatRocce.Num()) Add(NatRocce[k % NatRocce.Num()], Rp + FVector(0, 0, 40), FVector(1.6f + (k % 3) * 0.5f), A + k * 37.f);   // il parapetto di roccia sull'orlo (blocca il passo)
 		else Add(IPietra, Rp + FVector(0, 0, 120 + (k % 4) * 40), FVector(4.5f, 2.5f, 2.4f + (k % 4) * 0.8f), A + 90.f);
-		Prop(CubeMesh, GC + D * (RG - 550.f) + FVector(0, 0, -260), FVector(6.f, 4.5f, 5.f), FLinearColor(0.05f, 0.045f, 0.04f), false)->SetActorRotation(FRotator(38.f, A + 90.f, 0));   // il labbro che scende nel buio
 		if (k % 12 == 6) {   // PIATTAFORMA di legno a sbalzo sul vuoto, con la ringhiera e una lanterna: da qui si guarda giù
 			const FVector Pf = GC + D * (RG - 250.f);
 			Add(ILegno, Pf + FVector(0, 0, 10), FVector(5.f, 3.f, 0.25f), A + 90.f);

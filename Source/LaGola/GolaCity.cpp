@@ -353,6 +353,7 @@ void AGolaGameMode::BuildCityDistricts(TFunctionRef<void(FVector, FVector, const
 	}
 	// il borgo: piazze, servizi, isolati con un'idea ciascuno, verde, edicole, campagna fuori dalle mura (GolaBorgo.cpp)
 	BuildBorgo(Used, House);
+	{ extern void GolaTerrenoApplica(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cubo); GolaTerrenoApplica(GetWorld(), FloorActors, CubeMesh); }   /* (13 nov) terreno naturale al posto dei cubi piatti (GolaTerreno.cpp) */
 	UE_LOG(LogTemp, Log, TEXT("[Gola] città: %d edifici speciali, %d abitazioni"), (int32)UE_ARRAY_COUNT(GLand), CityHomes.Num());
 }
 
