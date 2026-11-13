@@ -13,6 +13,7 @@
 #include "Engine/World.h"
 #include "CollisionQueryParams.h"
 #include "Engine/StaticMeshActor.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GolaAudio.h"
@@ -291,6 +292,7 @@ void AGolaGameMode::HazardTick(float Dt, AGolaCharacter* P) {
 }
 
 // ---------------------------------------------------------------- VFX DEI POTERI
+UMaterialInterface* GolaVfxAdditivo(const FString& NomeMat);   /* GolaVfx.cpp */
 AActor* AGolaGameMode::SpawnVFX(const TCHAR* Name, const FVector& Loc, const FRotator& Rot, float S0, float S1, float Life, float SpinYaw, AActor* Follow) {
 	UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/VFX/SM_VFX_%s.SM_VFX_%s"), Name, Name)); if (!M) return nullptr;
 	AStaticMeshActor* A = GetWorld()->SpawnActor<AStaticMeshActor>(Loc, Rot); if (!A) return nullptr;
@@ -302,6 +304,7 @@ AActor* AGolaGameMode::SpawnVFX(const TCHAR* Name, const FVector& Loc, const FRo
 	{ const FString VN(Name); const TCHAR* Snd = VN.Contains(TEXT("Fuoco_Freddo")) || VN.Contains(TEXT("Spuntoni")) ? TEXT("Fuoco_Freddo") : (VN.Contains(TEXT("Meteora")) || VN.Contains(TEXT("Onda_Urto")) || VN.Contains(TEXT("Colonna_Fuoco")) || VN.Contains(TEXT("Bocca_Vuoto"))) ? TEXT("Esplosione") : (VN.Contains(TEXT("Fulmine")) ? TEXT("Sparo") : (VN.Contains(TEXT("Cerchio")) || VN.Contains(TEXT("Anello")) || VN.Contains(TEXT("Sfera")) || VN.Contains(TEXT("Ali")) ? TEXT("Magia") : nullptr));
 	  if (Snd) GolaSfx(this, Snd, Loc, 0.7f); }   // ogni potere ha il suo suono
 	FGolaVfx V; V.A = A; V.Life = FMath::Max(0.05f, Life); V.S0 = S0; V.S1 = S1; V.SpinYaw = SpinYaw; V.Follow = Follow; if (Follow) V.Off = Loc - Follow->GetActorLocation();
+{ const FString VxN(Name); for (int32 i = 0; i < C->GetNumMaterials(); i++) { UMaterialInterface* Om = C->GetMaterial(i); if (UMaterialInterface* Ad = GolaVfxAdditivo(Om ? Om->GetName() : VxN)) C->SetMaterial(i, UMaterialInstanceDynamic::Create(Ad, A)); } }   /* istanza propria: VfxTick la sfuma */   /* (13 nov) effetti additivi: prima lastre bianche opache */
 	Vfx.Add(V); A->SetLifeSpan(Life + 0.5f); return A;
 }
 void AGolaGameMode::VfxTick(float Dt) {
@@ -310,6 +313,8 @@ void AGolaGameMode::VfxTick(float Dt) {
 		if (!A || V.T >= V.Life) { if (A) A->Destroy(); Vfx.RemoveAtSwap(i); continue; }
 		const float k = V.T / V.Life; const float E = 1.f - FMath::Square(1.f - k);   // ease-out
 		A->SetActorScale3D(FVector(FMath::Lerp(V.S0, V.S1, E)));
+		if (AStaticMeshActor* VxSa = Cast<AStaticMeshActor>(A)) { UStaticMeshComponent* VxC = VxSa->GetStaticMeshComponent(); const float VxD = k < 0.15f ? k / 0.15f : 1.f - FMath::Square((k - 0.15f) / 0.85f);   /* (13 nov) entra e sfuma, niente lastre che spariscono di colpo */
+			for (int32 VxI = 0; VxC && VxI < VxC->GetNumMaterials(); VxI++) if (UMaterialInstanceDynamic* VxM = Cast<UMaterialInstanceDynamic>(VxC->GetMaterial(VxI))) VxM->SetScalarParameterValue(TEXT("Dissolvenza"), FMath::Clamp(VxD, 0.f, 1.f)); }
 		if (V.SpinYaw != 0.f) A->AddActorWorldRotation(FRotator(0.f, V.SpinYaw * Dt, 0.f));
 		if (AActor* F = V.Follow.Get()) A->SetActorLocation(F->GetActorLocation() + V.Off);
 	}

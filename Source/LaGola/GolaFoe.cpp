@@ -142,7 +142,9 @@ void AGolaFoe::UpdateAnim(float Dt) {
 	if (StaggerT > 0) { if (CurAnim != TEXT("Hurt")) PlayAnim(TEXT("Hurt"), false, 0.4f); return; }
 	if (Windup > 0 && CurAtk >= 0 && CurAnim != TEXT("Attack") && CurAnim != TEXT("Attack2")) { const bool bHeavy = Def.Attacks.IsValidIndex(CurAtk) && Def.Attacks[CurAtk].Kind != EGolaAtk::Normale; PlayAnim(bHeavy ? TEXT("Attack2") : TEXT("Attack"), false, 0.9f, Windup); if (bHeavy && (bBoss || bMini || Def.Scale > 1.5f)) GolaSfx(this, TEXT("Ruggito"), GetActorLocation(), bBoss ? 1.1f : 0.7f, bBoss ? 0.8f : 1.f); return; }
 	const float Spd = GetVelocity().Size2D();
-	PlayAnim(Spd > 360.f ? TEXT("Run") : Spd > 15.f ? TEXT("Walk") : TEXT("Idle"), true);
+	{ const float Corsa = FMath::Max(300.f, Def.Speed * 0.95f);   /* (13 nov) andature: la corsa parte quando va davvero di corsa (relativa alla sua velocità), e il passo segue la velocità */
+	  PlayAnim(Spd > Corsa ? TEXT("Run") : Spd > 15.f ? TEXT("Walk") : TEXT("Idle"), true);
+	  if (AnimLock <= 0.f && GetMesh()) { if (CurAnim == TEXT("Walk")) GetMesh()->SetPlayRate(FMath::Clamp(Spd / FMath::Max(80.f, Def.Speed * 0.6f), 0.5f, 1.5f)); else if (CurAnim == TEXT("Run")) GetMesh()->SetPlayRate(FMath::Clamp(Spd / FMath::Max(150.f, Def.Speed * 1.15f), 0.75f, 1.5f)); else if (CurAnim == TEXT("Idle")) GetMesh()->SetPlayRate(1.f); } }
 	// i grossi si sentono arrivare: tonfi al ritmo del passo (più grave quanto più è grande)
 	if (Spd > 15.f && (Def.Scale > 1.5f || bBoss)) { FoeStepT -= Dt; if (FoeStepT <= 0.f) { FoeStepT = FMath::Clamp(240.f / Spd, 0.35f, 0.9f); GolaSfx(this, TEXT("Passo"), GetActorLocation() - FVector(0, 0, 80), FMath::Min(1.f, 0.3f * Def.Scale), FMath::Clamp(1.1f - Def.Scale * 0.25f, 0.4f, 0.9f), 0.1f); } } else FoeStepT = 0.f;
 }
@@ -246,7 +248,7 @@ void AGolaFoe::Hurt(float Dmg, AGolaCharacter* By) {
 	if (bInEvoluzione) return;   // durante la cutscene di evoluzione non si tocca
 	HP -= Dmg; VoiceT = FMath::Min(VoiceT, 1.5f); if (HP > 0) PlayAnim(TEXT("Hurt"), false, 0.35f);
 	if (bBoss && BrainIdx >= 0) if (AGolaGameMode* GMb = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) {   // FASI DEI PADRONI: 2 barre
-		if (Barra == 1 && HP <= 0.f) { HP = 1.f; GMb->BossFineBarra(this); return; }   // fine della prima barra: cutscene di evoluzione o furia
+		if (Barra == 1 && HP <= 0.f && GMb->BossFineBarra(this)) return;   /* fine della prima barra: con un evoluzione cutscene e fase 2, altrimenti muore (13 nov) */
 		if (Barra == 2 && !bMetaFatta && HP > 0.f && HP <= MaxHP * 0.5f) { bMetaFatta = true; GMb->BossMetaBarra(this); } }   // metà della seconda: la fase 3
 	GolaSfx(this, (Def.Name.Contains(TEXT("Statua")) || Def.Name.Contains(TEXT("Pietra")) || Def.Name.Contains(TEXT("Golem")) || Def.Name.Contains(TEXT("Scheletro")) || Def.Name.Contains(TEXT("Ossa"))) ? TEXT("Colpo_Metallo") : TEXT("Colpo_Carne"), GetActorLocation(), 0.9f);
 	if (HP <= 0) GolaSfx(this, TEXT("Morte_Mostro"), GetActorLocation(), bBoss ? 1.2f : 0.8f, bBoss ? 0.7f : (Def.Scale > 1.6f ? 0.85f : 1.1f));
@@ -330,8 +332,15 @@ void AGolaFoe::Poof() {
 		G->DropCoins(L, Coins); }
 	SetActorHiddenInGame(true); SetActorEnableCollision(false); SetLifeSpan(0.8f);
 }
+void GolaBossRequisitoTick(class AGolaFoe* F, float Dt);   /* GolaBossVita.cpp */
+void GolaBossVelocita(class AGolaFoe* F);   /* GolaBossVita.cpp: il padrone è più veloce di tutti i mostri del suo piano */
 void AGolaFoe::Tick(float Dt) { GOLA_PROF("Mostri");
 	Super::Tick(Dt);
+	if ((bBoss || bMini || Def.Scale > 1.5f) && GetMesh()) if (APlayerController* CPcf = UGameplayStatics::GetPlayerController(this, 0)) if (CPcf->PlayerCameraManager) {   /* (13 nov) la camera dentro un mostro gigante (le ossa di Gashadokuro riempivano lo schermo): il corpo sparisce finché la camera non ne esce */
+		static TSet<TWeakObjectPtr<AGolaFoe>> Nascosti; const FBoxSphereBounds Bc = GetMesh()->Bounds; const FVector Cc = CPcf->PlayerCameraManager->GetCameraLocation();
+		const bool bDentro = FBox(Bc.Origin - Bc.BoxExtent * 0.85f, Bc.Origin + Bc.BoxExtent * 0.85f).IsInside(Cc);
+		if (bDentro && GetMesh()->IsVisible()) { GetMesh()->SetVisibility(false, true); Nascosti.Add(this); }
+		else if (!bDentro && Nascosti.Contains(this)) { Nascosti.Remove(this); GetMesh()->SetVisibility(true, true); } }
 	UpdateAnim(Dt);
 	if (bDead) { DeadT += Dt; if (!bPoofed && DeadT > (bBoss ? 2.6f : 1.5f)) Poof(); return; }
 	if (AuraLight && BossName.StartsWith(TEXT("Morrigan"))) {   // Morrigan ha tutti gli elementi: la sua aura scorre tra gli otto colori
@@ -346,7 +355,7 @@ void AGolaFoe::Tick(float Dt) { GOLA_PROF("Mostri");
 	  const float Want = Liv == 2 ? 0.5f : Liv == 1 ? 0.15f : 0.f; if (!FMath::IsNearlyEqual(GetActorTickInterval(), Want)) { SetActorTickInterval(Want); if (GetCharacterMovement()) GetCharacterMovement()->SetComponentTickInterval(Want); }
 	  if (GetMesh()) { GetMesh()->VisibilityBasedAnimTickOption = Liv > 0 || !bBoss ? EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered : EVisibilityBasedAnimTickOption::AlwaysTickPose; GetMesh()->bEnableUpdateRateOptimizations = true; } }
 	if (FreezeT > 0) { FreezeT -= Dt; return; }
-	if (bBoss || bMini) BossAoeTick(Dt, P);   // i cerchi a terra esplodono anche mentre il boss è esausto
+	if (bBoss || bMini) BossAoeTick(Dt, P); if (bBoss && BrainIdx >= 0) GolaBossRequisitoTick(this, Dt); if (bBoss && !bMini && FMath::FRand() < Dt / 3.f) GolaBossVelocita(this);   /* (13 nov) evoluzioni proprie del padrone (lava, radici, marea) */   // i cerchi a terra esplodono anche mentre il boss è esausto
 	ComboCd = FMath::Max(0.f, ComboCd - Dt);
 	if (ExhaustT > 0) { ExhaustT -= Dt; if (ExhaustT <= 0 && Ring) Ring->SetVisibility(false); }
 	if (StaggerT > 0) { StaggerT -= Dt; return; }
@@ -421,9 +430,14 @@ void AGolaFoe::Tick(float Dt) { GOLA_PROF("Mostri");
 			if (Vivi == 0 && Morti >= 2) { bRinforziFatti = true; bFleeing = true; RinforziT = 6.f; GolaSfx(this, Def.Name.Contains(TEXT("Goblin")) ? TEXT("Urlo_Goblin") : TEXT("Ruggito"), GetActorLocation(), 0.9f, 1.3f);
 				if (auto* GMr = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GMr->Shout(this, TEXT("No... NO! Aiuto! AIUTO!")); } } }
 	if (RinforziT > 0.f) { RinforziT -= Dt; if (RinforziT <= 0.f) { bFleeing = false; if (auto* GMr = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GMr->ChiamaRinforzi(this); } }
+	// ---- (Brendon, 13 nov) I PICCOLI SCAPPANO DAL PADRONE: i mostri piccoli che se lo vedono vicino provano a fuggire (ma lui è più veloce di tutti) ----
+	if (!bBoss && !bMini && !bCarriesKey && !bElite && Def.Scale < 1.2f && (GetUniqueID() % 5u) < 3u) if (AGolaGameMode* GMf = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this)))
+		if (AGolaFoe* Pd = GMf->ActiveBoss) if (IsValid(Pd) && !Pd->bDead && !Pd->bMini && Pd != this) { const FVector Via = GetActorLocation() - Pd->GetActorLocation();
+			if (Via.SizeSquared2D() < 1100.f * 1100.f) { if (Target == Pd) Target = nullptr; if (AAIController* AIf = Cast<AAIController>(GetController())) AIf->MoveToLocation(GetActorLocation() + Via.GetSafeNormal2D() * 900.f, 50.f);
+				GetCharacterMovement()->MaxWalkSpeed = Def.Speed * 1.3f; return; } }
 	// ---- fuga dei codardi ----
 	if (Def.bCraven && HP < MaxHP * 0.25f && !bBoss && !bMini) { bFleeing = true; }
-	if (bFleeing) { const FVector Away = (GetActorLocation() - P->GetActorLocation()).GetSafeNormal2D(); if (AAIController* AI = Cast<AAIController>(GetController())) AI->MoveToLocation(GetActorLocation() + Away * 900.f, 50.f); if (HP > MaxHP * 0.5f || FVector::Dist(P->GetActorLocation(), GetActorLocation()) > 2500.f) { bFleeing = false; RallyAfterFlight(P); } HP = FMath::Min(MaxHP, HP + Dt * 2.f); return; }
+	if (bFleeing) { const FVector Away = (GetActorLocation() - P->GetActorLocation()).GetSafeNormal2D(); GetCharacterMovement()->MaxWalkSpeed = Def.Speed * 1.45f;   /* chi scappa corre a perdifiato */ if (AAIController* AI = Cast<AAIController>(GetController())) AI->MoveToLocation(GetActorLocation() + Away * 900.f, 50.f); if (HP > MaxHP * 0.5f || FVector::Dist(P->GetActorLocation(), GetActorLocation()) > 2500.f) { bFleeing = false; RallyAfterFlight(P); } HP = FMath::Min(MaxHP, HP + Dt * 2.f); return; }
 	// ---- erbivori: se il giocatore è lontano e non c'è preda, bruca le piante (cibo) e si cura ----
 	if (!Target && !Def.bCarnivore && FVector::Dist(P->GetActorLocation(), GetActorLocation()) > 900.f) {
 		AActor* Food = nullptr; float BD = 1400.f; for (TActorIterator<AActor> It(GetWorld()); It; ++It) if (It->Tags.Contains("cibo") && It->GetActorScale3D().X > 0.4f) { const float D = FVector::Dist(It->GetActorLocation(), GetActorLocation()); if (D < BD) { BD = D; Food = *It; } }
@@ -434,9 +448,13 @@ void AGolaFoe::Tick(float Dt) { GOLA_PROF("Mostri");
 	if (Indole == 1 && !bProvocato && !bCarriesKey && !Target) { IdleLife(Dt, P); return; }
 	// non sa dove sei: vive la sua vita, o ti cerca dove ti ha visto l'ultima volta
 	if (!Target && Aware != EGolaAware::Allerta) { IdleLife(Dt, P); return; }
-	if (!Leader && GetCharacterMovement()->MaxWalkSpeed < Def.Speed) GetCharacterMovement()->MaxWalkSpeed = Def.Speed;
+	if (!Leader && GetCharacterMovement()->MaxWalkSpeed < Def.Speed * 0.6f) GetCharacterMovement()->MaxWalkSpeed = Def.Speed * 0.8f;   /* dal passeggio si parte, poi l andatura la decide la distanza */
 	AActor* Goal = Target ? (AActor*)Target : (AActor*)P;
 	const float Dist = FVector::Dist(Goal->GetActorLocation(), GetActorLocation());
+	{ // (Brendon, 13 nov) ANDATURE COME GLI ANIMALI: da lontano carica di corsa, a media distanza trotta, vicino rallenta e prende le misure.
+	  UCharacterMovementComponent* GCm = GetCharacterMovement(); if (!Leader && Windup <= 0.f && GCm->MaxWalkSpeed <= Def.Speed * 1.5f) {
+		const float Andatura = Dist > 1200.f ? 1.35f : Dist > 500.f ? 1.f : (bBoss ? 1.f : 0.72f);
+		GCm->MaxWalkSpeed = FMath::FInterpTo(GCm->MaxWalkSpeed, Def.Speed * Andatura, Dt, 3.f); } }
 	if (FeintGap > 0.f) { FeintGap -= Dt; if (FeintGap <= 0.f && CurAtk >= 0) { Windup = 0.3f; Ring->SetVisibility(true); SetActorRotation(FRotator(0, (P->GetActorLocation() - GetActorLocation()).Rotation().Yaw, 0)); PlayAnim(TEXT("Attack"), false, 0.6f, 0.3f); } return; }   // dopo la finta: colpo vero, rapido
 	if (bFeint && Windup > 0 && Windup <= FeintAt) { bFeint = false; Windup = 0.f; FeintGap = 0.22f; Ring->SetVisibility(false); if (BodyMID) BodyMID->SetVectorParameterValue("Color", Def.Tint); PlayAnim(TEXT("Idle"), true); return; }   // FINTA: il cerchio si spegne... e si riaccende subito
 	if (Windup > 0) { Windup -= Dt; if (Windup <= 0) { if (Target) { const FGolaAttackDef& A = Def.Attacks[FMath::Max(0, CurAtk)]; CurAtk = -1; Ring->SetVisibility(false); if (BodyMID) BodyMID->SetVectorParameterValue("Color", Def.Tint); if (Dist <= A.Range + 80.f) Target->HurtBy(this, A.Damage * 0.8f); } else { const int32 Was = CurAtk; Land(P);
@@ -492,12 +510,12 @@ AGolaFoe* AGolaFoe::PickFoeTarget() {
 	AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
 	const float DP = P ? FVector::Dist(P->GetActorLocation(), GetActorLocation()) : 1e9f;
 	if (Def.Fam == EGolaFam::Errante) return nullptr;
-	if (LastAttacker && IsValid(LastAttacker) && !LastAttacker->bDead && Grudge > 0 && FVector::Dist(LastAttacker->GetActorLocation(), GetActorLocation()) < 1500.f) return LastAttacker;  // rancore: risponde a chi l'ha morso
+	if (LastAttacker && IsValid(LastAttacker) && !LastAttacker->bDead && !LastAttacker->bBoss && Grudge > 0 && FVector::Dist(LastAttacker->GetActorLocation(), GetActorLocation()) < 1500.f) return LastAttacker;  // rancore: risponde a chi l'ha morso
 	AGolaFoe* Best = nullptr; float BestScore = 0;
 	// (Brendon, 8 nov) si attaccano tra loro solo OGNI TANTO: di solito il bersaglio sei tu; la fame (le carcasse) e il rancore restano
 	const bool bLite = FMath::FRand() < 0.2f;
 	for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) {
-		AGolaFoe* O = *It; if (O == this || O->bPhantom) continue;
+		AGolaFoe* O = *It; if (O == this || O->bPhantom) continue; if (O->bBoss && !O->bDead) continue;   /* (Brendon, 13 nov) i mostri non attaccano mai i padroni */
 		if (!bLite && !O->bDead) continue;
 		const float D = FVector::Dist(O->GetActorLocation(), GetActorLocation()); if (D > 1400.f) continue;
 		if (O->bDead) { if (Def.bCarnivore && GolaHostility(Def.Fam, O->Def.Fam) == 2 && Fed < 3.f && D < 900.f) { const float S = 3.f - D / 900.f; if (S > BestScore) { BestScore = S; Best = O; } } continue; }
@@ -515,7 +533,7 @@ AGolaFoe* AGolaFoe::PickFoeTarget() {
 }
 void AGolaFoe::HurtBy(AGolaFoe* Other, float Dmg) {
 	LastHitter = nullptr;
-	if (bDead) return; if (Other) { LastAttacker = Other; Grudge = FMath::Max(Grudge, 12.f); }
+	if (bDead) return; if (bBoss && Other && !Other->bBoss) return;   /* (13 nov) nessun mostro ferisce un padrone */ if (Other) { LastAttacker = Other; Grudge = FMath::Max(Grudge, 12.f); }
 	// l'usurpatore uccide il re: prende la corona (rango, carisma, aura) e la banda lo segue
 	if (Other && Other->bUsurper && !Other->bDead && Def.Rank >= 2 && HP - Dmg <= 0) {
 		Other->bUsurper = false; Other->Def.Rank = Def.Rank; Other->Def.Leadership = FMath::Max(Other->Def.Leadership, Def.Leadership); Other->Def.Aura = Def.Aura;
@@ -524,7 +542,7 @@ void AGolaFoe::HurtBy(AGolaFoe* Other, float Dmg) {
 		for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead && *It != Other && It->Def.Clan == Def.Clan && (It->Leader == this || It->Leader == nullptr)) It->Leader = Other;
 	}
 	if (bInEvoluzione) return;
-	HP -= Dmg; if (bBoss && BrainIdx >= 0 && Barra == 1 && HP <= 0) { HP = 1.f; if (auto* GMb = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GMb->BossFineBarra(this); return; }   // anche se lo ferisce un altro mostro: 2 barre
+	HP -= Dmg; if (bBoss && BrainIdx >= 0 && Barra == 1 && HP <= 0) { if (auto* GMb = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) if (GMb->BossFineBarra(this)) return; }   // anche se lo ferisce un altro mostro: 2 barre
 	if (HP <= 0) { bDead = true; if (auto* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) { GM->OnFoeDied(this); GM->KillsByTier.FindOrAdd(Def.Tier)++; } SetLifeSpan(25.f); GetCharacterMovement()->DisableMovement(); if (!bRigged) SetActorRotation(FRotator(0, GetActorRotation().Yaw, 80)); if (BodyMID) BodyMID->SetVectorParameterValue("Color", Def.Tint * 0.35f); Ring->SetVisibility(false); }
 	if (Def.bPack && Other) for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (It->Def.Name == Def.Name && !It->bDead && FVector::Dist(It->GetActorLocation(), GetActorLocation()) < 1200.f) { It->LastAttacker = Other; It->Grudge = 10.f; }  // il branco risponde
 }

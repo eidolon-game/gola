@@ -13,6 +13,8 @@
 #include "Animation/AnimSequence.h"
 #include "AnimationRuntime.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Animation/AnimSingleNodeInstance.h"
+float GolaRollDurata(); bool GolaStaCorrendo();   /* GolaCharacter.cpp */
 #include "HAL/IConsoleManager.h"
 #include "Rendering/SkeletalMeshRenderData.h"
 #include "Rendering/SkeletalMeshLODRenderData.h"
@@ -196,7 +198,7 @@ void AGolaCharacter::PlayerAnim(const TCHAR* Act, bool bLoop, float Lock) {
 	if (PlayerAnimLock > 0.f && Lock <= 0.f) return;
 	UAnimSequence* S = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/Gola_Corpo/A_Gola_Corpo_%s.A_Gola_Corpo_%s"), Act, Act));
 	if (!GolaAnimPronta_Body(S)) return;
-	GetMesh()->PlayAnimation(S, bLoop); PlayerAnimCur = Act; PlayerAnimLock = Lock;
+	GetMesh()->PlayAnimation(S, bLoop); GetMesh()->SetPlayRate(1.f); PlayerAnimCur = Act; PlayerAnimLock = Lock;
 }
 
 void AGolaCharacter::UpdatePlayerAnim(float Dt) {
@@ -204,12 +206,16 @@ void AGolaCharacter::UpdatePlayerAnim(float Dt) {
 	PlayerAnimLock = FMath::Max(0.f, PlayerAnimLock - Dt);
 	if (WeaponMesh) { const FRotator WR(GArmaP, GArmaY, GArmaR); if (!WeaponMesh->GetRelativeRotation().Equals(WR, 0.01f)) WeaponMesh->SetRelativeRotation(WR); const FVector WL(GArmaX, 0.f, GArmaZ); if (!WeaponMesh->GetRelativeLocation().Equals(WL, 0.01f)) WeaponMesh->SetRelativeLocation(WL); }
 	if (HP <= 0.f) { if (PlayerAnimCur != TEXT("Death")) PlayerAnim(TEXT("Death"), false, 99.f); return; }
-	if (bRolling) { if (PlayerAnimCur != TEXT("Dodge")) PlayerAnim(TEXT("Dodge"), false, 0.45f); return; }
+	if (bRolling) { const float RD = GolaRollDurata(); const TCHAR* RA = RD < 0.f ? TEXT("Walk") : TEXT("Dodge");   /* passo indietro: camminata all'indietro veloce, non una capriola al contrario */
+		if (PlayerAnimCur != RA) { PlayerAnim(RA, RD < 0.f, FMath::Abs(RD)); if (UAnimSingleNodeInstance* SI = GetMesh()->GetSingleNodeInstance()) { const float Len = SI->GetLength(); if (Len > 0.05f) GetMesh()->SetPlayRate(RD < 0.f ? -2.2f : Len / RD); } } if (RD < 0.f) GetMesh()->SetPlayRate(-2.2f); return; }   /* (13 nov) la capriola dura quanto il movimento */
 	if (bStaggered) { if (PlayerAnimCur != TEXT("Hurt")) PlayerAnim(TEXT("Hurt"), false, 0.35f); return; }
 	if (bAttacking && Combo != LastCombo) { LastCombo = Combo; static const TCHAR* A[] = { TEXT("Attack"), TEXT("Attack2"), TEXT("Attack3") }; PlayerAnim(A[FMath::Abs(Combo) % 3], false, 0.45f); return; }
 	if (!bAttacking) LastCombo = -1;
 	if (bBlocking) { PlayerAnim(TEXT("Block"), true); return; }
 	if (bMounted) { PlayerAnim(TEXT("Ride"), true); UpdateMountAnim(); return; }   // in sella: postura da cavaliere, il cavallo cammina/galoppa da sé
 	const float V = GetVelocity().Size2D();
-	PlayerAnim(V > 420.f ? TEXT("Run") : V > 20.f ? TEXT("Walk") : TEXT("Idle"), true);
+	const bool bCorre = GolaStaCorrendo() || V > 650.f;   /* (13 nov) camminata e corsa distinte: prima a 520 partiva già l'animazione di corsa */
+	PlayerAnim(bCorre ? TEXT("Run") : V > 20.f ? TEXT("Walk") : TEXT("Idle"), true);
+	if (PlayerAnimLock <= 0.f && V > 20.f) GetMesh()->SetPlayRate(bCorre ? FMath::Clamp(V / 760.f, 0.8f, 1.35f) : FMath::Clamp(V / 430.f, 0.55f, 1.3f));   /* passo a tempo con la velocità: niente piedi che scivolano */
+	else if (V <= 20.f && PlayerAnimLock <= 0.f) GetMesh()->SetPlayRate(1.f);
 }

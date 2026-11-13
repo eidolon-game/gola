@@ -101,7 +101,7 @@ void AGolaCharacter::BeginPlay() {
 	Boom->ProbeSize = 16.f; GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 	if (FParse::Param(FCommandLine::Get(), TEXT("collaudo"))) { FGolaCreator::Randomize(Look); ApplyLook(); StartPlay(); StartSelfTest(); }
 	else if (FParse::Param(FCommandLine::Get(), TEXT("foto"))) { StartPhotoTour(); }
-	else if (FParse::Param(FCommandLine::Get(), TEXT("partita"))) { FGolaCreator::Randomize(Look); ApplyLook(); StartPlay(); PartitaT = 0.f; }
+	else if (FParse::Param(FCommandLine::Get(), TEXT("partita")) || FParse::Param(FCommandLine::Get(), TEXT("camminata"))) { FGolaCreator::Randomize(Look); ApplyLook(); StartPlay(); PartitaT = 0.f; }
 	else if (FParse::Param(FCommandLine::Get(), TEXT("salta"))) StartPlay();
 	else EnterMenuCamera(0);
 }
@@ -285,9 +285,12 @@ void AGolaCharacter::ToggleMount() {
 	GetMesh()->SetRelativeLocation(FVector(0,0, bMounted ? (bMountRigged ? -21.f : -20.f) : -92.f * Look.HeightCm() / 180.f)); PlayerAnimCur.Empty(); PlayerAnimLock = 0.f; Boom->TargetArmLength = bMounted ? 620.f : 420.f;
 	Say(bMounted ? TEXT("Fischi: la tua cavalcatura arriva al galoppo. In sella travolgi i nemici, ma non puoi combattere (1 per smontare).") : TEXT("Smonti.")); GolaSfx(this, TEXT("Cavalcatura"), GetActorLocation(), 0.8f);
 }
+// stato della rotolata e della corsa (un solo giocatore: niente campi nuovi nell'header, che farebbero ricompilare tutto)
+UMaterialInterface* GolaVfxAdditivo(const FString& NomeMat);   /* GolaVfx.cpp */
+static FVector GolaRollDir = FVector::ForwardVector, GolaRollStart = FVector::ZeroVector; static float GolaRollDur = 0.5f, GolaRollDist = 400.f, GolaRollVelBase = 0.f, GolaRollAccBase = 2048.f, GolaRollCoda = 0.f, GolaAtkCoda = 0.f, GolaCorsaVelBase = 0.f; static bool GolaRollPasso = false, GolaCorsa = false;
 void AGolaCharacter::AttackPressed() {
 	if (auto* Gq = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) if (Gq->QteAttivo()) { Gq->QtePremi(0, this); return; }   // tasti a tempo del gigante
-	if (bStaggered || bRolling) return;
+	if (bRolling) { GolaAtkCoda = RollT + 0.25f; return; }   /* (13 nov) premuto in capriola: parte appena finisce (ed è un Affondo) */ if (bStaggered) return;
 	if (auto* GMm = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) if (GMm->MenuKind > 0) return;
 	if (auto* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) if (GM->InDialogue()) { const int32 N = GM->CurDlg.Nodes[GM->DlgNode].Choices.Num(); GM->Choose(N > 0 ? FMath::Clamp(DlgSel, 0, N - 1) : 0); DlgSel = 0; return; }
 	if (bMounted) { Say(TEXT("Smonta per combattere (E alla stalla o premi 1)")); return; }
@@ -298,6 +301,7 @@ void AGolaCharacter::AttackPressed() {
 	if (AGolaChest* Ch = NearChest()) if (Ch->bBig) { Ch->Open(this, 1); return; }
 	if (AttackCd > 0 && Combo >= 3) return;
 	{ const float Now = GetWorld()->GetTimeSeconds(); SwingGap = Now - LastSwingAt; LastSwingAt = Now; }
+	if (GolaCorsa && GetVelocity().Size2D() > 600.f && Stamina >= 8.f && GetWorld()->GetTimeSeconds() - LastRollEnd >= 0.35f) {   /* (13 nov) ATTACCO IN CORSA: il fendente sfrutta lo slancio */		Stamina -= 8.f; SwingMul = 1.4f; SwingRangeAdd = 60.f; LaunchCharacter(GetActorForwardVector() * 520.f, true, false); PlayerAnimLock = 0.f; GolaCorsa = false; if (GolaCorsaVelBase > 0.f) { GetCharacterMovement()->MaxWalkSpeed = GolaCorsaVelBase; GolaCorsaVelBase = 0.f; } }
 	if (GetWorld()->GetTimeSeconds() - LastRollEnd < 0.35f && Stamina >= 10.f) {   // AFFONDO: attacchi appena finita la capriola -> scatto in avanti, colpo più forte e più lungo
 		Stamina -= 10.f; SwingMul = 1.8f; SwingRangeAdd = 90.f; LastRollEnd = -10.f;
 		LaunchCharacter(GetActorForwardVector() * 750.f + FVector(0, 0, 40), true, false); PlayerAnimLock = 0.f; PlayerAnim(TEXT("Attack3"), false, 0.45f); Say(TEXT("Affondo")); }
@@ -329,14 +333,24 @@ void AGolaCharacter::RollPressed() {
 	if (auto* Gq = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) if (Gq->QteAttivo()) { Gq->QtePremi(1, this); return; }
 	if (auto* GMm = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) if (GMm->MenuKind > 0) return;
 	if (AGolaChest* Ch = NearChest()) if (Ch->bBig) { Ch->Open(this, 2); return; }
-	if (Cls != EGolaClass::Arciere && Cls != EGolaClass::Pistolero) {   // mischia: passo indietro corto, meno invulnerabile della capriola
-		if (bRolling || Stamina < 15.f || bMounted) return; Stamina -= 15.f; bRolling = true; RollT = 0.35f; IFrames = 0.18f; RollStartAt = GetWorld()->GetTimeSeconds();
-		const FVector Dir = MoveInput.IsNearlyZero() ? -GetActorForwardVector() : FRotator(0, GetControlRotation().Yaw, 0).RotateVector(FVector(MoveInput.Y, MoveInput.X, 0)).GetSafeNormal();
-		LaunchCharacter(Dir * 650.f + FVector(0, 0, 80), true, true); return; }
-	const float RollCost = HasPerk("piede_leggero") ? 17.f : 25.f; if (bRolling || Stamina < RollCost) return;
-	Stamina -= RollCost; bRolling = true; RollT = 0.45f; RollStartAt = GetWorld()->GetTimeSeconds(); IFrames = HasPerk("schivata_ombra") ? 0.45f : 0.30f;
-	const FVector Dir = MoveInput.IsNearlyZero() ? GetActorForwardVector() : FRotator(0, GetControlRotation().Yaw, 0).RotateVector(FVector(MoveInput.Y, MoveInput.X, 0)).GetSafeNormal();
-	LaunchCharacter(Dir * 900.f + FVector(0,0,120), true, true);
+	// (13 nov, Brendon: "la rotolata è penosa") ROTOLATA NUOVA: niente più lancio con saltello. Movimento guidato a terra con una curva
+	// (scatto all'inizio, frenata alla fine), il corpo si gira subito nella direzione della schivata, durata e animazione allineate.
+	// - da ferma senza direzione: la mischia fa un passo indietro corto, gli altri una capriola in avanti;
+	// - camminando: capriola nella direzione del movimento; correndo: più lunga, e alla fine riparti già di corsa;
+	// - durante un attacco: l'attacco si interrompe subito (il colpo, se è già partito, resta);
+	// - premuta durante la capriola: resta in coda e parte appena finisce (catene di schivate); l'attacco premuto in capriola diventa l'Affondo.
+	if (bMounted) return;
+	if (bRolling) { if (RollT < 0.22f) GolaRollCoda = RollT + 0.2f; return; }   // in coda
+	const bool bSoloPasso = (Cls != EGolaClass::Arciere && Cls != EGolaClass::Pistolero) && MoveInput.IsNearlyZero();
+	const float Costo = bSoloPasso ? 12.f : (HasPerk("piede_leggero") ? 17.f : 22.f); if (Stamina < Costo) { Say(TEXT("Troppo stanco per schivare.")); return; }
+	Stamina -= Costo; bRolling = true; RollStartAt = GetWorld()->GetTimeSeconds(); bAttacking = false; PlayerAnimLock = 0.f; if (bBlocking) BlockReleased();
+	const bool bDiCorsa = GolaCorsa && GetVelocity().Size2D() > 600.f;
+	GolaRollDir = MoveInput.IsNearlyZero() ? (bSoloPasso ? -GetActorForwardVector() : GetActorForwardVector()) : FRotator(0, GetControlRotation().Yaw, 0).RotateVector(FVector(MoveInput.Y, MoveInput.X, 0)).GetSafeNormal2D();
+	GolaRollDur = bSoloPasso ? 0.32f : (bDiCorsa ? 0.62f : 0.52f); GolaRollDist = bSoloPasso ? 230.f : (bDiCorsa ? 520.f : 400.f); RollT = GolaRollDur; GolaRollPasso = bSoloPasso; GolaRollStart = GetActorLocation();
+	IFrames = bSoloPasso ? 0.2f : (HasPerk("schivata_ombra") ? 0.45f : 0.32f);
+	if (!bSoloPasso) SetActorRotation(FRotator(0, GolaRollDir.Rotation().Yaw, 0));
+	UCharacterMovementComponent* RCm = GetCharacterMovement(); if (GolaRollVelBase <= 0.f) GolaRollVelBase = RCm->MaxWalkSpeed; GolaRollAccBase = RCm->MaxAcceleration; RCm->MaxAcceleration = 20000.f;
+	RCm->bOrientRotationToMovement = false;
 }
 AGolaChest* AGolaCharacter::NearChest() const { AGolaChest* Best = nullptr; float D = 260.f; for (TActorIterator<AGolaChest> It(GetWorld()); It; ++It) { if (It->bOpened) continue; const float d = FVector::Dist(It->GetActorLocation(), GetActorLocation()); if (d < D) { D = d; Best = *It; } } return Best; }
 void AGolaCharacter::SetFamiliar(uint8 K) { if (K == 3) if (auto* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GM->AddGola(15.f, TEXT("patto con lo Spettro")); if (Familiar) Familiar->Destroy(); Familiar = GetWorld()->SpawnActor<AGolaFamiliar>(GetActorLocation() + FVector(0,0,150), FRotator::ZeroRotator); Familiar->Init((EFamiliarKind)K, this); Say(FString::Printf(TEXT("Nuovo famiglio: %s"), *Familiar->Name)); }
@@ -486,7 +500,7 @@ void AGolaCharacter::DoSwing() {
 				const float Peso = FMath::Clamp(Tv.Elem[e] / 60.f, 0.3f, 1.f);
 				const FRotator Re(R.Pitch + n * 6.f, R.Yaw + (n % 2 ? 7.f : -7.f) * n, R.Roll * (n % 2 ? -1.f : 1.f));
 				if (AActor* X = GMv->SpawnVFX(TEXT("Fendente"), GetActorLocation() + FVector(0, 0, 20 + n * 14.f), Re, (0.95f + 0.12f * n) * (0.85f + 0.3f * Peso), (1.3f + 0.12f * n) * (0.85f + 0.3f * Peso), 0.3f + 0.06f * n))
-					if (UMaterialInterface* Mm = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/LaGola/VFX/M_VFX_%s.M_VFX_%s"), Mat[e], Mat[e]), nullptr, LOAD_NoWarn | LOAD_Quiet))
+					if (UMaterialInterface* Mm = GolaVfxAdditivo(FString(Mat[e])))
 						if (UStaticMeshComponent* Cm = X->FindComponentByClass<UStaticMeshComponent>()) for (int32 i = 0; i < Cm->GetNumMaterials(); i++) Cm->SetMaterial(i, Mm);
 				n++; } } }
 	float Mul = SwingMul; const float RAdd = SwingRangeAdd; SwingMul = 1.f; SwingRangeAdd = 0.f;
@@ -617,7 +631,7 @@ void AGolaCharacter::DealDamage(AGolaFoe* F, float Dmg, bool bPerfect) {
 		if (PopElem == 4 || PopElem == 5) if (AGolaGameMode* GK = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) {
 			const float Q = F->bBoss ? 3.f : F->bMini ? 1.f : 0.25f;
 			const FVector Fl = F->GetActorLocation() - FVector(0, 0, 80.f * F->GetActorScale3D().Z);
-			auto Mt = [&](AActor* X, const TCHAR* M) { if (!X) return; if (UMaterialInterface* Mm = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/LaGola/VFX/M_VFX_%s.M_VFX_%s"), M, M), nullptr, LOAD_NoWarn | LOAD_Quiet))
+			auto Mt = [&](AActor* X, const TCHAR* M) { if (!X) return; if (UMaterialInterface* Mm = GolaVfxAdditivo(FString(M)))
 				if (UStaticMeshComponent* Cm = X->FindComponentByClass<UStaticMeshComponent>()) for (int32 i = 0; i < Cm->GetNumMaterials(); i++) Cm->SetMaterial(i, Mm); };
 			if (bScena) MorteN++;
 			if (!bScena) {}   // il karma conta lo stesso, l'effetto no
@@ -858,7 +872,17 @@ void AGolaCharacter::Tick(float Dt) { GOLA_PROF("Personaggio");
 	AttackCd = FMath::Max(0.f, AttackCd - Dt); IFrames = FMath::Max(0.f, IFrames - Dt);
 	{ const float CdMul = HasPerk("abbraccio_grigio") ? 1.33f : 1.f; DonoCd1 = FMath::Max(0.f, DonoCd1 - Dt * CdMul); DonoCd2 = FMath::Max(0.f, DonoCd2 - Dt * CdMul); DonoCd3 = FMath::Max(0.f, DonoCd3 - Dt * CdMul); }
 	if (bAttacking) { AttackT += Dt; if (AttackT > 0.5f) bAttacking = false; }
-	if (bRolling) { RollT -= Dt; if (RollT <= 0) { bRolling = false; LastRollEnd = GetWorld()->GetTimeSeconds(); } }
+	GolaRollCoda = FMath::Max(0.f, GolaRollCoda - Dt); GolaAtkCoda = FMath::Max(0.f, GolaAtkCoda - Dt);
+	if (bRolling) { RollT -= Dt; UCharacterMovementComponent* RCm = GetCharacterMovement();
+		const float U = FMath::Clamp(1.f - RollT / FMath::Max(0.05f, GolaRollDur), 0.f, 1.f);
+		{ const float MzCurva = GolaRollDist / (GolaRollDur * 0.75f) * (1.f - 0.75f * U * U); const float MzResto = FMath::Max(0.f, GolaRollDist - FVector::Dist2D(GetActorLocation(), GolaRollStart));
+		  RCm->MaxWalkSpeed = FMath::Clamp(FMath::Max(MzCurva * 0.6f, MzResto / FMath::Max(RollT, Dt)), 0.f, GolaRollDist / GolaRollDur * 2.2f); }   /* (13 nov) scatto e frenata, ma guidata dalla strada che manca: con pochi fps prima la capriola restava corta (246 cm su 400) */
+		AddMovementInput(GolaRollDir, 1.f);
+		if (RollT <= 0) { bRolling = false; LastRollEnd = GetWorld()->GetTimeSeconds(); RCm->MaxAcceleration = GolaRollAccBase; RCm->bOrientRotationToMovement = !bFirstPerson;
+			RCm->MaxWalkSpeed = GolaRollVelBase > 0.f ? GolaRollVelBase : 520.f; GolaRollVelBase = 0.f;
+			if (MoveInput.IsNearlyZero()) RCm->Velocity *= 0.25f;   /* senza direzione ti fermi pulito, niente pattinata */
+			if (GolaAtkCoda > 0.f) { GolaAtkCoda = 0.f; AttackPressed(); }
+			else if (GolaRollCoda > 0.f) { GolaRollCoda = 0.f; RollPressed(); } } }
 	PerfectDodgeCd = FMath::Max(0.f, PerfectDodgeCd - Dt);
 	if (bStaggered) { StaggerT -= Dt; if (StaggerT <= 0) bStaggered = false; }
 	if (bAvatar) { AvatarT -= Dt; if (AvatarT <= 0) bAvatar = false; }
@@ -867,6 +891,15 @@ void AGolaCharacter::Tick(float Dt) { GOLA_PROF("Personaggio");
 	if (bBowCharging) BowCharge += Dt;
 	const float Regen = (bBlocking ? 6.f : 18.f) * (Vuoto >= 50 ? 0.6f : 1.f) * (1.f + 0.03f * StatStamina) * (HasPerk("fiato_lungo") ? 1.3f : 1.f);
 	Stamina = FMath::Min(MaxStamina, Stamina + Regen * Dt);
+	{ // (13 nov) CORSA: tieni premuto Ctrl, oppure tieni premuto Spazio / B dopo la schivata. Consuma stamina; a secco ti fermi finché non riprendi fiato.
+	  static bool bStanco = false; APlayerController* CPc = Cast<APlayerController>(GetController()); UCharacterMovementComponent* CCm = GetCharacterMovement();
+	  const bool bTasto = CPc && (CPc->IsInputKeyDown(EKeys::LeftControl) || CPc->IsInputKeyDown(EKeys::RightControl) || CPc->IsInputKeyDown(EKeys::SpaceBar) || CPc->IsInputKeyDown(EKeys::Gamepad_FaceButton_Right));
+	  if (Stamina <= 1.f) bStanco = true; else if (Stamina >= 30.f) bStanco = false;
+	  const bool bVuole = bTasto && !bStanco && MoveInput.Size() > 0.4f && !bBlocking && !bMounted && !bAttacking && !bStaggered && HP > 0.f && CCm->IsMovingOnGround();
+	  if (bRolling) { /* la capriola decide da sé; la corsa riprende appena finisce, se tieni ancora premuto */ }
+	  else if (bVuole && !GolaCorsa) { GolaCorsa = true; GolaCorsaVelBase = CCm->MaxWalkSpeed; CCm->MaxWalkSpeed = GolaCorsaVelBase * 1.55f; }
+	  else if (!bVuole && GolaCorsa) { GolaCorsa = false; if (GolaCorsaVelBase > 0.f) CCm->MaxWalkSpeed = GolaCorsaVelBase; GolaCorsaVelBase = 0.f; if (bStanco) Say(TEXT("Senza fiato.")); }
+	  if (GolaCorsa && !bRolling) { Stamina = FMath::Max(0.f, Stamina - (Regen + 15.f) * Dt); if (GolaCorsaVelBase > 0.f && CCm->MaxWalkSpeed < GolaCorsaVelBase * 1.5f) CCm->MaxWalkSpeed = GolaCorsaVelBase * 1.55f; } }
 	{ FHitResult H; FCollisionQueryParams Q; Q.AddIgnoredActor(this); if (GetWorld()->LineTraceSingleByChannel(H, GetActorLocation(), GetActorLocation() - FVector(0,0,160), ECC_WorldStatic, Q) && H.GetActor() && H.GetActor()->Tags.Contains("colata_gelo")) { Stamina = FMath::Max(0.f, Stamina - 14.f * Dt); if (FMath::Fmod(GetWorld()->GetTimeSeconds(), 3.f) < Dt) Say(TEXT("Il fuoco freddo ti svuota la stamina.")); } }
 	UpdateGrab(Dt); VuotoTick(Dt); SeteTick(Dt);
 	if (bMounted) { TrampleCd -= Dt; if (TrampleCd <= 0 && GetVelocity().Size() > 700.f) for (AGolaFoe* F : FoesInCone(220.f, 50.f)) { const float TM = MountKind == 2 ? 1.8f : MountKind == 1 ? 0.6f : 1.f; F->Stagger(1.2f * TM); F->Hurt((25.f + Level * 2.f) * TM, this); F->LaunchCharacter(GetVelocity().GetSafeNormal() * 900.f * TM + FVector(0,0,300), true, true); TrampleCd = 0.6f; if (F->bDead) OnKilledFoe(F); } }
@@ -966,8 +999,8 @@ void AGolaCharacter::EquipWeapon(const FString& Name) {
 	Weapon.Attack = WStats.Attacco; WeaponWHP = 100;
 	// arma modellata in Blender per QUESTO nome (SM_W_<Nome>, impugnatura all'origine, lama verso +Z); altrimenti la mesh generica del tipo
 	FString Key = N->Name.Replace(TEXT(" "), TEXT("_")).Replace(TEXT("'"), TEXT("")).Replace(TEXT("’"), TEXT(""));
-	if (UStaticMesh* WM = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Weapons/SM_W_%s.SM_W_%s"), *Key, *Key))) { WeaponMesh->SetStaticMesh(WM); WeaponMesh->SetRelativeScale3D(FVector(1.f)); }
-	else if (UStaticMesh* SM = GolaMesh(*N->Mesh)) { WeaponMesh->SetStaticMesh(SM); WeaponMesh->SetRelativeScale3D(FVector(1.f + N->Tier * 0.08f)); }
+	if (UStaticMesh* WM = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Weapons/SM_W_%s.SM_W_%s"), *Key, *Key))) { WeaponMesh->SetStaticMesh(WM); WeaponMesh->SetWorldScale3D(GetMesh()->GetComponentScale()); }   /* (13 nov) scala del MONDO: le ossa della mano hanno scala 100, con la scala relativa 1 l arma diventava gigante (la spirale arancione del collaudo) */
+	else if (UStaticMesh* SM = GolaMesh(*N->Mesh)) { WeaponMesh->SetStaticMesh(SM); WeaponMesh->SetWorldScale3D(GetMesh()->GetComponentScale() * (1.f + N->Tier * 0.08f)); }
 }
 bool AGolaCharacter::TryEvolve(int32 Idx, FString& Out) {
 	const FGolaWeaponNode* N = FGolaWeaponDB::Find(Weapon.Name); if (!N || !N->Branches.IsValidIndex(Idx)) { Out = TEXT("Nessun ramo."); return false; }
@@ -1203,3 +1236,5 @@ bool AGolaCharacter::ButtaOggetto(const FString& N) {
 }
 
 bool AGolaCharacter::EPolvere(const FString& N) { return N == TEXT("Polvere riparatrice") || N == TEXT("Polvere di potenziamento") || N == TEXT("Polvere d'ABS") || N == TEXT("Olio d'arma") || N == TEXT("Cote"); }
+float GolaRollDurata() { return GolaRollPasso ? -GolaRollDur : GolaRollDur; }   /* GolaPlayerBody: animazione della schivata alla durata giusta (negativo = passo indietro) */
+bool GolaStaCorrendo() { return GolaCorsa; }

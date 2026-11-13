@@ -26,7 +26,8 @@ struct FBossBrain {
 	bool bInTana = false;                 // tornato nella tana dopo la caccia: non vaga più
 	bool bEvoMostri = false, bEvoMinerali = false;   // evoluzioni nella tana (bEvolved = quella in giro)
 	float Mangiati = 0.f, Minerali = 0.f; int32 Cristalli = 3, Umani = 0, ElemMin = -1;
-	int32 StadioVisto = 0;                // quante evoluzioni hai già visto in combattimento: la volta dopo riparte da lì (fase 1 = ultima forma vista)
+	bool bVagante = false;                /* (13 nov, Brendon) non sei riuscito a sconfiggerlo: vaga GIA' EVOLUTO in un piano a caso del suo blocco, estratto a ogni ingresso nel dungeon. 2 fasi: la forma evoluta, poi l'Ascesa (forma nuova) */
+	int32 StadioVisto = 0;                // (dal 13 nov non decide più la fase 1: resta per il salvataggio)
 	int32 Stadio() const { return (bEvolved ? 1 : 0) + (bEvoMostri ? 1 : 0) + (bEvoMinerali ? 1 : 0); }
 	int32 BlockMin() const { return LairFloor - 9; } int32 BlockMax() const { return LairFloor; } int32 SestoPiano() const { return LairFloor - 4; }
 };
@@ -231,7 +232,8 @@ public:
 	FString BossTitolo(int32 B) const;                         // "l'Ingordo", "di Brace"... da aggiungere al nome
 	static int32 BossElemMinerale(int32 B);                    // l'elemento dei cristalli di quella tana (mai Sacro né Vuoto)
 	TArray<int32> BossForme(int32 B) const;                   // evoluzioni pronte in ordine: 1 in giro, 2 mostri, 3 minerali
-	void BossFineBarra(class AGolaFoe* F);                    // barra 1 a zero: cutscene di evoluzione (se pronta) o furia; poi barra 2
+	bool BossFineBarra(class AGolaFoe* F);                    /* barra 1 a zero: con un'evoluzione (requisito esistenziale, o vagante) cutscene e fase 2 -> true; altrimenti muore -> false */
+	bool bRimescolaVaganti = true;                            /* a ogni ingresso nel dungeon i padroni vaganti cambiano piano (dentro il loro blocco) */ void RimescolaVaganti(); void BossSconfittaTua(class AGolaCharacter* P);
 	void BossMetaBarra(class AGolaFoe* F);                    // metà della barra 2: la fase 3, se c'è un'altra evoluzione pronta
 	void BossTrasforma(class AGolaFoe* F, int32 Forma, bool bVitaPiena);   // la cutscene: rallentatore, invulnerabile, colonna d'ombra, nome nuovo
 	void BossFinisciEvoluzione(class AGolaFoe* F);            // fine della cutscene (anche per saltarla nel collaudo)

@@ -22,6 +22,7 @@
 #include "HAL/PlatformTime.h"
 #include "Containers/Ticker.h"
 #include "Scalability.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 // ---------------------------------------------------------------- impostazioni
 static int32 GolaVfx_On = 1;
@@ -85,9 +86,28 @@ static UStaticMesh* GolaVfx_Mesh(const TCHAR* VxNome) {
 	const FString VxP = VxNome[0] == TEXT('/') ? FString(VxNome) : FString::Printf(TEXT("/Game/LaGola/VFX/SM_VFX_%s.SM_VFX_%s"), VxNome, VxNome);
 	return Cast<UStaticMesh>(GolaVfx_Carica(VxP, UStaticMesh::StaticClass()));
 }
+// (13 nov) Gli M_VFX_* importati da Blender sono OPACHI: nel collaudo fendenti e onde erano lastre bianche piene.
+// Ogni effetto ora usa un'istanza di M_VFX_Additivo (luce che si somma, a due facce) col colore del suo materiale.
+UMaterialInterface* GolaVfxAdditivo(const FString& NomeMat) {
+	static TMap<FString, UMaterialInstanceDynamic*> Cache; if (UMaterialInstanceDynamic** Tr = Cache.Find(NomeMat)) return *Tr;
+	if (NomeMat.Contains(TEXT("Sangue"))) return nullptr;   // il sangue resta opaco (gocce scure)
+	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/VFX/M_VFX_Additivo.M_VFX_Additivo"), nullptr, LOAD_NoWarn | LOAD_Quiet); if (!Base) return nullptr;
+	struct FC { const TCHAR* K; FLinearColor C; float F; };
+	static const FC T[] = { { TEXT("Fuoco_Freddo"), FLinearColor(0.35f, 0.75f, 1.f), 3.f }, { TEXT("Fuoco"), FLinearColor(1.f, 0.42f, 0.1f), 4.f }, { TEXT("Meteora_Lava"), FLinearColor(1.f, 0.35f, 0.05f), 4.f },
+		{ TEXT("Ghiaccio"), FLinearColor(0.55f, 0.85f, 1.f), 2.5f }, { TEXT("Fulmine"), FLinearColor(0.6f, 0.75f, 1.f), 5.f }, { TEXT("Scia"), FLinearColor(0.8f, 1.f, 0.85f), 1.6f },
+		{ TEXT("Cura"), FLinearColor(1.f, 0.85f, 0.5f), 2.5f }, { TEXT("Vuoto"), FLinearColor(0.5f, 0.12f, 0.8f), 2.5f }, { TEXT("Ombra"), FLinearColor(0.35f, 0.1f, 0.5f), 1.5f },
+		{ TEXT("Rune"), FLinearColor(1.f, 0.75f, 0.35f), 2.5f }, { TEXT("Onda"), FLinearColor(0.9f, 0.85f, 0.75f), 1.2f }, { TEXT("Fendente"), FLinearColor(1.f, 0.9f, 0.75f), 1.4f },
+		{ TEXT("Lame"), FLinearColor(0.85f, 0.9f, 1.f), 1.6f }, { TEXT("Scudo"), FLinearColor(0.6f, 0.8f, 1.f), 1.2f }, { TEXT("Catene"), FLinearColor(0.7f, 0.6f, 0.5f), 1.2f },
+		{ TEXT("Tentacoli"), FLinearColor(0.4f, 0.1f, 0.5f), 1.5f }, { TEXT("Bocca"), FLinearColor(0.6f, 0.1f, 0.2f), 1.5f }, { TEXT("Sfera"), FLinearColor(0.8f, 0.7f, 1.f), 2.f },
+		{ TEXT("Mano"), FLinearColor(0.6f, 0.55f, 0.5f), 1.5f }, { TEXT("Meteora_Roccia"), FLinearColor(0.8f, 0.5f, 0.3f), 1.5f } };
+	FLinearColor C(1.f, 0.85f, 0.7f); float Fz = 1.5f; for (const FC& X : T) if (NomeMat.Contains(X.K)) { C = X.C; Fz = X.F; break; }
+	UMaterialInstanceDynamic* Mi = UMaterialInstanceDynamic::Create(Base, GetTransientPackage()); Mi->SetVectorParameterValue(TEXT("Colore"), C); Mi->SetScalarParameterValue(TEXT("Forza"), Fz * 0.3f);   /* (13 nov) con la forza piena e l'esposizione dei piani chiusi gli effetti diventavano lastre bianche */
+	Mi->AddToRoot(); Cache.Add(NomeMat, Mi); return Mi;
+}
 static UMaterialInterface* GolaVfx_Mat(const TCHAR* VxNome) {
 	if (!VxNome || !*VxNome) return nullptr;
 	const FString VxP = VxNome[0] == TEXT('/') ? FString(VxNome) : FString::Printf(TEXT("/Game/LaGola/VFX/M_VFX_%s.M_VFX_%s"), VxNome, VxNome);
+	if (UMaterialInterface* VxAdd = GolaVfxAdditivo(FString(VxNome))) return VxAdd;   /* (13 nov) additivo, non lastre bianche */
 	return Cast<UMaterialInterface>(GolaVfx_Carica(VxP, UMaterialInterface::StaticClass()));
 }
 

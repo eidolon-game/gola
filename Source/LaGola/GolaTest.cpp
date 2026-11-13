@@ -204,6 +204,7 @@ void AGolaCharacter::TestTick(float Dt) {
 	  if (TestStep != UltimoPasso) { UltimoPasso = TestStep; UltimaFase = Ph; InizioPasso = Ora; UE_LOG(LogTemp, Warning, TEXT("[TEST] passo %d"), TestStep); }
 	  else if (Ph != UltimaFase) { UltimaFase = Ph; InizioPasso = Ora; }   // ogni fase che avanza conta come progresso (la prova dei padroni ne fa 20 di fila nello stesso passo)
 	  else if (Ora - InizioPasso > 120.0) { Res(FString::Printf(TEXT("Passo %d bloccato"), TestStep), false, FString::Printf(TEXT("fermo da 120 s alla fase %d, piano %d"), Ph, GM ? GM->CurrentFloor : -1)); bGodMode = false; if (GM) { GM->CloseMenu(); if (GM->InInterior()) GM->ExitInterior(); } Next(); return; } }
+	  { static float VidT = 0.f; static int32 VidN = 0; VidT -= GetWorld()->GetDeltaSeconds(); if (VidT <= 0.f && VidN < 20000) { VidT = 0.1f; FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Video") / TEXT("collaudo") / FString::Printf(TEXT("f%05d_passo%03d.png"), VidN++, TestStep), true, false); } }   /* (Brendon, 13 nov) "fai un video di tutta la prova e analizzalo": un fotogramma al secondo */
 	switch (TestStep) {
 	case 0: if (Once(0, 1.5f)) {
 		Res(TEXT("Mappatura comandi"), Sub && IMC && Sub->HasMappingContext(IMC), IMC ? TEXT("IMC_Gola attivo") : TEXT("IMC_Gola mancante"));
@@ -236,7 +237,17 @@ void AGolaCharacter::TestTick(float Dt) {
 	case 5: if (Once(0, 0.f)) GT.Yaw = Yaw; if (TestT < 0.5f) Inj(IA_Look, FVector(4, 0, 0)); else if (TestT > 0.7f) { const float DY = FMath::Abs(FMath::FindDeltaAngleDegrees(GT.Yaw, Yaw)); Res(TEXT("Girare la camera (mouse)"), DY > 10.f, FString::Printf(TEXT("%.0f gradi"), DY)); Next(); } break;
 	case 6: if (Once(0, 0.2f)) Press(IA_Attack); if (Ph == 1 && (bAttacking || AttackCd > 0.f)) { Res(TEXT("Attacco (clic sinistro)"), true, FString::Printf(TEXT("animazione %s"), *PlayerAnimCur)); Ph = 9; } if (TestT > 1.2f) { if (Ph != 9) Res(TEXT("Attacco (clic sinistro)"), false, TEXT("nessun fendente")); Next(); } break;
 	case 7: if (TestT < 0.5f) Inj(IA_Block, FVector(1, 0, 0)); else if (Once(0, 0.5f)) { Res(TEXT("Parata / arco (clic destro)"), Cls == EGolaClass::Scudiero ? bBlocking : Cls == EGolaClass::Arciere ? bBowCharging : true, FString::Printf(TEXT("classe %s (lo Spadaccino para attaccando)"), *UEnum::GetDisplayValueAsText(Cls).ToString())); } else if (TestT > 1.f) Next(); break;
-	case 8: if (Once(0, 0.3f)) { GT.Stam = Stamina; GT.Pos = GetActorLocation(); Press(IA_Roll); } if (Once(1, 1.0f)) { Res(TEXT("Schivata (Spazio)"), FVector::Dist2D(GetActorLocation(), GT.Pos) > 60.f, FString::Printf(TEXT("%.0f cm, stamina %.0f -> %.0f"), FVector::Dist2D(GetActorLocation(), GT.Pos), GT.Stam, Stamina)); Next(); } break;
+	case 8: { static float MaxZ = 0.f, Z0 = 0.f; static FVector P1 = FVector::ZeroVector; static bool bAffondo = false;
+		if (Once(0, 0.3f)) { GT.Stam = Stamina; GT.Pos = GetActorLocation(); Press(IA_Roll); }
+		if (Once(1, 1.0f)) { Res(TEXT("Schivata (Spazio)"), FVector::Dist2D(GetActorLocation(), GT.Pos) > 60.f, FString::Printf(TEXT("%.0f cm, stamina %.0f -> %.0f"), FVector::Dist2D(GetActorLocation(), GT.Pos), GT.Stam, Stamina)); Stamina = MaxStamina; }
+		if (TestT > 1.0f && TestT < 2.2f) Inj(IA_Move, FVector(0, 1, 0));   /* (13 nov) capriola camminando: a terra, nella direzione del movimento; poi un'altra con l'attacco in coda = Affondo */
+		static FVector2D MiIn = FVector2D::ZeroVector; static float DCap = 0.f;
+		if (Once(2, 1.2f)) { P1 = GetActorLocation(); Z0 = P1.Z; MaxZ = Z0; bAffondo = false; MiIn = MoveInput; Press(IA_Roll); }
+		if (Ph == 3 && TestT < 1.85f) MaxZ = FMath::Max(MaxZ, GetActorLocation().Z);
+		if (Once(3, 1.85f)) { DCap = FVector::Dist2D(GetActorLocation(), P1); Res(TEXT("Capriola camminando (a terra, lunga)"), DCap > 280.f && MaxZ - Z0 < 45.f, FString::Printf(TEXT("%.0f cm, salto %.0f cm, direzione premuta (%.1f,%.1f)"), DCap, MaxZ - Z0, MiIn.X, MiIn.Y)); Stamina = MaxStamina; Press(IA_Roll); }
+		if (Once(4, 2.0f)) Press(IA_Attack);
+		if (Ph >= 5 && TestT < 2.9f && LastRollEnd < 0.f) bAffondo = true;
+		if (Once(5, 2.9f)) { Res(TEXT("Attacco in coda alla capriola (Affondo)"), bAffondo, bAffondo ? TEXT("") : TEXT("l'attacco premuto in capriola si è perso")); Next(); } } break;
 	case 9: if (Once(0, 0.2f)) Press(IA_View); if (Once(1, 0.8f)) { Res(TEXT("Prima persona (V)"), bFirstPerson, TEXT("")); Press(IA_View); } if (Once(2, 1.4f)) { Res(TEXT("Ritorno in terza persona (V)"), !bFirstPerson, TEXT("")); Next(); } break;
 	case 10: if (Ph == 1 && TestT < 1.2f) { UPrimitiveComponent* B = GetCharacterMovement()->GetMovementBase(); const FVector V = GetVelocity(); if (V.Size() > 1200.f || FMath::Fmod(TestT, 0.2f) < Dt) TestLog.Add(FString::Printf(TEXT("     t=%.2f z=%.0f v=(%.0f,%.0f,%.0f) modo=%d base=%s"), TestT, GetActorLocation().Z, V.X, V.Y, V.Z, (int32)GetCharacterMovement()->MovementMode.GetValue(), B ? *B->GetOwner()->GetName() : TEXT("-"))); }
 		if (Once(0, 0.2f)) { GT.Pot = Potions; HP = MaxHP * 0.5f; GT.HP = HP; Press(IA_Potion); } if (Once(1, 1.2f)) { Res(TEXT("Erba curativa (H)"), Potions == GT.Pot - 1 && HP > GT.HP, FString::Printf(TEXT("erbe %d -> %d, vita %.0f -> %.0f"), GT.Pot, Potions, GT.HP, HP)); Next(); } break;
@@ -850,13 +861,21 @@ void AGolaCharacter::TestTick(float Dt) {
 		if (Once(2, 2.5f) && GM && Bb >= 0) { FBossBrain& B = GM->Brains[Bb]; B.bCaccia = false; B.bTraveling = false; B.bInTana = true; B.Floor = B.LairFloor; B.Cristalli = 3;
 			GM->EnterFloor(B.LairFloor); int32 Cr = 0; for (const FInteractable& I : GM->Interactables) if (I.Kind.StartsWith(TEXT("cristallo:"))) Cr++;
 			GM->BossEvolviTana(Bb, false); GM->BossEvolviTana(Bb, true); const bool bStadi = B.bEvoMostri && B.bEvoMinerali && B.ElemMin >= 0 && B.ElemMin != 4 && B.ElemMin != 5;
-			// le 2 barre: a vita 0 la cutscene e la fase 2, a metà della seconda la fase 3, poi muore davvero
+			// (13 nov) le fasi: con un'evoluzione esistenziale a vita 0 la cutscene e la fase 2 (niente fase 3), poi muore; il VAGANTE parte evoluto e la sua fase 2 è l'Ascesa
 			bool bBarre = false; FString Fasi; B.StadioVisto = 0;
 			if (AGolaFoe* Bo = GM->ActiveBoss) { Bo->BrainIdx = Bb; Bo->Barra = 1; Bo->bMetaFatta = false; SetActorLocation(Bo->GetActorLocation() + FVector(-200, 0, 40));
-				DealDamage(Bo, 1e8f, false); const bool b1 = !Bo->bDead && Bo->Barra == 2 && Bo->bInEvoluzione; GM->BossFinisciEvoluzione(Bo); const int32 V1 = B.StadioVisto;
-				Bo->Hurt(Bo->MaxHP * 0.6f, this); const bool b2 = !Bo->bDead && Bo->bInEvoluzione; GM->BossFinisciEvoluzione(Bo); const int32 V2 = B.StadioVisto;
-				Bo->Hurt(1e9f, this); const bool b3 = Bo->bDead; bBarre = b1 && b2 && b3 && V1 == 1 && V2 == 2;
-				Fasi = FString::Printf(TEXT("barra1->cutscene %d, fase3 a metà %d, morto %d, forme viste %d/%d, nome '%s%s'"), b1, b2, b3, V1, V2, *Bo->BossName, *Bo->BossTitolo); }
+				DealDamage(Bo, 1e8f, false); const bool b1 = !Bo->bDead && Bo->Barra == 2 && Bo->bInEvoluzione; GM->BossFinisciEvoluzione(Bo);
+				Bo->Hurt(Bo->MaxHP * 0.6f, this); const bool b2 = !Bo->bDead && !Bo->bInEvoluzione;
+				Bo->Hurt(1e9f, this); const bool b3 = Bo->bDead;
+				bool bV1 = false, bV2 = false, bV3 = false, bRim = false; FString NomeV;
+				B.bAlive = true; B.bVagante = true; B.Floor = -1; GM->RimescolaVaganti(); bRim = B.Floor >= B.BlockMin() && B.Floor <= B.BlockMax();
+				B.Floor = GM->CurrentFloor; GM->ActiveBoss = nullptr; GM->SpawnBossActor(Bb);
+				if (AGolaFoe* Bv = GM->ActiveBoss) { SetActorLocation(Bv->GetActorLocation() + FVector(-200, 0, 40)); bV1 = Bv->BossName == GM->Bosses[B.Index].EvolvedName;
+					DealDamage(Bv, 1e8f, false); const bool bCut = !Bv->bDead && Bv->Barra == 2 && Bv->bInEvoluzione; GM->BossFinisciEvoluzione(Bv);
+					bV2 = bCut && !Bv->bDead && Bv->BossTitolo.Contains(TEXT("Asceso")) && Bv->Def.Attacks.Num() == 5; NomeV = Bv->BossName + Bv->BossTitolo;
+					Bv->Hurt(1e9f, this); bV3 = Bv->bDead; }
+				bBarre = b1 && b2 && b3 && bRim && bV1 && bV2 && bV3;
+				Fasi = FString::Printf(TEXT("barra1->cutscene %d, niente fase 3 %d, morto %d | vagante: piano nel blocco %d, fase 1 evoluto %d, fase 2 Ascesa %d, morto %d ('%s')"), b1, b2, b3, bRim, bV1, bV2, bV3, *NomeV); }
 			const FString Tit = GM->BossTitolo(Bb); GM->Brains[Bb] = Salvo; if (GM->ActiveBoss) { GM->ActiveBoss->Destroy(); GM->ActiveBoss = nullptr; }
 			Res(TEXT("Padroni: regole dell'8 nov"), bSesto && DistB > 3000.f && bCacciaNo && bCacciaSi && Cr >= 1 && bStadi && !Tit.IsEmpty(),
 				FString::Printf(TEXT("sesto piano %d (a %.0f m), sotto soglia resta %d, sopra soglia caccia %d (soglia %d), cristalli %d, evoluzioni nella tana %d, titolo '%s'"), bSesto, DistB / 100.f, bCacciaNo, bCacciaSi, GM->SogliaCaccia(), Cr, bStadi, *Tit));
@@ -946,6 +965,38 @@ void AGolaCharacter::PartitaTick(float Dt) {
 	auto Note = [&](const FString& L) { const FString T = FString::Printf(TEXT("[%5.1fs piano %d] %s"), PartitaT, GM->CurrentFloor, *L); Log.Add(T); UE_LOG(LogTemp, Warning, TEXT("[PARTITA] %s"), *T);
 		FFileHelper::SaveStringArrayToFile(Log, *(FPaths::ProjectSavedDir() / TEXT("partita.txt")), FFileHelper::EEncodingOptions::ForceUTF8); };   // salvato a ogni nota: se crasha resta fin dove è arrivata
 	PartitaT += Dt;
+	if (FParse::Param(FCommandLine::Get(), TEXT("camminata"))) {   /* (13 nov) GIOCARE COME UN UMANO: a piedi, niente teletrasporti, dalla Gilda alla Gola e per il borgo; annota tempi, blocchi e percorsi impossibili in Saved\camminata.txt */
+		static TArray<FString> CLog; static int32 Leg = -1, CShot = 0, CBlocchi = 0; static float LegT = 0.f, CStuckT = 0.f, CPathT = 0.f, CPosT = 0.f; static FVector CLast = FVector::ZeroVector, CWp = FVector::ZeroVector;
+		struct FTappa { FString Nome; FVector Dove; }; static TArray<FTappa> Tappe;
+		auto CNote = [&](const FString& L) { CLog.Add(FString::Printf(TEXT("[%6.1fs] %s"), PartitaT, *L)); UE_LOG(LogTemp, Warning, TEXT("[CAMMINATA] %s"), *L); FFileHelper::SaveStringArrayToFile(CLog, *(FPaths::ProjectSavedDir() / TEXT("camminata.txt")), FFileHelper::EEncodingOptions::ForceUTF8); };
+		if (Leg < 0) { if (PartitaT < 4.f) return;
+			CLog.Add(TEXT("CAMMINATA A PIEDI — ") + FDateTime::Now().ToString());
+			for (auto& I : GM->Interactables) if (I.Actor && I.Kind == TEXT("guild")) { Tappe.Add({ TEXT("porta della Gilda"), I.Actor->GetActorLocation() + FVector(0, -380, 0) }); break; }
+			Tappe.Add({ TEXT("orlo della Gola (dalla Gilda)"), GM->GolaVoragine + FVector(0, -(GM->GolaRaggio + 350.f), 0) });
+			for (const TCHAR* Kc : { TEXT("piacere"), TEXT("emporio"), TEXT("porta_0"), TEXT("castello") }) if (const FVector* Dv = GM->CityDoors.Find(Kc)) Tappe.Add({ Kc, *Dv });
+			Tappe.Add({ TEXT("di nuovo in piazza (falò)"), FVector(0, -750, 0) });
+			Leg = 0; CNote(FString::Printf(TEXT("%d tappe, parto da (%.0f,%.0f)"), Tappe.Num(), GetActorLocation().X, GetActorLocation().Y)); }
+		if (GM->InDialogue()) { GM->Choose(0); return; }
+		if (Leg >= Tappe.Num() || PartitaT > 1000.f) { CNote(FString::Printf(TEXT("FINE: tappe raggiunte fino alla %d su %d, blocchi %d"), FMath::Min(Leg, Tappe.Num()), Tappe.Num(), CBlocchi)); PartitaT = -1.f; PC->ConsoleCommand(TEXT("quit")); return; }
+{ static float CVidT = 0.f; static int32 CVidN = 0; if ((CVidT -= Dt) <= 0.f && CVidN < 20000) { CVidT = 0.1f; FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Video") / TEXT("camminata") / FString::Printf(TEXT("f%05d_tappa%d.png"), CVidN++, Leg), true, false); } }   /* video della camminata: un fotogramma al secondo */
+		const FVector CGoal = Tappe[Leg].Dove; const float CDist = FVector::Dist2D(CGoal, GetActorLocation()); LegT += Dt;
+		auto Foto = [&](const FString& Pre) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Foto") / FString::Printf(TEXT("camminata_%02d_%s.png"), CShot++, *Pre), true, false); };
+		if (CDist < 280.f) { CNote(FString::Printf(TEXT("ARRIVATO a %s in %.0f s"), *Tappe[Leg].Nome, LegT)); Foto(TEXT("arrivo")); Leg++; LegT = 0.f; CPathT = 0.f; return; }
+		if (LegT > 150.f) { CNote(FString::Printf(TEXT("NON ARRIVO a %s: dopo 150 s sono a (%.0f,%.0f), mancano %.0f m"), *Tappe[Leg].Nome, GetActorLocation().X, GetActorLocation().Y, CDist / 100.f)); Foto(TEXT("non_arrivo")); Leg++; LegT = 0.f; return; }
+		if ((CPosT -= Dt) <= 0.f) { CPosT = 10.f; CNote(FString::Printf(TEXT("  verso %s: sono a (%.0f,%.0f), mancano %.0f m"), *Tappe[Leg].Nome, GetActorLocation().X, GetActorLocation().Y, CDist / 100.f)); }
+		CPathT -= Dt;
+		if (CPathT <= 0.f || FVector::Dist2D(CWp, GetActorLocation()) < 90.f) { CPathT = 0.5f; CWp = CGoal;
+			if (UNavigationSystemV1* CNav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld())) if (UNavigationPath* CPth = CNav->FindPathToLocationSynchronously(GetWorld(), GetActorLocation(), CGoal)) if (CPth->PathPoints.Num() > 1) {
+				CWp = CPth->PathPoints[1]; static int32 AvvisoParz = -1; if (CPth->IsPartial() && AvvisoParz != Leg) { AvvisoParz = Leg; CNote(FString::Printf(TEXT("percorso PARZIALE verso %s (il navmesh non ci arriva)"), *Tappe[Leg].Nome)); } } }
+		const FVector CSteer = CWp - GetActorLocation(); PC->SetControlRotation(FRotator(-12.f, CSteer.Rotation().Yaw, 0.f));
+		static float CDetT = 0.f; static int32 CDetSide = 1, CDetN = 0; static FVector CFotoPos = FVector(1e9f);   /* aggira gli ostacoli come farebbe un umano: di lato, poi avanti */
+		if (CDetT > 0.f) { CDetT -= Dt; Inj(IA_Move, FVector((float)CDetSide, 0.25f, 0)); } else Inj(IA_Move, FVector(0, 1, 0));
+		if (FVector::Dist2D(CLast, GetActorLocation()) < 12.f && CDetT <= 0.f) { if ((CStuckT += Dt) > 1.2f) { CStuckT = 0.f; CDetN++; CDetSide = (CDetN % 2) ? 1 : -1; CDetT = 1.2f + 0.6f * FMath::Min(CDetN, 6);   /* ostacolo: aggiro, alternando i lati e allargando */
+			if (CDetN >= 6) { CBlocchi++; CNote(FString::Printf(TEXT("BLOCCATO DAVVERO verso %s a (%.0f,%.0f,%.0f): %d tentativi di aggirare"), *Tappe[Leg].Nome, GetActorLocation().X, GetActorLocation().Y, GetActorLocation().Z, CDetN));
+				if (FVector::Dist2D(CFotoPos, GetActorLocation()) > 300.f) { CFotoPos = GetActorLocation(); Foto(TEXT("bloccato")); } CDetN = 0; }
+			else if (CDetN == 1) CNote(FString::Printf(TEXT("ostacolo verso %s a (%.0f,%.0f): lo aggiro"), *Tappe[Leg].Nome, GetActorLocation().X, GetActorLocation().Y)); } }
+		else if (FVector::Dist2D(CLast, GetActorLocation()) >= 12.f) { CStuckT = 0.f; if (CDetT <= 0.f && FVector::Dist2D(CFotoPos, GetActorLocation()) > 600.f) CDetN = FMath::Max(0, CDetN - 1); }
+		CLast = GetActorLocation(); return; }
 	// -partitasec=1200 -partitapiani=30: partite lunghe per stanare i crash (8 nov: tre crash trovati così)
 	// -partitainizio=21 -partitadio: si parte da un piano profondo, invulnerabili, e ogni 75 s si scende comunque: si attraversano i biomi in cerca di crash
 	static float DurataSec = 180.f; static int32 PianoMax = 6, PianoInizio = 1; static bool bDio = false, bParam = false;

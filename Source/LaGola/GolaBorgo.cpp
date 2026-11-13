@@ -364,7 +364,8 @@ void AGolaGameMode::BuildBorgo(TSet<FIntPoint>& Used, TFunctionRef<void(FVector,
 			CV->SetCollisionEnabled(V.bCol ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision); CV->SetCastShadow(V.bCol); CV->RegisterComponent();
 			for (int32 n = 0; n < V.N * 3 && CV->GetInstanceCount() < V.N; n++) {
 				const float Ang = Rv.FRandRange(0.f, 360.f), Rr = Rv.FRandRange(RG + 700.f, RMura + 2500.f); const FVector Pv = BPol(Rr, Ang);
-				if (SuStrada(Pv, 260.f)) continue; bool bVicina = false; for (const FVector& HhV : CityHomes) if (FVector::DistSquared2D(HhV, Pv) < 650.f * 650.f) { bVicina = true; break; } if (bVicina) continue;
+				if (SuStrada(Pv, 260.f)) continue; if (FMath::Abs(Pv.X) < 3400.f && Pv.Y > -3400.f && Pv.Y < 3400.f) continue;   /* (13 nov) niente sterpaglia dentro la piazza vecchia né davanti alle sue porte */
+				bool bVicina = false; for (const FVector& HhV : CityHomes) if (FVector::DistSquared2D(HhV, Pv) < 650.f * 650.f) { bVicina = true; break; } if (bVicina) continue;
 				if (FVector::Dist2D(Pv, Corte) < RCorte - 300.f && Rv.FRand() < 0.7f) continue;   // nella Corte dei nobili il verde è curato: poca sterpaglia
 				CV->AddInstance(FTransform(FRotator(0, Rv.FRandRange(0.f, 360.f), 0), Pv + FVector(0, 0, -3.f), FVector(Rv.FRandRange(V.S0, V.S1)))); Messi++; } }
 		UE_LOG(LogTemp, Log, TEXT("[Gola] vegetazione cupa di Soglia: %d piante"), Messi); } }

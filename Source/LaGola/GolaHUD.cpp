@@ -110,7 +110,7 @@ FString AGolaHUD::K(const TCHAR* Act) const {
 	static const FKL T[] = {
 		{ TEXT("muovi"), TEXT("WASD / frecce"), TEXT("levetta sinistra") }, { TEXT("camera"), TEXT("mouse"), TEXT("levetta destra") },
 		{ TEXT("attacca"), TEXT("clic sinistro"), TEXT("RT") }, { TEXT("para"), TEXT("clic destro"), TEXT("LT") },
-		{ TEXT("schiva"), TEXT("Spazio"), TEXT("B") }, { TEXT("usa"), TEXT("E"), TEXT("A") },
+		{ TEXT("schiva"), TEXT("Spazio"), TEXT("B") }, { TEXT("corri"), TEXT("Ctrl"), TEXT("tieni B") }, { TEXT("usa"), TEXT("E"), TEXT("A") },
 		{ TEXT("afferra"), TEXT("Q"), TEXT("X") }, { TEXT("lancia"), TEXT("R"), TEXT("Y") },
 		{ TEXT("erba"), TEXT("H"), TEXT("croce su") }, { TEXT("acqua"), TEXT("J"), TEXT("croce giù") },
 		{ TEXT("dono1"), TEXT("Shift"), TEXT("LB") }, { TEXT("dono2"), TEXT("F"), TEXT("RB") }, { TEXT("dono3"), TEXT("G"), TEXT("L3") },
@@ -352,7 +352,7 @@ void AGolaHUD::DrawControls(float W, float H) {
 	static const FR R[] = {
 		{ TEXT("Muoversi"), TEXT("W A S D  oppure  frecce"), TEXT("levetta sinistra") }, { TEXT("Girare la visuale"), TEXT("mouse"), TEXT("levetta destra") },
 		{ TEXT("Attaccare  (tieni premuto: fendente caricato)"), TEXT("clic sinistro"), TEXT("RT") }, { TEXT("Parare / caricare l'arco"), TEXT("clic destro (tieni premuto)"), TEXT("LT (tieni premuto)") },
-		{ TEXT("Schivare  (all'ultimo: schivata perfetta; poi attacca: affondo)"), TEXT("Spazio"), TEXT("B") }, { TEXT("Parlare / usare / aprire"), TEXT("E"), TEXT("A") },
+		{ TEXT("Schivare  (all'ultimo: schivata perfetta; poi attacca: affondo; premi di nuovo: un'altra)"), TEXT("Spazio"), TEXT("B") }, { TEXT("Correre  (tieni premuto; attacca correndo: fendente in corsa)"), TEXT("Ctrl / tieni Spazio"), TEXT("tieni B") }, { TEXT("Parlare / usare / aprire"), TEXT("E"), TEXT("A") },
 		{ TEXT("Afferrare / lanciare oggetti"), TEXT("Q  /  R"), TEXT("X  /  Y") }, { TEXT("Erba curativa"), TEXT("H"), TEXT("croce su") },
 		{ TEXT("Acqua benedetta (sete)"), TEXT("J"), TEXT("croce giù") }, { TEXT("Doni del Grigiore"), TEXT("Shift,  F,  G"), TEXT("LB,  RB,  L3") },
 		{ TEXT("Abilità"), TEXT("K"), TEXT("View") }, { TEXT("Mossa speciale (cambia con l'arma)"), TEXT("X"), TEXT("L1 + R1") }, { TEXT("Modalità (Berserk, Furtiva...)"), TEXT("T"), TEXT("L3 + R3") }, { TEXT("Bussola di sangue"), TEXT("B"), TEXT("croce sinistra") },

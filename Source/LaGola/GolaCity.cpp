@@ -441,7 +441,7 @@ void AGolaGameMode::BuildCrowd() {
 		if (BaseMat) { UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(BaseMat, H); D->SetVectorParameterValue("Color", FLinearColor(0.25f, 0.22f, 0.2f)); I->SetMaterial(0, D); }
 		CrowdImpostors = I; FloorActors.Add(H); } }
 	// corpi animati riciclati (livelli 0 e 1), assegnati a chi si vede di più
-	const int32 CorpiUsati = FMath::Min(CrowdPoolN, 40);   // (12 nov) 70 corpi animati erano troppi: folla fitta e pochi fotogrammi
+	const int32 CorpiUsati = FMath::Min(CrowdPoolN, 52);   /* (13 nov) 52: col raggio adattivo servono un po piu corpi perche le piazze non sembrino vuote ai bordi */   // (12 nov) 70 corpi animati erano troppi: folla fitta e pochi fotogrammi
 	for (int32 k = 0; k < CorpiUsati; k++) {
 		const FString As = FString::Printf(TEXT("Cittadino_%d"), 1 + k % 6);
 		USkeletalMesh* SK = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/SK_%s.SK_%s"), *As, *As, *As)); if (!SK) break;
@@ -527,10 +527,18 @@ void AGolaGameMode::CrowdTick(float Dt, AGolaCharacter* P) {
 		TSet<int32> Want; int32 Imp = 0; TArray<int32> Far;
 		// chi ha già un corpo e resta in vista lo tiene (isteresi): i corpi non saltano da un abitante all'altro a ogni giro
 		// i più vicini hanno SEMPRE il corpo (un ladro che ti sfiora deve esserci); gli ultimi 12 posti vanno a chi l'aveva già, così ai margini niente lampeggi
-		const int32 Fissi = FMath::Max(0, CrowdPool.Num() - 12);
-		for (const auto& V : Vis) { if (Want.Num() >= Fissi) break; if (V.Key < CrowdMid * CrowdMid) Want.Add(V.Value); }
-		for (const auto& V : Vis) if (!Want.Contains(V.Value) && Crowd[V.Value].Body >= 0 && V.Key < CrowdMid * CrowdMid * 1.3f && Want.Num() < CrowdPool.Num()) Want.Add(V.Value);
-		for (const auto& V : Vis) { if (Want.Contains(V.Value)) continue; if (Want.Num() < CrowdPool.Num() && V.Key < CrowdMid * CrowdMid) Want.Add(V.Value); else if (Imp < 0) { Far.Add(V.Value); Imp++; } }   // (12 nov) niente più sagome a cilindro: lampeggiavano
+		// (13 nov, Brendon: "gli npc compaiono e scompaiono") Prima i 28 più vicini prendevano il corpo a ogni giro: nelle piazze affollate
+		// il 28° e il 29° si scambiavano di continuo e la gente lampeggiava a 15-25 m. Ora: RAGGIO ADATTIVO (dove c'è folla si accorcia, così
+		// dentro ci stanno solo quelli che hanno un corpo), chi ha il corpo LO TIENE, e un nuovo arrivato lo prende solo se è molto più vicino del più lontano.
+		static float RaggioC2 = 0.f; { float Rv2 = CrowdMid * CrowdMid; const int32 Np = CrowdPool.Num(); if (Np > 4 && Vis.Num() > Np - 4) Rv2 = FMath::Min(Rv2, Vis[Np - 5].Key);
+		  RaggioC2 = RaggioC2 <= 0.f ? Rv2 : FMath::Lerp(RaggioC2, Rv2, 0.15f); }
+		TMap<int32, float> DistA; for (const auto& V : Vis) DistA.Add(V.Value, V.Key);
+		for (const auto& V : Vis) if (Crowd[V.Value].Body >= 0 && V.Key < RaggioC2 * 1.5f && Want.Num() < CrowdPool.Num()) Want.Add(V.Value);   // chi ce l'ha lo tiene (con margine)
+		for (const auto& V : Vis) { if (Want.Contains(V.Value)) continue; if (V.Key > RaggioC2) break;
+			if (Want.Num() < CrowdPool.Num()) { Want.Add(V.Value); continue; }
+			int32 Lontano = -1; float Ld = -1.f; for (int32 Wi : Want) { const float Dw = DistA.FindRef(Wi); if (Dw > Ld) { Ld = Dw; Lontano = Wi; } }
+			if (Lontano >= 0 && V.Key < Ld * 0.36f) { Want.Remove(Lontano); Want.Add(V.Value); } else break; }   // ruba solo se è a meno di 0,6 volte la distanza del più lontano
+		(void)Imp;   // (12 nov) niente più sagome a cilindro: lampeggiavano
 		for (FGolaCrowdBody& B : CrowdPool) if (B.Agent >= 0 && !Want.Contains(B.Agent)) { Crowd[B.Agent].Body = -1; B.Agent = -1; if (B.Spada.IsValid()) { B.Spada->Destroy(); B.Spada = nullptr; } if (AActor* X = B.A.Get()) X->SetActorHiddenInGame(true); }
 		for (int32 Ai : Want) { if (Crowd[Ai].Body >= 0) continue; for (int32 b = 0; b < CrowdPool.Num(); b++) if (CrowdPool[b].Agent < 0) { CrowdPool[b].Agent = Ai; Crowd[Ai].Body = b; if (AActor* X = CrowdPool[b].A.Get()) { X->SetActorLocation(FVector(Crowd[Ai].Pos.X, Crowd[Ai].Pos.Y, X->GetActorLocation().Z)); X->SetActorHiddenInGame(false); } break; } }
 		// livello 1: oltre 30 m l'animazione si aggiorna meno spesso (come l'Animation Budget Allocator / URO)
