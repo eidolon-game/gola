@@ -81,7 +81,7 @@ static void GolaMood(UWorld* W, int32 F, bool bLuceTornata = false) {
 		S.bOverride_ColorSaturation = true; S.ColorSaturation = bCity ? FVector4(1.05f, 1.03f, 1.f, 1.f) : FVector4(1.08f, 1.08f, 1.05f, 1.f);   // più colore: prima tutto sembrava seppia
 		S.bOverride_ColorGamma = true; S.ColorGamma = FVector4(0.96f, 0.96f, 0.98f, 1.f);
 		S.bOverride_VignetteIntensity = true; S.VignetteIntensity = bCity ? 0.45f : 0.4f;
-		S.bOverride_AutoExposureBias = true; S.AutoExposureBias = bCity ? -0.6f : bCielo ? 0.2f : (F <= 10 ? 1.85f : 1.3f);   /* (12 nov) le Cripte col kit fotografico (pietra scura) erano troppo buie */   /* chiuso: più luce (foto ancora nere); cielo aperto: meno (pavimento del Velluto bruciato bianco) */ S.bOverride_AutoExposureMinBrightness = true; S.AutoExposureMinBrightness = bCity ? 0.03f : 0.6f * (1.f - 0.5f * Buio);   // l'occhio non si adatta al buio: niente nero pesto
+		S.bOverride_AutoExposureBias = true; S.AutoExposureBias = bCity ? -0.6f : bCielo ? 0.2f : (F <= 10 ? 1.85f : 1.65f);   /* (12 nov) le Cripte col kit fotografico (pietra scura) erano troppo buie */   /* chiuso: più luce (foto ancora nere); cielo aperto: meno (pavimento del Velluto bruciato bianco) */ S.bOverride_AutoExposureMinBrightness = true; S.AutoExposureMinBrightness = bCity ? 0.03f : 0.6f * (1.f - 0.5f * Buio);   // l'occhio non si adatta al buio: niente nero pesto
 		S.bOverride_BloomIntensity = true; S.BloomIntensity = 0.5f;
 		S.bOverride_FilmGrainIntensity = true; S.FilmGrainIntensity = 0.05f; }
 }
@@ -723,11 +723,13 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 	AActor* KitActor = GetWorld()->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator); FloorActors.Add(KitActor);
 	USceneComponent* KitRoot = NewObject<USceneComponent>(KitActor, TEXT("KitRoot")); KitActor->SetRootComponent(KitRoot); KitRoot->RegisterComponent();
 	TMap<UStaticMesh*, UHierarchicalInstancedStaticMeshComponent*> KitISM;
+	UStaticMesh* BraceFloor = Env(TEXT("Brace_Pavimento"));   // (13 nov) dichiarata prima di Inst, che la usa
 	auto Inst = [&](UStaticMesh* M, const FTransform& T) {
 		if (!M) return; UHierarchicalInstancedStaticMeshComponent*& C = KitISM.FindOrAdd(M);
 		if (!C) { C = NewObject<UHierarchicalInstancedStaticMeshComponent>(KitActor); C->SetMobility(EComponentMobility::Movable); C->SetStaticMesh(M); C->SetCullDistances(0, 14000);   // costruito tutto, ma oltre ~140 m non si disegna
 			 C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetupAttachment(KitRoot); C->RegisterComponent();
 			 if (M == KWall && !bKitFab) if (UMaterialInterface* Tm = TexMatFor(KitActor, Wall, FVector(4, 1, 4), 20 + FMath::Clamp((F - 1) / 10, 0, 9))) for (int32 i = 0; i < C->GetNumMaterials(); i++) C->SetMaterial(i, Tm);
+			 if (M == BraceFloor && BaseMat) { UMaterialInstanceDynamic* Mb = UMaterialInstanceDynamic::Create(BaseMat, KitActor); Mb->SetVectorParameterValue("Color", FLinearColor(0.32f, 0.07f, 0.02f)); for (int32 i = 0; i < C->GetNumMaterials(); i++) C->SetMaterial(i, Mb); }   // (13 nov) le braci accecavano lo schermo: brace scura
 			 if (M == KFloor && F == 69 && BaseMat) { UMaterialInstanceDynamic* Mq = UMaterialInstanceDynamic::Create(BaseMat, KitActor); Mq->SetVectorParameterValue("Color", FLinearColor(0.32f, 0.015f, 0.04f)); for (int32 i = 0; i < C->GetNumMaterials(); i++) C->SetMaterial(i, Mq); } }   // il Velluto: moquette rossa (non il pavimento abbagliante del sole nero)   // pareti: mattoni nelle cripte di sale e nel tempo, roccia viva altrove (prima: intonaco liscio)
 		C->AddInstance(bKitFab && (M == KWall || M == KFloor) ? Adatta(M, M == KWall) * T : T);
 	};
@@ -750,7 +752,6 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 	FIntRect Brace(0,0,0,0);
 	if (F >= 11 && F <= 60 && Rooms.Num() > 4 && FMath::FRand() < 0.35f) { Brace = Rooms[FMath::RandRange(2, Rooms.Num() - 2)]; Flags.Add(FString::Printf(TEXT("brace_%d"), F)); }
 	auto InBraceTile = [&](int32 x, int32 y) { return Brace.Area() > 0 && x >= Brace.Min.X && x < Brace.Max.X && y >= Brace.Min.Y && y < Brace.Max.Y; };
-	UStaticMesh* BraceFloor = Env(TEXT("Brace_Pavimento"));
 	for (int y = 0; y < MapN; y++) for (int x = 0; x < MapN; x++) {
 		if (!Walk(FIntPoint(x, y))) continue;
 		const FVector C = TileToWorld(FIntPoint(x, y), 0);

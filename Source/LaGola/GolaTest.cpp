@@ -74,6 +74,7 @@ void AGolaCharacter::PhotoTick(float Dt) {
 		{0, FVector::ZeroVector, FRotator(-12, 270, 0), TEXT("06_gioco_sud")},
 		{1, FVector(0, -300, 6500), FRotator(-89, 0, 0), TEXT("07_citta_dallalto")},
 		{1, FVector(-2600, -3000, 1400), FRotator(-22, 45, 0), TEXT("08_citta_obliqua")},
+		{1, FVector(0, 5200, 3000), FRotator(-52, 90, 0), TEXT("08b_gola_dall_orlo")},   // (13 nov) dentro la voragine, dal bordo sud
 		{1, FVector(0, -900, 260), FRotator(-8, 90, 0), TEXT("09_piazza_altezza_occhi")},
 		{11, FVector::ZeroVector, FRotator::ZeroRotator, TEXT("09b_dialogo")},
 		{13, FVector::ZeroVector, FRotator::ZeroRotator, TEXT("09c_interno_gilda")},
@@ -141,7 +142,7 @@ void AGolaCharacter::PhotoTick(float Dt) {
 		else if (St.Kind == 6) { const FString Act = FString(St.N).RightChop(FString(St.N).Find(TEXT("posa_")) + 5); PlayerAnimCur.Empty(); PlayerAnim(*Act, true, 6.f);
 			const FVector F = GetActorForwardVector(); FreeCam(GetActorLocation() + F * 320.f + FVector(0, 0, 30), (-F).Rotation() + FRotator(-5, 0, 0)); }
 		else if (St.Kind == 1) { FVector L = St.L; if (GM && GM->CurrentFloor > 0) L += FVector(GetActorLocation().X, GetActorLocation().Y, 0); FreeCam(L, St.R); }
-		else if (St.Kind == 4) { if (GM) GM->EnterFloor(1); Mine(); }
+		else if (St.Kind == 4) { int32 FotoPiano = 1; FParse::Value(FCommandLine::Get(), TEXT("fotopiano="), FotoPiano); if (GM) GM->EnterFloor(FMath::Clamp(FotoPiano, 1, 100)); Mine(); }   // (13 nov) -fotopiano=N per fotografare un bioma qualsiasi
 		else if (St.Kind == 13 || St.Kind == 14) { Mine(); if (GM) { const FString Want = St.Kind == 13 ? TEXT("door:guild") : TEXT("door:inn"); if (GM->InInterior()) GM->ExitInterior();
 			for (auto& I : GM->Interactables) if (I.Actor && I.Kind == Want) { FString L = I.Label; L.RemoveFromStart(TEXT("Entra — ")); GM->EnterInterior(Want.Mid(5), L, I.Actor); break; }
 			FreeCam(GetActorLocation() + FVector(0, -120, 160), FRotator(-14, 90, 0)); } }

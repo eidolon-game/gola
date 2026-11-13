@@ -7,7 +7,13 @@ Brendon le ha dette nella chat di claude.ai dopo il passaggio a Claude Code. App
 - 2 cappello negli interni: camera più lontana e di lato — da verificare nelle foto 09c/09d.
 - 5 + 7 padroni: scritto (GolaBossVita.cpp): restano nella tana fino a 12 piani di uccisioni nel blocco, 2 comparse al sesto piano (la prima fissa), una sola caccia poi tornano nella tana e ci restano, 3 evoluzioni (in giro / mostri divorati / cristalli di minerale nella tana, raccoglibili dal giocatore), umani divorati → Vuoto; compaiono ad almeno 250 m. Prova 95 nel collaudo.
 - Struttura dei piani e armi: decisioni in `Docs\DECISIONI_DUNGEON_E_ARMI.md`. Menu negozio/armi: riferimento del video in `Docs\RIFERIMENTO_MENU_NEGOZIO.md`.
-- Da fare: 3 minimappa rotonda, 4 iperrealismo (proposte), 6 Kelpie/Coro, 8 alcol, 9–11 tossici/medici, 12–13 armi e armature.
+- 3 minimappa rotonda: [FATTO 8 nov] disco che ruota con la visuale, cornice per bioma, punti cardinali, stile pergamena, baratro scuro.
+- 6 Kelpie/Coro: non è un bug di colpi; il Kelpie è "furbo" (schiva, imboscate) e tutti e due hanno molta vita per un personaggio di livello 1 nel giro invulnerabile.
+- 8 alcol: [FATTO 8 nov] Locanda, Casa del Peccato, il Velluto (69) e la taverna; camera che ondeggia, aberrazione, colori sbavati, passo incerto; passa col tempo.
+- 9–11 tossici, Lenzo, medici: [FATTO 8 nov] GolaBassifondi.cpp; ospedale (tenda) e carri medici, medico nella Gola (1/5, 1/50 nei piani dei padroni) a prezzi ×5, compra a metà.
+- Padroni: 2 barre, cutscene di evoluzione a fine barra, fase 3 a metà (Docs\DECISIONI_DUNGEON_E_ARMI.md).
+- Struttura dei piani: anello sul vuoto con ponti, forma per bioma, mappa del piano, orme del portachiavi, portachiavi speciale (in prova).
+- Da fare: 4 iperrealismo (asset Fab in corso in un'altra sessione), 12–13 armi e armature (catalogo in preparazione in un'altra sessione), voci con Piper (altra sessione).
 
 ## 8 novembre 2026
 1. **Mappa della città: la foto dall'alto è vuota** (si vede solo il colore del terreno). Correzione pronta in `patch_mappa_hud.patch`: cattura in prospettiva da 200 m invece che ortografica, colori finali (SCS_FinalColorLDR) invece del solo colore base. Da verificare nella foto 09g_mappa_citta.

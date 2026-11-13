@@ -164,8 +164,27 @@ void AGolaGameMode::BuildBorgo(TSet<FIntPoint>& Used, TFunctionRef<void(FVector,
 	}
 	// ---- 3) LA GOLA AL CENTRO (come Orth attorno all'Abisso): la voragine, l'orlo, le piattaforme sul vuoto, gli argani dei Discensori
 	const FVector GC = GolaVoragine; const float RG = GolaRaggio; const float RMura = 19500.f;
-	{ Prop(CylMesh, GC + FVector(0, 0, -49), FVector(RG / 50.f, RG / 50.f, 0.06f), FLinearColor(0.003f, 0.003f, 0.004f), false);   // il nero del fondo, che non si vede mai
-	  for (int32 a = 0; a < 3; a++) Prop(CylMesh, GC + FVector(0, 0, -46 + a * 2), FVector((RG - 350.f * (a + 1)) / 50.f, (RG - 350.f * (a + 1)) / 50.f, 0.05f), FLinearColor(0.012f, 0.011f, 0.012f) * (3 - a), false);
+	{ Prop(CylMesh, GC + FVector(0, 0, -4500), FVector(RG / 50.f, RG / 50.f, 0.06f), FLinearColor(0.0004f, 0.0004f, 0.0005f), false);   // il nero del fondo, che non si vede mai (13 nov: a 45 m, non più a livello del terreno)
+	  // (13 nov) LE PARETI DELLA GOLA: quattro anelli di massi fotografici (Lava Tube) che scendono a gradoni nel buio, girati verso l'interno
+	  { static const TCHAR* NmG[] = { TEXT("SM_Rockfall01A"), TEXT("SM_Rockfall02A"), TEXT("SM_Rockfall03A"), TEXT("SM_Rockfall04A"), TEXT("SM_Rockfall05A"), TEXT("SM_Rockfall06A") };
+		TArray<UStaticMesh*> MsG; for (const TCHAR* Ng : NmG) if (UStaticMesh* Mg = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/BillemotdonggulLavaTubePack/Mesh/%s.%s"), Ng, Ng), nullptr, LOAD_NoWarn | LOAD_Quiet)) { Mg->AddToRoot(); MsG.Add(Mg); }
+		if (MsG.Num()) if (AActor* HostG = GetWorld()->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator)) {
+			USceneComponent* RtG = NewObject<USceneComponent>(HostG, TEXT("GolaPareti")); HostG->SetRootComponent(RtG); RtG->RegisterComponent(); FloorActors.Add(HostG);
+			TMap<UStaticMesh*, UHierarchicalInstancedStaticMeshComponent*> HmG; FRandomStream Rg(6006);
+			for (int32 Liv = 0; Liv < 4; Liv++) { const float Zl = -350.f - Liv * 850.f, Rl = RG - 250.f - Liv * 260.f; const int32 Nl = 44 - Liv * 4;
+				for (int32 q = 0; q < Nl; q++) { const float Aq = (q + Rg.FRand() * 0.6f) / Nl * 360.f; const FVector Dq = (BPol(1.f, Aq) - BGola).GetSafeNormal2D();
+					UStaticMesh* Mq = MsG[Rg.RandRange(0, MsG.Num() - 1)]; const FVector Eq = Mq->GetBoundingBox().GetExtent();
+					const float ScQ = Rg.FRandRange(900.f, 1400.f) / (2.f * FMath::Max3(1.f, (float)Eq.X, (float)Eq.Y));
+					UHierarchicalInstancedStaticMeshComponent*& Cq = HmG.FindOrAdd(Mq);
+					if (!Cq) { Cq = NewObject<UHierarchicalInstancedStaticMeshComponent>(HostG); Cq->SetStaticMesh(Mq); Cq->SetupAttachment(RtG); Cq->SetCollisionEnabled(ECollisionEnabled::NoCollision); Cq->SetCastShadow(false); Cq->SetCullDistances(0, 30000); Cq->RegisterComponent(); }
+					Cq->AddInstance(FTransform(FRotator(Rg.FRandRange(-20.f, 20.f), Aq + 180.f + Rg.FRandRange(-40.f, 40.f), Rg.FRandRange(-15.f, 15.f)), GC + Dq * Rl + FVector(0, 0, Zl), FVector(ScQ))); } } }
+		// dal fondo sale un bagliore rosso, debolissimo: si vede solo di notte, guardando giù
+		if (APointLight* Lg = GetWorld()->SpawnActor<APointLight>(GC + FVector(0, 0, -3200), FRotator::ZeroRotator)) { Lg->PointLightComponent->SetIntensity(60000.f); Lg->PointLightComponent->SetLightColor(FLinearColor(0.7f, 0.08f, 0.04f));
+			Lg->PointLightComponent->SetAttenuationRadius(4200.f); Lg->PointLightComponent->SetCastShadows(false); FloorActors.Add(Lg); } }
+	  for (int32 a = 0; a < 0; a++) /* (13 nov) veli tolti: col sole sembravano un pavimento grigio */ Prop(CylMesh, GC + FVector(0, 0, -1600 - a * 900), FVector((RG - 600.f * (a + 1)) / 50.f, (RG - 600.f * (a + 1)) / 50.f, 0.05f), FLinearColor(0.008f, 0.0075f, 0.008f) * (3 - a), false);   /* (13 nov) veli di buio sempre più in basso (sotto 0.03 restano neri: sopra TexMatFor li vestiva di terra) */
+	  for (int32 k = 0; k < 64; k++) { const float A = k / 64.f * 360.f; const FVector D = (BPol(1.f, A) - BGola).GetSafeNormal2D(); const FVector Scw(3.f, 6.6f, 44.f); const FLinearColor Cw(0.04f, 0.036f, 0.034f);   /* (13 nov) la parete del pozzo: roccia verticale dal bordo del terreno fino al fondo (prima tra terra e veli si vedeva il cielo) */
+		if (AActor* PozzoW = Prop(CubeMesh, GC + D * RG + FVector(0, 0, -2260), Scw, Cw, false)) { PozzoW->SetActorRotation(FRotator(0, A, 0));
+			if (UMaterialInterface* Mw = TexMatFor(PozzoW, Cw, Scw, 21)) if (UStaticMeshComponent* Pc = PozzoW->FindComponentByClass<UStaticMeshComponent>()) Pc->SetMaterial(0, Mw); } }
 	  const int32 NR = 96;
 	  for (int32 k = 0; k < NR; k++) { const float A = k / (float)NR * 360.f; const FVector D = (BPol(1.f, A) - BGola).GetSafeNormal2D();
 		const FVector Rp = GC + D * RG;
@@ -279,15 +298,23 @@ void AGolaGameMode::BuildBorgo(TSet<FIntPoint>& Used, TFunctionRef<void(FVector,
 	for (int32 k = 0; k < 140; k++) { const float A = R.FRandRange(0.f, 360.f), Rr = R.FRandRange(AnelloA + 500.f, RMura - 600.f); const FVector P = BPol(Rr, A); if (!Libero(P)) continue;
 		if (k % 3 == 0) Tree(P, R.FRandRange(0.8f, 1.2f), false); else if (k % 3 == 1) Bush(P, R.FRandRange(0.8f, 1.2f)); else Grass(P, 1.5f); }
 	// ---- 8) CAMPAGNA fuori dalle mura: terreno, campi, pascoli, fattorie, boschetti
-	Prop(CubeMesh, BGola + FVector(0, 0, -56), FVector(820, 820, 1), FLinearColor(0.24f, 0.27f, 0.17f));
-	{ AActor* TerraM = Prop(CubeMesh, BGola + FVector(0, 0, -52), FVector(RMura / 50.f, RMura / 50.f, 1), FLinearColor(0.26f, 0.24f, 0.2f));   /* la terra battuta dentro le mura: stessa texture della piazza, non più il grigio "asfalto" */
+	/* (13 nov) il terreno ha un BUCO tondo sopra la Gola (prima la terra copriva la voragine): fasce di cubi che lasciano scoperto il cerchio */
+	auto PezzoTerra = [&](TArray<AActor*>& OutT, float X0, float X1, float Y0, float Y1, float Zt, FLinearColor Ct) { if (X1 - X0 < 1.f || Y1 - Y0 < 1.f) return;
+		if (AActor* Tp = Prop(CubeMesh, BGola + FVector((X0 + X1) * 0.5f, (Y0 + Y1) * 0.5f, Zt), FVector((X1 - X0) / 100.f, (Y1 - Y0) / 100.f, 1), Ct)) OutT.Add(Tp); };
+	{ TArray<AActor*> TerreFuori; const float HO = 41000.f, HI = RMura - 200.f; const FLinearColor Cc(0.24f, 0.27f, 0.17f);   /* la campagna: buco quadrato dove c'è la terra battuta */
+	  PezzoTerra(TerreFuori, -HO, HO, -HO, -HI, -56, Cc); PezzoTerra(TerreFuori, -HO, HO, HI, HO, -56, Cc); PezzoTerra(TerreFuori, -HO, -HI, -HI, HI, -56, Cc); PezzoTerra(TerreFuori, HI, HO, -HI, HI, -56, Cc); }
+	{ TArray<AActor*> TerreM; const float Rb = RG - 150.f; const int32 NSt = 28; const FLinearColor CtM(0.26f, 0.24f, 0.2f);
+	  PezzoTerra(TerreM, -RMura, RMura, -RMura, -Rb, -52, CtM); PezzoTerra(TerreM, -RMura, RMura, Rb, RMura, -52, CtM);
+	  for (int32 St = 0; St < NSt; St++) { const float Y0 = -Rb + 2.f * Rb * St / NSt, Y1 = -Rb + 2.f * Rb * (St + 1) / NSt; const float Ym = FMath::Max(FMath::Abs(Y0), FMath::Abs(Y1));
+		const float Wb = FMath::Sqrt(FMath::Max(0.f, Rb * Rb - Ym * Ym)); PezzoTerra(TerreM, -RMura, -Wb, Y0, Y1, -52, CtM); PezzoTerra(TerreM, Wb, RMura, Y0, Y1, -52, CtM); }
+	  AActor* TerraM = TerreM.Num() ? TerreM[0] : nullptr;   /* la terra battuta dentro le mura: stessa texture della piazza */
 	  if (UMaterialInterface* TriM = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/Materials/M_GolaTriplanar2.M_GolaTriplanar2"), nullptr, LOAD_NoWarn | LOAD_Quiet)) if (TerraM) {
 		UMaterialInstanceDynamic* TD = UMaterialInstanceDynamic::Create(TriM, TerraM);
 		if (UTexture* T1 = LoadObject<UTexture>(nullptr, TEXT("/Game/LaGola/Textures/T_Terra_Piazza_D.T_Terra_Piazza_D"))) TD->SetTextureParameterValue("Albedo", T1);
 		if (UTexture* T2 = LoadObject<UTexture>(nullptr, TEXT("/Game/LaGola/Textures/T_Terra_Piazza_N.T_Terra_Piazza_N"))) TD->SetTextureParameterValue("Normal", T2);
 		if (UTexture* T3 = LoadObject<UTexture>(nullptr, TEXT("/Game/LaGola/Textures/T_Terra_Piazza_R.T_Terra_Piazza_R"))) TD->SetTextureParameterValue("Rough", T3);
 		TD->SetScalarParameterValue("Tiling", 0.4f); TD->SetVectorParameterValue("Tint", FLinearColor(1.15f, 1.f, 0.8f));
-		if (UStaticMeshComponent* TC = TerraM->FindComponentByClass<UStaticMeshComponent>()) TC->SetMaterial(0, TD); } }
+		for (AActor* Tm : TerreM) if (UStaticMeshComponent* TC = Tm->FindComponentByClass<UStaticMeshComponent>()) TC->SetMaterial(0, TD); } }
 	constexpr float Plot = 3200.f; int32 Farms = 0;
 	for (float x = -40000.f + Plot * 0.5f; x < 40000.f; x += Plot) for (float y = -40000.f + Plot * 0.5f; y < 40000.f; y += Plot) {
 		const FVector C = BGola + FVector(x, y, 0.f); const float Rad = FVector(x, y, 0).Size2D();
