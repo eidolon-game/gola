@@ -8,7 +8,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/Texture.h"
 
-static UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta)
+UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta)   /* usata anche dai piani (GolaGameMode) */
 {
 	static UMaterialInterface* MP = nullptr; static bool bT = false; static TMap<FString, TArray<UTexture*>> Px;
 	if (!bT) { bT = true; MP = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/Tex/M_Gola_PBR.M_Gola_PBR"), nullptr, LOAD_NoWarn | LOAD_Quiet); if (MP) MP->AddToRoot(); }

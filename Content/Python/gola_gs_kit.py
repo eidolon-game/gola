@@ -42,17 +42,17 @@ def scatola(dx, dy, dz, sx, sy, sz, zbase):
 
 for i, seme in enumerate((11, 23, 37)):
     # MURO 400 x 60 x 420: rigonfiamenti grandi (18 cm) + grana di pietra (5 cm)
-    m = scatola(400, 90, 420, 24, 5, 26, 0)
-    rumore(m, 40.0, 0.0055, seme); rumore(m, 14.0, 0.025, seme + 100); rumore(m, 4.0, 0.09, seme + 200)   # (14 nov) piu forte: da lontano erano ancora blocchi
+    m = scatola(400, 90, 420, 10, 2, 11, 0)   # (14 nov) leggero: migliaia di istanze, la grana la fa la texture
+    rumore(m, 40.0, 0.0055, seme); rumore(m, 12.0, 0.025, seme + 100)   # (14 nov) piu forte: da lontano erano ancora blocchi
     finisci(m, "Muro_" + "ABC"[i])
 for i, seme in enumerate((51, 67)):
     # PAVIMENTO 400 x 400 x 30 con la faccia superiore a z=0: dislivelli dolci (7 cm) e lastre sconnesse (3 cm)
-    m = scatola(400, 400, 30, 26, 26, 2, -30)
+    m = scatola(400, 400, 30, 8, 8, 1, -30)
     rumore(m, 9.0, 0.006, seme); rumore(m, 3.5, 0.05, seme + 100)
     finisci(m, "Pavimento_" + "AB"[i])
 for i, seme in enumerate((81,)):
     # SOFFITTO 400 x 400 x 40: roccia grezza che pende (20 cm)
-    m = scatola(400, 400, 40, 22, 22, 2, -40)
+    m = scatola(400, 400, 40, 7, 7, 1, -40)
     rumore(m, 38.0, 0.006, seme); rumore(m, 10.0, 0.03, seme + 100)
     finisci(m, "Soffitto_A")
 # PILASTRO irregolare 70 x 70 x 420

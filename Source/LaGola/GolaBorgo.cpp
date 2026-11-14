@@ -119,7 +119,8 @@ void AGolaGameMode::BuildBorgo(TSet<FIntPoint>& Used, TFunctionRef<void(FVector,
 	auto Bush = [&](const FVector& P, float Sc) { if (NatCespugli.Num()) { Add(NatCespugli[(NatI++) % NatCespugli.Num()], P, FVector(Sc * 0.8f), (NatI * 71) % 360); return; } Add(ICespuglio, P + FVector(0, 0, 40 * Sc), FVector(1.2f, 1.2f, 0.9f) * Sc); };
 	auto Grass = [&](const FVector& P, float Sc) { if (NatErba.Num()) { for (int32 g = 0; g < 4; g++) Add(NatErba[(NatI++) % NatErba.Num()], P + FVector((g % 2) * 120.f * Sc - 60.f, (g / 2) * 120.f * Sc - 60.f, -45), FVector(0.45f), (NatI * 97) % 360); return; } Add(IErba, P + FVector(0, 0, -46), FVector(3.f * Sc, 3.f * Sc, 0.04f)); };
 	auto HouseInst = [&](UHierarchicalInstancedStaticMeshComponent* I, UStaticMesh* M, const FVector& P, const FVector& S, float Yaw) {
-		if (M) Add(I, P, S, Yaw); else Add(I, P + FVector(0, 0, 140.f * S.Z), FVector(5.5f * S.X, 4.5f * S.Y, 2.8f * S.Z), Yaw); };
+		if (M && I) { const uint32 Hh = GetTypeHash(FIntPoint((int32)P.X, (int32)P.Y)); auto Rn = [&](int32 k) { return ((Hh >> (k * 5)) & 31) / 31.f - 0.5f; };   /* (14 nov) case un po fuori squadra e di misure diverse: niente borgo stampato */
+			I->AddInstance(FTransform(FRotator(Rn(0) * 1.6f, Yaw + Rn(1) * 5.f, Rn(2) * 1.4f), P + FVector(0, 0, -6.f), S * FVector(1.f + Rn(3) * 0.12f, 1.f + Rn(4) * 0.1f, 1.f + Rn(5) * 0.16f))); } else if (M) Add(I, P, S, Yaw); else Add(I, P + FVector(0, 0, 140.f * S.Z), FVector(5.5f * S.X, 4.5f * S.Y, 2.8f * S.Z), Yaw); };
 	auto Orto = [&](const FVector& C, float W, float L) {   // orto: terra scura + file di verdura
 		Add(ITerra, C + FVector(0, 0, -47), FVector(W / 100.f, L / 100.f, 0.04f));
 		for (float y = -L * 0.4f; y <= L * 0.4f; y += 110.f) Add(IOrto, C + FVector(0, y, -38), FVector(W * 0.85f / 100.f, 0.35f, 0.18f)); OrtiPos.Add(C); };

@@ -76,12 +76,12 @@ static void GolaMood(UWorld* W, int32 F, bool bLuceTornata = false) {
 	static const FLinearColor Sole[10] = { FLinearColor(1.f, 0.95f, 0.85f), FLinearColor(0.8f, 1.f, 0.7f), FLinearColor(0.7f, 0.85f, 1.f), FLinearColor(0.85f, 0.95f, 1.f), FLinearColor(0.45f, 0.7f, 1.f),
 		FLinearColor(1.f, 0.9f, 0.75f), FLinearColor(0.55f, 0.35f, 0.8f), FLinearColor(1.f, 0.85f, 0.55f), FLinearColor(1.f, 0.5f, 0.45f), FLinearColor(0.9f, 0.6f, 0.9f) };
 	for (TActorIterator<ADirectionalLight> It(W); It; ++It) if (ULightComponent* C = It->GetLightComponent()) { C->ContactShadowLength = 0.03f; C->bEnableLightShaftBloom = true; C->BloomScale = 0.12f; C->BloomThreshold = 4.f; C->SetIntensity(bCity ? 6.f : bCielo ? (Bm == 6 ? 2.f : 5.f) * (1.f - 0.5f * Buio) : 0.f); C->SetLightColor(bCity ? FLinearColor::White : Sole[FMath::Clamp(Bm, 0, 9)]); }
-	for (TActorIterator<ASkyLight> It(W); It; ++It) if (USkyLightComponent* C = It->GetLightComponent()) { C->SetIntensity(bCity ? 1.f : (bCielo ? 2.1f : 3.f) * (1.f - 0.5f * Buio) + (bLuceTornata ? 0.3f : 0.f));   /* nelle foto i mostri del piano 1 erano invisibili nel nero */ C->SetLightColor(bCity ? FLinearColor::White : FMath::Lerp(FogC * 2.f, FLinearColor::White, 0.6f)); C->bLowerHemisphereIsBlack = false; C->RecaptureSky(); }   // dungeon ILLUMINATO: si vede bene anche sottoterra
-	for (TActorIterator<AExponentialHeightFog> It(W); It; ++It) if (UExponentialHeightFogComponent* C = It->GetComponent()) { C->SetFogDensity(bCity ? 0.006f : 0.009f * (1.f + 1.2f * Buio)); C->SetFogInscatteringColor(bCity ? FLinearColor(0.32f, 0.36f, 0.44f) : FogC * 0.7f); C->SetFogHeightFalloff(bCity ? 0.35f : 0.2f); }
+	for (TActorIterator<ASkyLight> It(W); It; ++It) if (USkyLightComponent* C = It->GetLightComponent()) { C->SetIntensity(bCity ? 1.f : (bCielo ? 2.1f : 3.f) * (1.f - 0.5f * Buio) + (bLuceTornata ? 0.3f : 0.f));   /* nelle foto i mostri del piano 1 erano invisibili nel nero */ C->SetLightColor(bCity ? FLinearColor::White : FMath::Lerp(FogC * 2.f, FLinearColor::White, 0.82f) /* (14 nov) tinta del bioma piu leggera: era tutto verde/blu */); C->bLowerHemisphereIsBlack = false; C->RecaptureSky(); }   // dungeon ILLUMINATO: si vede bene anche sottoterra
+	for (TActorIterator<AExponentialHeightFog> It(W); It; ++It) if (UExponentialHeightFogComponent* C = It->GetComponent()) { C->SetFogDensity(bCity ? 0.006f : 0.009f * (1.f + 1.2f * Buio)); C->SetFogInscatteringColor(bCity ? FLinearColor(0.32f, 0.36f, 0.44f) : FMath::Lerp(FogC, FLinearColor(0.2f, 0.2f, 0.21f), 0.5f) * 0.7f); C->SetFogHeightFalloff(bCity ? 0.35f : 0.2f); }
 	// grading: un po' di contrasto, colori caldi e smorzati, vignetta, esposizione meno "slavata"
 	for (TActorIterator<APostProcessVolume> It(W); It; ++It) { FPostProcessSettings& S = It->Settings; It->bUnbound = true;
 		S.bOverride_ColorContrast = true; S.ColorContrast = FVector4(1.12f, 1.12f, 1.12f, 1.f);
-		S.bOverride_ColorSaturation = true; S.ColorSaturation = bCity ? FVector4(1.05f, 1.03f, 1.f, 1.f) : FVector4(1.08f, 1.08f, 1.05f, 1.f);   // più colore: prima tutto sembrava seppia
+		S.bOverride_ColorSaturation = true; S.ColorSaturation = bCity ? FVector4(1.05f, 1.03f, 1.f, 1.f) : FVector4(0.9f, 0.9f, 0.9f, 1.f);   /* (14 nov) nei piani meno saturazione: la luce colorata del bioma copriva i materiali */   // più colore: prima tutto sembrava seppia
 		S.bOverride_ColorGamma = true; S.ColorGamma = FVector4(0.96f, 0.96f, 0.98f, 1.f);
 		S.bOverride_VignetteIntensity = true; S.VignetteIntensity = bCity ? 0.45f : 0.4f;
 		S.bOverride_AutoExposureBias = true; S.AutoExposureBias = bCity ? -0.6f : bCielo ? 0.2f : (F <= 10 ? 1.85f : 1.65f);   /* (12 nov) le Cripte col kit fotografico (pietra scura) erano troppo buie */   /* chiuso: più luce (foto ancora nere); cielo aperto: meno (pavimento del Velluto bruciato bianco) */ S.bOverride_AutoExposureMinBrightness = true; S.AutoExposureMinBrightness = bCity ? 0.03f : 0.6f * (1.f - 0.5f * Buio);   // l'occhio non si adatta al buio: niente nero pesto
@@ -380,7 +380,7 @@ void AGolaGameMode::BuildCity() {
 		}
 		if (HM) {   // footprint casa 6x5 m, tempio 10x8, torre r 2.2
 			const FVector Ref = bTemple ? FVector(10, 8, 0) : bTower ? FVector(4.4f, 4.4f, 0) : FVector(6, 5, 0);
-			const float k = FMath::Max(S.X / Ref.X, S.Y / Ref.Y); Prop(HM, P, FVector(k), FLinearColor(1,1,1,0));
+			const float k = FMath::Max(S.X / Ref.X, S.Y / Ref.Y); if (AActor* MzH = Prop(HM, P, FVector(k), FLinearColor(1,1,1,0))) { FRandomStream MzR(GetTypeHash(FIntPoint((int32)P.X, (int32)P.Y))); MzH->SetActorRotation(FRotator(MzR.FRandRange(-0.6f, 0.6f), MzR.FRandRange(-2.f, 2.f), MzR.FRandRange(-0.6f, 0.6f))); MzH->SetActorScale3D(FVector(k) * FVector(1.f, 1.f, MzR.FRandRange(0.94f, 1.08f))); }   /* (14 nov) imperfezioni */
 		} else {
 			Prop(CubeMesh, P + FVector(0,0,S.Z*50), S, Wall);
 			Prop(CubeMesh, P + FVector(0,0,S.Z*100 + 40), FVector(S.X*1.1f, S.Y*1.1f, 0.8f), Roof);
@@ -747,11 +747,15 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 		if (!M) return; const bool bMuroK = (M == KWall), bPavK = (M == KFloor);
 		if (bKitGS && bMuroK && MuriGS.Num()) M = MuriGS[FMath::RandRange(0, MuriGS.Num() - 1)]; else if (bKitGS && bPavK && PaviGS.Num()) M = PaviGS[FMath::RandRange(0, PaviGS.Num() - 1)];   /* varianti del kit rovinato */
 		UHierarchicalInstancedStaticMeshComponent*& C = KitISM.FindOrAdd(M);
-		if (!C) { C = NewObject<UHierarchicalInstancedStaticMeshComponent>(KitActor); C->SetMobility(EComponentMobility::Movable); C->SetStaticMesh(M); C->SetCullDistances(0, 14000);   // costruito tutto, ma oltre ~140 m non si disegna
+		if (!C) { C = NewObject<UHierarchicalInstancedStaticMeshComponent>(KitActor); C->SetMobility(EComponentMobility::Movable); C->SetStaticMesh(M); C->SetCullDistances(0, 9000);   // (14 nov) 90 m: oltre la nebbia del piano non si vede comunque. costruito tutto, ma oltre ~140 m non si disegna
 			 C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetupAttachment(KitRoot); C->RegisterComponent();
 			 if (bMuroK && (!bKitFab || bKitGS)) if (UMaterialInterface* Tm = TexMatFor(KitActor, Wall, FVector(4, 1, 4), 20 + FMath::Clamp((F - 1) / 10, 0, 9))) for (int32 i = 0; i < C->GetNumMaterials(); i++) C->SetMaterial(i, Tm);
 			 if (M == SoffittoGS) if (UMaterialInterface* Ts = TexMatFor(KitActor, Wall * 0.6f, FVector(4, 1, 4), 20 + FMath::Clamp((F - 1) / 10, 0, 9))) for (int32 i = 0; i < C->GetNumMaterials(); i++) C->SetMaterial(i, Ts);   /* soffitto grezzo: roccia del bioma */
-			 if (bPavK && bKitGS) if (UMaterialInterface* Tp = TexMatFor(KitActor, Floor, FVector(4, 4, 0.2f))) for (int32 i = 0; i < C->GetNumMaterials(); i++) C->SetMaterial(i, Tp);   /* pavimento rovinato: texture del bioma */
+			 if (bPavK && bKitGS) { extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta);
+				 static const TCHAR* SuoloB[10] = { TEXT("monastery_stone_floor"), TEXT("forest_floor"), TEXT("muddy_tracks"), TEXT("dry_ground_rocks"), TEXT("rocks_ground_05"), TEXT("stony_dirt_path"), TEXT("burned_ground_01"), TEXT("dirt_floor"), TEXT("rocks_ground_05"), TEXT("burned_ground_01") };   /* (14 nov) il suolo del bioma, non il ciottolato della piazza */
+				 const FLinearColor TintaS = FMath::Lerp(FLinearColor::White, Floor * 2.2f, 0.35f);
+				 UMaterialInterface* Tp = GcmPBR(KitActor, SuoloB[FMath::Clamp((F - 1) / 10, 0, 9)], 300.f, TintaS); if (!Tp) Tp = TexMatFor(KitActor, Floor, FVector(4, 4, 0.2f));
+				 if (Tp) for (int32 i = 0; i < C->GetNumMaterials(); i++) C->SetMaterial(i, Tp); }   /* pavimento rovinato: texture del bioma */
 			 if (M == BraceFloor && BaseMat) { UMaterialInstanceDynamic* Mb = UMaterialInstanceDynamic::Create(BaseMat, KitActor); Mb->SetVectorParameterValue("Color", FLinearColor(0.32f, 0.07f, 0.02f)); for (int32 i = 0; i < C->GetNumMaterials(); i++) C->SetMaterial(i, Mb); }   // (13 nov) le braci accecavano lo schermo: brace scura
 			 if (M == KFloor && F == 69 && BaseMat) { UMaterialInstanceDynamic* Mq = UMaterialInstanceDynamic::Create(BaseMat, KitActor); Mq->SetVectorParameterValue("Color", FLinearColor(0.32f, 0.015f, 0.04f)); for (int32 i = 0; i < C->GetNumMaterials(); i++) C->SetMaterial(i, Mq); } }   // il Velluto: moquette rossa (non il pavimento abbagliante del sole nero)   // pareti: mattoni nelle cripte di sale e nel tempo, roccia viva altrove (prima: intonaco liscio)
 		C->AddInstance(bKitFab && (bMuroK || bPavK) ? Adatta(M, bMuroK) * T : T);
@@ -775,11 +779,12 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 	FIntRect Brace(0,0,0,0);
 	if (F >= 11 && F <= 60 && Rooms.Num() > 4 && FMath::FRand() < 0.35f) { Brace = Rooms[FMath::RandRange(2, Rooms.Num() - 2)]; Flags.Add(FString::Printf(TEXT("brace_%d"), F)); }
 	auto InBraceTile = [&](int32 x, int32 y) { return Brace.Area() > 0 && x >= Brace.Min.X && x < Brace.Max.X && y >= Brace.Min.Y && y < Brace.Max.Y; };
+	TArray<FVector> CentriPav;   /* caselle del pavimento continuo (kit rovinato) */
 	for (int y = 0; y < MapN; y++) for (int x = 0; x < MapN; x++) {
 		if (!Walk(FIntPoint(x, y))) continue;
 		const FVector C = TileToWorld(FIntPoint(x, y), 0);
 		UStaticMesh* FM = InBraceTile(x, y) && BraceFloor ? BraceFloor : KFloor;
-		Inst(FM, FTransform(FRotator(0, 90.f * FMath::RandRange(0, 3), 0), C, FVector(1)));
+		if (bKitGS && FM == KFloor) CentriPav.Add(C); else Inst(FM, FTransform(FRotator(0, 90.f * FMath::RandRange(0, 3), 0), C, FVector(1)));
 		if (bKitGS && SoffittoGS && !GolaCieloAperto(F)) Inst(SoffittoGS, FTransform(FRotator(0, 90.f * FMath::RandRange(0, 3), 0), C + FVector(0, 0, 465.f), FVector(Tile / 400.f + 0.03f, Tile / 400.f + 0.03f, 1.f)));   /* (14 nov) soffitto irregolare al posto della lastra piatta */
 		if (!bKit) continue;
 		// un muro su ogni lato che confina con roccia piena, rivolto verso il corridoio
@@ -796,6 +801,11 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 			if (FMath::FRand() < 0.09f) if (UStaticMesh* T = Env(TEXT("Torcia_Muro"))) { Inst(T, FTransform(FRotator(0, Yaw, 0), C + FVector(D.X, D.Y, 0) * (Tile * 0.5f - 15.f) + FVector(0, 0, 0), FVector(1))); Torce.Add(C + FVector(D.X, D.Y, 0) * (Tile * 0.5f - 60.f) + FVector(0, 0, 230)); }
 		}
 	}
+	if (bKitGS && CentriPav.Num()) { extern void GolaPavimentoContinuo(UWorld* W, TArray<AActor*>& FloorActors, const TArray<FVector>& Centri, float Tile, UMaterialInterface* Mat, int32 Seme);
+		extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta);
+		static const TCHAR* SuoloP[10] = { TEXT("monastery_stone_floor"), TEXT("forest_floor"), TEXT("muddy_tracks"), TEXT("dry_ground_rocks"), TEXT("rocks_ground_05"), TEXT("stony_dirt_path"), TEXT("burned_ground_01"), TEXT("dirt_floor"), TEXT("rocks_ground_05"), TEXT("burned_ground_01") };
+		UMaterialInterface* MzPav = GcmPBR(this, SuoloP[FMath::Clamp((F - 1) / 10, 0, 9)], 300.f, FMath::Lerp(FLinearColor::White, Floor * 2.2f, 0.35f)); if (!MzPav) MzPav = TexMatFor(this, Floor, FVector(4, 4, 0.2f));
+		GolaPavimentoContinuo(GetWorld(), FloorActors, CentriPav, Tile, MzPav, F * 37); }   /* (14 nov) pavimento unico senza giunture (GolaPavimento.cpp) */
 	// LE TORCE fanno luce davvero: una luce arancione piccola per torcia (le lontane le spegne LuciTick, quelle vicine tremano come fiamme)
 	{ int32 Nt = 0; for (const FVector& Tp : Torce) { if (Nt >= 220) break;
 		if (APointLight* L = GetWorld()->SpawnActor<APointLight>(Tp, FRotator::ZeroRotator)) { UPointLightComponent* Lc = L->PointLightComponent; Lc->SetMobility(EComponentMobility::Movable);
