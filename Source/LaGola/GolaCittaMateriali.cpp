@@ -17,10 +17,10 @@ UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinear
 	if (!S) { TArray<UTexture*> V; for (const TCHAR* Sf : { TEXT("_C"), TEXT("_N"), TEXT("_ARM") }) { const FString Nm = FString::Printf(TEXT("T_PH2_%s%s"), Id, Sf);
 			UTexture* T = LoadObject<UTexture>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Tex/PH2/%s.%s"), *Nm, *Nm), nullptr, LOAD_NoWarn | LOAD_Quiet); if (T) T->AddToRoot(); V.Add(T); }
 		S = &Px.Add(Id, V); }
-	if (!(*S)[0] || !(*S)[1] || !(*S)[2]) return nullptr;
+	if (!(*S)[0] || !(*S)[1] || !(*S)[2]) { UE_LOG(LogTemp, Warning, TEXT("[Gola] GcmPBR: texture mancanti per %s"), Id); return nullptr; }
 	UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(MP, Outer);
 	D->SetTextureParameterValue("Tex", (*S)[0]); D->SetTextureParameterValue("Nor", (*S)[1]); D->SetTextureParameterValue("Arm", (*S)[2]);
-	D->SetScalarParameterValue("Scala", Scala); D->SetVectorParameterValue("Color", Tinta);
+	D->SetScalarParameterValue("Scala", Scala); D->SetVectorParameterValue("Color", Tinta * 0.5f);   /* (14 nov) M_Gola_PBR moltiplica per 2: 0,5 = neutro. Prima tutto schiarito fino al doppio (suolo verde-lime, case slavate) */
 	return D;
 }
 
