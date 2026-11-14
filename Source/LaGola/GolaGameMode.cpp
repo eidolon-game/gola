@@ -719,6 +719,11 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 	if (F <= 10) { UStaticMesh* Cw = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/MedievalDungeon/Meshes/Architecture/Crypt/SM_Crypt_Wall.SM_Crypt_Wall"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		UStaticMesh* Cf = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/MedievalDungeon/Meshes/Architecture/Crypt/SM_Crypt_Floor.SM_Crypt_Floor"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (Cw && Cf) { Cw->AddToRoot(); Cf->AddToRoot(); KWall = Cw; KFloor = Cf; bKitFab = true; } }
+	// (14 nov) KIT "ROVINATO" di Geometry Script (gola_gs_kit.py) dal piano 11 in giù: muri e pavimenti irregolari al posto delle lastre lisce di Blender
+	bool bKitGS = false; TArray<UStaticMesh*> MuriGS, PaviGS; UStaticMesh* SoffittoGS = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LaGola/GS/SM_GS_Soffitto_A.SM_GS_Soffitto_A"), nullptr, LOAD_NoWarn | LOAD_Quiet); if (SoffittoGS) SoffittoGS->AddToRoot();
+	if (!bKitFab) { for (const TCHAR* Nm : { TEXT("Muro_A"), TEXT("Muro_B"), TEXT("Muro_C") }) if (UStaticMesh* Mg = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/GS/SM_GS_%s.SM_GS_%s"), Nm, Nm), nullptr, LOAD_NoWarn | LOAD_Quiet)) { Mg->AddToRoot(); MuriGS.Add(Mg); }
+		for (const TCHAR* Nm : { TEXT("Pavimento_A"), TEXT("Pavimento_B") }) if (UStaticMesh* Mg = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/GS/SM_GS_%s.SM_GS_%s"), Nm, Nm), nullptr, LOAD_NoWarn | LOAD_Quiet)) { Mg->AddToRoot(); PaviGS.Add(Mg); }
+		if (MuriGS.Num() && PaviGS.Num() && F != 69) { KWall = MuriGS[0]; KFloor = PaviGS[0]; bKitFab = true; bKitGS = true; } }
 	// adattamento di un pezzo esterno alla casella: centrato, scalato (pavimento = casella intera; muro = lato della casella x 420 di altezza),
 	// girato in modo che il lato lungo del muro stia sull'asse X locale (la convenzione del kit di Blender)
 	TMap<UStaticMesh*, FTransform> KitFit;
@@ -727,7 +732,7 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 		const FBox BK = MK->GetBoundingBox(); const FVector EK = BK.GetExtent(), CtK = BK.GetCenter();
 		FTransform RK;
 		if (bMuro) { const bool bLungoY = EK.Y > EK.X; const float Lungo = FMath::Max(1.f, bLungoY ? EK.Y : EK.X), Spess = FMath::Max(1.f, bLungoY ? EK.X : EK.Y);
-			const float Sl = (Tile + 10.f) / (2.f * Lungo), Sz = 420.f / (2.f * FMath::Max(1.f, EK.Z)), Ss = FMath::Clamp(Sl, 0.2f, 3.f) * FMath::Min(1.f, 40.f / (2.f * Spess * Sl));
+			const float Sl = (Tile + 10.f) / (2.f * Lungo), Sz = 420.f / (2.f * FMath::Max(1.f, EK.Z)), Ss = bKitGS ? Sl : FMath::Clamp(Sl, 0.2f, 3.f) * FMath::Min(1.f, 40.f / (2.f * Spess * Sl));   /* il kit rovinato non va schiacciato: i rigonfiamenti sono nello spessore */
 			const FVector ScK = bLungoY ? FVector(Ss, Sl, Sz) : FVector(Sl, Ss, Sz);
 			RK = FTransform(FQuat::Identity, FVector(-CtK.X, -CtK.Y, -BK.Min.Z)) * FTransform(FQuat::Identity, FVector::ZeroVector, ScK) * FTransform(FRotator(0, (bLungoY ? 90.f : 0.f) + GKitFabYaw, 0).Quaternion()); }
 		else { const FVector ScK(Tile / (2.f * FMath::Max(1.f, EK.X)), Tile / (2.f * FMath::Max(1.f, EK.Y)), 1.f);
@@ -739,13 +744,17 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 	TMap<UStaticMesh*, UHierarchicalInstancedStaticMeshComponent*> KitISM;
 	UStaticMesh* BraceFloor = Env(TEXT("Brace_Pavimento"));   // (13 nov) dichiarata prima di Inst, che la usa
 	auto Inst = [&](UStaticMesh* M, const FTransform& T) {
-		if (!M) return; UHierarchicalInstancedStaticMeshComponent*& C = KitISM.FindOrAdd(M);
+		if (!M) return; const bool bMuroK = (M == KWall), bPavK = (M == KFloor);
+		if (bKitGS && bMuroK && MuriGS.Num()) M = MuriGS[FMath::RandRange(0, MuriGS.Num() - 1)]; else if (bKitGS && bPavK && PaviGS.Num()) M = PaviGS[FMath::RandRange(0, PaviGS.Num() - 1)];   /* varianti del kit rovinato */
+		UHierarchicalInstancedStaticMeshComponent*& C = KitISM.FindOrAdd(M);
 		if (!C) { C = NewObject<UHierarchicalInstancedStaticMeshComponent>(KitActor); C->SetMobility(EComponentMobility::Movable); C->SetStaticMesh(M); C->SetCullDistances(0, 14000);   // costruito tutto, ma oltre ~140 m non si disegna
 			 C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetupAttachment(KitRoot); C->RegisterComponent();
-			 if (M == KWall && !bKitFab) if (UMaterialInterface* Tm = TexMatFor(KitActor, Wall, FVector(4, 1, 4), 20 + FMath::Clamp((F - 1) / 10, 0, 9))) for (int32 i = 0; i < C->GetNumMaterials(); i++) C->SetMaterial(i, Tm);
+			 if (bMuroK && (!bKitFab || bKitGS)) if (UMaterialInterface* Tm = TexMatFor(KitActor, Wall, FVector(4, 1, 4), 20 + FMath::Clamp((F - 1) / 10, 0, 9))) for (int32 i = 0; i < C->GetNumMaterials(); i++) C->SetMaterial(i, Tm);
+			 if (M == SoffittoGS) if (UMaterialInterface* Ts = TexMatFor(KitActor, Wall * 0.6f, FVector(4, 1, 4), 20 + FMath::Clamp((F - 1) / 10, 0, 9))) for (int32 i = 0; i < C->GetNumMaterials(); i++) C->SetMaterial(i, Ts);   /* soffitto grezzo: roccia del bioma */
+			 if (bPavK && bKitGS) if (UMaterialInterface* Tp = TexMatFor(KitActor, Floor, FVector(4, 4, 0.2f))) for (int32 i = 0; i < C->GetNumMaterials(); i++) C->SetMaterial(i, Tp);   /* pavimento rovinato: texture del bioma */
 			 if (M == BraceFloor && BaseMat) { UMaterialInstanceDynamic* Mb = UMaterialInstanceDynamic::Create(BaseMat, KitActor); Mb->SetVectorParameterValue("Color", FLinearColor(0.32f, 0.07f, 0.02f)); for (int32 i = 0; i < C->GetNumMaterials(); i++) C->SetMaterial(i, Mb); }   // (13 nov) le braci accecavano lo schermo: brace scura
 			 if (M == KFloor && F == 69 && BaseMat) { UMaterialInstanceDynamic* Mq = UMaterialInstanceDynamic::Create(BaseMat, KitActor); Mq->SetVectorParameterValue("Color", FLinearColor(0.32f, 0.015f, 0.04f)); for (int32 i = 0; i < C->GetNumMaterials(); i++) C->SetMaterial(i, Mq); } }   // il Velluto: moquette rossa (non il pavimento abbagliante del sole nero)   // pareti: mattoni nelle cripte di sale e nel tempo, roccia viva altrove (prima: intonaco liscio)
-		C->AddInstance(bKitFab && (M == KWall || M == KFloor) ? Adatta(M, M == KWall) * T : T);
+		C->AddInstance(bKitFab && (bMuroK || bPavK) ? Adatta(M, bMuroK) * T : T);
 	};
 	const bool bKit = KWall != nullptr;
 	// (12 nov) CAVERNE VERE: nei piani 11-70 i muri vengono rivestiti a tratti da massi fotografici (pacchetto Lava Tube di Fab), girati e scalati a caso
@@ -761,7 +770,7 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 	TArray<FVector> Torce;   // dove stanno le torce a muro: ognuna avrà la sua luce calda che trema
 	for (AActor* FloorCube : LastraConBuco(-50.f, 1.f, Floor, true, false, true))   // pavimento (collisione) intero, anche sotto i ponti, tranne il buco della scala d'uscita
 		if (KFloor || PitR > 0) if (UStaticMeshComponent* C = FloorCube->FindComponentByClass<UStaticMeshComponent>()) C->SetVisibility(false);
-	if (!GolaCieloAperto(F)) LastraConBuco(420.f, 1.f, Wall * 0.6f, true); // soffitto, aperto sopra il baratro (non nei piani a cielo rubato)
+	if (!GolaCieloAperto(F)) for (AActor* MzSof : LastraConBuco(420.f, 1.f, Wall * 0.6f, true)) if (MzSof && bKitGS && SoffittoGS) MzSof->SetActorHiddenInGame(true); // soffitto (col kit rovinato la lastra piatta resta solo come chiusura invisibile), aperto sopra il baratro (non nei piani a cielo rubato)
 	// la SELVA DI BRACE: su alcuni piani (11-60) una stanza è invasa da vegetazione di fiamma e alberi di fuoco
 	FIntRect Brace(0,0,0,0);
 	if (F >= 11 && F <= 60 && Rooms.Num() > 4 && FMath::FRand() < 0.35f) { Brace = Rooms[FMath::RandRange(2, Rooms.Num() - 2)]; Flags.Add(FString::Printf(TEXT("brace_%d"), F)); }
@@ -771,6 +780,7 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 		const FVector C = TileToWorld(FIntPoint(x, y), 0);
 		UStaticMesh* FM = InBraceTile(x, y) && BraceFloor ? BraceFloor : KFloor;
 		Inst(FM, FTransform(FRotator(0, 90.f * FMath::RandRange(0, 3), 0), C, FVector(1)));
+		if (bKitGS && SoffittoGS && !GolaCieloAperto(F)) Inst(SoffittoGS, FTransform(FRotator(0, 90.f * FMath::RandRange(0, 3), 0), C + FVector(0, 0, 465.f), FVector(Tile / 400.f + 0.03f, Tile / 400.f + 0.03f, 1.f)));   /* (14 nov) soffitto irregolare al posto della lastra piatta */
 		if (!bKit) continue;
 		// un muro su ogni lato che confina con roccia piena, rivolto verso il corridoio
 		const FIntPoint D4[4] = { {1,0}, {-1,0}, {0,1}, {0,-1} };

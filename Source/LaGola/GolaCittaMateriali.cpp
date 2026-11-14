@@ -1,0 +1,51 @@
+// MATERIALI FOTOGRAFICI SULLE CASE DI SOGLIA (14 nov) — le case del vecchio kit di Blender avevano intonaco bianco piatto e tegole arancioni lisce.
+// A città costruita, ogni materiale dei modelli viene riconosciuto dal nome e sostituito con un PBR Poly Haven (già importato in /Game/LaGola/Tex/PH2)
+// sul materiale proiettato nel mondo M_Gola_PBR: intonaco rovinato, tegole, legno scrostato, pietra. Nessun .h: void GolaCittaMateriali(TArray<AActor*>&, UObject*);
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Components/StaticMeshComponent.h"
+#include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Engine/Texture.h"
+
+static UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta)
+{
+	static UMaterialInterface* MP = nullptr; static bool bT = false; static TMap<FString, TArray<UTexture*>> Px;
+	if (!bT) { bT = true; MP = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/Tex/M_Gola_PBR.M_Gola_PBR"), nullptr, LOAD_NoWarn | LOAD_Quiet); if (MP) MP->AddToRoot(); }
+	if (!MP) return nullptr;
+	TArray<UTexture*>* S = Px.Find(Id);
+	if (!S) { TArray<UTexture*> V; for (const TCHAR* Sf : { TEXT("_C"), TEXT("_N"), TEXT("_ARM") }) { const FString Nm = FString::Printf(TEXT("T_PH2_%s%s"), Id, Sf);
+			UTexture* T = LoadObject<UTexture>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Tex/PH2/%s.%s"), *Nm, *Nm), nullptr, LOAD_NoWarn | LOAD_Quiet); if (T) T->AddToRoot(); V.Add(T); }
+		S = &Px.Add(Id, V); }
+	if (!(*S)[0] || !(*S)[1] || !(*S)[2]) return nullptr;
+	UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(MP, Outer);
+	D->SetTextureParameterValue("Tex", (*S)[0]); D->SetTextureParameterValue("Nor", (*S)[1]); D->SetTextureParameterValue("Arm", (*S)[2]);
+	D->SetScalarParameterValue("Scala", Scala); D->SetVectorParameterValue("Color", Tinta);
+	return D;
+}
+
+void GolaCittaMateriali(TArray<AActor*>& FloorActors, UObject* Outer)
+{
+	struct FRegola { TArray<const TCHAR*> Chiavi; const TCHAR* Id; float Scala; FLinearColor Tinta; };
+	static const FRegola Regole[] = {
+		{ { TEXT("tegol"), TEXT("tetto"), TEXT("roof"), TEXT("coppi"), TEXT("tile") }, TEXT("clay_roof_tiles_02"), 260.f, FLinearColor(0.8f, 0.72f, 0.66f) },
+		{ { TEXT("paglia"), TEXT("thatch"), TEXT("fieno") }, TEXT("thatch_roof_angled"), 300.f, FLinearColor::White },
+		{ { TEXT("intonac"), TEXT("plaster"), TEXT("muro"), TEXT("wall"), TEXT("bianco"), TEXT("white"), TEXT("calce") }, TEXT("worn_mossy_plasterwall"), 340.f, FLinearColor(0.78f, 0.74f, 0.68f) },
+		{ { TEXT("legn"), TEXT("wood"), TEXT("trave"), TEXT("plank"), TEXT("asse"), TEXT("timber"), TEXT("porta"), TEXT("door") }, TEXT("weathered_peeling_timber"), 180.f, FLinearColor(0.7f, 0.62f, 0.55f) },
+		{ { TEXT("pietr"), TEXT("stone"), TEXT("sasso"), TEXT("roccia"), TEXT("base"), TEXT("zoccolo") }, TEXT("old_stone_wall"), 260.f, FLinearColor::White },
+		{ { TEXT("marmo"), TEXT("marble") }, TEXT("medieval_blocks_05"), 300.f, FLinearColor(0.85f, 0.83f, 0.8f) },   /* il tempio: pietra squadrata vecchia, non marmo bianco liscio */
+		{ { TEXT("coccio"), TEXT("terracott") }, TEXT("terracotta_floor_tiles"), 200.f, FLinearColor::White },
+	};
+	TMap<FString, UMaterialInterface*> Fatti; TSet<FString> Ignoti; int32 Cambiati = 0;
+	for (AActor* A : FloorActors) { if (!A) continue;
+		TArray<UStaticMeshComponent*> Cs; A->GetComponents(Cs);
+		for (UStaticMeshComponent* C : Cs) { const UStaticMesh* SM = C->GetStaticMesh(); if (!SM) continue;
+			const FString Mn = SM->GetName(); if (!Mn.StartsWith(TEXT("SM_Soglia")) && !Mn.StartsWith(TEXT("SM_Borgo")) && !Mn.Contains(TEXT("Casa"))) continue;   // solo i modelli del vecchio kit della città
+			for (int32 i = 0; i < C->GetNumMaterials(); i++) { UMaterialInterface* M = C->GetMaterial(i); if (!M) continue; const FString N = M->GetName().ToLower();
+				if (N.StartsWith(TEXT("materialinstancedynamic"))) continue;   // già sostituito / colorato dal codice
+				UMaterialInterface** Gia = Fatti.Find(N); if (Gia) { if (*Gia) { C->SetMaterial(i, *Gia); Cambiati++; } continue; }
+				UMaterialInterface* Nuovo = nullptr;
+				for (const FRegola& R : Regole) { bool bOk = false; for (const TCHAR* K : R.Chiavi) if (N.Contains(K)) { bOk = true; break; } if (bOk) { Nuovo = GcmPBR(Outer, R.Id, R.Scala, R.Tinta); break; } }
+				Fatti.Add(N, Nuovo); if (Nuovo) { C->SetMaterial(i, Nuovo); Cambiati++; } else Ignoti.Add(N); } } }
+	UE_LOG(LogTemp, Log, TEXT("[Gola] materiali fotografici sulle case: %d slot cambiati; materiali non riconosciuti: %s"), Cambiati, *FString::Join(Ignoti.Array(), TEXT(", ")));
+}
