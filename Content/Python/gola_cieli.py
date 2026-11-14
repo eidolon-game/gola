@@ -55,10 +55,10 @@ int tipo = (int)round(Tipo);
 if (tipo == 0) {            // CRIPTE DI SALE: cielo pallido visto dal pozzo, cristalli di sale che brillano sospesi
   float l = dot(c, float3(0.3,0.59,0.11));
   c = lerp(c, l*float3(0.92,0.97,1.06), 0.55);
-  float2 q = pz*38.0; float2 cl = floor(q); float r = g.h(cl);
+  float2 q = pz*22.0; float2 cl = floor(q); float r = g.h(cl);
   float2 fp = frac(q) - 0.5 - (float2(g.h(cl+3.1), g.h(cl+7.7)) - 0.5)*0.6;
   float tw = pow(saturate(sin(tm*(1.2+r*3.0) + r*40.0)), 8.0);
-  c += Accento * smoothstep(0.07, 0.0, length(fp)) * step(0.82, r) * tw * saturate(el*3.0) * 2.0;
+  c += Accento * smoothstep(0.12, 0.0, length(fp)) * step(0.75, r) * (0.3 + tw) * saturate(el*3.0) * 4.0;
   c += Accento * 0.18 * g.fbm(pz*1.6 + tm*0.01) * saturate(el*2.0);
 }
 else if (tipo == 1) {       // BOSCO ROVESCIATO: luce dorata, alone del sole, spore che salgono
@@ -107,12 +107,12 @@ else if (tipo == 5) {       // SELVA DI PIETRA VIVA: vortice di tempesta e fulmi
   float r = length(pz); float th = atan2(pz.y, pz.x) + tm*0.04 + 1.6/(r + 0.35);
   float cl = g.fbm(float2(cos(th), sin(th))*r*2.2 + tm*0.015);
   c = c*0.5*(0.55 + 0.9*cl);
-  float slot = floor(tm*0.6); float rs = g.h(float2(slot, 3.7)); float ft = frac(tm*0.6);
-  float fl = (rs > 0.5) ? exp(-ft*8.0)*(0.7 + 0.3*sin(tm*80.0)) : 0.0;
+  float slot = floor(tm*0.9); float rs = g.h(float2(slot, 3.7)); float ft = frac(tm*0.9);
+  float fl = (rs > 0.3) ? exp(-ft*8.0)*(0.7 + 0.3*sin(tm*80.0)) : 0.0;
   float a = atan2(d.y, d.x); float da = a - g.h(float2(slot, 1.1))*6.283; da -= 6.283*round(da/6.283);
   float jag = (g.fbm(float2(el*22.0, slot)) - 0.5)*0.16;
   float bolt = exp(-abs(da - jag)*260.0) * step(0.02, el) * step(el, 0.55 + rs*0.3);
-  c += Accento * (fl*cl*1.8 + bolt*fl*7.0);
+  c += Accento * (fl*cl*1.8 + bolt*fl*12.0);
 }
 else if (tipo == 6) {       // SOLE NERO: disco nero, corona di fuoco bianco-oro, stelle in pieno giorno
   c = c*0.3 + notte*0.9*saturate(el*3.0);
@@ -136,8 +136,8 @@ else if (tipo == 7) {       // ROVESCIO DEL TEMPO: il cielo è andato in pezzi, 
   c = c*(1.0 - crack*0.7) + Accento*crack*2.5*(0.6 + 0.4*sin(tm*1.3 + id*20.0)) * saturate(el*3.0 + 0.5);
 }
 else if (tipo == 8) {       // IL VENTRE: membrana rossa traslucida, vene che pulsano col battito
-  float3 v = g.vor(pz*2.6 + (g.fbm(pz*3.0) - 0.5)*0.6);
-  float vein = smoothstep(0.05, 0.0, v.y);
+  float3 v = g.vor(pz*1.7 + (float2(g.fbm(pz*2.5), g.fbm(pz*2.5 + 4.0)) - 0.5)*1.8);
+  float vein = smoothstep(0.02 + 0.05*g.n(pz*3.0), 0.0, v.y) * saturate(g.fbm(pz*4.0 + 2.0)*2.2 - 0.5);
   float beat = pow(saturate(sin(tm*2.3)), 14.0) + 0.6*pow(saturate(sin(tm*2.3 - 0.55)), 14.0);
   c = c*(0.65 + 0.35*beat) + Accento*vein*(0.4 + 1.6*beat)*saturate(el*2.0 + 0.4);
   c += Accento*0.25*pow(g.fbm(pz*1.4 + tm*0.02), 3.0)*(1.0 + beat);
@@ -145,7 +145,7 @@ else if (tipo == 8) {       // IL VENTRE: membrana rossa traslucida, vene che pu
 else {                      // LA BOCCA: cielo cremisi, nubi, stelle nelle zone scure, braci che salgono
   float l = dot(c, float3(0.3,0.59,0.11));
   c = lerp(c, l*Tinta*2.2, 0.85);
-  c += notte*1.6*saturate(1.0 - l*5.0)*saturate(el*3.0);
+  c += notte*3.0*saturate(1.0 - l*2.0)*saturate(el*3.0);
   float2 q = float2(uv.x*220.0, uv.y*110.0 + tm*0.14); float2 cl = floor(q); float r = g.h(cl);
   float2 fp = frac(q) - 0.5 - (float2(g.h(cl+1.7), g.h(cl+4.4)) - 0.5)*0.6;
   c += Accento * smoothstep(0.13, 0.0, length(fp)) * step(0.965, r) * (0.4 + 0.6*sin(tm*6.0 + r*50.0)) * 2.5;

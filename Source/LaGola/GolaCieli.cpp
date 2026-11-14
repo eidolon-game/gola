@@ -33,7 +33,7 @@ const FGcStrato GcStrati[10] = {
 	{ TEXT("qwantani_moonrise_puresky"),        6.f, FLinearColor(0.5f, 0.45f, 0.6f),  FLinearColor(1.f, 0.85f, 0.55f),  34.f, 200.f, 1.0f },   // Sole Nero
 	{ TEXT("the_sky_is_on_fire"),               7.f, FLinearColor(0.85f, 0.8f, 0.75f), FLinearColor(1.f, 0.55f, 0.2f),   12.f, 105.f, 0.9f },   // Rovescio del Tempo
 	{ TEXT("industrial_sunset_02_puresky"),     8.f, FLinearColor(1.f, 0.35f, 0.33f),  FLinearColor(0.9f, 0.12f, 0.12f), 18.f,  33.f, 0.8f },   // il Ventre
-	{ TEXT("qwantani_dusk_2_puresky"),          9.f, FLinearColor(0.75f, 0.1f, 0.08f), FLinearColor(1.f, 0.45f, 0.15f),  15.f,  40.f, 1.0f },   // la Bocca
+	{ TEXT("qwantani_dusk_2_puresky"),          9.f, FLinearColor(0.75f, 0.1f, 0.08f), FLinearColor(1.f, 0.45f, 0.15f),  15.f,  40.f, 0.75f },   // la Bocca
 };
 TWeakObjectPtr<AStaticMeshActor> GcCupola; TWeakObjectPtr<UMaterialInstanceDynamic> GcMid; int32 GcUltimo = -1;
 }
