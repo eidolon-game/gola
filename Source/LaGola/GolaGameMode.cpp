@@ -1867,7 +1867,7 @@ void AGolaGameMode::TogglePause() { bPaused = !bPaused; UGameplayStatics::SetGam
 void GolaSentinellaTick(AGolaGameMode* GM, float Dt);   // GolaSentinella.cpp: prestazioni e stati anomali
 void AGolaGameMode::Tick(float Dt) {
 	Super::Tick(Dt); GolaSentinellaTick(this, Dt);
-	{ extern void GolaVoragineTick(float Dt); GolaVoragineTick(Dt); }   /* il respiro rosso della Gola in città */
+	{ extern void GolaVoragineTick(float Dt); GolaVoragineTick(Dt); extern void GolaVoragineEsposizione(UWorld* W, bool bCitta, float Dt); GolaVoragineEsposizione(GetWorld(), CurrentFloor <= 0 && !InInterior(), Dt); }   /* il respiro rosso della Gola; guardare nell abisso */
 	AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)); if (!P) return;
 	if (GolaTaglioEsposizione > 0.f) { GolaTaglioEsposizione -= FMath::Min(Dt, 0.05f); if (APlayerController* MzPc = UGameplayStatics::GetPlayerController(this, 0)) if (MzPc->PlayerCameraManager) MzPc->PlayerCameraManager->SetGameCameraCutThisFrame(); }   /* l arrivo nei piani era azzurro-bianco per secondi: l occhio partiva adattato al nero del caricamento */
 	if (CurrentFloor > 0) RevealAround(P->GetActorLocation());

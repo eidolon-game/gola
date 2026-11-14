@@ -95,11 +95,11 @@ void GolaVoragineCostruisci(UWorld* W, FVector GC, float RG, TArray<AActor*>& Fl
 				const float L = R.FRandRange(900.f, 2600.f); const float Sz = L / Hc;
 				Inst(Catena, FTransform(FRotator(0, A, 0), GC + D * (RG - 380.f) + FVector(0, 0, -300.f - L * 0.5f), FVector(1.f, 1.f, Sz)), 14000.f); } } }
 	// 4) LA NEBBIA nel pozzo: riempie dal basso, color cenere con un velo rosso; dall'orlo si vede sparire tutto nel latte
-	if (ALocalFogVolume* F = W->SpawnActor<ALocalFogVolume>(GC + FVector(0, 0, -3500.f), FRotator::ZeroRotator)) {
+	if (ALocalFogVolume* F = W->SpawnActor<ALocalFogVolume>(GC + FVector(0, 0, -3300.f), FRotator::ZeroRotator)) {
 		const float Sc = (RG * 0.95f) / ULocalFogVolumeComponent::GetBaseVolumeSize();   /* la base (500) e il raggio: il volume resta dentro il pozzo */
-		F->SetActorScale3D(FVector(Sc, Sc, 2900.f / ULocalFogVolumeComponent::GetBaseVolumeSize()));   /* cima a ~ -6 m: niente nebbia sopra la città */
+		F->SetActorScale3D(FVector(Sc, Sc, 3000.f / ULocalFogVolumeComponent::GetBaseVolumeSize()));   /* cima a -3 m */   /* cima a ~ -6 m: niente nebbia sopra la città */
 		if (ULocalFogVolumeComponent* C = F->GetComponent()) {
-			C->SetRadialFogExtinction(0.06f); C->SetHeightFogExtinction(0.6f); C->SetHeightFogFalloff(1200.f); C->SetHeightFogOffset(-0.3f);   /* (14 nov) piu rada: dall alto era un disco pieno */
+			C->SetRadialFogExtinction(0.1f); C->SetHeightFogExtinction(1.1f); C->SetHeightFogFalloff(1600.f); C->SetHeightFogOffset(-0.1f);   /* (14 nov) con Lumen le pareti prendevano luce dal cielo: buio piu vicino all orlo */   /* (14 nov) piu rada: dall alto era un disco pieno */
 			C->SetFogAlbedo(FLinearColor(0.02f, 0.016f, 0.016f)); C->SetFogEmissive(FLinearColor(0.012f, 0.0012f, 0.0008f)); C->SetFogPhaseG(0.2f);   /* (14 nov) nebbia scura che assorbe: prima chiara e illuminata dal cielo = latte bianco */ }
 		FloorActors.Add(F); }
 	// 5) LE LUCI: un rosso sul fondo che respira, e uno più debole a metà che illumina la nebbia da dentro
@@ -117,4 +117,25 @@ void GolaVoragineTick(float Dt)
 	const float B = 0.55f + 0.45f * FMath::Pow(0.5f + 0.5f * FMath::Sin(GvT * 0.9f + FMath::Sin(GvT * 0.23f) * 1.7f), 2.2f);
 	if (UPointLightComponent* C = GvLuceFondo.Get()) C->SetIntensity(90000.f * B);
 	if (UPointLightComponent* C = GvLuceMedia.Get()) C->SetIntensity(12000.f * (0.7f + 0.3f * B));
+}
+
+// (14 nov) GUARDARE NELL'ABISSO: con l'esposizione automatica, guardando giù nel pozzo l'occhio "si adattava" e schiariva tutto (pareti grigie).
+// Se la camera è sopra/vicino alla Gola e guarda in basso, si abbassa gradualmente la compensazione dell'esposizione: il buio resta buio.
+#include "Engine/PostProcessVolume.h"
+#include "EngineUtils.h"
+#include "Kismet/GameplayStatics.h"
+#include "Camera/PlayerCameraManager.h"
+void GolaVoragineEsposizione(UWorld* W, bool bCitta, float Dt)
+{
+	static float Extra = 0.f; static float BiasBase = -999.f;
+	if (!W) return;
+	APlayerCameraManager* Cm = UGameplayStatics::GetPlayerCameraManager(W, 0); if (!Cm) return;
+	float Target = 0.f;
+	if (bCitta) { const FVector L = Cm->GetCameraLocation(); const FRotator R = Cm->GetCameraRotation();
+		const float D = FVector2D::Distance(FVector2D(L), FVector2D(0.f, 10500.f));   // la Gola (BGola)
+		if (D < 7500.f && R.Pitch < -25.f) Target = -1.8f * FMath::Clamp((-R.Pitch - 25.f) / 35.f, 0.f, 1.f) * FMath::Clamp((7500.f - D) / 1500.f, 0.f, 1.f); }
+	Extra = FMath::FInterpTo(Extra, Target, Dt, 1.2f);
+	for (TActorIterator<APostProcessVolume> It(W); It; ++It) { FPostProcessSettings& S = It->Settings;
+		if (BiasBase < -100.f || (FMath::Abs(Extra) < 0.01f && FMath::Abs(Target) < 0.01f)) BiasBase = S.AutoExposureBias - (BiasBase < -100.f ? 0.f : 0.f);
+		if (bCitta) { S.bOverride_AutoExposureBias = true; S.AutoExposureBias = -0.6f + Extra; } break; }
 }
