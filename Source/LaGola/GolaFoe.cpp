@@ -46,7 +46,7 @@ AGolaFoe::AGolaFoe() {
 	AuraLight->SetRelativeLocation(FVector(0,0,20)); AuraLight->SetIntensity(0.f); AuraLight->SetAttenuationRadius(420.f); AuraLight->SetCastShadows(false); AuraLight->SetVisibility(false);
 }
 
-void AGolaFoe::BeginPlay() { Super::BeginPlay(); GetMesh()->SetCanEverAffectNavigation(false); Build(); }
+void AGolaFoe::BeginPlay() { Super::BeginPlay(); GetMesh()->SetCanEverAffectNavigation(false); GetMesh()->bEnableUpdateRateOptimizations = true; Build(); }   /* (14 nov) URO: i mostri lontani o piccoli a schermo animano meno spesso (250 per piano) */
 
 static UStaticMesh* MeshFor(const FString& Name) {
 	static const TMap<FString, FString> M = {

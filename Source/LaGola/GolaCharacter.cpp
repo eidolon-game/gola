@@ -71,7 +71,7 @@ AGolaCharacter::AGolaCharacter() {
 	HairMesh = CreateDefaultSubobject<UStaticMeshComponent>("HairMesh"); HairMesh->SetupAttachment(GetMesh()); HairMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	BeardMesh = CreateDefaultSubobject<UStaticMeshComponent>("BeardMesh"); BeardMesh->SetupAttachment(GetMesh()); BeardMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	HornMesh = CreateDefaultSubobject<UStaticMeshComponent>("HornMesh"); HornMesh->SetupAttachment(GetMesh()); HornMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	PlayerAura = CreateDefaultSubobject<UPointLightComponent>("PlayerAura"); PlayerAura->SetupAttachment(RootComponent); PlayerAura->SetRelativeLocation(FVector(0, 0, 40)); PlayerAura->SetIntensity(0.f); PlayerAura->SetAttenuationRadius(320.f); PlayerAura->SetCastShadows(false);
+	PlayerAura = CreateDefaultSubobject<UPointLightComponent>("PlayerAura"); PlayerAura->SetupAttachment(RootComponent); PlayerAura->SetCastShadows(false); PlayerAura->SetRelativeLocation(FVector(0, 0, 40)); PlayerAura->SetIntensity(0.f); PlayerAura->SetAttenuationRadius(320.f); PlayerAura->SetCastShadows(false);
 	MountRig = CreateDefaultSubobject<USkeletalMeshComponent>("MountRig"); MountRig->SetupAttachment(RootComponent); MountRig->SetVisibility(false); MountRig->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	GearMesh = CreateDefaultSubobject<USkeletalMeshComponent>("GearMesh"); GearMesh->SetupAttachment(GetMesh()); GearMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Grab = CreateDefaultSubobject<UPhysicsHandleComponent>("Grab");

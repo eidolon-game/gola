@@ -24,21 +24,21 @@ void GolaVegetazionePiano(UWorld* W, TArray<AActor*>& FloorActors, const TArray<
 	const float D = Dens[B]; if (D <= 0.f) return;
 	static const FGvSpecie Specie[] = {
 		// tappeto basso (leggero: tanti)
-		{ TEXT("fern_02"),               0.55f, 0.9f, 1.8f, 3200.f, 0.f, false },
-		{ TEXT("shrub_sorrel_01"),       0.45f, 1.0f, 2.0f, 2600.f, 0.f, false },
-		{ TEXT("flower_empodium"),       0.40f, 1.0f, 1.8f, 2400.f, 0.f, false },
-		{ TEXT("anthurium_botany_01"),   0.18f, 0.9f, 1.6f, 3200.f, 0.f, false },
-		{ TEXT("weed_plant_02"),         0.20f, 0.9f, 1.6f, 2800.f, 0.f, false },
-		{ TEXT("calathea_orbifolia_01"), 0.12f, 1.0f, 2.2f, 3400.f, 0.f, false },
-		{ TEXT("flower_gazania"),        0.14f, 1.0f, 1.6f, 2400.f, 0.f, false },
-		{ TEXT("shrub_03"),              0.10f, 1.0f, 1.8f, 4200.f, 0.f, false },
+		{ TEXT("fern_02"),               0.55f, 0.9f, 1.8f, 1800.f, 0.f, false },
+		{ TEXT("shrub_sorrel_01"),       0.45f, 1.0f, 2.0f, 1500.f, 0.f, false },
+		{ TEXT("flower_empodium"),       0.40f, 1.0f, 1.8f, 1400.f, 0.f, false },
+		{ TEXT("anthurium_botany_01"),   0.18f, 0.9f, 1.6f, 1800.f, 0.f, false },
+		{ TEXT("weed_plant_02"),         0.20f, 0.9f, 1.6f, 1500.f, 0.f, false },
+		{ TEXT("calathea_orbifolia_01"), 0.12f, 1.0f, 2.2f, 1800.f, 0.f, false },
+		{ TEXT("flower_gazania"),        0.14f, 1.0f, 1.6f, 1400.f, 0.f, false },
+		{ TEXT("shrub_03"),              0.10f, 1.0f, 1.8f, 2200.f, 0.f, false },
 		// arbusti e radici
-		{ TEXT("shrub_04"),              0.035f, 0.8f, 1.3f, 6000.f, 130.f, true },
-		{ TEXT("pachira_aquatica_01"),   0.03f, 0.8f, 1.4f, 7000.f, 260.f, true },
-		{ TEXT("wild_rooibos_bush"),     0.03f, 0.8f, 1.3f, 6000.f, 150.f, true },
-		{ TEXT("single_root"),           0.02f, 0.8f, 1.5f, 7000.f, 90.f, true },
-		{ TEXT("root_cluster_01"),       0.012f, 0.8f, 1.5f, 8000.f, 140.f, true },
-		{ TEXT("rock_moss_set_01"),      0.02f, 0.7f, 1.6f, 7000.f, 120.f, true },
+		{ TEXT("shrub_04"),              0.035f, 0.8f, 1.3f, 3500.f, 130.f, true },
+		{ TEXT("pachira_aquatica_01"),   0.03f, 0.8f, 1.4f, 4500.f, 260.f, true },
+		{ TEXT("wild_rooibos_bush"),     0.03f, 0.8f, 1.3f, 3500.f, 150.f, true },
+		{ TEXT("single_root"),           0.02f, 0.8f, 1.5f, 4000.f, 90.f, true },
+		{ TEXT("root_cluster_01"),       0.012f, 0.8f, 1.5f, 4500.f, 140.f, true },
+		{ TEXT("rock_moss_set_01"),      0.02f, 0.7f, 1.6f, 4500.f, 120.f, true },
 		// alberi GIGANTI (radi, visibili da lontano)
 		{ TEXT("jacaranda_tree"),        0.010f, 0.9f, 1.2f, 26000.f, 2600.f, true },
 		{ TEXT("quiver_tree_01"),        0.006f, 0.9f, 1.2f, 26000.f, 2000.f, true },
@@ -50,7 +50,7 @@ void GolaVegetazionePiano(UWorld* W, TArray<AActor*>& FloorActors, const TArray<
 	USceneComponent* Rt = NewObject<USceneComponent>(Host, TEXT("Vegetazione")); Host->SetRootComponent(Rt); Rt->RegisterComponent(); FloorActors.Add(Host);
 	FRandomStream R(F * 9173 + 5); int32 Tot = 0, Tipi = 0;
 	for (const FGvSpecie& S : Specie) {
-		TArray<UStaticMesh*> Var; GolaMeshPHVarianti(S.Id, Var); if (Var.Num() == 0) continue; Tipi++;
+		TArray<UStaticMesh*> Var; GolaMeshPHVarianti(S.Id, Var); if (Var.Num() == 0) continue; Tipi++; if (Var.Num() > 2) Var.SetNum(2);   /* (14 nov) max 2 varianti: decine di gruppi di istanze costavano fps */
 		for (UStaticMesh* M : Var) {
 		UHierarchicalInstancedStaticMeshComponent* C = NewObject<UHierarchicalInstancedStaticMeshComponent>(Host); C->SetStaticMesh(M); C->SetupAttachment(Rt);
 		C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCastShadow(S.bOmbra); C->SetCullDistances(FMath::RoundToInt(S.Cull * 0.75f), FMath::RoundToInt(S.Cull)); C->SetCanEverAffectNavigation(false); C->RegisterComponent();
