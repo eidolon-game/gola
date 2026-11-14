@@ -996,6 +996,7 @@ void AGolaGameMode::EnterFloor(int32 F) {
 		if (RitoVitaSalvata > 0.f) { Pr->MaxHP = RitoVitaSalvata; RitoVitaSalvata = 0.f; }
 		if (F == RitoPianoPenale) { RitoVitaSalvata = Pr->MaxHP; Pr->MaxHP *= 0.5f; Pr->HP = FMath::Min(Pr->HP, Pr->MaxHP); RitoPianoPenale = -1; Msg(TEXT("Il prezzo del rito: su questo piano hai metà della tua vita.")); } } KeyHintT = 0.f; IntroFloor = -1; HuntHintT = FMath::FRandRange(HuntFirstMin, HuntFirstMax); bHuntNear = false; CurrentFloor = F; TimeOnFloor = 0; KillsByTier.Empty(); EcoT = 0; FungoT = 30.f; DeepestFloor = FMath::Max(DeepestFloor, F);
 	BuildFloorGeometry(F); QuestFloor(F); SettaPiano(F); SuccubiPiano(F);
+	{ extern void GolaRocceAiCubi(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cubo, const TSet<AActor*>& Escludi); TSet<AActor*> MzInt; for (const FInteractable& Ii : Interactables) if (Ii.Actor) MzInt.Add(Ii.Actor); GolaRocceAiCubi(GetWorld(), FloorActors, CubeMesh, MzInt); }   /* (14 nov) i blocchi-cubo visibili diventano massi veri (GolaRocceAiCubi.cpp) */
 	// lastra scura sotto tutto il piano: tra le mattonelle si vedevano righe bianche (il cielo sotto il pavimento)
 	LastraConBuco(-45.f, 0.5f, FLinearColor(0.02f, 0.018f, 0.016f), false, true, true);   // aperta sotto il baratro (lì si vede il fondo) e sotto la scala d'uscita
 	GolaMood(GetWorld(), F, Flags.Contains(TEXT("coppia_morta")));
