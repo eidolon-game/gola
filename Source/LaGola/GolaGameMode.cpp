@@ -37,6 +37,8 @@ UStaticMesh* GolaEnvMesh(const FString& Nome);   // GolaAssetReali.cpp: modello 
 #include "Engine/PostProcessVolume.h"
 #include "Engine/PointLight.h"
 #include "Components/PointLightComponent.h"
+#include "Engine/SpotLight.h"
+#include "Components/SpotLightComponent.h"
 #include "Components/LightComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Animation/SkeletalMeshActor.h"
@@ -101,6 +103,7 @@ static FGolaMobDef Mob(const TCHAR* N, EGolaFam F, int32 Lo, int32 Hi, float W, 
 
 static FGolaMobDef Clan(FGolaMobDef M, const TCHAR* C, int32 Rank, float Lead, FLinearColor Aura, int32 Wits, int32 Tier = -1) { M.Clan = C; M.Rank = Rank; M.Leadership = Lead; M.Aura = Aura; M.Wits = Wits; if (Tier >= 0) M.Tier = Tier; return M; }
 static float GKitYaw = 0.f;
+UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta);   /* GolaCittaMateriali.cpp */
 static void GolaFiammeFalo(AActor* Fire);   /* definita piu sotto */
 static float GKitFabYaw = 180.f;   // (13 nov) le pareti del kit Crypt mostravano il retro piatto: girate di 180
 static FAutoConsoleVariableRef CVarKitFabYaw(TEXT("gola.KitFabYaw"), GKitFabYaw, TEXT("Rotazione extra (gradi) delle pareti dei kit Fab nel dungeon."));
@@ -1264,7 +1267,7 @@ void AGolaGameMode::EnterInterior(const FString& Kind, const FString& Label, AAc
 	const FVector O(200000.f, 0.f, 0.f); const bool bPiacere = Kind == TEXT("piacere");   // lontano da tutto: a 40000 la campagna del borgo arrivava fin lì e un albero spuntava dentro la Casa del Peccato
 	const bool bTemple = Kind == TEXT("temple"), bInn = Kind == TEXT("inn"), bSmith = Kind == TEXT("smith"), bShop = Kind == TEXT("shop"), bGuild = Kind == TEXT("guild"), bHome = Kind.StartsWith(TEXT("casa_"));
 	// ogni edificio ha la sua sala: la Gilda è un salone di pietra alto, la Locanda una sala di legno bassa e calda (prima erano la stessa stanza)
-	const float W = bPiacere ? 3600.f : bGuild ? 2200.f : bInn ? 2000.f : bTemple ? 1800.f : bSmith || bShop ? 1500.f : 1300.f, D = bPiacere ? 3000.f : bGuild ? 1600.f : bInn ? 1500.f : bTemple ? 1700.f : bSmith || bShop ? 1200.f : 1100.f, Hh = bPiacere ? 620.f : bGuild ? 700.f : bInn ? 420.f : bTemple ? 900.f : 440.f;   /* (13 nov) interni più grandi: Gilda 22x16 m, Locanda 20x15, Tempio 18x17 alto 9 */   // la Casa del Peccato è grande: trenta cortigiane
+	const float W = bPiacere ? 3600.f : bGuild ? 2200.f : bInn ? 2000.f : bTemple ? 1400.f : bSmith || bShop ? 1500.f : 1300.f, D = bPiacere ? 3000.f : bGuild ? 1600.f : bInn ? 1500.f : bTemple ? 2800.f : bSmith || bShop ? 1200.f : 1100.f, Hh = bPiacere ? 620.f : bGuild ? 700.f : bInn ? 420.f : bTemple ? 1150.f : 440.f;   /* (15 nov) la chiesa: navata lunga 28 m, alta 11,5 */   /* (13 nov) interni più grandi: Gilda 22x16 m, Locanda 20x15, Tempio 18x17 alto 9 */   // la Casa del Peccato è grande: trenta cortigiane
 	const FLinearColor Wood(0.32f, 0.2f, 0.11f), Plank(0.42f, 0.28f, 0.16f), StoneC(0.36f, 0.34f, 0.32f), WallC = bPiacere ? FLinearColor(0.16f, 0.02f, 0.05f) : bTemple ? FLinearColor(0.7f, 0.68f, 0.62f) : bSmith ? FLinearColor(0.28f, 0.25f, 0.24f) : bGuild ? FLinearColor(0.42f, 0.4f, 0.38f) : FLinearColor(0.48f, 0.4f, 0.32f);   /* la Casa del Peccato: velluto scuro */
 	auto Add = [&](AActor* A) { if (A) InteriorActors.Add(A); return A; };
 	auto Box = [&](FVector L, FVector Sz, FLinearColor C, bool bCol = true) { return Add(Prop(CubeMesh, O + L, Sz / 100.f, C, bCol)); };
@@ -1277,12 +1280,13 @@ void AGolaGameMode::EnterInterior(const FString& Kind, const FString& Label, AAc
 	if (bGuild) BoxT(FVector(0, 0, -10), FVector(W, D, 20), StoneC, 4);   // lastricato di pietra
 	else if (bInn) BoxT(FVector(0, 0, -10), FVector(W, D, 20), Plank, 8);   // assi di legno consumate
 	else if (bPiacere) BoxT(FVector(0, 0, -10), FVector(W, D, 20), FLinearColor(0.16f, 0.07f, 0.05f), 8);   // legno scuro lucido
-	else Box(FVector(0, 0, -10), FVector(W, D, 20), bTemple ? StoneC : Plank);
+	else if (bTemple) BoxT(FVector(0, 0, -10), FVector(W, D, 20), StoneC, 4);   /* lastricato della chiesa */
+	else Box(FVector(0, 0, -10), FVector(W, D, 20), Plank);
 	Box(FVector(0, 0, Hh + 10), FVector(W, D, 20), bPiacere ? FLinearColor(0.05f, 0.02f, 0.035f) : Wood);
-	const int32 WallTex = bInn ? 5 : 0;   // la Locanda ha le pareti di legno, la Gilda di pietra
+	const int32 WallTex = bInn ? 5 : bTemple ? 7 : 0;   // la Locanda ha le pareti di legno, la Gilda di pietra
 	BoxT(FVector(0, D / 2 + 10, Hh / 2), FVector(W, 20, Hh), WallC, WallTex); BoxT(FVector(0, -D / 2 - 10, Hh / 2), FVector(W, 20, Hh), WallC, WallTex);
 	BoxT(FVector(W / 2 + 10, 0, Hh / 2), FVector(20, D, Hh), WallC, WallTex); BoxT(FVector(-W / 2 - 10, 0, Hh / 2), FVector(20, D, Hh), WallC, WallTex);
-	for (int i = -1; i <= 1; i++) Box(FVector(i * W / 4.f, 0, Hh - 10), FVector(26, D, 26), Wood);   // travi
+	if (!bTemple) for (int i = -1; i <= 1; i++) Box(FVector(i * W / 4.f, 0, Hh - 10), FVector(26, D, 26), Wood);   // travi (la chiesa ha le capriate)
 	if (bGuild) {   // zoccolo di legno scuro lungo le pareti e pilastri di pietra: un salone, non una stanza
 		BoxT(FVector(0, D / 2 - 4, 60), FVector(W, 8, 120), Wood, 5, false); BoxT(FVector(W / 2 - 4, 0, 60), FVector(8, D, 120), Wood, 5, false); BoxT(FVector(-W / 2 + 4, 0, 60), FVector(8, D, 120), Wood, 5, false);
 		BoxT(FVector(-W / 4.f, -D / 2 + 4, 60), FVector(W / 2 - 160, 8, 120), Wood, 5, false); BoxT(FVector(W / 4.f, -D / 2 + 4, 60), FVector(W / 2 - 160, 8, 120), Wood, 5, false);
@@ -1352,7 +1356,7 @@ void AGolaGameMode::EnterInterior(const FString& Kind, const FString& Label, AAc
 	  if (bGuild) { Persona(Cit[0], FVector(-W / 2 + 380.f, -420.f, 0), 60.f, TEXT("Idle"), TEXT("Una Discensore di rango E"));   /* lontana dalla bacheca: davanti copriva la E */
 		Persona(Cit[2], FVector(330.f, -250.f, 0), 40.f, TEXT("Talk"), TEXT("Un Discensore ferito")); Persona(Cit[5], FVector(450.f, -230.f, 0), 220.f, TEXT("Talk"), TEXT("Una cartografa"));
 		Persona(TEXT("NPC_Capitano_Dorn"), FVector(-300.f, -D / 2 + 300.f, 0), 70.f, TEXT("Idle"), TEXT("Capitano Dorn")); }
-	  if (bTemple) for (int32 r2 = 0; r2 < 3; r2++) Persona(Cit[(r2 * 2) % 6], FVector((r2 % 2 ? 200.f : -200.f), -80.f - r2 * 110.f, 0), 90.f, TEXT("Sit"), r2 == 1 ? TEXT("Una vedova in preghiera") : TEXT("Un devoto della Fiamma"));
+	  if (bTemple) for (int32 r2 = 0; r2 < 4; r2++) Persona(Cit[(r2 * 2) % 6], FVector((r2 % 2 ? 1.f : -1.f) * (150.f + (r2 % 3) * 60.f), -D / 2 + 700.f + (2 + r2 * 2) * 135.f - 20.f, 0), 90.f, TEXT("Sit"), r2 == 1 ? TEXT("Una vedova in preghiera") : TEXT("Un devoto della Fiamma"));
 	  if (bSmith) Persona(Cit[3], FVector(-200.f, 60.f, 0), 120.f, TEXT("Work"), TEXT("L'apprendista di Brannock"));
 	  if (bShop) { Persona(Cit[1], FVector(-150.f, -150.f, 0), 80.f, TEXT("Talk"), TEXT("Una madre con la febbre in casa")); Persona(TEXT("NPC_Sela"), FVector(W / 2 - 260.f, -D / 2 + 260.f, 0), 135.f, TEXT("Idle"), TEXT("Sela")); } }
 	// arredo per tipo
@@ -1397,7 +1401,56 @@ void AGolaGameMode::EnterInterior(const FString& Kind, const FString& Label, AAc
 	if (bSmith) { Box(FVector(-360, 180, 60), FVector(170, 140, 120), StoneC); Box(FVector(-360, 180, 125), FVector(120, 90, 10), FLinearColor(1.f, 0.35f, 0.08f), false);   // forgia accesa
 		for (int i = 0; i < 4; i++) Box(FVector(W / 2 - 30, -200 + i * 110, 150), FVector(8, 14, 120), FLinearColor(0.5f, 0.5f, 0.55f), false); }
 	if (bShop) for (int s2 = 0; s2 < 3; s2++) { Box(FVector(-W / 2 + 40, -150 + s2 * 150, 150 + s2 * 0), FVector(40, 120, 300), Wood); for (int j = 0; j < 4; j++) Box(FVector(-W / 2 + 60, -150 + s2 * 150 + R.FRandRange(-40, 40), 60 + j * 70), FVector(18, 18, 26), FLinearColor(R.FRandRange(0.2f, 0.6f), R.FRandRange(0.4f, 0.8f), R.FRandRange(0.2f, 0.5f)), false); }
-	if (bTemple) for (int i = -1; i <= 1; i += 2) { Box(FVector(i * 420, 0, Hh / 2), FVector(60, 60, Hh), StoneC); for (int r2 = 0; r2 < 3; r2++) Box(FVector(i * 200, -80 - r2 * 110, 28), FVector(260, 40, 56), Wood); }
+	if (bTemple) {   // (15 nov) LA CHIESA DELLA FIAMMA VIGILE: basilica a tre navate. Colonne con archi, cleristorio con le finestre alte da cui scende la luce,
+		// capriate di legno sotto il tetto a due falde, panche ai lati della corsia rossa, candelieri, e in fondo il BRACIERE della Fiamma dietro l'altare.
+		const float Hw = W / 2.f, Hd = D / 2.f, Xc = 380.f, Zc = 640.f, Ztt = Hh - 320.f;
+		const float Ya = -Hd + 520.f, Yb = Hd - 560.f;
+		UStaticMesh* Col = GolaEnvMesh(TEXT("Sale_Pilastro"));
+		for (int32 s = -1; s <= 1; s += 2) {
+			for (float y = Ya; y <= Yb + 1.f; y += 400.f) {
+				bool bCol = false;
+				if (Col) { const FBox Cb = Col->GetBoundingBox(); const float Sz = Zc / FMath::Max(1.f, (float)Cb.GetSize().Z); const float Sxy = FMath::Min(Sz, 75.f / FMath::Max(1.f, (float)FMath::Max(Cb.GetSize().X, Cb.GetSize().Y)));
+					if (Add(Prop(Col, O + FVector(s * Xc, y, -Cb.Min.Z * Sz), FVector(Sxy, Sxy, Sz), FLinearColor(1, 1, 1, 0)))) bCol = true; }
+				if (!bCol) BoxT(FVector(s * Xc, y, Zc / 2), FVector(70, 70, Zc), StoneC, 7);
+				BoxT(FVector(s * Xc, y, Zc + 20), FVector(110, 110, 40), StoneC, 7);   // capitello
+			}
+			BoxT(FVector(s * Xc, (Ya + Yb) / 2, Zc + 80), FVector(80, Yb - Ya + 130, 80), StoneC, 7);   // architrave sopra le colonne
+			BoxT(FVector(s * Xc, (Ya + Yb) / 2, (Zc + 120 + Ztt) / 2), FVector(50, Yb - Ya + 130, Ztt - Zc - 120), WallC, 7);   // cleristorio
+			Box(FVector(s * (Xc + Hw) / 2, 0, Zc + 125), FVector(Hw - Xc, D, 20), Wood);   // soffitto delle navate laterali
+			for (float y = Ya + 200.f; y < Yb; y += 400.f) {   // FINESTRE ALTE: vetro chiaro e un fascio di luce che scende nella navata
+				Box(FVector(s * (Xc - 28), y, (Zc + 120 + Ztt) / 2 + 40), FVector(6, 110, 300), FLinearColor(1.f, 0.9f, 0.72f), false);
+				Box(FVector(s * (Xc - 31), y, (Zc + 120 + Ztt) / 2 + 40), FVector(4, 14, 300), FLinearColor(0.05f, 0.05f, 0.05f), false);   // la colonnina della bifora
+				if (ASpotLight* Sl = GetWorld()->SpawnActor<ASpotLight>(O + FVector(s * (Xc - 60), y, (Zc + 120 + Ztt) / 2 + 40), FVector(-s, 0.15f, -0.75f).Rotation())) {
+					Sl->SpotLightComponent->SetIntensity(16000.f); Sl->SpotLightComponent->SetLightColor(FLinearColor(1.f, 0.88f, 0.68f)); Sl->SpotLightComponent->SetAttenuationRadius(1800.f);
+					Sl->SpotLightComponent->SetOuterConeAngle(24.f); Sl->SpotLightComponent->SetInnerConeAngle(8.f); Sl->SpotLightComponent->SetCastShadows(false); InteriorActors.Add(Sl); } }
+			for (float y = Ya; y < Yb; y += 500.f) Box(FVector(s * (Hw - 6), y + 250.f, 380), FVector(6, 90, 260), FLinearColor(0.85f, 0.75f, 0.55f), false);   // finestre basse delle navate laterali
+		}
+		// capriate e tetto a due falde sopra la navata centrale
+		const float Pd = FMath::RadiansToDegrees(FMath::Atan2(300.f, Xc)), Lr = FMath::Sqrt(Xc * Xc + 300.f * 300.f);
+		for (int32 s = -1; s <= 1; s += 2) if (AActor* Tf = BoxT(FVector(s * Xc / 2, 0, Ztt + 160), FVector(Lr + 60, D, 14), Wood, 5)) Tf->SetActorRotation(FRotator(-s * Pd, 0, 0));
+		for (float y = -Hd + 250.f; y < Hd - 100.f; y += 360.f) {
+			Box(FVector(0, y, Ztt + 10), FVector(2 * Xc + 40, 30, 36), Wood);   // catena
+			Box(FVector(0, y, Ztt + 150), FVector(24, 24, 290), Wood, false);   // monaco
+			for (int32 s = -1; s <= 1; s += 2) if (AActor* Pu = Box(FVector(s * Xc / 2, y, Ztt + 150), FVector(Lr, 26, 30), Wood, false)) Pu->SetActorRotation(FRotator(-s * Pd, 0, 0)); }
+		// corsia rossa e panche
+		Box(FVector(0, -100, 1), FVector(150, D - 700, 2), FLinearColor(0.32f, 0.04f, 0.04f), false);
+		UStaticMesh* Pan = GolaMeshPH(TEXT("painted_wooden_bench"));
+		for (float y = -Hd + 700.f; y < Hd - 950.f; y += 135.f) for (int32 s = -1; s <= 1; s += 2) {
+			if (Pan) { const FBox Pb = Pan->GetBoundingBox(); const bool bLungoX = Pb.GetSize().X >= Pb.GetSize().Y; const float Ps = 240.f / FMath::Max(1.f, (float)(bLungoX ? Pb.GetSize().X : Pb.GetSize().Y));
+				if (AActor* Pp = Add(Prop(Pan, O + FVector(s * 205.f, y, -Pb.Min.Z * Ps), FVector(Ps), FLinearColor(1, 1, 1, 0)))) { Pp->SetActorRotation(FRotator(0, bLungoX ? 0.f : 90.f, 0)); if (AStaticMeshActor* MzPa = Cast<AStaticMeshActor>(Pp)) if (UMaterialInterface* MzLe = GcmPBR(MzPa, TEXT("weathered_peeling_timber"), 120.f, FLinearColor(0.42f, 0.3f, 0.2f))) for (int32 Mi = 0; Mi < MzPa->GetStaticMeshComponent()->GetNumMaterials(); Mi++) MzPa->GetStaticMeshComponent()->SetMaterial(Mi, MzLe); } }   /* le panche dipinte di bianco stonavano: legno scuro */
+			else { Box(FVector(s * 205.f, y, 24), FVector(240, 40, 48), Wood); Box(FVector(s * 205.f, y - 22, 60), FVector(240, 6, 70), Wood, false); } }
+		// il BRACIERE DELLA FIAMMA VIGILE sul suo piedistallo dietro l'altare, tra due stendardi
+		BoxT(FVector(0, Hd - 60, 50), FVector(170, 110, 100), StoneC, 7);
+		if (UStaticMesh* FalM = GolaEnvMesh(TEXT("Falo_Bivacco"))) { if (AActor* Fi = Add(Prop(FalM, O + FVector(0, Hd - 60, 100), FVector(1.3f), FLinearColor(1, 1, 1, 0), false))) GolaFiammeFalo(Fi); }
+		if (APointLight* Fl = GetWorld()->SpawnActor<APointLight>(O + FVector(0, Hd - 120, 330), FRotator::ZeroRotator)) { Fl->PointLightComponent->SetIntensity(16000.f); Fl->PointLightComponent->SetLightColor(FLinearColor(1.f, 0.5f, 0.16f)); Fl->PointLightComponent->SetAttenuationRadius(1500.f); InteriorActors.Add(Fl); }
+		for (int32 s = -1; s <= 1; s += 2) { Box(FVector(s * 260.f, Hd - 12, 620), FVector(130, 8, 520), FLinearColor(0.38f, 0.05f, 0.04f), false); Box(FVector(s * 260.f, Hd - 16, 620), FVector(20, 6, 520), FLinearColor(0.75f, 0.55f, 0.18f), false); }
+		Box(FVector(0, Hd - 14, 900), FVector(320, 8, 40), FLinearColor(0.75f, 0.55f, 0.18f), false);   // fascia d'oro sopra il braciere
+		// lampadari sopra la navata e candelieri lungo le navate laterali
+		UStaticMesh* MzLamp = GolaMeshPH(TEXT("lantern_chandelier_01"));
+		for (int32 k = 0; k < 3 && MzLamp; k++) if (AActor* La = Add(Prop(MzLamp, O + FVector(0, -Hd + 800.f + k * 800.f, Ztt - 180.f), FVector(1.3f), FLinearColor(1, 1, 1, 0), false))) {
+			if (APointLight* Ll = GetWorld()->SpawnActor<APointLight>(O + FVector(0, -Hd + 800.f + k * 800.f, Ztt - 260.f), FRotator::ZeroRotator)) { Ll->PointLightComponent->SetIntensity(3500.f); Ll->PointLightComponent->SetLightColor(FLinearColor(1.f, 0.62f, 0.3f)); Ll->PointLightComponent->SetAttenuationRadius(900.f); InteriorActors.Add(Ll); } }
+		for (int32 s = -1; s <= 1; s += 2) for (float y = Ya + 200.f; y < Yb; y += 800.f) if (UStaticMesh* Cs = GolaMeshPH(TEXT("wooden_candlestick"))) Add(Prop(Cs, O + FVector(s * (Hw - 70.f), y, 0), FVector(1.4f), FLinearColor(1, 1, 1, 0), false));
+	}
 	if (bHome) { Table(FVector(200, -100, 0)); Box(FVector(W / 2 - 50, 250, 60), FVector(60, 80, 120), StoneC); }
 	if (Kind == TEXT("bisca") || Kind == TEXT("arena")) {   // la fossa dei ratti del sale: 4 ratti, 3 puntate (20 / 100 / 500) — 12 posti dove puntare attorno alla fossa
 		Box(FVector(0, 80, 20), FVector(360, 360, 40), FLinearColor(0.75f, 0.72f, 0.66f));   // il sale sul fondo della fossa
@@ -1443,10 +1496,10 @@ void AGolaGameMode::EnterInterior(const FString& Kind, const FString& Label, AAc
 			Interactables.Add({Who, F.Id, F.Label}); }
 		AActor* Crib = Box(FVector(-300, 260, 35), FVector(90, 60, 50), Plank); if (FamPath != 2) Box(FVector(-300, 260, 66), FVector(30, 30, 18), FLinearColor(0.9f, 0.85f, 0.75f), false);   // culla e fagottino (vuota se Abel è sparito)
 		Interactables.Add({Crib, TEXT("fam_neonato"), FamPath == 2 ? TEXT("La culla di Abel") : TEXT("Il tuo fratellino (Abel), nella culla")}); }
-	for (int i = 0; i < 5; i++) if (UStaticMesh* CM = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LaGola/Env/SM_Cassa_Piccola.SM_Cassa_Piccola"))) Add(Prop(CM, O + FVector(R.FRandRange(-W / 2 + 80, W / 2 - 80), -D / 2 + 90 + R.FRandRange(0, 60), 0), FVector(1.f), FLinearColor(1, 1, 1, 0)));
+	if (!bTemple) for (int i = 0; i < 5; i++) if (UStaticMesh* CM = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LaGola/Env/SM_Cassa_Piccola.SM_Cassa_Piccola"))) Add(Prop(CM, O + FVector(R.FRandRange(-W / 2 + 80, W / 2 - 80), -D / 2 + 90 + R.FRandRange(0, 60), 0), FVector(1.f), FLinearColor(1, 1, 1, 0)));
 	// luci calde (e una fredda nel tempio)
-	const FLinearColor LC = bTemple ? FLinearColor(0.75f, 0.85f, 1.f) : FLinearColor(1.f, 0.66f, 0.34f);
-	for (int i = -1; i <= 1; i++) { APointLight* L = GetWorld()->SpawnActor<APointLight>(O + FVector(i * (bGuild || bInn ? W / 4.f : 360.f), 0, Hh - 70), FRotator::ZeroRotator); L->PointLightComponent->SetIntensity(bSmith && i == -1 ? 9000 : bInn ? 2600 : bGuild ? 5200 : 4200); L->PointLightComponent->SetLightColor(bSmith && i == -1 ? FLinearColor(1.f, 0.4f, 0.12f) : bGuild ? FLinearColor(0.95f, 0.88f, 0.75f) : LC); L->PointLightComponent->SetAttenuationRadius(900.f); InteriorActors.Add(L); }
+	const FLinearColor LC = bTemple ? FLinearColor(1.f, 0.7f, 0.42f) : FLinearColor(1.f, 0.66f, 0.34f);   /* (15 nov) la chiesa: la luce fredda viene dalle finestre, quella calda dalle candele */
+	for (int i = -1; i <= 1; i++) { APointLight* L = GetWorld()->SpawnActor<APointLight>(O + FVector(i * (bGuild || bInn ? W / 4.f : 360.f), 0, Hh - 70), FRotator::ZeroRotator); L->PointLightComponent->SetIntensity(bSmith && i == -1 ? 9000 : bInn ? 2600 : bGuild ? 5200 : bTemple ? 1800 : 4200); L->PointLightComponent->SetLightColor(bSmith && i == -1 ? FLinearColor(1.f, 0.4f, 0.12f) : bGuild ? FLinearColor(0.95f, 0.88f, 0.75f) : LC); L->PointLightComponent->SetAttenuationRadius(900.f); InteriorActors.Add(L); }
 	P->SetActorLocation(O + FVector(0, -D / 2 + 150, 100)); if (APlayerController* PC = Cast<APlayerController>(P->GetController())) PC->SetControlRotation(FRotator(-12, 90, 0));
 	ShowArea(Label.ToUpper(), bGuild ? TEXT("parla con Orwen al bancone") : bHome ? TEXT("una casa di Soglia") : TEXT("il bancone è in fondo alla sala"));
 	if (Kind == TEXT("piacere") && !Flags.Contains(TEXT("massacro_velluto")) && !(Flags.Contains(TEXT("mira_morta")) && !Flags.Contains(TEXT("mira_trovata")))) {   // (la sera della furia per Mira la Casa è un'altra cosa)   // le succubi che hai vinto al piano 69 lavorano qui: si vedono, ammiccano, non combattono

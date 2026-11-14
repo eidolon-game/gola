@@ -65,8 +65,12 @@ void AGolaCharacter::PhotoTick(float Dt) {
 		extern float GolaTerrenoAltezza(float X, float Y);
 		static const FVector Pos[4] = { FVector(0, -4200, 170), FVector(-1700, -4300, 600), FVector(-2600, -600, 400), FVector(1500, -3900, 150) };
 		static const FVector Mira[4] = { FVector(0, -1900, 700), FVector(0, -1600, 900), FVector(0, -1300, 800), FVector(0, -1900, 2200) };
-		if (PhotoStep >= 5) { Mine(); PhotoStep = -1; UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE")); PC->ConsoleCommand(TEXT("quit")); return; }
+		if (PhotoStep >= 8) { Mine(); PhotoStep = -1; UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE")); PC->ConsoleCommand(TEXT("quit")); return; }
 		bGodMode = true;
+		if (!bPhotoPrepared && PhotoStep >= 5) { bPhotoPrepared = true;   /* dentro: la navata dalla porta, dall alto verso l altare, il braciere da vicino */
+			if (PhotoStep == 5) { for (auto& I : GM->Interactables) if (I.Actor && I.Kind == TEXT("door:temple")) { GM->EnterInterior(TEXT("temple"), TEXT("Chiesa della Fiamma Vigile"), I.Actor); break; } Mine(); }
+			else if (PhotoStep == 6) FreeCam(FVector(200000.f, -1300.f, 760.f), FRotator(-14.f, 90.f, 0.f));
+			else FreeCam(FVector(200000.f + 150.f, 500.f, 260.f), FRotator(2.f, 95.f, 0.f)); }
 		if (!bPhotoPrepared) { bPhotoPrepared = true;
 			if (PhotoStep == 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); }
 			else { const int32 k = PhotoStep - 1; FVector L = Pos[k]; L.Z += GolaTerrenoAltezza(L.X, L.Y); FVector T = Mira[k]; T.Z += GolaTerrenoAltezza(T.X, T.Y); FreeCam(L, (T - L).Rotation()); } }
