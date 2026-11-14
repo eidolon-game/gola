@@ -56,13 +56,14 @@ void GolaVegetazionePiano(UWorld* W, TArray<AActor*>& FloorActors, const TArray<
 		C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCastShadow(S.bOmbra); C->SetCullDistances(FMath::RoundToInt(S.Cull * 0.75f), FMath::RoundToInt(S.Cull)); C->SetCanEverAffectNavigation(false); C->RegisterComponent();
 		const FBox Bb = M->GetBoundingBox(); const float Hm = FMath::Max(1.f, (float)Bb.GetSize().Z);
 		const float Base = S.AltezzaCm > 0.f ? S.AltezzaCm / Hm : 1.f;
-		const float P = S.PerCasella * D / Var.Num();
+		const float P = S.PerCasella * D / Var.Num() * (S.AltezzaCm > 0.f ? 1.f : 0.6f); TArray<FTransform> MzTr;   /* (14 nov) tappeto al 60%: 14 mila piante davano 20 fps */
 		for (const FVector& Ce : Centri) {
 			int32 N = FMath::FloorToInt(P); if (R.FRand() < P - N) N++;
 			for (int32 k = 0; k < N; k++) {
 				const float X = Ce.X + R.FRandRange(-0.5f, 0.5f) * Tile, Y = Ce.Y + R.FRandRange(-0.5f, 0.5f) * Tile;
 				const float Sc = Base * R.FRandRange(S.S0, S.S1);
-				C->AddInstance(FTransform(FRotator(0.f, R.FRandRange(0.f, 360.f), 0.f), FVector(X, Y, GolaRilievoQuota(X, Y) - Bb.Min.Z * Sc - 4.f), FVector(Sc)), true); Tot++; } } }
+				MzTr.Add(FTransform(FRotator(0.f, R.FRandRange(0.f, 360.f), 0.f), FVector(X, Y, GolaRilievoQuota(X, Y) - Bb.Min.Z * Sc - 4.f), FVector(Sc))); Tot++; } }
+		if (MzTr.Num()) C->AddInstances(MzTr, false, true); }   /* in blocco: una per una il piano ci metteva 29 s a caricarsi */
 	}
 	// LA PARETE DELLA GOLA attorno allo strato: pareti di roccia enormi, sfalsate, più alte di ogni cosa
 	{ TArray<UStaticMesh*> Par; for (const TCHAR* Id : { TEXT("namaqualand_cliff_02"), TEXT("namaqualand_cliff_01"), TEXT("rock_face_01"), TEXT("rock_face_02"), TEXT("mountainside") }) if (UStaticMesh* M = GolaMeshPH(Id)) Par.Add(M);

@@ -94,7 +94,9 @@ void GolaTerrenoApplica(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cu
 	PM->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics); PM->SetCollisionObjectType(ECC_WorldStatic); PM->SetCollisionResponseToAllChannels(ECR_Block);
 	GtGriglia(PM, 0, 200.f, GtRMura + 400.f, [](float R) { return R < GtRMura; }, MatDentro);
 	{ extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta); if (UMaterialInterface* MzCamp = GcmPBR(W, TEXT("forest_floor"), 450.f, FLinearColor(0.85f, 0.85f, 0.8f))) MatFuori = MzCamp; }   /* (14 nov) campagna: sottobosco fotografico, non prato verde piatto */
-	GtGriglia(PM, 1, 700.f, GtROut, [](float R) { return R >= GtRMura; }, MatFuori ? MatFuori : MatDentro);
+	GtGriglia(PM, 1, 700.f, GtROut, [](float R) { return R >= GtRMura && R < GtRMura + 7000.f; }, MatFuori ? MatFuori : MatDentro);
+	{ extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta); UMaterialInterface* MzRoccia = GcmPBR(W, TEXT("rock_wall_10"), 1400.f, FLinearColor(0.62f, 0.6f, 0.56f));   /* (14 nov) la corona di montagne: roccia a grande scala, non terra chiara */
+	  GtGriglia(PM, 2, 700.f, GtROut, [](float R) { return R >= GtRMura + 7000.f; }, MzRoccia ? MzRoccia : MatFuori); }
 	PM->RegisterComponent(); FNavigationSystem::UpdateComponentData(*PM);
 	for (AActor* A : Suolo) { A->SetActorHiddenInGame(true); A->SetActorEnableCollision(false); }
 	// 3) tutto ciò che stava appoggiato a terra segue il terreno
