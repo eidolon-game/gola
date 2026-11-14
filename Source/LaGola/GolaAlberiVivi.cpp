@@ -27,16 +27,16 @@ namespace {
 struct FGavSpecie { const TCHAR* Nome; int32 Elem; uint32 Irrita; const TCHAR* Tronco; float Alt; const TCHAR* Avviso; const TCHAR* Colpo; };
 // elementi: 0 Fuoco, 1 Gelo, 2 Tuono, 3 Vento, 4 Sacro, 5 Vuoto, 6 Acqua, 7 Erba
 const FGavSpecie GavSpecie[10] = {
-	{ TEXT("albero di sale"),     3, 1u << 6,               TEXT("dead_tree_trunk_02"), 620.f, TEXT("L'albero di sale scricchiola: l'acqua che porti lo scioglie."),        TEXT("Schegge di sale ti tagliano.") },
-	{ TEXT("albero di luce"),     4, 1u << 5,               TEXT("dead_tree_trunk"),    760.f, TEXT("L'albero di luce si accende: sente il Vuoto che porti."),            TEXT("Un raggio bianco ti brucia gli occhi.") },
-	{ TEXT("albero d'acqua"),     6, 1u << 0,               TEXT("dead_tree_trunk_02"), 700.f, TEXT("La linfa dell'albero d'acqua ribolle: odia il tuo fuoco."),          TEXT("Un getto d'acqua ti spinge indietro.") },
-	{ TEXT("albero di ghiaccio"), 1, 1u << 0,               TEXT("dead_tree_trunk"),    680.f, TEXT("I rami di ghiaccio tintinnano: il tuo fuoco li spaventa."),         TEXT("Spuntoni di ghiaccio dal terreno.") },
-	{ TEXT("corallo vivo"),       6, 1u << 2,               TEXT("dead_tree_trunk_02"), 560.f, TEXT("Il corallo vivo si chiude: sente il tuono che porti."),             TEXT("Spore urticanti nell'aria.") },
-	{ TEXT("albero elettrico"),   2, (1u << 6) | (1u << 3), TEXT("dead_tree_trunk"),    800.f, TEXT("Archi tra le punte dell'albero elettrico: non sopporta il tuo elemento."), TEXT("Una scarica a catena ti attraversa.") },
-	{ TEXT("albero di vuoto"),    5, 1u << 4,               TEXT("dead_tree_trunk"),    820.f, TEXT("L'albero di vuoto beve la luce: sente il Sacro che porti."),         TEXT("Radici d'ombra ti afferrano e ti succhiano la vita.") },
-	{ TEXT("albero di brace"),    0, (1u << 1) | (1u << 6), TEXT("dead_tree_trunk_02"), 640.f, TEXT("La corteccia dell'albero di brace si spacca: il tuo gelo lo irrita."), TEXT("Lapilli ti piovono addosso.") },
-	{ TEXT("albero di vene"),     7, 1u << 0,               TEXT("dead_tree_trunk"),    700.f, TEXT("Le vene dell'albero pulsano più forte: odiano il fuoco."),           TEXT("Le vene ti frustano.") },
-	{ TEXT("albero di vuoto"),    5, 1u << 4,               TEXT("dead_tree_trunk"),    820.f, TEXT("L'albero di vuoto beve la luce: sente il Sacro che porti."),         TEXT("Radici d'ombra ti afferrano e ti succhiano la vita.") },
+	{ TEXT("albero di sale"),     3, 1u << 6,               TEXT("quiver_tree_02"), 620.f, TEXT("L'albero di sale scricchiola: l'acqua che porti lo scioglie."),        TEXT("Schegge di sale ti tagliano.") },
+	{ TEXT("albero di luce"),     4, 1u << 5,               TEXT("quiver_tree_01"),    760.f, TEXT("L'albero di luce si accende: sente il Vuoto che porti."),            TEXT("Un raggio bianco ti brucia gli occhi.") },
+	{ TEXT("albero d'acqua"),     6, 1u << 0,               TEXT("quiver_tree_02"), 700.f, TEXT("La linfa dell'albero d'acqua ribolle: odia il tuo fuoco."),          TEXT("Un getto d'acqua ti spinge indietro.") },
+	{ TEXT("albero di ghiaccio"), 1, 1u << 0,               TEXT("quiver_tree_01"),    680.f, TEXT("I rami di ghiaccio tintinnano: il tuo fuoco li spaventa."),         TEXT("Spuntoni di ghiaccio dal terreno.") },
+	{ TEXT("corallo vivo"),       6, 1u << 2,               TEXT("quiver_tree_02"), 560.f, TEXT("Il corallo vivo si chiude: sente il tuono che porti."),             TEXT("Spore urticanti nell'aria.") },
+	{ TEXT("albero elettrico"),   2, (1u << 6) | (1u << 3), TEXT("quiver_tree_01"),    800.f, TEXT("Archi tra le punte dell'albero elettrico: non sopporta il tuo elemento."), TEXT("Una scarica a catena ti attraversa.") },
+	{ TEXT("albero di vuoto"),    5, 1u << 4,               TEXT("quiver_tree_01"),    820.f, TEXT("L'albero di vuoto beve la luce: sente il Sacro che porti."),         TEXT("Radici d'ombra ti afferrano e ti succhiano la vita.") },
+	{ TEXT("albero di brace"),    0, (1u << 1) | (1u << 6), TEXT("quiver_tree_02"), 640.f, TEXT("La corteccia dell'albero di brace si spacca: il tuo gelo lo irrita."), TEXT("Lapilli ti piovono addosso.") },
+	{ TEXT("albero di vene"),     7, 1u << 0,               TEXT("quiver_tree_01"),    700.f, TEXT("Le vene dell'albero pulsano più forte: odiano il fuoco."),           TEXT("Le vene ti frustano.") },
+	{ TEXT("albero di vuoto"),    5, 1u << 4,               TEXT("quiver_tree_01"),    820.f, TEXT("L'albero di vuoto beve la luce: sente il Sacro che porti."),         TEXT("Radici d'ombra ti afferrano e ti succhiano la vita.") },
 };
 struct FGavAlbero { TWeakObjectPtr<AActor> Tronco; TWeakObjectPtr<UPointLightComponent> Luce; FVector Pos; int32 Specie = 0; float AvvisoT = -1.f, Cd = 0.f, Fase = 0.f; bool bDono = false; };
 TArray<FGavAlbero> GavAlberi; int32 GavPiano = -1;
@@ -62,7 +62,7 @@ void GolaAlberiViviPiano(UWorld* W, TArray<AActor*>& FloorActors, const TArray<F
 	GavAlberi.Reset(); GavPiano = F;
 	if (!W || F <= 0 || F == 69 || Centri.Num() < 40) return;
 	const int32 B = FMath::Clamp((F - 1) / 10, 0, 9); const FGavSpecie& S = GavSpecie[B];
-	UStaticMesh* Tm = GolaMeshPH(S.Tronco); if (!Tm) Tm = GolaMeshPH(TEXT("dead_tree_trunk")); if (!Tm) return;
+	UStaticMesh* Tm = GolaMeshPH(S.Tronco); if (!Tm) Tm = GolaMeshPH(TEXT("quiver_tree_01"));   /* (15 nov) dead_tree_trunk è un tronco CADUTO, sdraiato: non serve per un albero in piedi */ if (!Tm) return;
 	UStaticMesh* Sfera = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	UMaterialInterface* Bagliore = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/VFX/M_VFX_Additivo.M_VFX_Additivo"));
 	FRandomStream R(F * 7717 + 3); const int32 N = 3 + (F % 3);

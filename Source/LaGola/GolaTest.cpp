@@ -90,7 +90,9 @@ void AGolaCharacter::PhotoTick(float Dt) {
 			bGodMode = true;   /* i mostri non devono riportarci in città durante le foto */
 			if (Sub == 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); GM->EnterFloor(Fp); Mine(); }   /* prima si gioca: altrimenti resta il menu del titolo */
 			else if (Sub == 1) { const FVector Sd = GolaCieloSoleDir(Fp); FreeCam(GetActorLocation() + FVector(0, 0, 250), FRotator(S == 4 ? 50.f : 20.f, FMath::RadiansToDegrees(FMath::Atan2(Sd.Y, Sd.X)), 0.f)); }
-			else if (Sub == 3) { FVector Ap; float Aa = 700.f; if (GolaAlberoVivoVicino(GetActorLocation(), Ap, Aa)) { const FVector MzC = Ap + (GetActorLocation() - Ap).GetSafeNormal2D() * 1000.f + FVector(0, 0, 260.f);   /* verso il giocatore: sempre su terreno calpestabile */ FreeCam(MzC, (Ap + FVector(0, 0, Aa * 0.55f) - MzC).Rotation()); } else Mine(); }
+			else if (Sub == 3) { FVector Ap; float Aa = 700.f; if (GolaAlberoVivoVicino(GetActorLocation(), Ap, Aa)) { const FVector MzT = Ap + FVector(0, 0, Aa * 0.55f); FVector MzC = Ap + (GetActorLocation() - Ap).GetSafeNormal2D() * 1400.f + FVector(0, 0, 500.f);   /* (15 nov) 8 direzioni: la prima con la vista libera sull albero */
+				FCollisionQueryParams MzQ; MzQ.AddIgnoredActor(this); for (int32 MzK = 0; MzK < 8; MzK++) { const FVector MzD = FRotator(0.f, MzK * 45.f, 0.f).Vector(); const FVector MzP = Ap + MzD * 1400.f + FVector(0, 0, 500.f); FHitResult MzH; if (!GetWorld()->LineTraceSingleByChannel(MzH, MzP, MzT + MzD * 250.f, ECC_Visibility, MzQ)) { MzC = MzP; break; } }
+				FreeCam(MzC, (MzT - MzC).Rotation()); } else Mine(); }
 			else { FVector Tg = GetActorLocation() + FVector(3000, 0, 0); float Best = 1e12f;
 				for (const FBox2D& Bv : GM->BuchiVuoto) { const FVector C = GM->TileToWorld(FIntPoint(FMath::RoundToInt((Bv.Min.X + Bv.Max.X) * 0.5f), FMath::RoundToInt((Bv.Min.Y + Bv.Max.Y) * 0.5f))); const float D2 = FVector::DistSquared2D(C, GetActorLocation()); if (D2 < Best) { Best = D2; Tg = C; } }
 				const FVector Dir = (Tg - GetActorLocation()).GetSafeNormal2D(); const FVector MzCam = Tg - Dir * 2200.f + FVector(0, 0, 600);

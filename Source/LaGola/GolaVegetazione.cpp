@@ -22,7 +22,8 @@ struct FGvSpecie { const TCHAR* Id; float PerCasella; float S0, S1; float Cull; 
 static void GolaBoscoRovesciato(UWorld* W, AActor* Host, USceneComponent* Rt, const TArray<FBox2D>& Affacci, float RaggioCorona, int32 F)
 {
 	auto Carica = [](std::initializer_list<const TCHAR*> Ids) { TArray<UStaticMesh*> O; for (const TCHAR* I : Ids) if (UStaticMesh* M = GolaMeshPH(I)) O.Add(M); return O; };
-	const TArray<UStaticMesh*> Tronchi = Carica({ TEXT("dead_tree_trunk"), TEXT("dead_tree_trunk_02") });
+	TArray<UStaticMesh*> Tronchi = Carica({ TEXT("dead_tree_trunk"), TEXT("dead_tree_trunk_02"), TEXT("quiver_tree_01"), TEXT("quiver_tree_02") });
+	Tronchi.RemoveAll([](UStaticMesh* M) { const FVector S = M->GetBoundingBox().GetSize(); return S.Z < FMath::Max(S.X, S.Y); });   /* (15 nov) i dead_tree_trunk sono tronchi sdraiati: appesi sembravano travi. Solo modelli verticali */
 	const TArray<UStaticMesh*> Conifere = Carica({ TEXT("fir_sapling"), TEXT("pine_sapling_small") });
 	const TArray<UStaticMesh*> Fronde = Carica({ TEXT("shrub_04"), TEXT("wild_rooibos_bush"), TEXT("pachira_aquatica_01"), TEXT("shrub_03"), TEXT("fern_02") });
 	const TArray<UStaticMesh*> Liane = Carica({ TEXT("single_root"), TEXT("pine_roots"), TEXT("root_cluster_01") });
