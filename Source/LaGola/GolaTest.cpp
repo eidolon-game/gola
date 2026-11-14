@@ -81,19 +81,21 @@ void AGolaCharacter::PhotoTick(float Dt) {
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("fotocieli")) && GM) {
 		extern bool GolaCieloAperto(int32 F); extern FVector GolaCieloSoleDir(int32 F);
-		const int32 S = PhotoStep / 3, Sub = PhotoStep % 3;
+		const int32 S = PhotoStep / 4, Sub = PhotoStep % 4;
 		if (S >= 10) { Mine(); PhotoStep = -1; UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE")); PC->ConsoleCommand(TEXT("quit")); return; }
 		int32 Fp = S * 10 + 1; for (int32 k = 1; k <= 9; k++) if (GolaCieloAperto(S * 10 + k)) { Fp = S * 10 + k; break; }
 		const float Attesa = Sub == 0 ? 0.5f : (Sub == 1 ? 9.f : 3.f);
+		extern bool GolaAlberoVivoVicino(const FVector& Da, FVector& Pos, float& Alt);
 		if (!bPhotoPrepared) { bPhotoPrepared = true;
 			bGodMode = true;   /* i mostri non devono riportarci in città durante le foto */
 			if (Sub == 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); GM->EnterFloor(Fp); Mine(); }   /* prima si gioca: altrimenti resta il menu del titolo */
 			else if (Sub == 1) { const FVector Sd = GolaCieloSoleDir(Fp); FreeCam(GetActorLocation() + FVector(0, 0, 250), FRotator(S == 4 ? 50.f : 20.f, FMath::RadiansToDegrees(FMath::Atan2(Sd.Y, Sd.X)), 0.f)); }
+			else if (Sub == 3) { FVector Ap; float Aa = 700.f; if (GolaAlberoVivoVicino(GetActorLocation(), Ap, Aa)) { const FVector MzC = Ap + (GetActorLocation() - Ap).GetSafeNormal2D() * 1000.f + FVector(0, 0, 260.f);   /* verso il giocatore: sempre su terreno calpestabile */ FreeCam(MzC, (Ap + FVector(0, 0, Aa * 0.55f) - MzC).Rotation()); } else Mine(); }
 			else { FVector Tg = GetActorLocation() + FVector(3000, 0, 0); float Best = 1e12f;
 				for (const FBox2D& Bv : GM->BuchiVuoto) { const FVector C = GM->TileToWorld(FIntPoint(FMath::RoundToInt((Bv.Min.X + Bv.Max.X) * 0.5f), FMath::RoundToInt((Bv.Min.Y + Bv.Max.Y) * 0.5f))); const float D2 = FVector::DistSquared2D(C, GetActorLocation()); if (D2 < Best) { Best = D2; Tg = C; } }
 				const FVector Dir = (Tg - GetActorLocation()).GetSafeNormal2D(); const FVector MzCam = Tg - Dir * 2200.f + FVector(0, 0, 600);
 				FreeCam(MzCam, FRotator(12.f, Dir.Rotation().Yaw, 0.f)); } }
-		if (Sub > 0 && PhotoT >= Attesa && PhotoT - Dt < Attesa) { const FString Nm = FString::Printf(TEXT("cielo_%02d_piano%d_%s"), S, Fp, Sub == 1 ? TEXT("sole") : TEXT("affaccio")); Shot(*Nm); }
+		if (Sub > 0 && PhotoT >= Attesa && PhotoT - Dt < Attesa) { const FString Nm = FString::Printf(TEXT("cielo_%02d_piano%d_%s"), S, Fp, Sub == 1 ? TEXT("sole") : Sub == 2 ? TEXT("affaccio") : TEXT("albero")); Shot(*Nm); }
 		if (PhotoT >= Attesa + 0.8f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
 		return;
 	}

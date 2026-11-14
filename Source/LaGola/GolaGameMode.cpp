@@ -829,7 +829,8 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 		GolaPavimentoContinuo(GetWorld(), FloorActors, CentriPav, Tile, MzPav, F * 37, MzSoff);
 		{ extern void GolaVegetazionePiano(UWorld* W, TArray<AActor*>& FloorActors, const TArray<FVector>& Centri, float Tile, int32 F, float MezzoLato, const TArray<FBox2D>& Affacci);
 		  TArray<FBox2D> MzAff; for (const FBox2D& Bv : BuchiVuoto) { const FVector MzA = TileToWorld(FIntPoint(Bv.Min.X, Bv.Min.Y)) - FVector(Tile * 0.5f, Tile * 0.5f, 0), MzB = TileToWorld(FIntPoint(Bv.Max.X, Bv.Max.Y)) - FVector(Tile * 0.5f, Tile * 0.5f, 0); MzAff.Add(FBox2D(FVector2D(MzA.X, MzA.Y), FVector2D(MzB.X, MzB.Y))); }   /* gli affacci in coordinate del mondo: da li sorgono le guglie del Bosco Rovesciato */
-		  GolaVegetazionePiano(GetWorld(), FloorActors, CentriPav, Tile, F, MapN * Tile * 0.5f, MzAff); } }   /* (14 nov) vegetazione dello strato e parete della Gola attorno */   /* (14 nov) pavimento unico senza giunture (GolaPavimento.cpp) */
+		  GolaVegetazionePiano(GetWorld(), FloorActors, CentriPav, Tile, F, MapN * Tile * 0.5f, MzAff);
+		  extern void GolaAlberiViviPiano(UWorld* W, TArray<AActor*>& FloorActors, const TArray<FVector>& Centri, int32 F); GolaAlberiViviPiano(GetWorld(), FloorActors, CentriPav, F); }   /* (15 nov) alberi che reagiscono all elemento (GolaAlberiVivi.cpp) */ }   /* (14 nov) vegetazione dello strato e parete della Gola attorno */   /* (14 nov) pavimento unico senza giunture (GolaPavimento.cpp) */
 	// LE TORCE fanno luce davvero: una luce arancione piccola per torcia (le lontane le spegne LuciTick, quelle vicine tremano come fiamme)
 	{ int32 Nt = 0; for (const FVector& Tp : Torce) { if (Nt >= 220) break;
 		if (APointLight* L = GetWorld()->SpawnActor<APointLight>(Tp, FRotator::ZeroRotator)) { UPointLightComponent* Lc = L->PointLightComponent; Lc->SetMobility(EComponentMobility::Movable);
@@ -1941,7 +1942,7 @@ void AGolaGameMode::TogglePause() { bPaused = !bPaused; UGameplayStatics::SetGam
 #include "GolaProf.h"
 void GolaSentinellaTick(AGolaGameMode* GM, float Dt);   // GolaSentinella.cpp: prestazioni e stati anomali
 void AGolaGameMode::Tick(float Dt) {
-	{ extern void GolaCieloSegui(UWorld* W); GolaCieloSegui(GetWorld()); }   /* (15 nov) la cupola del cielo segue la camera */
+	{ extern void GolaCieloSegui(UWorld* W); GolaCieloSegui(GetWorld()); extern void GolaAlberiViviTick(UWorld* W, float Dt); if (CurrentFloor > 0) GolaAlberiViviTick(GetWorld(), Dt); }   /* (15 nov) la cupola del cielo segue la camera */
 	Super::Tick(Dt); GolaSentinellaTick(this, Dt);
 	{ extern void GolaVoragineTick(float Dt); GolaVoragineTick(Dt); extern void GolaVoragineEsposizione(UWorld* W, bool bCitta, float Dt); GolaVoragineEsposizione(GetWorld(), CurrentFloor <= 0 && !InInterior(), Dt);
 	  if (CurrentFloor <= 0 && !InInterior()) if (APawn* MzPw = UGameplayStatics::GetPlayerPawn(this, 0)) { extern float GolaTerrenoAltezza(float X, float Y); const FVector MzL = MzPw->GetActorLocation(); const float MzH = GolaTerrenoAltezza(MzL.X, MzL.Y);
