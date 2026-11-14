@@ -111,3 +111,7 @@ Fonti: tre ricerche del 13 nov (resa su 1660 Ti, generazione procedurale, archiv
 
 ## Fonti principali
 Lumen Performance Guide · Tom Looman, 5.8 performance highlights · note 5.8 · forum Epic: SSGI deprecato, regressione GTX 1660 DX12 5.8, Lumen e SM6, VSM vs CSM, ISM vs HISM · contact shadows, DFAO, TSR, volumetric fog, virtual texturing (doc Epic) · WitchDev/RandomizedTilingMaterials · PCG generation modes, Shape Grammar, Biome Core, Cassini, Electric Dreams · BenPyton/ProceduralDungeon · mxgmn/WaveFunctionCollapse · watabou TownGeneratorOS · Geometry Scripting · SetBindingByTag/Dynamic binding (Sequencer).
+- 14 nov 04:40 — **Misura fps pulita**: `prova_leggera.ps1 -Modo "-camminata -novideo" -Qualita gioco` (la registrazione video e gli scatti falsano gli fps: 2 fps con la registrazione a 1600x900!). Soglia: **42 fps di media** (mediana 41) a 1600x900 qualità 2, TAA 85%. ProfileGPU automatico negli scatti 09_piazza e 11_piano1 del -foto (log `foto_run.log`, cercare "GPU Profile").
+  - Gola alleggerita: 3 anelli x 15 pareti LavaTube (prima 7x22: base pass 24 ms), 40 massi sull'orlo, cull 9-11k.
+  - Kit GS alleggerito (muro 10x2x11 suddivisioni, pavimento continuo 3x3 per casella, cull 90 m). Piano 15 ~22 fps nelle foto (da rimisurare con -novideo in un piano).
+  - Da valutare: DBuffer forza il depth prepass (2-3 ms) ma non usiamo decal → r.DBuffer=False (ricompila tutti gli shader: farlo di notte).

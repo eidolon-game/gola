@@ -68,8 +68,8 @@ void GolaVoragineCostruisci(UWorld* W, FVector GC, float RG, TArray<AActor*>& Fl
 	// 1) LE PARETI: anelli sfalsati di pareti di caverna fotografiche, rivolte verso il centro, a raggio irregolare
 	int32 NP = 0;
 	if (Pareti.Num())
-		for (int32 Liv = 0; Liv < 7; Liv++) {
-			const float Z = -250.f - Liv * 1050.f; const int32 N = 22;
+		for (int32 Liv = 0; Liv < 3; Liv++) {   /* (14 nov) solo i 3 anelli alti: i pezzi fotogrammetrici sono pesanti (base pass 24 ms a Soglia); sotto c e nebbia e il tubo */
+			const float Z = -250.f - Liv * 1050.f; const int32 N = 15;
 			for (int32 q = 0; q < N; q++) {
 				const float A = (q + (Liv % 2) * 0.5f + R.FRandRange(-0.15f, 0.15f)) / N * 360.f; const float Ar = FMath::DegreesToRadians(A);
 				const FVector D(FMath::Cos(Ar), FMath::Sin(Ar), 0.f); const float Rr = GvRaggio(RG, A, Z);
@@ -78,15 +78,15 @@ void GolaVoragineCostruisci(UWorld* W, FVector GC, float RG, TArray<AActor*>& Fl
 				const bool bSott = (R.FRand() < 0.5f); const FRotator Rot(R.FRandRange(-12.f, 12.f), A + 180.f + R.FRandRange(-25.f, 25.f), bSott ? 180.f : 0.f);
 				const FBox Bb = M->GetBoundingBox(); const float Sz = S * R.FRandRange(0.9f, 1.3f); const float Cima = (bSott ? -Bb.Min.Z : Bb.Max.Z) * Sz;   /* la cima del pezzo resta sotto l orlo */
 				const float Zc = (-80.f - Liv * 1050.f) - Cima;
-				Inst(M, FTransform(Rot, GC + D * (Rr - 150.f) + FVector(0, 0, Zc), FVector(S, S, Sz)), 22000.f); NP++; } }
+				Inst(M, FTransform(Rot, GC + D * (Rr - 150.f) + FVector(0, 0, Zc), FVector(S * 1.25f, S * 1.25f, Sz)), 11000.f); NP++; } }
 	// 2) L'ORLO: speroni e massi che sporgono sul vuoto, inclinati verso il basso (niente cerchio perfetto)
 	if (Massi.Num())
-		for (int32 q = 0; q < 70; q++) {
-			const float A = q / 70.f * 360.f + R.FRandRange(-2.f, 2.f); const float Ar = FMath::DegreesToRadians(A); const FVector D(FMath::Cos(Ar), FMath::Sin(Ar), 0.f);
+		for (int32 q = 0; q < 40; q++) {
+			const float A = q / 40.f * 360.f + R.FRandRange(-2.f, 2.f); const float Ar = FMath::DegreesToRadians(A); const FVector D(FMath::Cos(Ar), FMath::Sin(Ar), 0.f);
 			UStaticMesh* M = Massi[R.RandRange(0, Massi.Num() - 1)]; const FVector E = M->GetBoundingBox().GetExtent();
 			const float S = R.FRandRange(500.f, 1100.f) / (2.f * FMath::Max3(1.f, (float)E.X, (float)E.Y));
 			const float Rr = RG + R.FRandRange(-450.f, 50.f), Z = R.FRandRange(-500.f, -80.f);
-			Inst(M, FTransform(FRotator(R.FRandRange(15.f, 45.f), A + 180.f, R.FRandRange(-30.f, 30.f)), GC + D * Rr + FVector(0, 0, Z), FVector(S)), 18000.f); }
+			Inst(M, FTransform(FRotator(R.FRandRange(15.f, 45.f), A + 180.f, R.FRandRange(-30.f, 30.f)), GC + D * Rr + FVector(0, 0, Z), FVector(S)), 9000.f); }
 	// 3) CATENE che pendono nel buio da sotto l'orlo, a grappoli: qualcuno, un tempo, ci calava qualcosa
 	if (Catena) {
 		const FVector Ec = Catena->GetBoundingBox().GetExtent(); const float Hc = FMath::Max(1.f, (float)Ec.Z * 2.f);
