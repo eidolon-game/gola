@@ -8,6 +8,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Kismet/GameplayStatics.h"
 #include "AIController.h"
+#include "Navigation/PathFollowingComponent.h"
 #include "NavigationSystem.h"
 #include "UObject/ConstructorHelpers.h"
 #include "EngineUtils.h"
@@ -352,7 +353,14 @@ void AGolaFoe::Tick(float Dt) { GOLA_PROF("Mostri");
 	  // Anche il MOVIMENTO (CharacterMovement, che pesava a ogni fotogramma per tutti i ~150 mostri) segue lo stesso ritmo; le ossa solo se a schermo.
 	  const float D2p = FVector::DistSquared2D(GetActorLocation(), P->GetActorLocation()); const bool bLibero = !bBoss && !bMini && Aware == EGolaAware::Ignaro;
 	  const int32 Liv = !bLibero ? 0 : D2p > 6000.f * 6000.f ? 2 : D2p > 2500.f * 2500.f ? 1 : 0;
-	  const float Want = Liv == 2 ? 0.5f : Liv == 1 ? 0.15f : 0.f; if (!FMath::IsNearlyEqual(GetActorTickInterval(), Want)) { SetActorTickInterval(Want); if (GetCharacterMovement()) GetCharacterMovement()->SetComponentTickInterval(Want); }
+	  // (15 nov) nel Bosco in combattimento ~300 mostri "svegli" giravano tutti a ogni fotogramma (gioco 33-60 ms): anche chi ti ha visto rallenta con la distanza
+	  // (oltre 20 m 20 volte al secondo, oltre 45 m 10, oltre 80 m 4), e il ritmo vale anche per il cervello (AIController), il percorso e lo scheletro.
+	  const float MzDist = FMath::Sqrt(D2p);
+	  const float WantSveglio = (bBoss || bMini) ? 0.f : MzDist > 8000.f ? 0.25f : MzDist > 4500.f ? 0.1f : MzDist > 2000.f ? 0.05f : 0.f;
+	  const float Want = FMath::Max(Liv == 2 ? 0.5f : Liv == 1 ? 0.15f : 0.f, WantSveglio);
+	  if (!FMath::IsNearlyEqual(GetActorTickInterval(), Want)) { SetActorTickInterval(Want); if (GetCharacterMovement()) GetCharacterMovement()->SetComponentTickInterval(Want);
+		if (GetMesh()) GetMesh()->SetComponentTickInterval(Want);
+		if (AAIController* MzAI = Cast<AAIController>(GetController())) { MzAI->SetActorTickInterval(Want); if (UPathFollowingComponent* MzPF = MzAI->GetPathFollowingComponent()) MzPF->SetComponentTickInterval(Want); } }
 	  if (GetMesh()) { GetMesh()->VisibilityBasedAnimTickOption = Liv > 0 || !bBoss ? EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered : EVisibilityBasedAnimTickOption::AlwaysTickPose; GetMesh()->bEnableUpdateRateOptimizations = true; } }
 	if (FreezeT > 0) { FreezeT -= Dt; return; }
 	if (bBoss || bMini) BossAoeTick(Dt, P); if (bBoss && BrainIdx >= 0) GolaBossRequisitoTick(this, Dt); if (bBoss && !bMini && FMath::FRand() < Dt / 3.f) GolaBossVelocita(this);   /* (13 nov) evoluzioni proprie del padrone (lava, radici, marea) */   // i cerchi a terra esplodono anche mentre il boss è esausto

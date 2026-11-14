@@ -82,6 +82,14 @@ void GolaSentinellaTick(AGolaGameMode* GM, float Dt)
 		const FString R = FString::Printf(TEXT("[PERF] %s fps %.0f | gioco %.1f ms disegno %.1f ms scheda %.1f ms | attori %d luci %d (ombre %d) scheletri %d (visti %d) | %s (%.0f %.0f %.0f) | ms:%s"),
 			*FDateTime::Now().ToString(TEXT("%H:%M:%S")), GAverageFPS, GameMs, DrawMs, GpuMs, Attori, Luci, LuciOmbra, Scheletri, ScheletriVisti, *Dove(GM), L.X, L.Y, L.Z, *Prof);
 		UE_LOG(LogTemp, Warning, TEXT("%s"), *R); ScriviRiga(TEXT("prestazioni.txt"), R);
+		// (15 nov) -statdump: ogni 30 s nei piani, chi tiene il thread di gioco (classi di componenti che fanno Tick) + medie delle statistiche del motore
+		static double MzProxDump = 0.0;
+		if (GM->CurrentFloor > 0 && Ora >= MzProxDump && FParse::Param(FCommandLine::Get(), TEXT("statdump"))) { MzProxDump = Ora + 30.0;
+			TMap<FString, int32> MzCl; for (TObjectIterator<UActorComponent> It; It; ++It) if (It->GetWorld() == W && It->IsRegistered() && It->IsComponentTickEnabled()) MzCl.FindOrAdd(It->GetClass()->GetName())++;
+			for (TActorIterator<AActor> It(W); It; ++It) if (It->IsActorTickEnabled()) MzCl.FindOrAdd(TEXT("Attore:") + It->GetClass()->GetName())++;
+			MzCl.ValueSort([](int32 A, int32 B) { return A > B; }); FString MzS; int32 MzN = 0; for (const TPair<FString, int32>& Kv : MzCl) { if (MzN++ >= 12) break; MzS += FString::Printf(TEXT(" %s=%d"), *Kv.Key, Kv.Value); }
+			UE_LOG(LogTemp, Warning, TEXT("[TICK] %s"), *MzS); ScriviRiga(TEXT("prestazioni.txt"), TEXT("[TICK]") + MzS);
+			if (GEngine) { static bool bMzStat = false; if (!bMzStat) { bMzStat = true; GEngine->Exec(W, TEXT("stat game")); } GEngine->Exec(W, TEXT("stat dumpave -num=60 -ms=0.4")); } }
 	}
 
 	// ---- stati anomali ----
