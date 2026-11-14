@@ -387,7 +387,7 @@ bool AGolaGameMode::BorgoPlace(const FString& Kind, FVector& Out) const {
 // ============================================================================
 //  IL CULTO DELLA FIAMMA VIGILE (la religione del Concilio)
 //  Quando gli dei scesero nella Gola si portarono via la luce. Ne restò una scintilla, che Re Ardovan I accese sull'orlo del pozzo:
-//  la Fiamma Vigile, che arde nel Tempio. Il Concilio insegna che finché arde Soglia esiste, e che il grigio è la Gola che beve.
+//  la Fiamma Vigile, che arde nella Chiesa. Il Concilio insegna che finché arde Soglia esiste, e che il grigio è la Gola che beve.
 //  Clero: l'Alto Lettore, i Lumi (sacerdoti), gli Accoliti dei Ceri. I Sette Ceri: i santi scesi con una candela e mai tornati.
 //  Ore: Lodi all'alba (6), Mezzodì (12), Vespro della Fiamma (19). Ogni settimo giorno è il Giorno della Fiamma: botteghe chiuse, messa,
 //  e la sera la Notte dei Ceri, una processione di incappucciati con le candele che gira le piazze.
@@ -401,18 +401,18 @@ void AGolaGameMode::FedeTick(float Dt, AGolaCharacter* P) {
 			ShowArea(PiazzeNomi[Qui].ToUpper(), Sub[FMath::Clamp(Qui, 0, (int32)UE_ARRAY_COUNT(Sub) - 1)]); } } }
 	const int32 Hh = (int32)World.Hour; const int32 Key = World.Day * 100 + Hh;
 	if (Key != FedeLastBell) { FedeLastBell = Key;
-		if (Hh == 6) Msg(TEXT("Le campane delle Lodi. Dal Tempio un Lume canta il ringraziamento: la Fiamma ha vegliato un'altra notte."));
+		if (Hh == 6) Msg(TEXT("Le campane delle Lodi. Dalla Chiesa un Lume canta il ringraziamento: la Fiamma ha vegliato un'altra notte."));
 		else if (Hh == 12) Msg(TEXT("Mezzodì: un rintocco solo. Gli accoliti accendono il cero di mezzogiorno nella Cappella dei Sette Ceri."));
-		else if (Hh == 19) Msg(World.Day % 7 == 0 ? TEXT("Vespro del Giorno della Fiamma. Stanotte c'è la processione dei Ceri: le botteghe sono chiuse da stamattina.") : TEXT("Vespro della Fiamma. Le botteghe chiudono le imposte, i devoti portano una candela al Tempio."));
+		else if (Hh == 19) Msg(World.Day % 7 == 0 ? TEXT("Vespro del Giorno della Fiamma. Stanotte c'è la processione dei Ceri: le botteghe sono chiuse da stamattina.") : TEXT("Vespro della Fiamma. Le botteghe chiudono le imposte, i devoti portano una candela in Chiesa."));
 		else if (Hh == 8 && World.Day % 7 == 3) Msg(TEXT("Giorno di mercato: dalla campagna arrivano i carri. In Piazza del Mercato si vende di tutto, fino a mezzogiorno."));
-		else if (Hh == 8 && World.Day % 7 == 0) Msg(TEXT("È il Giorno della Fiamma: si lavora solo per necessità. Alle dieci messa al Tempio del Concilio, poi tutti in piazza."));
+		else if (Hh == 8 && World.Day % 7 == 0) Msg(TEXT("È il Giorno della Fiamma: si lavora solo per necessità. Alle dieci messa nella Chiesa della Fiamma, poi tutti in piazza."));
 		if (Hh == 6 || Hh == 12 || Hh == 19) GolaSfx2D(this, TEXT("Campana"), 0.35f, 0.8f);
 	}
 	// Notte dei Ceri: ogni settimo giorno, dalle 21 alle 23, sedici incappucciati con le candele girano per le piazze
 	const bool bProc = World.Day % 7 == 0 && World.Hour >= 21.f && World.Hour < 23.f && !InInterior();
 	if (!bProc) { if (Processione.Num()) { for (auto& W : Processione) if (AActor* A = W.Get()) A->Destroy(); Processione.Empty(); } return; }
 	if (Processione.Num() == 0 && PiazzePos.Num() >= 2) {
-		Msg(TEXT("La Notte dei Ceri: una fila di incappucciati esce dal Tempio con le candele accese. Cantano piano i nomi dei Sette."));
+		Msg(TEXT("La Notte dei Ceri: una fila di incappucciati esce dalla Chiesa con le candele accese. Cantano piano i nomi dei Sette."));
 		USkeletalMesh* SK = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/LaGola/Creatures/Cittadino_3/SK_Cittadino_3.SK_Cittadino_3"));
 		UAnimSequence* Walk = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/LaGola/Creatures/Cittadino_3/A_Cittadino_3_Walk.A_Cittadino_3_Walk"));
 		for (int32 k = 0; k < 16; k++) {
@@ -422,7 +422,7 @@ void AGolaGameMode::FedeTick(float Dt, AGolaCharacter* P) {
 			if (A && k % 4 == 0) { APointLight* L = GetWorld()->SpawnActor<APointLight>(A->GetActorLocation() + FVector(0, 0, 150), FRotator::ZeroRotator); if (L) { L->PointLightComponent->SetIntensity(1800.f); L->PointLightComponent->SetLightColor(FLinearColor(1.f, 0.7f, 0.35f)); L->PointLightComponent->SetAttenuationRadius(700.f); L->PointLightComponent->SetCastShadows(false); L->AttachToActor(A, FAttachmentTransformRules::KeepWorldTransform); Processione.Add(L); } }
 			if (A) Processione.Add(A); }
 		ProcS = 0.f; }
-	// il percorso: Tempio → tutte le piazze → Tempio, a passo di processione (lento)
+	// il percorso: Chiesa → tutte le piazze → Chiesa, a passo di processione (lento)
 	ProcS += Dt * 70.f;
 	TArray<FVector> Path; Path.Add(FVector(0, -2400, 0)); for (const FVector& Pz : PiazzePos) Path.Add(Pz); Path.Add(FVector(0, -2400, 0));
 	float Tot = 0.f; for (int32 i = 1; i < Path.Num(); i++) Tot += FVector::Dist2D(Path[i - 1], Path[i]);

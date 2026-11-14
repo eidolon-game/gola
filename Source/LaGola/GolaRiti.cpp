@@ -38,7 +38,7 @@ void AGolaGameMode::RitoApri(bool bBenedici) {
 	// i piani del bioma in cui sei adesso (fin dove sei sceso): lì pagherai con metà della vita
 	const int32 Rif = FMath::Max(1, CurrentFloor > 0 ? CurrentFloor : DeepestFloor); const int32 B0 = ((Rif - 1) / 10) * 10 + 1, B1 = FMath::Min(B0 + 9, FMath::Max(B0, DeepestFloor));
 	FGolaDialogue Dl; Dl.Id = TEXT("rito"); FGolaNode N; N.Speaker = Chi;
-	if (bBenedici) N.Line = FString::Printf(TEXT("«%s diventerà %s. Il Tempio chiede %d monete. E la Fiamma vuole metà del tuo respiro, per un piano. Scegli quale.»"), *D->Nome, *Sp->Nome, Costo);
+	if (bBenedici) N.Line = FString::Printf(TEXT("«%s diventerà %s. La Chiesa chiede %d monete. E la Fiamma vuole metà del tuo respiro, per un piano. Scegli quale.»"), *D->Nome, *Sp->Nome, Costo);
 	else N.Line = FString::Printf(TEXT("«%s? La bocca la mangia e la sputa %s. %d monete. E metà della tua vita per un piano, laggiù. Quale?»"), *D->Nome, *Sp->Nome, Costo);
 	for (int32 f = B0; f <= B1 && N.Choices.Num() < 10; f++) { FGolaChoice Ch; Ch.Text = FString::Printf(TEXT("Il piano %d"), f); Ch.Flag = FString::Printf(TEXT("rito_%d_%d"), bBenedici ? 1 : 0, f); Ch.Next = -1; N.Choices.Add(Ch); }
 	{ FGolaChoice Ch; Ch.Text = TEXT("Non adesso."); Ch.Flag = TEXT("rito_no"); Ch.Next = -1; N.Choices.Add(Ch); }

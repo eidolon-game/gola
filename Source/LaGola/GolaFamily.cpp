@@ -85,7 +85,7 @@ bool AGolaGameMode::FamilyPresent(const FString& Who) const {
 // ============================================================================
 #include "GolaDialogue.h"
 namespace {
-	static const TCHAR* GIngr[] = { TEXT("sale nero"), TEXT("miele del tempio"), TEXT("radice amara"), TEXT("pepe di caldera"), TEXT("latte di capra"), TEXT("fungo lucente") };
+	static const TCHAR* GIngr[] = { TEXT("sale nero"), TEXT("miele della chiesa"), TEXT("radice amara"), TEXT("pepe di caldera"), TEXT("latte di capra"), TEXT("fungo lucente") };
 	FGolaChoice Ch(const FString& T, const FString& F) { FGolaChoice C; C.Text = T; C.Flag = F; C.Next = -1; return C; }
 }
 void AGolaGameMode::MiraNode(const FString& Line, const TArray<FGolaChoice>& C) {
@@ -97,7 +97,7 @@ void AGolaGameMode::MiraOpen() {
 	if (St >= 1 || Flags.Contains(TEXT("mira_cenere")) || FamPath == 2) { Msg(FamilyLine(TEXT("fam_sorella"))); return; }
 	if (!Flags.Contains(TEXT("mira_cucina_fatta"))) { CuocaInizia(); return; }   // la prima volta si cucina insieme (obbligatorio)
 	// poi ti chiede sempre la stessa cosa. E tu hai sempre da fare.
-	static const TCHAR* Ask[] = { TEXT("«Allora, la zuppa? Oggi la finiamo insieme? Me l'avevi promesso.»"), TEXT("«Ho comprato il miele del tempio. Il fungo lucente ce l'ho. Manchi solo tu. Oggi?»"),
+	static const TCHAR* Ask[] = { TEXT("«Allora, la zuppa? Oggi la finiamo insieme? Me l'avevi promesso.»"), TEXT("«Ho comprato il miele della chiesa. Il fungo lucente ce l'ho. Manchi solo tu. Oggi?»"),
 		TEXT("«Ho tenuto il fuoco acceso tutta la sera, sai. Per la zuppa. Per te.»"), TEXT("«Dai, solo un'ora. Un'ora e poi torni giù. La zuppa non si fa da sola.»") };
 	TArray<FGolaChoice> C; C.Add(Ch(TEXT("Non posso, devo tornare nella Gola"), TEXT("mira_scusa"))); C.Add(Ch(TEXT("Domani, te lo giuro"), TEXT("mira_scusa"))); C.Add(Ch(TEXT("Sono stanco... la prossima volta"), TEXT("mira_scusa")));
 	MiraNode(Ask[MiraChieste % 4], C);

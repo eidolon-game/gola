@@ -98,7 +98,7 @@ void AGolaGameMode::FinaleTick(float Dt, AGolaCharacter* P) {
 					F->Init(G, 101, false); F->bHostile = true; F->Aware = EGolaAware::Allerta; F->FinishSpawning(FTransform(At)); FloorActors.Add(F); FinServi.Add(F); FinServiTot++; } }
 			if (FinPasso == 1 && (FinT > 14.f || FVector::Dist2D(P->GetActorLocation(), FinIsaiaPos) < 500.f)) {   // non fai in tempo: quando arrivi, è già finita
 				FinPasso = 2; Flags.Add(TEXT("isaia_sacrificio")); Flags.Add(TEXT("eva_salva")); Flags.Add(TEXT("fam_morto_papa"));
-				Msg(TEXT("Arrivi tardi. Erano troppi. Isaia è a terra sulla soglia di casa, l'attizzatoio ancora in mano. Ha tenuto la porta il tempo che serviva: Eva è scappata dal retro, verso il tempio."));
+				Msg(TEXT("Arrivi tardi. Erano troppi. Isaia è a terra sulla soglia di casa, l'attizzatoio ancora in mano. Ha tenuto la porta il tempo che serviva: Eva è scappata dal retro, verso la chiesa."));
 				Msg(TEXT("Sul suo viso non c'è paura. C'è una specie di sollievo. Come uno che finalmente ha fatto la cosa giusta.")); } }
 		// col karma negativo nessuno si para davanti a nessuno: anche loro sono di Abel
 		if (World.Onore < 0.f && !Flags.Contains(TEXT("fam_servi")) && FinUccisi >= FinServiTot / 3) { Flags.Add(TEXT("fam_servi")); Flags.Add(TEXT("fam_morto_papa"));
@@ -192,7 +192,7 @@ void AGolaGameMode::FinaleFine(AGolaCharacter* P) {
 		Msg(TEXT("Mira: «Quindi... quando torniamo a casa... la finiamo, la zuppa? Me l'avevi promesso. Tutte le volte dicevi la prossima volta...»"));
 		Msg(TEXT("Le dici di sì. Lei sorride, e chiude gli occhi. Muore mentre la porti in braccio.")); }
 	if (Flags.Contains(TEXT("fam_servi"))) Msg(TEXT("Davanti a casa tua la porta è aperta. Dentro, sul tavolo, due scodelle di zuppa fredda. Non c'è più nessuno ad aspettarti."));
-	if (Flags.Contains(TEXT("eva_salva"))) Msg(TEXT("Sui gradini del Tempio c'è Eva. Ti aspetta. È l'unica cosa rimasta di casa."));
+	if (Flags.Contains(TEXT("eva_salva"))) Msg(TEXT("Sui gradini della Chiesa c'è Eva. Ti aspetta. È l'unica cosa rimasta di casa."));
 	ShowArea(TEXT("FINE"), Flags.Contains(TEXT("eva_salva")) ? TEXT("la Gola è chiusa. Eva è viva.") : TEXT("la Gola è chiusa."));
 	SaveGame(TEXT("finale_fatto"));
 }

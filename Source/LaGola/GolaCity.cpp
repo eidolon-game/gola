@@ -633,7 +633,7 @@ void AGolaGameMode::CrowdHurt(int32 Ai, float Dmg, AGolaCharacter* P) {
 FString AGolaGameMode::CrowdTalk(int32 Body) const {
 	if (!CrowdPool.IsValidIndex(Body) || CrowdPool[Body].Agent < 0) return FString(); const FGolaCrowdAgent& A = Crowd[CrowdPool[Body].Agent];
 	float NH = 0.f; FString NP; const FString Cur = CrowdWhere(A, World.Hour, &NH, &NP);
-	auto Nice = [](const FString& K) -> FString { if (K == TEXT("casa")) return TEXT("a casa"); if (K == TEXT("strada")) return TEXT("per strada"); if (K == TEXT("inn")) return TEXT("alla Locanda del Gradino"); if (K == TEXT("temple")) return TEXT("al tempio");
+	auto Nice = [](const FString& K) -> FString { if (K == TEXT("casa")) return TEXT("a casa"); if (K == TEXT("strada")) return TEXT("per strada"); if (K == TEXT("inn")) return TEXT("alla Locanda del Gradino"); if (K == TEXT("temple")) return TEXT("in chiesa");
 		for (const FLand& L : GLand) if (K == L.Kind) { FString S = L.Label; int32 D = -1; if (S.FindChar(TEXT('—'), D)) S = S.Left(D).TrimEnd(); return TEXT("da ") + S; } return K; };
 	if (World.Wanted >= 2) return FString::Printf(TEXT("%s (%s): «Stammi lontano! Guardie!»"), *A.Name, *A.Role);
 	if (Rep.FindRef(TEXT("peccato_morti")) > 0 && ((A.Seed + (uint32)World.Day) % 6u) == 0u) {   // della Casa del Peccato non si parla: solo a mezza voce
@@ -668,7 +668,7 @@ void AGolaGameMode::EsecuzioneTick(float Dt, AGolaCharacter* P) {
 		EsecFase += Dt; const FVector C = EsecPos;
 		static const TCHAR* Accuse[] = {
 			TEXT("per rapina sulla strada del mulino"), TEXT("per l'omicidio di un mercante di sale"), TEXT("per aver mancato di rispetto a Sua Maestà il Re"),
-			TEXT("per aver bestemmiato il Concilio davanti al tempio"), TEXT("per aver rubato un pane e due candele"), TEXT("per aver nascosto un disertore della Vigilanza"),
+			TEXT("per aver bestemmiato il Concilio davanti alla chiesa"), TEXT("per aver rubato un pane e due candele"), TEXT("per aver nascosto un disertore della Vigilanza"),
 			TEXT("per debiti non pagati alla Banca di Soglia"), TEXT("per aver venduto cenere bianca ai figli dei Discensori"), TEXT("per aver sputato sullo stendardo reale"),
 			TEXT("per stregoneria: parlava con le voci della Gola"), TEXT("per aver tenuto in casa un libro proibito dal Concilio"), TEXT("per l'omicidio della propria moglie"),
 			TEXT("per aver riso durante la messa del Concilio"), TEXT("per furto di bestiame alla Scuderia") };

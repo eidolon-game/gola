@@ -370,7 +370,7 @@ void AGolaGameMode::BuildCity() {
 	  } }
 	// kit di Soglia modellato in Blender (Content_Raw/Env/SM_Soglia_*): se importato sostituisce i cubi
 	auto Env = [](const TCHAR* N) { return GolaEnvMesh(N); };
-	UStaticMesh* SCasa = Env(TEXT("Soglia_Casa")); UStaticMesh* STempio = Env(TEXT("Soglia_Tempio")); UStaticMesh* STorre = Env(TEXT("Soglia_Torre"));
+	UStaticMesh* SCasa = Env(TEXT("Soglia_Casa")); UStaticMesh* STempio = Env(TEXT("Soglia_Chiesa")); const bool bChiesaVera = STempio != nullptr; if (!STempio) STempio = Env(TEXT("Soglia_Tempio"));   /* (15 nov) Brendon: "non voglio un tempio, voglio una chiesa" (ToolsBlenderiesa.py) */ UStaticMesh* STorre = Env(TEXT("Soglia_Torre"));
 	auto House = [&](FVector P, FVector S, const TCHAR* Kind, const TCHAR* Label, FLinearColor Wall) {
 		const bool bTemple = Kind && FString(Kind) == TEXT("temple"); const bool bTower = Kind && FString(Kind) == TEXT("prigione");
 		UStaticMesh* HM = bTemple ? STempio : bTower ? STorre : SCasa;
@@ -381,7 +381,7 @@ void AGolaGameMode::BuildCity() {
 			if (Sp) if (UStaticMesh* SM = Env(Sp)) HM = SM;
 		}
 		if (HM) {   // footprint casa 6x5 m, tempio 10x8, torre r 2.2
-			const FVector Ref = bTemple ? FVector(10, 8, 0) : bTower ? FVector(4.4f, 4.4f, 0) : FVector(6, 5, 0);
+			const FVector Ref = bTemple ? (bChiesaVera ? FVector(8, 5, 0) : FVector(10, 8, 0)) :   /* la chiesa è modellata a misura vera */ bTower ? FVector(4.4f, 4.4f, 0) : FVector(6, 5, 0);
 			const float k = FMath::Max(S.X / Ref.X, S.Y / Ref.Y); if (AActor* MzH = Prop(HM, P, FVector(k), FLinearColor(1,1,1,0))) { FRandomStream MzR(GetTypeHash(FIntPoint((int32)P.X, (int32)P.Y))); MzH->SetActorRotation(FRotator(MzR.FRandRange(-0.6f, 0.6f), MzR.FRandRange(-2.f, 2.f), MzR.FRandRange(-0.6f, 0.6f))); MzH->SetActorScale3D(FVector(k) * FVector(1.f, 1.f, MzR.FRandRange(0.94f, 1.08f))); }   /* (14 nov) imperfezioni */
 		} else {
 			Prop(CubeMesh, P + FVector(0,0,S.Z*50), S, Wall);
@@ -453,7 +453,7 @@ void AGolaGameMode::BuildCity() {
 	House(FVector( 1200, 200, 0), FVector(6, 5, 2.8f), TEXT("smith"), TEXT("Fucina di Brannock"), FLinearColor(0.3f,0.28f,0.3f));
 	House(FVector(-1200, -900, 0), FVector(5, 4, 2.6f), TEXT("shop"), TEXT("Erborista — Erbe amare"), FLinearColor(0.3f,0.4f,0.25f));
 	House(FVector( 1200, -900, 0), FVector(5, 4, 2.6f), TEXT("inn"), TEXT("Locanda del Gradino"), FLinearColor(0.45f,0.35f,0.2f));
-	House(FVector(0, -1900, 0), FVector(8, 5, 4.0f), TEXT("temple"), TEXT("Tempio del Concilio"), FLinearColor(0.75f,0.72f,0.65f));
+	House(FVector(0, -1900, 0), FVector(8, 5, 4.0f), TEXT("temple"), TEXT("Chiesa della Fiamma Vigile"), FLinearColor(0.75f,0.72f,0.65f));
 	House(FVector(-2200, -200, 0), FVector(4, 4, 2.2f), TEXT("stable"), TEXT("Stalla — compra una cavalcatura"), Wood);
 	House(FVector( 2200, -1500, 0), FVector(4, 3, 2.0f), TEXT("casa_sela"), TEXT("Quartiere degli esuli — baracca di Sela e Tam"), FLinearColor(0.25f,0.3f,0.35f));
 	House(FVector( 2200, -600, 0), FVector(4, 3, 2.0f), TEXT("casa_ghorza"), TEXT("Quartiere degli esuli — casa di Ghorza"), FLinearColor(0.3f,0.25f,0.2f));
@@ -1207,7 +1207,7 @@ static const TCHAR* GLore[] = {
 	TEXT("«Al terzo piano un uomo con la divisa di Aurenne mi ha chiesto come si chiamava sua figlia. Non ho avuto il coraggio di rispondergli che non lo sapevo nemmeno io.»"),
 	TEXT("«Gli elfi del quartiere sputano a terra quando passiamo. Ghorza dice che hanno i loro motivi. Non me li ha voluti dire. Ha solo detto: \"Chiedi ai vostri re.\"»"),
 	TEXT("«Brannock dice che i nani hanno smesso di scendere tre generazioni fa. Non per paura: per vergogna. Le prime scale della Gola le hanno scavate loro, a pagamento.»"),
-	TEXT("«Le cronache del Tempio parlano del Cuore del Patto: chi lo tocca riscrive chi vive e quanto. Il Concilio vuole che siamo noi a toccarlo. Nessuno dice cosa succede agli altri.»"),
+	TEXT("«Le cronache della Chiesa parlano del Cuore del Patto: chi lo tocca riscrive chi vive e quanto. Il Concilio vuole che siamo noi a toccarlo. Nessuno dice cosa succede agli altri.»"),
 	TEXT("«Sotto il sale ho trovato incisioni naniche. Raccontano di re umani che scesero \"a mani vuote e risalirono pieni\". Pieni di cosa?»"),
 	TEXT("«Il Grigiore non mi fa più paura. Mi fa paura che, ogni volta che muoio e mi risveglio, il fuoco mi sembra un po' meno caldo.»"),
 	TEXT("«Ho incontrato un Errante che ripeteva un nome. Non il suo: il mio. Credo che il Grigiore ricordi chi stai per diventare, prima di te.»"),
@@ -1702,7 +1702,7 @@ void AGolaGameMode::Choose(int32 Idx) {
 		const FGolaWorldView V = View(); const FString F = Ch.Flag; FGolaNode Nd2; Nd2.Speaker = N->Name;
 		if (F == "npc_talk") { FGolaNpcBrain::Event(*N, "parlato", N->Talks < 3 ? 0.5f : 0.2f, TEXT(""), V); Nd2.Line = N->Talks < 2 ? FString::Printf(TEXT("«Sono %s. %s. Da quanto sei a Soglia?» (Si apre un po'.)"), *N->Name, *N->Role) : N->Affinita > 40 ? TEXT("«Sai una cosa? Con te riesco a parlare. Con gli altri no.»") : N->Umore < -0.3f ? TEXT("«Non è una buona giornata. Ma grazie di essere passato.»") : TEXT("«Il solito. La Gola di sotto, il Concilio di sopra, e noi in mezzo.»"); }
 		else if (F == "npc_world") { Nd2.Line = FGolaNpcBrain::WorldComment(*N, V); }
-		else if (F == "npc_gift") { int32 Tot = 0; for (auto& Kv : Materials) Tot += Kv.Value; if (Tot >= 1) { for (auto& Kv : Materials) if (Kv.Value > 0) { Kv.Value--; break; } FGolaNpcBrain::Event(*N, "regalo", 1, TEXT("materiale della Gola"), V); Nd2.Line = N->ValAvidita > 0.5f ? TEXT("«Oh. Questo vale qualcosa. Sei più furbo di quanto sembri.»") : N->ValGola < -0.5f ? TEXT("«...Viene da laggiù? Lo prendo, ma lo porto al tempio.»") : TEXT("«Grazie. Nessuno porta mai niente a nessuno, qui.»"); } else Nd2.Line = TEXT("Non hai niente da dare."); }
+		else if (F == "npc_gift") { int32 Tot = 0; for (auto& Kv : Materials) Tot += Kv.Value; if (Tot >= 1) { for (auto& Kv : Materials) if (Kv.Value > 0) { Kv.Value--; break; } FGolaNpcBrain::Event(*N, "regalo", 1, TEXT("materiale della Gola"), V); Nd2.Line = N->ValAvidita > 0.5f ? TEXT("«Oh. Questo vale qualcosa. Sei più furbo di quanto sembri.»") : N->ValGola < -0.5f ? TEXT("«...Viene da laggiù? Lo prendo, ma lo porto in chiesa.»") : TEXT("«Grazie. Nessuno porta mai niente a nessuno, qui.»"); } else Nd2.Line = TEXT("Non hai niente da dare."); }
 		else if (F == "npc_flirt") { const float Before = N->Romance; FGolaNpcBrain::Event(*N, "flirt", 1, TEXT(""), V); if (N->Romance > Before) { Nd2.Line = N->Romance >= 60 ? TEXT("«...Allora torna. Torna davvero.» (Ti prende la mano.)") : N->Romance >= 30 ? TEXT("«Alle mura. Dopo il tramonto. Non farmi aspettare.» (Sorride, poi guarda altrove.)") : TEXT("«Dici così a tutti i Discensori?» (Ma arrossisce.)"); if (N->Romance >= 60 && !Flags.Contains("romance_" + N->Id)) { Flags.Add("romance_" + N->Id); AddGola(N->ValGola * 5, TEXT("legame")); Msg(FString::Printf(TEXT("%s è legata a te. Le sue emozioni ora pesano sulle tue: se soffre, il Vuoto sale; se è felice, il Grigiore rallenta."), *N->Name)); } } else Nd2.Line = N->bRomanceable ? TEXT("«Non adesso. Non so ancora chi sei.»") : TEXT("«Ti sbagli di persona.» (Un passo indietro.)"); }
 		else if (F == "npc_bribe") { int32 Tot = 0; for (auto& Kv : Materials) Tot += Kv.Value; if (Tot >= 6) { for (auto& Kv : Materials) Kv.Value = 0; FGolaDecisions::Apply(TEXT("dorn"), TEXT("A"), World, Npcs, Flags, Nd2.Line); } else Nd2.Line = TEXT("«Sei materiali della Gola. Non uno di meno.»"); }
 		else if (F == "npc_quest") { Flags.Add(N->Id + "_quest"); FGolaNpcBrain::Event(*N, "quest_accettata", 1, TEXT(""), V);
@@ -1978,7 +1978,7 @@ FGolaWorldView AGolaGameMode::View() const {
 void AGolaGameMode::NpcEvent(const FString& Id, const FString& Kind, float Val, const FString& Detail) { if (FGolaNpcState* N = NpcById(Id)) FGolaNpcBrain::Event(*N, Kind, Val, Detail, View()); }
 void AGolaGameMode::SpreadRumor(const FString& Origin, const FString& Rumor) { World.Rumors.Add(TPair<FString, float>(Origin + TEXT("|") + Rumor, (float)World.Day + World.Hour / 24.f)); }
 void AGolaGameMode::AddOnore(float D, const FString& Why) { World.Onore = FMath::Clamp(World.Onore + D, -100.f, 100.f); if (FMath::Abs(D) >= 3) Log.Insert(FString::Printf(TEXT("Onore %+.0f: %s"), D, *Why), 0); }
-void AGolaGameMode::AddGola(float D, const FString& Why) { const float Prev = World.AsseGola; World.AsseGola = FMath::Clamp(World.AsseGola + D, -100.f, 100.f); if (FMath::Abs(D) >= 3) Log.Insert(FString::Printf(TEXT("Gola %+.0f: %s"), D, *Why), 0); if ((Prev < 40 && World.AsseGola >= 40) || (Prev > -40 && World.AsseGola <= -40)) { const bool bAbb = World.AsseGola > 0; for (auto& N : Npcs) FGolaNpcBrain::Event(N, bAbb ? "abbracciato_gola" : "ripudiato_gola", 1, TEXT("la tua scelta è visibile a tutti"), View()); Msg(bAbb ? TEXT("Soglia lo vede: hai ABBRACCIATO la Gola. Gli esuli ti seguono, il tempio ti teme.") : TEXT("Soglia lo vede: hai RIPUDIATO la Gola. Il tempio ti ama, il fondo ti rifiuta.")); } }
+void AGolaGameMode::AddGola(float D, const FString& Why) { const float Prev = World.AsseGola; World.AsseGola = FMath::Clamp(World.AsseGola + D, -100.f, 100.f); if (FMath::Abs(D) >= 3) Log.Insert(FString::Printf(TEXT("Gola %+.0f: %s"), D, *Why), 0); if ((Prev < 40 && World.AsseGola >= 40) || (Prev > -40 && World.AsseGola <= -40)) { const bool bAbb = World.AsseGola > 0; for (auto& N : Npcs) FGolaNpcBrain::Event(N, bAbb ? "abbracciato_gola" : "ripudiato_gola", 1, TEXT("la tua scelta è visibile a tutti"), View()); Msg(bAbb ? TEXT("Soglia lo vede: hai ABBRACCIATO la Gola. Gli esuli ti seguono, la chiesa ti teme.") : TEXT("Soglia lo vede: hai RIPUDIATO la Gola. La chiesa ti ama, il fondo ti rifiuta.")); } }
 void AGolaGameMode::AddCrime(const FString& Kind, int32 Sev, bool bWit, const FVector& Where) {
 	FGolaCrime C; C.Kind = Kind; C.Severity = Sev; C.Day = World.Day; C.bWitnessed = bWit; World.Crimes.Add(C); World.WantedDecay = 0;
 	AddOnore(-4.f * Sev, Kind);
@@ -2022,7 +2022,7 @@ void AGolaGameMode::TalkToNpc(const FString& Id) {
 	auto Dec = [&](const TCHAR* DecId, const TCHAR* Text, bool bCond) { if (bCond && !World.Decisions.Contains(DecId)) { FGolaChoice C; C.Text = Text; C.Flag = TEXT("npc_decision"); C.RequireFlag = DecId; CurDlg.Nodes[0].Choices.Insert(C, CurDlg.Nodes[0].Choices.Num() - 1); } };
 	if (Id == "padre_aldo") { Dec(TEXT("tempio"), TEXT("Benedici la mia arma."), DeepestFloor >= 5); Dec(TEXT("argano"), TEXT("Il Concilio vuole chiudere l'Argano di notte: che ne pensi?"), DeepestFloor >= 10); }
 	if (Id == "dorn") { Dec(TEXT("erranti"), TEXT("Vuoi davvero bruciare gli Erranti?"), World.ErrantiInCitta > 0 || World.CityGrigiore > 0.3f); }
-	if (Id == "sela") { Dec(TEXT("sale"), TEXT("Il sale nero: lo diamo al tempio o riscriviamo i nomi?"), Flags.Contains("quest_sale_done")); }
+	if (Id == "sela") { Dec(TEXT("sale"), TEXT("Il sale nero: lo diamo alla chiesa o riscriviamo i nomi?"), Flags.Contains("quest_sale_done")); }
 	if (Id == "vedova_irma") { Dec(TEXT("irma"), TEXT("Ho trovato qualcosa al piano 7."), Flags.Contains("vedova_irma_quest") && DeepestFloor >= 7); }
 	if (Id == "orwen") { Dec(TEXT("gilda"), TEXT("Il Discensore morto il mese scorso: cosa è successo davvero?"), (int32)V.Rank >= (int32)EGuildRank::C); }
 	DlgNode = 0; FGolaNpcBrain::Event(*N, "parlato", 0.1f, TEXT(""), V); NpcPlay(Id, TEXT("Talk"));

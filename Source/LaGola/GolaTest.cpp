@@ -60,6 +60,21 @@ void AGolaCharacter::PhotoTick(float Dt) {
 	auto Mine = [&]() { PC->SetViewTarget(this); };
 	const float Wt = 2.5f;   // attesa prima di ogni scatto (streaming, ombre)
 	// (15 nov) -foto -fotocieli: il giro dei CIELI. Per ogni strato entra in un piano a cielo aperto e scatta verso il sole e verso l'affaccio più vicino.
+	// (15 nov) -foto -fotochiesa: la chiesa della Fiamma Vigile da quattro punti (sagrato, tre quarti, fianco, dal basso)
+	if (FParse::Param(FCommandLine::Get(), TEXT("fotochiesa")) && GM) {
+		extern float GolaTerrenoAltezza(float X, float Y);
+		static const FVector Pos[4] = { FVector(0, -4200, 170), FVector(-1700, -4300, 600), FVector(-2600, -600, 400), FVector(1500, -3900, 150) };
+		static const FVector Mira[4] = { FVector(0, -1900, 700), FVector(0, -1600, 900), FVector(0, -1300, 800), FVector(0, -1900, 2200) };
+		if (PhotoStep >= 5) { Mine(); PhotoStep = -1; UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE")); PC->ConsoleCommand(TEXT("quit")); return; }
+		bGodMode = true;
+		if (!bPhotoPrepared) { bPhotoPrepared = true;
+			if (PhotoStep == 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); }
+			else { const int32 k = PhotoStep - 1; FVector L = Pos[k]; L.Z += GolaTerrenoAltezza(L.X, L.Y); FVector T = Mira[k]; T.Z += GolaTerrenoAltezza(T.X, T.Y); FreeCam(L, (T - L).Rotation()); } }
+		const float Attesa = PhotoStep == 0 ? 8.f : 3.f;
+		if (PhotoStep > 0 && PhotoT >= Attesa && PhotoT - Dt < Attesa) Shot(*FString::Printf(TEXT("chiesa_%d"), PhotoStep));
+		if (PhotoT >= Attesa + 0.8f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("fotocieli")) && GM) {
 		extern bool GolaCieloAperto(int32 F); extern FVector GolaCieloSoleDir(int32 F);
 		const int32 S = PhotoStep / 3, Sub = PhotoStep % 3;
