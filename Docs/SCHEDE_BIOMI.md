@@ -25,3 +25,17 @@ Conca a terrazze verso l'orlo; landmark: orlo della Gola + campanile/faro della 
 
 ## Vegetazione densa sulla 1660 Ti (regole pratiche, da misurare)
 HISM per tipo **e per cella** (30-50 m); cull: tappeto 25-40 m, felci/fiori 50-70 m, arbusti 90-120 m, alberi fino alla foschia, con dissolvenza; tappeto e fiori senza ombre; materiali Masked mai Translucent; alberi con LOD (i modelli Poly Haven non li hanno: pochi e radi); densità piena solo entro 25-30 m; muschio/foglie nella texture del suolo (costo zero); densità ai lati del sentiero e nelle radure. Megaplants (Nanite) non adatto alla 1660.
+
+## Alberi che reagiscono all'elemento (richiesta di Brendon, 14 nov) — progetto, da programmare
+Ogni strato ha i suoi alberi "vivi", riconoscibili da lontano (colore/luce propri). Di norma sono solo scenografia; **attaccano se porti l'elemento opposto** (Patto, Tradimento o arma dell'elemento).
+| Albero | Dove | Aspetto | Si irrita se sei | Attacco (danno del SUO elemento) | Dono se sei affine |
+|---|---|---|---|---|---|
+| di sale | Cripte | bianco, ramificato come corallo secco | Acqua | schegge di sale a ventaglio | scheggia di sale (materiale) |
+| di luce | Bosco, Sole Nero | chiaro, frutti luminosi | **Vuoto** | raggio che acceca e brucia (Sacro) | luce nella radura, +visione |
+| d'acqua | Lago | tronco traslucido, linfa che scorre | Fuoco | getto che spinge indietro | disseta |
+| di ghiaccio / brace fredda | Caldera | rami cristallini / corteccia nera con vene azzurre | Fuoco / Gelo | spuntoni / fiammata fredda | resistenza temporanea |
+| corallo vivo | Mare | ventagli rosa | Tuono | spore urticanti | perla |
+| elettrico | Selva di Pietra | rami metallici con archi tra le punte | Acqua, Vento | scarica a catena | carica l'arma di Tuono |
+| di vuoto | Sole Nero, Bocca | sagoma nera che assorbe luce, bordo viola | **Sacro** | radici d'ombra che afferrano, risucchio di vita | −Vuoto del giocatore |
+| di brace | piani con Selva di Brace | già esiste | Gelo, Acqua | lapilli | — |
+Regole: l'albero avvisa prima (si illumina, vibra, 1,2 s) e ha un raggio (8-10 m): si può girargli attorno; si può abbattere (molti colpi) o calmare cambiando arma. Mai più di 2-3 ostili per sala. Usa `ElementoGiocatore()` (Patto/Tradimento/arma) e il danno elementale esistente (×2 / ×1 / ×0,25).
