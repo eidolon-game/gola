@@ -23,14 +23,24 @@ static float GtFbm(const FVector2D& P, float Scala, int32 Ott)
 	return A / FMath::Max(Som, 0.001f);
 }
 
+// (14 nov, riferimenti di Brendon) SOGLIA È UNA CONCA: dall'orlo della Gola il terreno sale a TERRAZZE fino alle mura (+18 m), poi una
+// fascia dolce per campi e fattorie, poi una CORONA DI MONTAGNE che chiude l'orizzonte (fino a ~90 m), e oltre scende verso il mare.
 float GolaTerrenoAltezza(float X, float Y)
 {
 	const FVector2D P(X, Y); const float R = FVector2D::Distance(P, GtCentro);
-	float H = GtFbm(P, 2600.f, 3) * 32.f;                                                   // dentro le mura: ondulazione leggera (si cammina, le case non si inclinano)
-	const float Fuori = FMath::SmoothStep(GtRMura + 600.f, GtRMura + 5500.f, R);
-	H += Fuori * (GtFbm(P + FVector2D(5000.f, 0.f), 9000.f, 4) * 380.f + 110.f);            // campagna: colline dolci
+	if (R > GtROut + 2000.f) return 0.f;                                                     // interni e altri luoghi lontani: piatti
+	float H = GtFbm(P, 2600.f, 3) * 26.f;                                                     // ondulazione minuta ovunque
+	// terrazze dentro le mura: 5 ripiani larghi, raccordati da rampe dolci (~18 gradi)
+	{ const float t = FMath::Clamp((R - (GtRGola + 900.f)) / (GtRMura - GtRGola - 900.f), 0.f, 1.f) * 5.f; const float Fr = FMath::Frac(t);
+	  const float Rip = FMath::FloorToFloat(t) + FMath::SmoothStep(0.58f, 1.f, Fr); H += Rip / 5.f * 1800.f; }
+	// fuori le mura: campi in lieve salita, poi le montagne
+	const float Fu = R - GtRMura;
+	if (Fu > 0.f) {
+		H += FMath::SmoothStep(0.f, 7000.f, Fu) * 500.f;
+		const float Cresta = FMath::SmoothStep(6500.f, 15500.f, Fu) * (1.f - 0.85f * FMath::SmoothStep(16500.f, 21500.f, Fu));
+		H += Cresta * (6200.f + GtFbm(P + FVector2D(5000.f, 0.f), 5200.f, 4) * 5200.f + FMath::Abs(GtFbm(P, 1700.f, 2)) * 1400.f); }
 	const float Orlo = 1.f - FMath::SmoothStep(0.f, 1100.f, FMath::Abs(R - (GtRGola + 700.f)));
-	H += Orlo * (22.f + GtFbm(P, 800.f, 2) * 18.f);                                          // l'orlo della Gola un po' rialzato, irregolare
+	H += Orlo * (22.f + GtFbm(P, 800.f, 2) * 18.f);                                           // l'orlo della Gola un po' rialzato, irregolare
 	return H;
 }
 

@@ -12,7 +12,7 @@ static UStaticMesh* GolaPH(const TCHAR* Id)
 	// l'import Interchange mette le mesh in PH/<id>/<id>_2k/StaticMeshes/: <id>_2k se il modello è in un pezzo solo, <id>_2k_Unito se unito dopo
 	UStaticMesh* M = nullptr;
 	if (Id[0] == TEXT('/')) { M = LoadObject<UStaticMesh>(nullptr, Id, nullptr, LOAD_NoWarn | LOAD_Quiet); if (M) M->AddToRoot(); Cache.Add(Id, M); return M; }   /* (13 nov) percorso completo: pezzi dei pacchetti Fab */
-	for (const TCHAR* Suf : { TEXT("_2k"), TEXT("_2k_Unito"), TEXT("") }) {
+	for (const TCHAR* Suf : { TEXT("_2k"), TEXT("_2k_Unito"), TEXT(""), TEXT("_a"), TEXT("_a_LOD0") }) {   /* (14 nov) piante a varianti: la prima */
 		const FString Nm = FString(Id) + Suf;
 		M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/PH/%s/%s_2k/StaticMeshes/%s.%s"), Id, Id, *Nm, *Nm), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (M) break; }
@@ -54,3 +54,12 @@ UStaticMesh* GolaEnvMesh(const FString& Nome)
 
 // un modello Poly Haven qualsiasi per nome (per l'arredo nuovo); nullptr se non importato
 UStaticMesh* GolaMeshPH(const FString& Id) { return GolaPH(*Id); }
+
+// (14 nov) tutte le varianti di una pianta Poly Haven (<id>_a, _b, ... oppure <id>_a_LOD0 ...); se non ne ha, il modello unico
+void GolaMeshPHVarianti(const FString& Id, TArray<UStaticMesh*>& Out)
+{
+	for (TCHAR L = TEXT('a'); L <= TEXT('h'); L++) for (const TCHAR* Suf : { TEXT(""), TEXT("_LOD0") }) {
+		const FString Nm = FString::Printf(TEXT("%s_%c%s"), *Id, L, Suf);
+		if (UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/PH/%s/%s_2k/StaticMeshes/%s.%s"), *Id, *Id, *Nm, *Nm), nullptr, LOAD_NoWarn | LOAD_Quiet)) { M->AddToRoot(); Out.Add(M); break; } }
+	if (Out.Num() == 0) if (UStaticMesh* M = GolaPH(*Id)) Out.Add(M);
+}

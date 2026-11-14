@@ -142,7 +142,7 @@ void AGolaCharacter::PhotoTick(float Dt) {
 			UE_LOG(LogTemp, Warning, TEXT("[FOTO] vestiti %s visibili %d nascosti %d raggio %.0f, corpo raggio %.0f"), GearMesh->GetSkinnedAsset() ? *GearMesh->GetSkinnedAsset()->GetName() : TEXT("-"), GearMesh->IsVisible() ? 1 : 0, GearMesh->bHiddenInGame ? 1 : 0, GearMesh->Bounds.SphereRadius, GetMesh()->Bounds.SphereRadius); }
 		else if (St.Kind == 6) { const FString Act = FString(St.N).RightChop(FString(St.N).Find(TEXT("posa_")) + 5); PlayerAnimCur.Empty(); PlayerAnim(*Act, true, 6.f);
 			const FVector F = GetActorForwardVector(); FreeCam(GetActorLocation() + F * 320.f + FVector(0, 0, 30), (-F).Rotation() + FRotator(-5, 0, 0)); }
-		else if (St.Kind == 1) { FVector L = St.L; if (GM && GM->CurrentFloor > 0) L += FVector(GetActorLocation().X, GetActorLocation().Y, 0); FreeCam(L, St.R); }
+		else if (St.Kind == 1) { FVector L = St.L; if (GM && GM->CurrentFloor > 0) L += FVector(GetActorLocation().X, GetActorLocation().Y, 0); else { extern float GolaTerrenoAltezza(float X, float Y); L.Z += GolaTerrenoAltezza(L.X, L.Y); }   /* (14 nov) la citta e a conca: la camera delle foto segue il terreno */ FreeCam(L, St.R); }
 		else if (St.Kind == 4) { int32 FotoPiano = 1; FParse::Value(FCommandLine::Get(), TEXT("fotopiano="), FotoPiano); if (GM) GM->EnterFloor(FMath::Clamp(FotoPiano, 1, 100)); Mine(); }   // (13 nov) -fotopiano=N per fotografare un bioma qualsiasi
 		else if (St.Kind == 13 || St.Kind == 14) { Mine(); if (GM) { const FString Want = St.Kind == 13 ? TEXT("door:guild") : TEXT("door:inn"); if (GM->InInterior()) GM->ExitInterior();
 			for (auto& I : GM->Interactables) if (I.Actor && I.Kind == Want) { FString L = I.Label; L.RemoveFromStart(TEXT("Entra — ")); GM->EnterInterior(Want.Mid(5), L, I.Actor); break; }

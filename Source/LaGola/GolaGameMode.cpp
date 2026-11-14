@@ -60,7 +60,7 @@ void GolaGroundRig(ASkeletalMeshActor* SA, float GroundZ) {
 }
 // CIELI RUBATI: la Gola non segue le regole. Ha inghiottito città, boschi e mari, e con loro i loro cieli: certi piani si aprono su un cielo che non è il nostro.
 // Il Mare Sepolto ha il mare sopra la testa, il Sole Nero ha il suo sole; gli altri piani a volte (1 su 3, fisso per piano).
-bool GolaCieloAperto(int32 F) { if (F <= 0) return false; const int32 B = (F - 1) / 10; return B == 4 || B == 6 || (GetTypeHash(F * 7919) % 10u) < 3u; }
+bool GolaCieloAperto(int32 F) { if (F <= 0 || F == 69) return false; return (GetTypeHash(F * 7919) % 10u) >= 2u; }   /* (14 nov, Brendon) cielo aperto quasi ovunque: solo 1 piano su 5 è una grotta chiusa (e il Velluto) */
 // IL BUIO DELLA GOLA è Erebo (l'Oscurità) e Nyx (la Notte), amanti, padroni del piano 100: più scendi verso di loro, più la luce si spegne.
 // I cieli rubati sono la luce che non hanno ancora finito di bere. Quando muoiono entrambi, la Gola torna a vedere (bLuceTornata).
 static void GolaMood(UWorld* W, int32 F, bool bLuceTornata = false) {
@@ -487,6 +487,12 @@ void AGolaGameMode::BuildCity() {
 		Prop(CasM ? CasM : CubeMesh, CL, CasM ? FVector(1.f) : FVector(0.6f), CasM ? FLinearColor(1, 1, 1, 0) : Wood, true, true, TEXT("prop")); } }
 	// lampioni
 	for (int i = 0; i < 8; i++) { const FVector P(FMath::Cos(i * PI / 4) * 900, -400 + FMath::Sin(i * PI / 4) * 900, 0); if (!Env(TEXT("Soglia_Lampione"))) Prop(CylMesh, P + FVector(0,0,150), FVector(0.15f, 0.15f, 3), Stone); APointLight* PL = GetWorld()->SpawnActor<APointLight>(P + FVector(0,0,320), FRotator::ZeroRotator); PL->PointLightComponent->SetIntensity(1800); PL->PointLightComponent->SetLightColor(FLinearColor(1.f,0.75f,0.4f)); FloorActors.Add(PL); }
+	{ // (14 nov) a città COSTRUITA: terreno a conca con le montagne attorno (GolaTerreno.cpp), tutto appoggiato sul terreno, materiali fotografici sulle case
+	  extern void GolaTerrenoApplica(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cubo); extern float GolaTerrenoAltezza(float X, float Y);
+	  extern void GolaCittaMateriali(TArray<AActor*>& FloorActors, UObject* Outer);
+	  GolaTerrenoApplica(GetWorld(), FloorActors, CubeMesh); GolaCittaMateriali(FloorActors, this);
+	  for (TPair<FString, FVector>& Dp : CityDoors) Dp.Value.Z += GolaTerrenoAltezza(Dp.Value.X, Dp.Value.Y);
+	  for (FVector& Hp : CityHomes) Hp.Z += GolaTerrenoAltezza(Hp.X, Hp.Y); }
 }
 
 void AGolaGameMode::EnterCity() {
@@ -813,9 +819,10 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 	if (bKitGS && CentriPav.Num()) { extern void GolaPavimentoContinuo(UWorld* W, TArray<AActor*>& FloorActors, const TArray<FVector>& Centri, float Tile, UMaterialInterface* Mat, int32 Seme, UMaterialInterface* MatSoffitto);
 		extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta);
 		static const TCHAR* SuoloP[10] = { TEXT("monastery_stone_floor"), TEXT("forest_floor"), TEXT("muddy_tracks"), TEXT("dry_ground_rocks"), TEXT("rocks_ground_05"), TEXT("stony_dirt_path"), TEXT("burned_ground_01"), TEXT("dirt_floor"), TEXT("rocks_ground_05"), TEXT("burned_ground_01") };
-		UMaterialInterface* MzPav = GcmPBR(this, SuoloP[FMath::Clamp((F - 1) / 10, 0, 9)], 300.f, FMath::Lerp(FLinearColor::White, Floor * 2.2f, 0.35f)); if (!MzPav) MzPav = TexMatFor(this, Floor, FVector(4, 4, 0.2f));
+		UMaterialInterface* MzPav = GcmPBR(this, SuoloP[FMath::Clamp((F - 1) / 10, 0, 9)], 300.f, (F >= 11 && F <= 20) ? FLinearColor(0.42f, 0.8f, 0.3f) : FMath::Lerp(FLinearColor::White, Floor * 2.2f, 0.35f));   /* Bosco: suolo verde muschio */ if (!MzPav) MzPav = TexMatFor(this, Floor, FVector(4, 4, 0.2f));
 		UMaterialInterface* MzSoff = (GolaRilievoAmpiezza() > 0.f && !GolaCieloAperto(F)) ? TexMatFor(this, Wall * 0.6f, FVector(4, 1, 4), 20 + FMath::Clamp((F - 1) / 10, 0, 9)) : nullptr;
-		GolaPavimentoContinuo(GetWorld(), FloorActors, CentriPav, Tile, MzPav, F * 37, MzSoff); }   /* (14 nov) pavimento unico senza giunture (GolaPavimento.cpp) */
+		GolaPavimentoContinuo(GetWorld(), FloorActors, CentriPav, Tile, MzPav, F * 37, MzSoff);
+		{ extern void GolaVegetazionePiano(UWorld* W, TArray<AActor*>& FloorActors, const TArray<FVector>& Centri, float Tile, int32 F, float MezzoLato); GolaVegetazionePiano(GetWorld(), FloorActors, CentriPav, Tile, F, MapN * Tile * 0.5f); } }   /* (14 nov) vegetazione dello strato e parete della Gola attorno */   /* (14 nov) pavimento unico senza giunture (GolaPavimento.cpp) */
 	// LE TORCE fanno luce davvero: una luce arancione piccola per torcia (le lontane le spegne LuciTick, quelle vicine tremano come fiamme)
 	{ int32 Nt = 0; for (const FVector& Tp : Torce) { if (Nt >= 220) break;
 		if (APointLight* L = GetWorld()->SpawnActor<APointLight>(Tp, FRotator::ZeroRotator)) { UPointLightComponent* Lc = L->PointLightComponent; Lc->SetMobility(EComponentMobility::Movable);
@@ -1878,7 +1885,10 @@ void AGolaGameMode::TogglePause() { bPaused = !bPaused; UGameplayStatics::SetGam
 void GolaSentinellaTick(AGolaGameMode* GM, float Dt);   // GolaSentinella.cpp: prestazioni e stati anomali
 void AGolaGameMode::Tick(float Dt) {
 	Super::Tick(Dt); GolaSentinellaTick(this, Dt);
-	{ extern void GolaVoragineTick(float Dt); GolaVoragineTick(Dt); extern void GolaVoragineEsposizione(UWorld* W, bool bCitta, float Dt); GolaVoragineEsposizione(GetWorld(), CurrentFloor <= 0 && !InInterior(), Dt); }   /* il respiro rosso della Gola; guardare nell abisso */
+	{ extern void GolaVoragineTick(float Dt); GolaVoragineTick(Dt); extern void GolaVoragineEsposizione(UWorld* W, bool bCitta, float Dt); GolaVoragineEsposizione(GetWorld(), CurrentFloor <= 0 && !InInterior(), Dt);
+	  if (CurrentFloor <= 0 && !InInterior()) if (APawn* MzPw = UGameplayStatics::GetPlayerPawn(this, 0)) { extern float GolaTerrenoAltezza(float X, float Y); const FVector MzL = MzPw->GetActorLocation(); const float MzH = GolaTerrenoAltezza(MzL.X, MzL.Y);
+		if (FVector2D::Distance(FVector2D(MzL), FVector2D(0.f, 10500.f)) > 6100.f && MzL.Z < MzH + 20.f) MzPw->SetActorLocation(FVector(MzL.X, MzL.Y, MzH + 110.f), false, nullptr, ETeleportType::TeleportPhysics);
+		static float MzNpcT = 0.f; if ((MzNpcT -= Dt) <= 0.f) { MzNpcT = 0.4f; for (TActorIterator<AGolaFoe> MzIt(GetWorld()); MzIt; ++MzIt) { const FVector MzF = MzIt->GetActorLocation(); const float MzHf = GolaTerrenoAltezza(MzF.X, MzF.Y); if (MzF.Z < MzHf + 10.f && FVector2D::Distance(FVector2D(MzF), FVector2D(0.f, 10500.f)) > 6100.f) MzIt->SetActorLocation(FVector(MzF.X, MzF.Y, MzHf + 100.f), false, nullptr, ETeleportType::TeleportPhysics); } } } }   /* (14 nov) rete di sicurezza: mai sotto il terreno a conca (arrivi e teletrasporti a quota fissa) */   /* il respiro rosso della Gola; guardare nell abisso */
 	AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)); if (!P) return;
 	if (GolaTaglioEsposizione > 0.f) { GolaTaglioEsposizione -= FMath::Min(Dt, 0.05f); if (APlayerController* MzPc = UGameplayStatics::GetPlayerController(this, 0)) if (MzPc->PlayerCameraManager) MzPc->PlayerCameraManager->SetGameCameraCutThisFrame(); }   /* l arrivo nei piani era azzurro-bianco per secondi: l occhio partiva adattato al nero del caricamento */
 	if (CurrentFloor > 0) RevealAround(P->GetActorLocation());

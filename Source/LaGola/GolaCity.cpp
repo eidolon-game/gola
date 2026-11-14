@@ -353,8 +353,6 @@ void AGolaGameMode::BuildCityDistricts(TFunctionRef<void(FVector, FVector, const
 	}
 	// il borgo: piazze, servizi, isolati con un'idea ciascuno, verde, edicole, campagna fuori dalle mura (GolaBorgo.cpp)
 	BuildBorgo(Used, House);
-	{ extern void GolaTerrenoApplica(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cubo); GolaTerrenoApplica(GetWorld(), FloorActors, CubeMesh); }
-	{ extern void GolaCittaMateriali(TArray<AActor*>& FloorActors, UObject* Outer); GolaCittaMateriali(FloorActors, this); }   /* (14 nov) intonaco, tegole, legno e pietra fotografici sulle case (GolaCittaMateriali.cpp) */   /* (13 nov) terreno naturale al posto dei cubi piatti (GolaTerreno.cpp) */
 	UE_LOG(LogTemp, Log, TEXT("[Gola] città: %d edifici speciali, %d abitazioni"), (int32)UE_ARRAY_COUNT(GLand), CityHomes.Num());
 }
 
@@ -575,7 +573,7 @@ void AGolaGameMode::CrowdTick(float Dt, AGolaCharacter* P) {
 	for (int32 b = 0; b < CrowdPool.Num(); b++) {
 		FGolaCrowdBody& B = CrowdPool[b]; ASkeletalMeshActor* SA = Cast<ASkeletalMeshActor>(B.A.Get()); if (!SA || B.Agent < 0) continue; FGolaCrowdAgent& A = Crowd[B.Agent];
 		const FVector Old = SA->GetActorLocation(); const FVector To = A.Pos - Old;
-		SA->SetActorLocation(FVector(A.Pos.X, A.Pos.Y, Old.Z > -1000.f ? Old.Z : 0.f));
+		SA->SetActorLocation(FVector(A.Pos.X, A.Pos.Y, Old.Z > -1000.f ? Old.Z : 0.f)); { extern float GolaTerrenoAltezza(float X, float Y); GolaGroundRig(SA, GolaTerrenoAltezza(A.Pos.X, A.Pos.Y)); }   /* (14 nov) la folla cammina sul terreno a conca */
 		if (To.SizeSquared2D() > 1.f) SA->SetActorRotation(FMath::RInterpTo(SA->GetActorRotation(), FRotator(0.f, To.Rotation().Yaw - 90.f, 0.f), Dt, 8.f));
 		else if (!A.bMoving && ((b + CrowdFrame) & 3) == 0) {   // fermo (controllato un fotogramma su quattro): se c'è qualcuno accanto si girano l'uno verso l'altro, come chi chiacchiera
 			for (int32 o = 0; o < CrowdPool.Num(); o++) { if (o == b || CrowdPool[o].Agent < 0) continue; const FVector Dd = Crowd[CrowdPool[o].Agent].Pos - A.Pos;
