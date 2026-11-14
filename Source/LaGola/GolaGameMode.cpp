@@ -332,7 +332,7 @@ AActor* AGolaGameMode::Prop(UStaticMesh* M, FVector Loc, FVector Scale, FLinearC
 	FloorActors.Add(A); return A;
 }
 
-void AGolaGameMode::ClearFloor() {
+void AGolaGameMode::ClearFloor() { GolaRilievoImposta(0.f, 0, 0.f);
 	for (AActor* A : FloorActors) if (A) A->Destroy();
 	FloorActors.Empty(); Interactables.Empty(); Coins.Empty(); KeyDrop = nullptr; ActiveBoss = nullptr; BossBarName.Empty();
 	for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) It->Destroy();
@@ -525,7 +525,7 @@ FIntPoint AGolaGameMode::RandomWalkable() const { for (int i = 0; i < 500; i++) 
 //  Tutto il resto (posizioni, forma, corridoi, loot) cambia ad ogni ingresso.
 // ============================================================================
 void AGolaGameMode::BuildFloorGeometry(int32 F) {
-	GolaStanzeAzzera(); Map.Init(0, MapN * MapN); Seen.Init(0, MapN * MapN); VoidMap.Init(0, MapN * MapN); PitC = FIntPoint(MapN / 2, MapN / 2); PitR = 0;
+	GolaStanzeAzzera(); { static const float MzAmp[10] = { 0.f, 260.f, 190.f, 380.f, 230.f, 330.f, 210.f, 250.f, 300.f, 260.f }; GolaRilievoImposta((F >= 11 && F != 69 && F <= 100) ? MzAmp[FMath::Clamp((F - 1) / 10, 0, 9)] : 0.f, F, MapN * Tile * 0.5f + Tile); }   /* (14 nov) rilievo del piano */ Map.Init(0, MapN * MapN); Seen.Init(0, MapN * MapN); VoidMap.Init(0, MapN * MapN); PitC = FIntPoint(MapN / 2, MapN / 2); PitR = 0;
 	const bool bLairFloor = (F % 10 == 0);   // solo i boss hanno la tana; i miniboss (5,15,25...) vagano liberi
 	// FORMA PER BIOMA (Brendon, 8 nov): ogni blocco di 10 piani ha le sue regole. Raggio del baratro (frazione del lato), aree (raggio min/max),
 	// stanze laterali in più o in meno, ponti sul vuoto, colore del fondo. Il dungeon resta procedurale e diverso a ogni discesa.
@@ -758,6 +758,7 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 				 if (Tp) for (int32 i = 0; i < C->GetNumMaterials(); i++) C->SetMaterial(i, Tp); }   /* pavimento rovinato: texture del bioma */
 			 if (M == BraceFloor && BaseMat) { UMaterialInstanceDynamic* Mb = UMaterialInstanceDynamic::Create(BaseMat, KitActor); Mb->SetVectorParameterValue("Color", FLinearColor(0.32f, 0.07f, 0.02f)); for (int32 i = 0; i < C->GetNumMaterials(); i++) C->SetMaterial(i, Mb); }   // (13 nov) le braci accecavano lo schermo: brace scura
 			 if (M == KFloor && F == 69 && BaseMat) { UMaterialInstanceDynamic* Mq = UMaterialInstanceDynamic::Create(BaseMat, KitActor); Mq->SetVectorParameterValue("Color", FLinearColor(0.32f, 0.015f, 0.04f)); for (int32 i = 0; i < C->GetNumMaterials(); i++) C->SetMaterial(i, Mq); } }   // il Velluto: moquette rossa (non il pavimento abbagliante del sole nero)   // pareti: mattoni nelle cripte di sale e nel tempo, roccia viva altrove (prima: intonaco liscio)
+		if (bKitGS && bMuroK && GolaRilievoAmpiezza() > 0.f) { FTransform MzT = T; const FVector MzL = T.GetLocation(); MzT.SetLocation(MzL - FVector(0, 0, 130.f)); MzT.SetScale3D(FVector(1.f, 1.f, (GolaRilievoSoffitto(MzL.X, MzL.Y) + 330.f) / 420.f)); C->AddInstance(Adatta(M, true) * MzT); return; }   /* (14 nov) muri affondati nel terreno e alti fino al soffitto variabile */
 		C->AddInstance(bKitFab && (bMuroK || bPavK) ? Adatta(M, bMuroK) * T : T);
 	};
 	const bool bKit = KWall != nullptr;
@@ -773,8 +774,8 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 	UStaticMesh* Staccionata = Env(TEXT("Soglia_Staccionata")); if (!Staccionata) Staccionata = Env(TEXT("Borgo_Prop_WoodenFence_Single"));   // l'orlo del baratro, come in città
 	TArray<FVector> Torce;   // dove stanno le torce a muro: ognuna avrà la sua luce calda che trema
 	for (AActor* FloorCube : LastraConBuco(-50.f, 1.f, Floor, true, false, true))   // pavimento (collisione) intero, anche sotto i ponti, tranne il buco della scala d'uscita
-		if (KFloor || PitR > 0) if (UStaticMeshComponent* C = FloorCube->FindComponentByClass<UStaticMeshComponent>()) C->SetVisibility(false);
-	if (!GolaCieloAperto(F)) for (AActor* MzSof : LastraConBuco(420.f, 1.f, Wall * 0.6f, true)) if (MzSof && bKitGS && SoffittoGS) MzSof->SetActorHiddenInGame(true); // soffitto (col kit rovinato la lastra piatta resta solo come chiusura invisibile), aperto sopra il baratro (non nei piani a cielo rubato)
+		if (UStaticMeshComponent* C = FloorCube->FindComponentByClass<UStaticMeshComponent>()) { if (KFloor || PitR > 0) C->SetVisibility(false); if (GolaRilievoAmpiezza() > 0.f) { C->SetCanEverAffectNavigation(false); } }   /* col rilievo si cammina sulla mesh continua; la lastra resta sotto come rete di sicurezza */
+	if (!GolaCieloAperto(F)) for (AActor* MzSof : LastraConBuco(420.f + (GolaRilievoAmpiezza() > 0.f ? GolaRilievoAmpiezza() + 520.f : 0.f), 1.f, Wall * 0.6f, true)) if (MzSof && bKitGS && SoffittoGS) MzSof->SetActorHiddenInGame(true); // soffitto (col kit rovinato la lastra piatta resta solo come chiusura invisibile), aperto sopra il baratro (non nei piani a cielo rubato)
 	// la SELVA DI BRACE: su alcuni piani (11-60) una stanza è invasa da vegetazione di fiamma e alberi di fuoco
 	FIntRect Brace(0,0,0,0);
 	if (F >= 11 && F <= 60 && Rooms.Num() > 4 && FMath::FRand() < 0.35f) { Brace = Rooms[FMath::RandRange(2, Rooms.Num() - 2)]; Flags.Add(FString::Printf(TEXT("brace_%d"), F)); }
@@ -784,8 +785,8 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 		if (!Walk(FIntPoint(x, y))) continue;
 		const FVector C = TileToWorld(FIntPoint(x, y), 0);
 		UStaticMesh* FM = InBraceTile(x, y) && BraceFloor ? BraceFloor : KFloor;
-		if (bKitGS && FM == KFloor) CentriPav.Add(C); else Inst(FM, FTransform(FRotator(0, 90.f * FMath::RandRange(0, 3), 0), C, FVector(1)));
-		if (bKitGS && SoffittoGS && !GolaCieloAperto(F)) Inst(SoffittoGS, FTransform(FRotator(0, 90.f * FMath::RandRange(0, 3), 0), C + FVector(0, 0, 465.f), FVector(Tile / 400.f + 0.03f, Tile / 400.f + 0.03f, 1.f)));   /* (14 nov) soffitto irregolare al posto della lastra piatta */
+		if (bKitGS) CentriPav.Add(C); if (bKitGS && FM == KFloor) {} else Inst(FM, FTransform(FRotator(0, 90.f * FMath::RandRange(0, 3), 0), C, FVector(1)));
+		if (bKitGS && SoffittoGS && !GolaCieloAperto(F) && GolaRilievoAmpiezza() <= 0.f) Inst(SoffittoGS, FTransform(FRotator(0, 90.f * FMath::RandRange(0, 3), 0), C + FVector(0, 0, 465.f), FVector(Tile / 400.f + 0.03f, Tile / 400.f + 0.03f, 1.f)));   /* (14 nov) soffitto irregolare al posto della lastra piatta */
 		if (!bKit) continue;
 		// un muro su ogni lato che confina con roccia piena, rivolto verso il corridoio
 		const FIntPoint D4[4] = { {1,0}, {-1,0}, {0,1}, {0,-1} };
@@ -801,11 +802,12 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 			if (FMath::FRand() < 0.09f) if (UStaticMesh* T = Env(TEXT("Torcia_Muro"))) { Inst(T, FTransform(FRotator(0, Yaw, 0), C + FVector(D.X, D.Y, 0) * (Tile * 0.5f - 15.f) + FVector(0, 0, 0), FVector(1))); Torce.Add(C + FVector(D.X, D.Y, 0) * (Tile * 0.5f - 60.f) + FVector(0, 0, 230)); }
 		}
 	}
-	if (bKitGS && CentriPav.Num()) { extern void GolaPavimentoContinuo(UWorld* W, TArray<AActor*>& FloorActors, const TArray<FVector>& Centri, float Tile, UMaterialInterface* Mat, int32 Seme);
+	if (bKitGS && CentriPav.Num()) { extern void GolaPavimentoContinuo(UWorld* W, TArray<AActor*>& FloorActors, const TArray<FVector>& Centri, float Tile, UMaterialInterface* Mat, int32 Seme, UMaterialInterface* MatSoffitto);
 		extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta);
 		static const TCHAR* SuoloP[10] = { TEXT("monastery_stone_floor"), TEXT("forest_floor"), TEXT("muddy_tracks"), TEXT("dry_ground_rocks"), TEXT("rocks_ground_05"), TEXT("stony_dirt_path"), TEXT("burned_ground_01"), TEXT("dirt_floor"), TEXT("rocks_ground_05"), TEXT("burned_ground_01") };
 		UMaterialInterface* MzPav = GcmPBR(this, SuoloP[FMath::Clamp((F - 1) / 10, 0, 9)], 300.f, FMath::Lerp(FLinearColor::White, Floor * 2.2f, 0.35f)); if (!MzPav) MzPav = TexMatFor(this, Floor, FVector(4, 4, 0.2f));
-		GolaPavimentoContinuo(GetWorld(), FloorActors, CentriPav, Tile, MzPav, F * 37); }   /* (14 nov) pavimento unico senza giunture (GolaPavimento.cpp) */
+		UMaterialInterface* MzSoff = (GolaRilievoAmpiezza() > 0.f && !GolaCieloAperto(F)) ? TexMatFor(this, Wall * 0.6f, FVector(4, 1, 4), 20 + FMath::Clamp((F - 1) / 10, 0, 9)) : nullptr;
+		GolaPavimentoContinuo(GetWorld(), FloorActors, CentriPav, Tile, MzPav, F * 37, MzSoff); }   /* (14 nov) pavimento unico senza giunture (GolaPavimento.cpp) */
 	// LE TORCE fanno luce davvero: una luce arancione piccola per torcia (le lontane le spegne LuciTick, quelle vicine tremano come fiamme)
 	{ int32 Nt = 0; for (const FVector& Tp : Torce) { if (Nt >= 220) break;
 		if (APointLight* L = GetWorld()->SpawnActor<APointLight>(Tp, FRotator::ZeroRotator)) { UPointLightComponent* Lc = L->PointLightComponent; Lc->SetMobility(EComponentMobility::Movable);

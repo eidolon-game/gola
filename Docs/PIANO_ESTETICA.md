@@ -121,3 +121,14 @@ Lumen Performance Guide · Tom Looman, 5.8 performance highlights · note 5.8 ·
 - 14 nov 06:55 — Gola con Lumen: nebbia scura fin quasi all'orlo + **esposizione che si abbassa guardando giù nell'abisso** (GolaVoragineEsposizione: fino a -1,8 EV quando la camera è vicina e punta in basso). Il pozzo ora resta buio.
 - 14 nov 07:10 — **Collaudo 128/129** (DX11 leggero). Le prove della capriola ora passano. Nuovo KO: "Schivata (Spazio)" da ferma = 55 cm (soglia 60), stamina recuperata: indagare (terreno non piatto dietro al giocatore? parata della prova prima?).
 - 14 nov 07:50 — Secondo collaudo: la schivata ora passa, ma 6 KO diversi (prima persona V, colpire un mostro, scale, affondo, fogne) mai visti nel giro precedente con lo stesso codice → probabilmente il PC era in uso (finestra senza fuoco / fps). Da ripetere a PC libero prima di indagare.
+
+## Rilievo dei piani (14 nov, Brendon: "è tutta roba piatta, studia come si modellano i piani")
+Ricerca fatta (Level Design Book, Red Blob, Ghost Ship/DRG, doc Epic navmesh). Regole adottate:
+- Griglia 2D = topologia; una funzione `GolaRilievoQuota(x,y)` (pavimento) e `GolaRilievoSoffitto(x,y)`; `TileToWorld` aggiunge la quota → tutto segue il terreno.
+- Pendenze ≤ 30-35°, mai 40-50°; gradini veri ≤ 30 cm (navmesh sale 35, personaggio 45: da allineare); pochi piani di calpestio netti meglio di ondulazioni continue.
+- Compressione/espansione: corridoi 3-3,2 m, sale 7-12 m, padroni 14-20 m; strozzatura prima delle sale, ingresso sopraelevato di 1,5-3 m ("vista e poi raggiungi").
+- 1 landmark alto e illuminato per piano; luce calda sull'obiettivo.
+- Prossimi passi in ordine: (fatto) campo di quote + soffitto variabile + muri alti; soffitto per tipo di stanza (distanza dal muro); piatto attorno a porte/uscita/template; terrazze nelle sale grandi con 2 accessi; colonne/archi nelle sale alte; erosione dei bordi con automa cellulare + controllo connessione; soppalchi per ultimi. No SDF/marching cubes ora.
+- Rischio principale: tutto ciò che assume Z = 0 (teletrasporti, Sentinella, FellOutOfWorld, effetti a terra) → collaudo + camminata + foto per bioma dopo ogni passo.
+- Ricette per bioma: vedi la ricerca (bosco ±1,2 m con radici-creste e albero gigante; lago con isole e passerelle; caldera a terrazze da 1,5 m con colate; mare con conche e scogli; selva con altopiani a +3 m e pilastri; rovine con lastre inclinate; ventre con conche e creste morbide, strozzature a sfintere).
+- 14 nov 11:55 — **RILIEVO DEI PIANI fatto** (GolaPavimento.cpp + TileToWorld): quote fino a 1,9-3,8 m per bioma dal piano 11, soffitto 3,4-8 m, muri affondati e alti, pavimento a blocchi 12x12 con collisione e navmesh (una mesh unica dava 8 fps: navmesh dinamico). Partita automatica piano 15: combatte, nessuna anomalia, 26-32 fps (gioco ~27 ms: 250 mostri; scheda 12 ms) → ottimizzare la logica dei mostri lontani.

@@ -10,6 +10,7 @@
 #include "GolaGameMode.generated.h"
 
 class AGolaCharacter; class AGolaFoe; class AGolaProjectile; class UInstancedStaticMeshComponent; class AActor; class UAudioComponent;
+float GolaRilievoQuota(float X, float Y); float GolaRilievoSoffitto(float X, float Y); float GolaRilievoAmpiezza(); void GolaRilievoImposta(float Amp, int32 Seme, float MezzoLato);   /* GolaPavimento.cpp */
 
 USTRUCT()
 struct FBossBrain {
@@ -346,7 +347,7 @@ public:
 	void BiomeEvent(AGolaCharacter* P);
 	void HazardTick(float Dt, AGolaCharacter* P);
 	bool InBrace(const FVector& L) const { if (BraceRoom.Area() <= 0) return false; const int32 x = FMath::RoundToInt(L.X / Tile) + MapN / 2, y = FMath::RoundToInt(L.Y / Tile) + MapN / 2; return x >= BraceRoom.Min.X && x < BraceRoom.Max.X && y >= BraceRoom.Min.Y && y < BraceRoom.Max.Y; }                                          // stanza della Selva di Brace sul piano corrente (vuota se assente)
-	FVector TileToWorld(FIntPoint T, float Z = 0) const { return FVector((T.X - MapN / 2) * Tile, (T.Y - MapN / 2) * Tile, Z); }
+	FVector TileToWorld(FIntPoint T, float Z = 0) const { const float Wx = (T.X - MapN / 2) * Tile, Wy = (T.Y - MapN / 2) * Tile; return FVector(Wx, Wy, Z + GolaRilievoQuota(Wx, Wy)); }   /* (14 nov) i piani non sono piu piatti: la quota del terreno (GolaPavimento.cpp) */
 	bool IsWalkableWorld(const FVector& L) const { return Map.Num() == MapN * MapN && Walk(FIntPoint(FMath::RoundToInt(L.X / Tile) + MapN / 2, FMath::RoundToInt(L.Y / Tile) + MapN / 2)); }
 	bool Walk(FIntPoint T) const { return T.X >= 0 && T.Y >= 0 && T.X < MapN && T.Y < MapN && Map.IsValidIndex(T.Y * MapN + T.X) && Map[T.Y * MapN + T.X] != 0; }
 	FIntPoint RandomWalkable() const;
