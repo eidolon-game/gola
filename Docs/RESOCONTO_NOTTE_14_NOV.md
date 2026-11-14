@@ -14,5 +14,8 @@
 ## Serve te (5 minuti)
 - Il **launcher Epic** non si lascia comandare in automatico: per le case vere del villaggio Megascans, il tempio, i mostri Paragon e le animazioni mocap guarda **`Docs\DA_FARE_BRENDON_LAUNCHER.md`**.
 
+## Da sapere
+- Collaudo 128/129: l unico KO e la schivata da fermo, che fa 55 cm invece di oltre 60 (lo guardo di giorno).
+
 ## Prova tu
 - `GIOCA.bat` (ora in DX12 + Lumen: il primo avvio può metterci un po' di più).
