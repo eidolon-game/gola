@@ -36,6 +36,10 @@ static const TMap<FString, TArray<const TCHAR*>>& GolaSostituti()
 		{ TEXT("Pietra_Statua_1"),      { TEXT("/Game/MedievalDungeon/Meshes/Props/SM_Statue_Hooded.SM_Statue_Hooded") } },
 		{ TEXT("Pietra_Statua_2"),      { TEXT("/Game/MedievalDungeon/Meshes/Props/SM_Gargoyle_Statue_On_Stand.SM_Gargoyle_Statue_On_Stand") } },
 		{ TEXT("Pietra_Statua_3"),      { TEXT("/Game/MedievalDungeon/Meshes/Props/SM_Statue_Hooded_Metal.SM_Statue_Hooded_Metal") } },
+		{ TEXT("Stalattiti_Ghiaccio"),  { TEXT("/Game/SoulCave/Environment/Meshes/Merged/SM_MergedMesh_Cave_Rocks_Stalactite_01_7.SM_MergedMesh_Cave_Rocks_Stalactite_01_7") } },
+		{ TEXT("Mare_Scoglio"),         { TEXT("/Game/SoulCave/Environment/Meshes/Merged/SM_RiverRocksBIG.SM_RiverRocksBIG"), TEXT("/Game/SoulCave/Environment/Meshes/Merged/SM_RiverRocksBIG3.SM_RiverRocksBIG3") } },
+		{ TEXT("Sole_Obelisco"),        { TEXT("/Game/SoulCave/Environment/Meshes/Building/SM_Cave_Rock_Pillar01REDO.SM_Cave_Rock_Pillar01REDO") } },
+		{ TEXT("Brace_Roccia_Lava"),    { TEXT("/Game/BillemotdonggulLavaTubePack/Mesh/SM_Rockfall03A.SM_Rockfall03A") } },
 		{ TEXT("Falo_Bivacco"),         { TEXT("/Game/MedievalDungeon/Meshes/Architecture/Dungeon/SM_Fire_Pit.SM_Fire_Pit") } },   /* (13 nov) il falò di Blender era cubi bianchi e assi piatte */
 	};
 	return S;

@@ -819,7 +819,8 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 	  for (const FIntRect& R : Rooms) { if (R.Area() < 30) continue; const int32 n = FMath::RandRange(1, 3);
 	    for (int i = 0; i < n; i++) { const FIntPoint T(FMath::RandRange(R.Min.X + 1, R.Max.X - 2), FMath::RandRange(R.Min.Y + 1, R.Max.Y - 2)); if (InBraceTile(T.X, T.Y) || T == StairsDown || !Walk(T)) continue;   /* niente arredi sospesi sopra il baratro */
 	      const FString DN = Dec[FMath::RandRange(0, Dec.Num() - 1)]; const float Z = (DN.Contains(TEXT("Radici")) || DN.Contains(TEXT("Stalattiti")) || DN == TEXT("Ugola") || DN.Contains(TEXT("Saliva"))) ? 370.f : 0.f;   // radici, stalattiti, ugola e saliva pendono dal soffitto
-	      if (UStaticMesh* M = Env(DN)) Inst(M, FTransform(FRotator(0, FMath::FRandRange(0.f, 360.f), 0), TileToWorld(T, Z), FVector(FMath::FRandRange(0.85f, 1.2f)))); } } }
+	      if (UStaticMesh* M = Env(DN)) { float MzS = FMath::FRandRange(0.85f, 1.2f); if (!M->GetPathName().StartsWith(TEXT("/Game/LaGola/"))) MzS *= 320.f / FMath::Max(50.f, (float)M->GetBoundingBox().GetExtent().GetMax() * 2.f);   /* (14 nov) pezzi dei pacchetti Fab: portati a ~3 m */
+		      Inst(M, FTransform(FRotator(0, FMath::FRandRange(0.f, 360.f), 0), TileToWorld(T, Z), FVector(MzS))); } } } }
 	// Selva di Brace: alberi di fuoco, felci ed erba di brace, rocce di lava, luce arancione
 	if (Brace.Area() > 0) {
 		UStaticMesh* Trees[3] = { GolaMesh(TEXT("Albero_Fuoco_1")), GolaMesh(TEXT("Albero_Fuoco_2")), GolaMesh(TEXT("Albero_Fuoco_3")) };
