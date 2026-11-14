@@ -15,7 +15,76 @@ namespace {
 struct FGvSpecie { const TCHAR* Id; float PerCasella; float S0, S1; float Cull; float AltezzaCm; bool bOmbra; };   // AltezzaCm > 0: la pianta viene scalata a quell'altezza (alberi giganti)
 }
 
-void GolaVegetazionePiano(UWorld* W, TArray<AActor*>& FloorActors, const TArray<FVector>& Centri, float Tile, int32 F, float MezzoLato)
+// (15 nov) IL BOSCO ROVESCIATO — Brendon: "gli alberi a testa in giù devi contestualizzarli". Nel secondo strato la Gola piega la crescita:
+// gli alberi nascono dalla roccia SOPRA e crescono verso il basso, verso la luce rossa che sale dal fondo. Pendono dalle pareti della Gola
+// (la corona di roccia attorno allo strato) e da GUGLIE che sorgono dagli affacci, con le radici aggrappate alla pietra e liane di radici nel vuoto.
+// Ogni albero è composto: tronco fotografico capovolto (Nanite) + chioma di fronde capovolte + liane + sperone di muschio all'attacco.
+static void GolaBoscoRovesciato(UWorld* W, AActor* Host, USceneComponent* Rt, const TArray<FBox2D>& Affacci, float RaggioCorona, int32 F)
+{
+	auto Carica = [](std::initializer_list<const TCHAR*> Ids) { TArray<UStaticMesh*> O; for (const TCHAR* I : Ids) if (UStaticMesh* M = GolaMeshPH(I)) O.Add(M); return O; };
+	const TArray<UStaticMesh*> Tronchi = Carica({ TEXT("dead_tree_trunk"), TEXT("dead_tree_trunk_02") });
+	const TArray<UStaticMesh*> Conifere = Carica({ TEXT("fir_sapling"), TEXT("pine_sapling_small") });
+	const TArray<UStaticMesh*> Fronde = Carica({ TEXT("shrub_04"), TEXT("wild_rooibos_bush"), TEXT("pachira_aquatica_01"), TEXT("shrub_03"), TEXT("fern_02") });
+	const TArray<UStaticMesh*> Liane = Carica({ TEXT("single_root"), TEXT("pine_roots"), TEXT("root_cluster_01") });
+	const TArray<UStaticMesh*> Rocce = Carica({ TEXT("namaqualand_cliff_02"), TEXT("namaqualand_cliff_01"), TEXT("rock_face_01"), TEXT("rock_face_02") });
+	const TArray<UStaticMesh*> Muschio = Carica({ TEXT("rock_moss_set_01"), TEXT("rock_moss_set_02") });
+	if ((!Tronchi.Num() && !Conifere.Num()) || !Rocce.Num()) { UE_LOG(LogTemp, Warning, TEXT("[Gola] bosco rovesciato: mancano tronchi o rocce")); return; }
+	TMap<UStaticMesh*, UHierarchicalInstancedStaticMeshComponent*> Pool;
+	auto Metti = [&](UStaticMesh* M, const FTransform& T, bool bOmbra) {
+		UHierarchicalInstancedStaticMeshComponent*& C = Pool.FindOrAdd(M);
+		if (!C) { C = NewObject<UHierarchicalInstancedStaticMeshComponent>(Host); C->SetStaticMesh(M); C->SetupAttachment(Rt); C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			C->SetCastShadow(bOmbra); C->SetCanEverAffectNavigation(false); C->RegisterComponent(); }
+		C->AddInstance(T, true); };
+	FRandomStream R(F * 4421 + 17); int32 NAlberi = 0;
+	auto Pesca = [&](const TArray<UStaticMesh*>& A) { return A[R.RandRange(0, A.Num() - 1)]; };
+	// un albero capovolto appeso al punto P (sotto la roccia): cresce verso il basso, piegato di Tilt gradi in direzione Yaw
+	auto Albero = [&](const FVector& P, float Yaw, float Tilt, float H, bool bOmbra) {
+		const bool bConifera = Conifere.Num() && (!Tronchi.Num() || R.FRand() < 0.35f);
+		UStaticMesh* M = bConifera ? Pesca(Conifere) : Pesca(Tronchi);
+		const FRotator Rot(Tilt, Yaw, 180.f); const FQuat Q(Rot);
+		const FBox Bb = M->GetBoundingBox(); const float Sc = H / FMath::Max(1.f, (float)Bb.GetSize().Z);
+		const FVector Lb = FVector((Bb.Min.X + Bb.Max.X) * 0.5f, (Bb.Min.Y + Bb.Max.Y) * 0.5f, Bb.Min.Z) * Sc;
+		Metti(M, FTransform(Rot, P + FVector(0, 0, 80.f) - Q.RotateVector(Lb), FVector(Sc)), bOmbra);
+		const FVector Asse = Q.RotateVector(FVector(0, 0, 1));   /* punta verso il basso */
+		// la chioma: fronde capovolte lungo l'ultimo tratto del tronco (le conifere hanno già i loro rami: poche)
+		if (Fronde.Num()) for (int32 k = 0, N = bConifera ? 2 : R.RandRange(6, 9); k < N; k++) {
+			UStaticMesh* Fm = Pesca(Fronde); const FBox Fb = Fm->GetBoundingBox(); const float Fh = FMath::Max(1.f, (float)Fb.GetSize().Z);
+			const float t = R.FRandRange(0.45f, 1.02f); const float Fs = H * R.FRandRange(0.16f, 0.3f) / Fh;
+			const FVector Lat = FVector(R.FRandRange(-1.f, 1.f), R.FRandRange(-1.f, 1.f), R.FRandRange(-0.3f, 0.3f)) * H * 0.22f * t;
+			Metti(Fm, FTransform(FRotator(R.FRandRange(-35.f, 35.f), R.FRandRange(0.f, 360.f), 180.f + R.FRandRange(-40.f, 40.f)), P + Asse * (t * H) + Lat, FVector(Fs)), false); }
+		// liane di radici che penzolano accanto al tronco
+		if (Liane.Num()) for (int32 k = 0, N = R.RandRange(1, 3); k < N; k++) {
+			UStaticMesh* Lm = Pesca(Liane); const FBox Lbx = Lm->GetBoundingBox(); const float Ls = H * R.FRandRange(0.25f, 0.45f) / FMath::Max(1.f, (float)Lbx.GetSize().GetMax());
+			Metti(Lm, FTransform(FRotator(R.FRandRange(-10.f, 10.f), R.FRandRange(0.f, 360.f), 180.f), P + FVector(R.FRandRange(-250.f, 250.f), R.FRandRange(-250.f, 250.f), 120.f), FVector(Ls, Ls, Ls * R.FRandRange(1.8f, 3.f))), false); }
+		// lo sperone di muschio che copre l'attacco alla roccia
+		if (Muschio.Num()) { UStaticMesh* Mm = Pesca(Muschio); const float Ms = H * 0.32f / FMath::Max(1.f, (float)Mm->GetBoundingBox().GetSize().GetMax());
+			Metti(Mm, FTransform(FRotator(0.f, R.FRandRange(0.f, 360.f), 180.f), P + FVector(0, 0, 60.f), FVector(Ms)), false); }
+		NAlberi++; };
+	// 1) GUGLIE DAGLI AFFACCI: una colonna di roccia sale dal vuoto, il cappello sporge, gli alberi pendono tutt'attorno sopra il baratro
+	for (const FBox2D& Bx : Affacci) {
+		const FVector2D C2 = Bx.GetCenter(); const float Rg = FMath::Min(Bx.GetExtent().X, Bx.GetExtent().Y); if (Rg < 220.f) continue;
+		const float Z0 = GolaRilievoQuota(C2.X, C2.Y); const float Ztop = Z0 + R.FRandRange(2300.f, 3400.f), Zb = Z0 - 4500.f;
+		UStaticMesh* Rm = Pesca(Rocce); const FBox Rb = Rm->GetBoundingBox(); const FVector Rs = Rb.GetSize();
+		const FVector Sc(Rg * 0.95f / FMath::Max(1.f, (float)Rs.X), Rg * 0.95f / FMath::Max(1.f, (float)Rs.Y), (Ztop - Zb) / FMath::Max(1.f, (float)Rs.Z));
+		const float Yg = R.FRandRange(0.f, 360.f); const FQuat Qg(FRotator(0.f, Yg, 0.f));
+		Metti(Rm, FTransform(Qg, FVector(C2.X, C2.Y, Zb) - Qg.RotateVector(FVector((Rb.Min.X + Rb.Max.X) * 0.5f, (Rb.Min.Y + Rb.Max.Y) * 0.5f, Rb.Min.Z) * Sc), Sc), true);
+		// il cappello: la stessa roccia schiacciata e allargata, sporge oltre l'orlo
+		UStaticMesh* Cm = Pesca(Rocce); const FBox Cb = Cm->GetBoundingBox(); const FVector Cs = Cb.GetSize();
+		const FVector Sc2(Rg * 2.6f / FMath::Max(1.f, (float)Cs.X), Rg * 2.6f / FMath::Max(1.f, (float)Cs.Y), 750.f / FMath::Max(1.f, (float)Cs.Z)); const FQuat Qc(FRotator(0.f, R.FRandRange(0.f, 360.f), 0.f));
+		Metti(Cm, FTransform(Qc, FVector(C2.X, C2.Y, Ztop - 400.f) - Qc.RotateVector(FVector((Cb.Min.X + Cb.Max.X) * 0.5f, (Cb.Min.Y + Cb.Max.Y) * 0.5f, Cb.Min.Z) * Sc2), Sc2), true);
+		for (int32 k = 0, N = R.RandRange(3, 4); k < N; k++) { const float A = (k + R.FRandRange(-0.25f, 0.25f)) / N * 360.f; const FVector Dir = FRotator(0.f, A, 0.f).Vector();
+			Albero(FVector(C2.X, C2.Y, Ztop - 420.f) + Dir * Rg * R.FRandRange(0.75f, 1.15f), A, R.FRandRange(12.f, 32.f), R.FRandRange(1100.f, 1700.f), true); }
+	}
+	// 2) LE PARETI DELLA GOLA: alberi giganti che escono dalla roccia della corona e si piegano giù verso il centro, a quote diverse
+	for (int32 k = 0, N = 22; k < N; k++) {
+		const float A = (k + R.FRandRange(-0.35f, 0.35f)) / N * 2.f * PI; const FVector2D Dir(FMath::Cos(A), FMath::Sin(A));
+		const float Rr = RaggioCorona - R.FRandRange(900.f, 1600.f); const FVector P(Dir.X * Rr, Dir.Y * Rr, R.FRandRange(2600.f, 7000.f));
+		Albero(P, FMath::RadiansToDegrees(A) + 180.f + R.FRandRange(-20.f, 20.f), R.FRandRange(30.f, 55.f), R.FRandRange(1800.f, 3000.f), false);
+	}
+	UE_LOG(LogTemp, Log, TEXT("[Gola] bosco rovesciato: %d alberi capovolti, %d guglie dagli affacci"), NAlberi, Affacci.Num());
+}
+
+void GolaVegetazionePiano(UWorld* W, TArray<AActor*>& FloorActors, const TArray<FVector>& Centri, float Tile, int32 F, float MezzoLato, const TArray<FBox2D>& Affacci)
 {
 	if (!W || Centri.Num() == 0 || F < 11 || F == 69) return;
 	const int32 B = FMath::Clamp((F - 1) / 10, 0, 9);
@@ -75,5 +144,6 @@ void GolaVegetazionePiano(UWorld* W, TArray<AActor*>& FloorActors, const TArray<
 			const float Sc = (2.f * PI * Rr / Np) * 1.7f / Larg; const float Dist = Rr + Giro * 2600.f + R.FRandRange(-600.f, 600.f);
 			C->AddInstance(FTransform(FRotator(R.FRandRange(-6.f, 6.f), FMath::RadiansToDegrees(A) + 90.f + R.FRandRange(-18.f, 18.f), 0.f),
 				FVector(FMath::Cos(A) * Dist, FMath::Sin(A) * Dist, -1800.f + Giro * 5200.f - Bb.Min.Z * Sc), FVector(Sc, Sc, Sc * R.FRandRange(1.6f, 2.6f))), true); } } }
+	if (B == 1) GolaBoscoRovesciato(W, Host, Rt, Affacci, MezzoLato * 1.42f + 3000.f, F);
 	UE_LOG(LogTemp, Log, TEXT("[Gola] vegetazione dello strato %d: %d piante di %d specie (densità %.2f)"), F, Tot, Tipi, D);
 }

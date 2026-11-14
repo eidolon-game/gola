@@ -59,6 +59,25 @@ void AGolaCharacter::PhotoTick(float Dt) {
 	auto FreeCam = [&](FVector L, FRotator R) { if (!PhotoCam) PhotoCam = GetWorld()->SpawnActor<ACameraActor>(L, R); PhotoCam->SetActorLocationAndRotation(L, R); PC->SetViewTarget(PhotoCam); };
 	auto Mine = [&]() { PC->SetViewTarget(this); };
 	const float Wt = 2.5f;   // attesa prima di ogni scatto (streaming, ombre)
+	// (15 nov) -foto -fotocieli: il giro dei CIELI. Per ogni strato entra in un piano a cielo aperto e scatta verso il sole e verso l'affaccio più vicino.
+	if (FParse::Param(FCommandLine::Get(), TEXT("fotocieli")) && GM) {
+		extern bool GolaCieloAperto(int32 F); extern FVector GolaCieloSoleDir(int32 F);
+		const int32 S = PhotoStep / 3, Sub = PhotoStep % 3;
+		if (S >= 10) { Mine(); PhotoStep = -1; UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE")); PC->ConsoleCommand(TEXT("quit")); return; }
+		int32 Fp = S * 10 + 1; for (int32 k = 1; k <= 9; k++) if (GolaCieloAperto(S * 10 + k)) { Fp = S * 10 + k; break; }
+		const float Attesa = Sub == 0 ? 0.5f : (Sub == 1 ? 9.f : 3.f);
+		if (!bPhotoPrepared) { bPhotoPrepared = true;
+			bGodMode = true;   /* i mostri non devono riportarci in città durante le foto */
+			if (Sub == 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); GM->EnterFloor(Fp); Mine(); }   /* prima si gioca: altrimenti resta il menu del titolo */
+			else if (Sub == 1) { const FVector Sd = GolaCieloSoleDir(Fp); FreeCam(GetActorLocation() + FVector(0, 0, 250), FRotator(S == 4 ? 50.f : 20.f, FMath::RadiansToDegrees(FMath::Atan2(Sd.Y, Sd.X)), 0.f)); }
+			else { FVector Tg = GetActorLocation() + FVector(3000, 0, 0); float Best = 1e12f;
+				for (const FBox2D& Bv : GM->BuchiVuoto) { const FVector C = GM->TileToWorld(FIntPoint(FMath::RoundToInt((Bv.Min.X + Bv.Max.X) * 0.5f), FMath::RoundToInt((Bv.Min.Y + Bv.Max.Y) * 0.5f))); const float D2 = FVector::DistSquared2D(C, GetActorLocation()); if (D2 < Best) { Best = D2; Tg = C; } }
+				const FVector Dir = (Tg - GetActorLocation()).GetSafeNormal2D(); const FVector MzCam = Tg - Dir * 2200.f + FVector(0, 0, 600);
+				FreeCam(MzCam, FRotator(12.f, Dir.Rotation().Yaw, 0.f)); } }
+		if (Sub > 0 && PhotoT >= Attesa && PhotoT - Dt < Attesa) { const FString Nm = FString::Printf(TEXT("cielo_%02d_piano%d_%s"), S, Fp, Sub == 1 ? TEXT("sole") : TEXT("affaccio")); Shot(*Nm); }
+		if (PhotoT >= Attesa + 0.8f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
+		return;
+	}
 	struct FStep { int32 Kind; FVector L; FRotator R; const TCHAR* N; };
 	// Kind: 0 = vista del giocatore con imbardata R.Yaw, 1 = camera libera, 2 = titolo, 3 = creatore, 4 = entra nel piano 1, 5 = torna in città, 9 = fine
 	static const FStep Steps[] = {

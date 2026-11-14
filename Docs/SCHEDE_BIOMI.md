@@ -39,3 +39,25 @@ Ogni strato ha i suoi alberi "vivi", riconoscibili da lontano (colore/luce propr
 | di vuoto | Sole Nero, Bocca | sagoma nera che assorbe luce, bordo viola | **Sacro** | radici d'ombra che afferrano, risucchio di vita | −Vuoto del giocatore |
 | di brace | piani con Selva di Brace | già esiste | Gelo, Acqua | lapilli | — |
 Regole: l'albero avvisa prima (si illumina, vibra, 1,2 s) e ha un raggio (8-10 m): si può girargli attorno; si può abbattere (molti colpi) o calmare cambiando arma. Mai più di 2-3 ostili per sala. Usa `ElementoGiocatore()` (Patto/Tradimento/arma) e il danno elementale esistente (×2 / ×1 / ×0,25).
+
+## Cieli rubati (15 nov, richiesta di Brendon: "cieli incredibili, diversi e sensati per area") — `GolaCieli.cpp`, `M_GolaCielo` (`gola_cieli.py`)
+La Gola ha inghiottito cieli interi: ogni strato ne ha uno solo, riconoscibile. Foto di cielo Poly Haven (CC0, 8K) + effetto calcolato nello shader (costa solo i pixel del cielo).
+| Strato | Foto | Effetto |
+|---|---|---|
+| Cripte di Sale | mattino nebbioso | cielo pallido freddo, cristalli di sale sospesi che brillano |
+| Bosco Rovesciato | tardo pomeriggio | luce dorata, alone del sole, spore luminose che salgono |
+| Lago degli Annegati | coperto | coltre bassa, luna annegata dietro le nubi, nebbia che corre sull'orizzonte |
+| Caldera Bianca | notte stellata | aurora a tende (ciano in basso, rossa in alto) |
+| Mare Sepolto | — | **il mare sopra la testa**: superficie vista da sotto, finestra di Snell col cielo deformato dalle onde, caustiche, un leviatano che passa |
+| Selva di Pietra | nubi della landa | vortice di tempesta sullo zenit, lampi e fulmini |
+| Sole Nero | sorgere della luna | disco nero con corona d'oro, stelle in pieno giorno |
+| Rovescio del Tempo | "il cielo in fiamme" | cielo in schegge: ogni scheggia è un'ora diversa (notte, alba, tramonto), crepe incandescenti |
+| il Ventre | tramonto industriale | membrana rossa, vene che pulsano col battito |
+| la Bocca | crepuscolo | cielo cremisi con stelle e braci che salgono (riferimento di Brendon) |
+Il sole (luce direzionale) è girato dove la foto ha il suo sole (misurato sulle immagini). Nei piani chiusi e in città la cupola è spenta.
+
+## Bosco Rovesciato (15 nov, Brendon: "gli alberi a testa in giù, contestualizzati") — `GolaBoscoRovesciato` in `GolaVegetazione.cpp`
+Nel secondo strato la Gola piega la crescita: gli alberi nascono dalla roccia sopra e crescono verso il basso, verso la luce che sale dal fondo.
+- **Guglie dagli affacci**: da ogni affaccio sale una colonna di roccia dal vuoto, col cappello che sporge; 3-4 alberi pendono tutt'attorno sopra il baratro.
+- **Pareti della Gola**: 22 alberi giganti escono dalla corona di roccia a 26-70 m e si piegano giù verso il centro.
+- Ogni albero: tronco fotografico capovolto (Nanite) o conifera capovolta + chioma di fronde capovolte + liane di radici + sperone di muschio all'attacco.
