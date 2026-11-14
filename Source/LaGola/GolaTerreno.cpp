@@ -83,6 +83,7 @@ void GolaTerrenoApplica(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cu
 	UProceduralMeshComponent* PM = NewObject<UProceduralMeshComponent>(TA, TEXT("Terreno")); TA->SetRootComponent(PM); PM->bUseAsyncCooking = false; PM->SetCastShadow(true);   /* registrato DOPO le sezioni: prima il navmesh lo ignorava ("Empty bounds") */
 	PM->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics); PM->SetCollisionObjectType(ECC_WorldStatic); PM->SetCollisionResponseToAllChannels(ECR_Block);
 	GtGriglia(PM, 0, 200.f, GtRMura + 400.f, [](float R) { return R < GtRMura; }, MatDentro);
+	{ extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta); if (UMaterialInterface* MzCamp = GcmPBR(W, TEXT("forest_floor"), 450.f, FLinearColor(0.85f, 0.85f, 0.8f))) MatFuori = MzCamp; }   /* (14 nov) campagna: sottobosco fotografico, non prato verde piatto */
 	GtGriglia(PM, 1, 700.f, GtROut, [](float R) { return R >= GtRMura; }, MatFuori ? MatFuori : MatDentro);
 	PM->RegisterComponent(); FNavigationSystem::UpdateComponentData(*PM);
 	for (AActor* A : Suolo) { A->SetActorHiddenInGame(true); A->SetActorEnableCollision(false); }
