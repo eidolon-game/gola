@@ -5,4 +5,4 @@ REM (senza limite la scheda video andava al massimo e Windows segnava la spina c
 REM -unattended: niente finestre di dialogo nascoste (12 nov: "Attendere ZenServer?" bloccava l avvio dietro le altre finestre)
 REM Niente -nosplash: durante i 2-3 minuti di avvio dall'editor si vede la schermata di caricamento invece del nulla
 echo La Gola si sta avviando: tra poco compare la schermata di caricamento (2-3 minuti la prima volta)...
-start "" /high "D:\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe" "D:\LaGola\LaGola.uproject" /Game/LaGola/Maps/Gola -game -fullscreen -registra -unattended -d3d11 -ExecCmds="t.MaxFPS 60,r.VSync 1,sg.ShadowQuality 2,sg.EffectsQuality 2"
+start "" /high "D:\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe" "D:\LaGola\LaGola.uproject" /Game/LaGola/Maps/Gola -game -fullscreen -registra -unattended -dx12 -ExecCmds="t.MaxFPS 60,r.VSync 1,sg.ShadowQuality 2,sg.EffectsQuality 2,sg.GlobalIlluminationQuality 1,sg.ReflectionQuality 1,r.Lumen.Reflections.Allow 0"
