@@ -239,7 +239,7 @@ void AGolaCharacter::TestTick(float Dt) {
 	case 6: if (Once(0, 0.2f)) Press(IA_Attack); if (Ph == 1 && (bAttacking || AttackCd > 0.f)) { Res(TEXT("Attacco (clic sinistro)"), true, FString::Printf(TEXT("animazione %s"), *PlayerAnimCur)); Ph = 9; } if (TestT > 1.2f) { if (Ph != 9) Res(TEXT("Attacco (clic sinistro)"), false, TEXT("nessun fendente")); Next(); } break;
 	case 7: if (TestT < 0.5f) Inj(IA_Block, FVector(1, 0, 0)); else if (Once(0, 0.5f)) { Res(TEXT("Parata / arco (clic destro)"), Cls == EGolaClass::Scudiero ? bBlocking : Cls == EGolaClass::Arciere ? bBowCharging : true, FString::Printf(TEXT("classe %s (lo Spadaccino para attaccando)"), *UEnum::GetDisplayValueAsText(Cls).ToString())); } else if (TestT > 1.f) Next(); break;
 	case 8: { static float MaxZ = 0.f, Z0 = 0.f; static FVector P1 = FVector::ZeroVector; static bool bAffondo = false;
-		if (Once(0, 0.3f)) { GT.Stam = Stamina; GT.Pos = GetActorLocation(); Press(IA_Roll); }
+		if (Once(0, 0.3f)) { SetActorRotation(FRotator(0.f, (-FreeDir(GetActorLocation(), 400.f, nullptr)).Rotation().Yaw, 0.f)); GT.Stam = Stamina; GT.Pos = GetActorLocation(); Press(IA_Roll); }   /* (14 nov) le spalle verso uno spazio libero: dietro c era il braciere di pietra (con collisione) */
 		if (Once(1, 1.0f)) { Res(TEXT("Schivata (Spazio)"), FVector::Dist2D(GetActorLocation(), GT.Pos) > 60.f, FString::Printf(TEXT("%.0f cm, stamina %.0f -> %.0f"), FVector::Dist2D(GetActorLocation(), GT.Pos), GT.Stam, Stamina)); Stamina = MaxStamina; }
 		if (TestT > 1.0f && TestT < 2.2f) Inj(IA_Move, FVector(0, 1, 0));   /* (13 nov) capriola camminando: a terra, nella direzione del movimento; poi un'altra con l'attacco in coda = Affondo */
 		static FVector2D MiIn = FVector2D::ZeroVector; static float DCap = 0.f;
