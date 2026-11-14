@@ -115,3 +115,4 @@ Lumen Performance Guide · Tom Looman, 5.8 performance highlights · note 5.8 ·
   - Gola alleggerita: 3 anelli x 15 pareti LavaTube (prima 7x22: base pass 24 ms), 40 massi sull'orlo, cull 9-11k.
   - Kit GS alleggerito (muro 10x2x11 suddivisioni, pavimento continuo 3x3 per casella, cull 90 m). Piano 15 ~22 fps nelle foto (da rimisurare con -novideo in un piano).
   - Da valutare: DBuffer forza il depth prepass (2-3 ms) ma non usiamo decal → r.DBuffer=False (ricompila tutti gli shader: farlo di notte).
+- 14 nov 05:20 — DBuffer spento (r.DBuffer=False): il prepass ora è forzato dalle Virtual Texture (1,7-3,7 ms), nessun guadagno ma nessun danno. **Luci puntiformi oltre (raggio + 35 m) spente** dal gestore delle ombre (riaccese solo quelle spente da lui): Soglia **da 42 a 55 fps** di media (mediana 60) a 1600x900. Da verificare di notte in città che le vie lontane non sembrino troppo buie.

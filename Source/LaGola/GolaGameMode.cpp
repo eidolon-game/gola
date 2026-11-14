@@ -2225,7 +2225,10 @@ void AGolaGameMode::LuciTick(float Dt, AGolaCharacter* P) {
 	// (12 nov, ottimizzazione) le OMBRE delle luci puntiformi costano moltissimo: in città 63 luci su 77 le proiettavano (scheda video a 25 ms).
 	// Ora l'ombra ce l'hanno solo le 3 luci più vicine entro 15 m (con un margine, così non lampeggiano); le altre illuminano senza ombra.
 	{ TArray<TPair<float, UPointLightComponent*>> Vicine; const UWorld* Wl = GetWorld();
+	  static TSet<TWeakObjectPtr<UPointLightComponent>> MzSpente;   /* (14 nov) luci oltre 50 m spente da qui (e riaccese solo da qui): l illuminazione costava 7 ms */
 	  for (TObjectIterator<UPointLightComponent> It; It; ++It) { UPointLightComponent* C = *It; if (!C || C->GetWorld() != Wl || !C->IsRegistered()) continue;
+		{ const float MzD2 = FVector::DistSquared(C->GetComponentLocation(), PL); const float MzR = C->AttenuationRadius + 3500.f; const bool bLontana = MzD2 > MzR * MzR;
+		  if (bLontana && C->IsVisible()) { C->SetVisibility(false); MzSpente.Add(C); } else if (!bLontana && MzSpente.Contains(C)) { C->SetVisibility(true); MzSpente.Remove(C); } }
 		const float D2 = FVector::DistSquared(C->GetComponentLocation(), PL); const float Lim = C->CastShadows ? 1700.f : 1500.f;
 		if (D2 < Lim * Lim && C->IsVisible()) Vicine.Add({ D2, C }); else if (C->CastShadows) C->SetCastShadows(false); }
 	  Vicine.Sort([](const TPair<float, UPointLightComponent*>& X, const TPair<float, UPointLightComponent*>& Y) { return X.Key < Y.Key; });
