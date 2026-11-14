@@ -781,6 +781,13 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 	FIntRect Brace(0,0,0,0);
 	if (F >= 11 && F <= 60 && Rooms.Num() > 4 && FMath::FRand() < 0.35f) { Brace = Rooms[FMath::RandRange(2, Rooms.Num() - 2)]; Flags.Add(FString::Printf(TEXT("brace_%d"), F)); }
 	auto InBraceTile = [&](int32 x, int32 y) { return Brace.Area() > 0 && x >= Brace.Min.X && x < Brace.Max.X && y >= Brace.Min.Y && y < Brace.Max.Y; };
+	{ // (14 nov) distanza di ogni casella calpestabile dal muro più vicino (in caselle, max 12): guida l'altezza del soffitto (GolaPavimento.cpp)
+	  extern void GolaRilievoDistanze(const TArray<uint8>& Dist, int32 MapN, float Tile); TArray<uint8> MzD; MzD.Init(0, MapN * MapN); TArray<FIntPoint> MzQ;
+	  for (int32 y = 0; y < MapN; y++) for (int32 x = 0; x < MapN; x++) if (Walk(FIntPoint(x, y))) { bool bBordo = false; for (int32 d = 0; d < 4 && !bBordo; d++) { static const int32 Dx[4] = { 1, -1, 0, 0 }, Dy[4] = { 0, 0, 1, -1 }; if (!Walk(FIntPoint(x + Dx[d], y + Dy[d]))) bBordo = true; }
+		  if (bBordo) { MzD[y * MapN + x] = 1; MzQ.Add(FIntPoint(x, y)); } }
+	  for (int32 q = 0; q < MzQ.Num(); q++) { const FIntPoint P = MzQ[q]; const uint8 Dv = MzD[P.Y * MapN + P.X];
+		  for (int32 dy = -1; dy <= 1; dy++) for (int32 dx = -1; dx <= 1; dx++) { const FIntPoint Nn(P.X + dx, P.Y + dy); if (Nn.X < 0 || Nn.Y < 0 || Nn.X >= MapN || Nn.Y >= MapN || !Walk(Nn) || MzD[Nn.Y * MapN + Nn.X] != 0) continue; MzD[Nn.Y * MapN + Nn.X] = (uint8)FMath::Min(250, (int32)Dv + 1); MzQ.Add(Nn); } }
+	  GolaRilievoDistanze(MzD, MapN, Tile); }
 	TArray<FVector> CentriPav;   /* caselle del pavimento continuo (kit rovinato) */
 	for (int y = 0; y < MapN; y++) for (int x = 0; x < MapN; x++) {
 		if (!Walk(FIntPoint(x, y))) continue;

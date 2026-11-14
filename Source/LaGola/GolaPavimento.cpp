@@ -23,13 +23,28 @@ float GolaRilievoQuota(float X, float Y)
 	const float Medio = 0.22f * FMath::PerlinNoise2D(P / 1150.f + FVector2D(31.f, 7.f));   // dossi
 	return GRilAmp * FMath::Pow(FMath::Clamp(Grande + Medio, 0.f, 1.f), 1.25f);
 }
+
+// (14 nov) COMPRESSIONE ED ESPANSIONE: l'altezza del soffitto dipende dalla distanza dal muro più vicino (in caselle):
+// corridoi e bordi bassi (3,2 m), centro delle sale alto (fino a ~9 m nelle sale grandi). La griglia delle distanze la calcola il generatore.
+static TArray<uint8> GRilDist; static int32 GRilN = 0; static float GRilTile = 260.f;
+void GolaRilievoDistanze(const TArray<uint8>& Dist, int32 MapN, float Tile) { GRilDist = Dist; GRilN = MapN; GRilTile = Tile; }
+static float GRilDistAt(float X, float Y)   // bilineare, in caselle
+{
+	if (GRilN <= 0 || GRilDist.Num() != GRilN * GRilN) return -1.f;
+	const float fx = X / GRilTile + GRilN / 2, fy = Y / GRilTile + GRilN / 2; const int32 x0 = FMath::FloorToInt(fx), y0 = FMath::FloorToInt(fy);
+	auto G = [&](int32 x, int32 y) { return (x < 0 || y < 0 || x >= GRilN || y >= GRilN) ? 0.f : (float)GRilDist[y * GRilN + x]; };
+	const float ax = fx - x0, ay = fy - y0;
+	return FMath::Lerp(FMath::Lerp(G(x0, y0), G(x0 + 1, y0), ax), FMath::Lerp(G(x0, y0 + 1), G(x0 + 1, y0 + 1), ax), ay);
+}
 // altezza del soffitto sopra il pavimento in quel punto: da strettoia (3,4 m) a sala alta (fino a ~8 m)
 float GolaRilievoSoffitto(float X, float Y)
 {
 	if (GRilAmp <= 0.f || FMath::Abs(X) > GRilLimite || FMath::Abs(Y) > GRilLimite) return 465.f;
 	const FVector2D P(X - GRilSeme * 211.f, Y + GRilSeme * 389.f);
 	const float N = FMath::Clamp(0.5f + 0.8f * FMath::PerlinNoise2D(P / 2300.f), 0.f, 1.f);
-	return 340.f + 460.f * N * N;
+	const float Dd = GRilDistAt(X, Y); if (Dd < 0.f) return 340.f + 460.f * N * N;
+	const float Sala = FMath::SmoothStep(0.8f, 6.5f, Dd);   /* 0 = corridoio o bordo, 1 = centro di una sala grande */
+	return 320.f + Sala * (260.f + 360.f * N) + 60.f * N;
 }
 
 static float GpH(float X, float Y, int32 S)
