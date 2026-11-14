@@ -2085,9 +2085,10 @@ void AGolaGameMode::OpenDecision(const FString& Id) {
 	for (const auto& D : FGolaDecisions::All()) if (D.Id == Id) { FGolaDialogue Dl; Dl.Id = TEXT("dec_") + Id; FGolaNode N; N.Speaker = TEXT("DECISIONE"); N.Line = D.Title + TEXT(" (Irreversibile: cambia la città e chi ci vive.)"); FGolaChoice A; A.Text = D.OptionA; A.Flag = TEXT("dec_") + Id + TEXT("_A"); N.Choices.Add(A); if (!D.OptionB.IsEmpty()) { FGolaChoice B; B.Text = D.OptionB; B.Flag = TEXT("dec_") + Id + TEXT("_B"); N.Choices.Add(B); } if (!D.OptionC.IsEmpty()) { FGolaChoice Cc; Cc.Text = D.OptionC; Cc.Flag = TEXT("dec_") + Id + TEXT("_C"); N.Choices.Add(Cc); } FGolaChoice X; X.Text = TEXT("Non ora."); X.Next = -1; N.Choices.Add(X); Dl.Nodes.Add(N); CurDlg = Dl; DlgNode = 0; return; }
 }
 FVector AGolaGameMode::PlaceLoc(const FString& Pl) const {
-	if (Pl == "gilda") return FVector(-1200, 560, 0); if (Pl == "fucina") return FVector(1200, 560, 0); if (Pl == "bottega") return FVector(-1200, -600, 0); if (Pl == "locanda") return FVector(1200, -600, 0);
-	if (Pl == "tempio") return FVector(0, -1550, 0); if (Pl == "esuli") return FVector(2200, -900, 0); if (Pl == "argano") return FVector(250, 900, 0); if (Pl == "piazza") return FVector(FMath::FRandRange(-500.f, 500.f), FMath::FRandRange(-500.f, 200.f), 0);
-	if (Pl == "mercato") return FVector(-600, -200, 0); if (Pl == "mura") return FVector(2600, 1400, 0); if (Pl == "cimitero") return FVector(-2500, -1800, 0); if (Pl == "casa") return FVector(FMath::FRandRange(-1800.f, 1800.f), -1200, 0);
+	extern float GolaTerrenoAltezza(float X, float Y); auto MzT = [](float X, float Y, float) { return FVector(X, Y, GolaTerrenoAltezza(X, Y)); };   /* (15 nov) la città è una conca: i posti dei personaggi seguono il terreno (Sela era sotto terra) */
+	if (Pl == "gilda") return MzT(-1200, 560, 0); if (Pl == "fucina") return MzT(1200, 560, 0); if (Pl == "bottega") return MzT(-1200, -600, 0); if (Pl == "locanda") return MzT(1200, -600, 0);
+	if (Pl == "tempio") return MzT(250, -2650, 0);   /* sul sagrato: a (0,-1550) c era la navata della chiesa */ if (Pl == "esuli") return MzT(2200, -900, 0); if (Pl == "argano") return MzT(250, 900, 0); if (Pl == "piazza") return MzT(FMath::FRandRange(-500.f, 500.f), FMath::FRandRange(-500.f, 200.f), 0);
+	if (Pl == "mercato") return MzT(-600, -200, 0); if (Pl == "mura") return MzT(2600, 1400, 0); if (Pl == "cimitero") return MzT(-2500, -1800, 0); if (Pl == "casa") return MzT(FMath::FRandRange(-1800.f, 1800.f), -1200, 0);
 	return FVector(0, 0, -5000);   // assente: fuori scena
 }
 static FString NpcRigAsset(const FString& Id) {
