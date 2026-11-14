@@ -54,7 +54,8 @@ void AGolaCharacter::PhotoTick(float Dt) {
 	PhotoT += Dt;
 	APlayerController* PC = Cast<APlayerController>(GetController()); if (!PC) return;
 	AGolaGameMode* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this));
-	auto Shot = [&](const TCHAR* Name) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Foto") / FString(Name) + TEXT(".png"), true, false); UE_LOG(LogTemp, Warning, TEXT("[FOTO] %s"), Name); };
+	auto Shot = [&](const TCHAR* Name) { if (FCString::Strstr(Name, TEXT("09_piazza")) || FCString::Strstr(Name, TEXT("11_piano1"))) if (GEngine) GEngine->Exec(GetWorld(), TEXT("ProfileGPU"));   /* (14 nov) costo GPU per passaggio nel log */
+		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Foto") / FString(Name) + TEXT(".png"), true, false); UE_LOG(LogTemp, Warning, TEXT("[FOTO] %s"), Name); };
 	auto FreeCam = [&](FVector L, FRotator R) { if (!PhotoCam) PhotoCam = GetWorld()->SpawnActor<ACameraActor>(L, R); PhotoCam->SetActorLocationAndRotation(L, R); PC->SetViewTarget(PhotoCam); };
 	auto Mine = [&]() { PC->SetViewTarget(this); };
 	const float Wt = 2.5f;   // attesa prima di ogni scatto (streaming, ombre)
