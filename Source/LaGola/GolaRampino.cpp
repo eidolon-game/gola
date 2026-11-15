@@ -62,10 +62,11 @@ void GolaRampinoTick(UWorld* W, float Dt)
 				C->SetActorLocationAndRotation(H + Dc * 0.5f, FRotationMatrix::MakeFromZ(Dc.GetSafeNormal()).Rotator()); C->SetActorScale3D(FVector(0.03f, 0.03f, Dc.Size() / 100.f)); } }
 		return;
 	}
+	static float GrMiraT = 0.f; GrMiraT -= Dt; const bool bMiraOra = GrMiraT <= 0.f; if (bMiraOra) GrMiraT = 0.1f;   /* (15 nov) la mira si ricalcola 10 volte al secondo (raggi di controllo) */
 	// MIRA: l'anello più centrato davanti alla camera, entro la portata e con la vista libera
 	const FVector Cam = PC->PlayerCameraManager->GetCameraLocation(), Fw = PC->PlayerCameraManager->GetCameraRotation().Vector();
-	int32 Best = -1; float BestS = 0.f; FCollisionQueryParams Q; Q.AddIgnoredActor(P);
-	for (int32 i = 0; i < GrAncore.Num(); i++) {
+	int32 Best = bMiraOra ? -1 : GrMira; float BestS = 0.f; FCollisionQueryParams Q; Q.AddIgnoredActor(P);
+	if (bMiraOra) for (int32 i = 0; i < GrAncore.Num(); i++) {
 		const FGrAncora& A = GrAncore[i]; const float Dp = FVector::Dist(A.Pos, P->GetActorLocation()); if (Dp > GrPortata) continue;
 		const float Dot = FVector::DotProduct((A.Pos - Cam).GetSafeNormal(), Fw); if (Dot < 0.88f || Dot <= BestS) continue;
 		FHitResult H; if (W->LineTraceSingleByChannel(H, P->GetActorLocation() + FVector(0, 0, 60.f), A.Pos, ECC_Visibility, Q) && FVector::Dist(H.ImpactPoint, A.Pos) > 120.f) continue;

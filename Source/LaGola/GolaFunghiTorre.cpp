@@ -34,7 +34,7 @@ void GolaFunghiTorrePiano(UWorld* W, TArray<AActor*>& FA, const TArray<FVector>&
 	UMaterialInterface* Legno = GcmPBR(Host, TEXT("weathered_peeling_timber"), 120.f, FLinearColor(0.62f, 0.5f, 0.4f));
 	UMaterialInterface* Corteccia = GcmPBR(Host, TEXT("weathered_peeling_timber"), 300.f, FLinearColor(0.85f, 0.78f, 0.7f));
 	UMaterialInterface* Cappello = GcmPBR(Host, TEXT("leaves_forest_ground"), 400.f, FLinearColor(0.55f, 0.45f, 0.6f));
-	UHierarchicalInstancedStaticMeshComponent* GAssi = Gruppo(Cubo, Legno, true, true), * GTondi = Gruppo(Cil, Legno, true, true), * GGambi = Gruppo(Cil, Corteccia, true, true), * GCappelli = Gruppo(Cono, Cappello, false, true);
+	UHierarchicalInstancedStaticMeshComponent* GAssi = Gruppo(Cubo, Legno, true, false), * GTondi = Gruppo(Cil, Legno, true, false), * GGambi = Gruppo(Cil, Corteccia, true, true), * GCappelli = Gruppo(Cono, Cappello, false, true);
 	UHierarchicalInstancedStaticMeshComponent* GLamelle[2] = { nullptr, nullptr }; UHierarchicalInstancedStaticMeshComponent* GLuci = nullptr;
 	if (Neon) for (int32 k = 0; k < 2; k++) { UMaterialInstanceDynamic* Mn = UMaterialInstanceDynamic::Create(Neon, Host);
 		Mn->SetVectorParameterValue(TEXT("ColoreA"), k ? FLinearColor(1.f, 0.3f, 0.75f) : FLinearColor(0.2f, 0.9f, 1.f)); Mn->SetVectorParameterValue(TEXT("ColoreB"), k ? FLinearColor(0.6f, 0.25f, 1.f) : FLinearColor(0.3f, 0.55f, 1.f));

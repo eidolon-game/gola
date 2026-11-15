@@ -92,8 +92,10 @@ void GolaCorrentiTick(UWorld* W, float Dt)
 	if (!W || GfCorrenti.Num() == 0) { GfInCorrente = false; return; }
 	ACharacter* P = Cast<ACharacter>(UGameplayStatics::GetPlayerPawn(W, 0)); UCharacterMovementComponent* M = P ? P->GetCharacterMovement() : nullptr;
 	bool bDentro = false;
+	static int32 GfFot = 0; GfFot++; const FVector GfPl = P ? P->GetActorLocation() : FVector::ZeroVector;
 	for (FGfCorrente& C : GfCorrenti) {
-		for (TWeakObjectPtr<AActor>& S : C.Spore) if (AActor* A = S.Get()) { FVector L = A->GetActorLocation(); L.Z += Dt * 420.f; if (L.Z > C.ZTop + 250.f) L.Z -= 2000.f; A->SetActorLocation(L); }
+		if ((GfFot & 1) == 0 && FVector::Dist2D(GfPl, C.Base) < 6000.f)   /* (15 nov) spore mosse a fotogrammi alterni e solo vicino al giocatore: 200 attori a ogni fotogramma costavano */
+		for (TWeakObjectPtr<AActor>& S : C.Spore) if (AActor* A = S.Get()) { FVector L = A->GetActorLocation(); L.Z += Dt * 840.f; if (L.Z > C.ZTop + 250.f) L.Z -= 2000.f; A->SetActorLocation(L); }
 		if (M && FVector::Dist2D(P->GetActorLocation(), C.Base) < C.R && P->GetActorLocation().Z < C.ZTop + 150.f && P->GetActorLocation().Z > C.ZTop - 4000.f) bDentro = true;
 	}
 	if (M) {
