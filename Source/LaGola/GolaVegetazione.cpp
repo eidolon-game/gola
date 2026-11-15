@@ -101,6 +101,7 @@ static void GolaBoscoRovesciato(UWorld* W, AActor* Host, USceneComponent* Rt, co
 void GolaVegetazionePiano(UWorld* W, TArray<AActor*>& FloorActors, const TArray<FVector>& Centri, float Tile, int32 F, float MezzoLato, const TArray<FBox2D>& Affacci)
 {
 	if (!W || Centri.Num() == 0 || F < 11 || F == 69) return;
+{ extern void GolaFormaGigante(UWorld* W, TArray<AActor*>& FA, float RaggioCorona, int32 F); GolaFormaGigante(W, FloorActors, MezzoLato * 1.42f + 3000.f, F); }   /* (15 nov) la forma gigante dello strato (GolaFormeGiganti.cpp), anche dove non crescono piante */
 	const int32 B = FMath::Clamp((F - 1) / 10, 0, 9);
 	// densità generale per bioma (1 = Bosco rigoglioso)
 	static const float Dens[10] = { 0.f, 1.f, 0.45f, 0.12f, 0.3f, 0.35f, 0.08f, 0.15f, 0.f, 0.f };
@@ -159,6 +160,7 @@ void GolaVegetazionePiano(UWorld* W, TArray<AActor*>& FloorActors, const TArray<
 			C->AddInstance(FTransform(FRotator(R.FRandRange(-6.f, 6.f), FMath::RadiansToDegrees(A) + 90.f + R.FRandRange(-18.f, 18.f), 0.f),
 				FVector(FMath::Cos(A) * Dist, FMath::Sin(A) * Dist, -1800.f + Giro * 5200.f - Bb.Min.Z * Sc), FVector(Sc, Sc, Sc * R.FRandRange(1.6f, 2.6f))), true); } } }
 	if (B == 1) GolaBoscoRovesciato(W, Host, Rt, Affacci, MezzoLato * 1.42f + 3000.f, F);
+	if (B == 1 && F <= 15) { extern void GolaFunghiTorrePiano(UWorld* W, TArray<AActor*>& FA, const TArray<FVector>& Centri, int32 F); GolaFunghiTorrePiano(W, FloorActors, Centri, F); }   /* (15 nov) i funghi-torre coi ponti dei primi piani del Bosco */
 	if (B == 1 && F >= 16) { extern void GolaFunghiCapovoltiCielo(UWorld* W, TArray<AActor*>& FA, float RaggioStrato, int32 F); GolaFunghiCapovoltiCielo(W, FloorActors, MezzoLato * 1.1f, F); }   /* (15 nov) i funghi capovolti neon degli ultimi 5 piani del Bosco */
 	UE_LOG(LogTemp, Log, TEXT("[Gola] vegetazione dello strato %d: %d piante di %d specie (densità %.2f)"), F, Tot, Tipi, D);
 }

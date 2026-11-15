@@ -100,6 +100,22 @@ void AGolaCharacter::PhotoTick(float Dt) {
 		if (PhotoT >= Attesa + 0.8f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
 		return;
 	}
+	// (15 nov) -foto -fototorri: i funghi-torre dei piani 11-15 (dal suolo verso l'alto, dalla piattaforma alta, dall'alto sui ponti)
+	if (FParse::Param(FCommandLine::Get(), TEXT("fototorri")) && GM) {
+		extern TArray<FVector> GolaTorriPerFoto;
+		if (PhotoStep >= 4) { Mine(); PhotoStep = -1; UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE")); PC->ConsoleCommand(TEXT("quit")); return; }
+		bGodMode = true;
+		if (!bPhotoPrepared) { bPhotoPrepared = true; const FVector Tz = GolaTorriPerFoto.Num() ? GolaTorriPerFoto[0] : GetActorLocation();
+			if (PhotoStep == 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); GM->EnterFloor(13); UE_LOG(LogTemp, Warning, TEXT("[TORRI] %d torri"), GolaTorriPerFoto.Num()); }
+			else if (PhotoStep == 1) { const FVector MzC = FVector(Tz.X - 1500.f, Tz.Y - 900.f, Tz.Z - 1000.f); FreeCam(MzC, (Tz + FVector(0, 0, 400.f) - MzC).Rotation()); }
+			else if (PhotoStep == 2) { Mine(); SetActorLocation(Tz + FVector(300.f, 0, 120.f), false, nullptr, ETeleportType::TeleportPhysics); if (PC) PC->SetControlRotation(FRotator(-8.f, 0.f, 0.f)); }
+			else { UE_LOG(LogTemp, Warning, TEXT("[TORRI] sulla piattaforma: z %.0f (piattaforma a %.0f) %s"), GetActorLocation().Z, Tz.Z, GetActorLocation().Z > Tz.Z ? TEXT("RESTA SU") : TEXT("CADUTO"));
+				const FVector MzC = Tz + FVector(-2600.f, -2600.f, 2200.f); FreeCam(MzC, (Tz - MzC).Rotation()); } }
+		const float Attesa = PhotoStep == 0 ? 6.f : 3.f;
+		if (PhotoStep > 0 && PhotoT >= Attesa && PhotoT - Dt < Attesa) Shot(*FString::Printf(TEXT("torri_%d"), PhotoStep));
+		if (PhotoT >= Attesa + 0.8f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
+		return;
+	}
 	// (15 nov) -foto -fotochiesa: la chiesa della Fiamma Vigile da quattro punti (sagrato, tre quarti, fianco, dal basso)
 	if (FParse::Param(FCommandLine::Get(), TEXT("fotochiesa")) && GM) {
 		extern float GolaTerrenoAltezza(float X, float Y);
@@ -131,6 +147,7 @@ void AGolaCharacter::PhotoTick(float Dt) {
 			if (Sub == 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); GM->EnterFloor(Fp); Mine(); }   /* prima si gioca: altrimenti resta il menu del titolo */
 			else if (Sub == 1) { const FVector Sd = GolaCieloSoleDir(Fp); const FVector MzCam = GetActorLocation() + FVector(0, 0, 250);
 				if (S == 1) FreeCam(MzCam, (FVector(0, 0, 7500.f) - MzCam).Rotation());   /* Bosco: l albero colossale capovolto sopra il centro */
+				else if (S == 2 || S == 3 || S == 4 || S == 5 || S == 7 || S == 8 || S == 9) { extern FVector GolaFormaGigantePos; FreeCam(MzCam, (GolaFormaGigantePos - MzCam).Rotation()); }   /* la forma gigante dello strato */
 				else FreeCam(MzCam, FRotator(S == 4 ? 50.f : 20.f, FMath::RadiansToDegrees(FMath::Atan2(Sd.Y, Sd.X)), 0.f)); }
 			else if (Sub == 3) { FVector Ap; float Aa = 700.f; if (GolaAlberoVivoVicino(GetActorLocation(), Ap, Aa)) { const FVector MzT = Ap + FVector(0, 0, Aa * 0.55f); FVector MzC = Ap + (GetActorLocation() - Ap).GetSafeNormal2D() * 1400.f + FVector(0, 0, 500.f);   /* (15 nov) 8 direzioni: la prima con la vista libera sull albero */
 				FCollisionQueryParams MzQ; MzQ.AddIgnoredActor(this); for (int32 MzK = 0; MzK < 8; MzK++) { const FVector MzD = FRotator(0.f, MzK * 45.f, 0.f).Vector(); const FVector MzP = Ap + MzD * 1400.f + FVector(0, 0, 500.f); FHitResult MzH; if (!GetWorld()->LineTraceSingleByChannel(MzH, MzP, MzT + MzD * 250.f, ECC_Visibility, MzQ)) { MzC = MzP; break; } }

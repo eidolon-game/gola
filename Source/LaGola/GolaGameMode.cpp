@@ -75,7 +75,7 @@ static void GolaMood(UWorld* W, int32 F, bool bLuceTornata = false) {
 		     : F <= 90 ? FLinearColor(0.3f,0.08f,0.1f) : FLinearColor(0.12f,0.05f,0.1f);
 	}
 	const bool bCielo = GolaCieloAperto(F); const int32 Bm = F > 0 ? (F - 1) / 10 : 0;
-	{ extern void GolaCieloStrato(UWorld* W, int32 F, bool bAperto); GolaCieloStrato(W, F, bCielo && !bCity); }   /* (15 nov) il cielo rubato dello strato (GolaCieli.cpp) */
+	{ extern void GolaCieloStrato(UWorld* W, int32 F, bool bAperto); GolaCieloStrato(W, F, bCielo && !bCity); extern void GolaMeteoImposta(UWorld* W, int32 F); GolaMeteoImposta(W, F); }   /* (15 nov) e il meteo dello strato (GolaMeteo.cpp) */   /* (15 nov) il cielo rubato dello strato (GolaCieli.cpp) */
 	static const FLinearColor Sole[10] = { FLinearColor(1.f, 0.95f, 0.85f), FLinearColor(1.f, 0.88f, 0.68f) /* (14 nov) Bosco: sole dorato, non verde */, FLinearColor(0.7f, 0.85f, 1.f), FLinearColor(0.85f, 0.95f, 1.f), FLinearColor(0.45f, 0.7f, 1.f),
 		FLinearColor(1.f, 0.9f, 0.75f), FLinearColor(0.55f, 0.35f, 0.8f), FLinearColor(1.f, 0.85f, 0.55f), FLinearColor(1.f, 0.5f, 0.45f), FLinearColor(0.9f, 0.6f, 0.9f) };
 	for (TActorIterator<ADirectionalLight> It(W); It; ++It) if (ULightComponent* C = It->GetLightComponent()) { C->ContactShadowLength = 0.03f; C->bEnableLightShaftBloom = true; C->BloomScale = 0.12f; C->BloomThreshold = 4.f; C->SetIntensity(bCity ? 6.f : bCielo ? (Bm == 6 ? 2.f : 5.f) * (1.f - 0.5f * Buio) : 0.f); C->SetLightColor(bCity ? FLinearColor::White : FMath::Lerp(Sole[FMath::Clamp(Bm, 0, 9)], FLinearColor(1.f, 0.96f, 0.9f), 0.5f));   /* (14 nov) soli rubati meno saturi: il Mare era tutto blu */ }
@@ -337,7 +337,7 @@ AActor* AGolaGameMode::Prop(UStaticMesh* M, FVector Loc, FVector Scale, FLinearC
 	FloorActors.Add(A); return A;
 }
 
-void AGolaGameMode::ClearFloor() { GolaRilievoImposta(0.f, 0, 0.f); { extern void GolaFunghiPulisci(); GolaFunghiPulisci(); extern void GolaRampinoPulisci(); GolaRampinoPulisci(); extern void GolaTrappolePulisci(); GolaTrappolePulisci(); }
+void AGolaGameMode::ClearFloor() { GolaRilievoImposta(0.f, 0, 0.f); { extern void GolaFunghiPulisci(); GolaFunghiPulisci(); extern void GolaRampinoPulisci(); GolaRampinoPulisci(); extern void GolaTrappolePulisci(); GolaTrappolePulisci(); extern void GolaAcquaPulisci(); GolaAcquaPulisci(); }
 	for (AActor* A : FloorActors) if (A) A->Destroy();
 	FloorActors.Empty(); Interactables.Empty(); Coins.Empty(); KeyDrop = nullptr; ActiveBoss = nullptr; BossBarName.Empty();
 	for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) It->Destroy();
@@ -830,7 +830,8 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 		{ extern void GolaVegetazionePiano(UWorld* W, TArray<AActor*>& FloorActors, const TArray<FVector>& Centri, float Tile, int32 F, float MezzoLato, const TArray<FBox2D>& Affacci);
 		  TArray<FBox2D> MzAff; for (const FBox2D& Bv : BuchiVuoto) { const FVector MzA = TileToWorld(FIntPoint(Bv.Min.X, Bv.Min.Y)) - FVector(Tile * 0.5f, Tile * 0.5f, 0), MzB = TileToWorld(FIntPoint(Bv.Max.X, Bv.Max.Y)) - FVector(Tile * 0.5f, Tile * 0.5f, 0); MzAff.Add(FBox2D(FVector2D(MzA.X, MzA.Y), FVector2D(MzB.X, MzB.Y))); }   /* gli affacci in coordinate del mondo: da li sorgono le guglie del Bosco Rovesciato */
 		  GolaVegetazionePiano(GetWorld(), FloorActors, CentriPav, Tile, F, MapN * Tile * 0.5f, MzAff);
-		  extern void GolaAlberiViviPiano(UWorld* W, TArray<AActor*>& FloorActors, const TArray<FVector>& Centri, int32 F); GolaAlberiViviPiano(GetWorld(), FloorActors, CentriPav, F); }   /* (15 nov) alberi che reagiscono all elemento (GolaAlberiVivi.cpp) */ }   /* (14 nov) vegetazione dello strato e parete della Gola attorno */   /* (14 nov) pavimento unico senza giunture (GolaPavimento.cpp) */
+		  extern void GolaAlberiViviPiano(UWorld* W, TArray<AActor*>& FloorActors, const TArray<FVector>& Centri, int32 F); GolaAlberiViviPiano(GetWorld(), FloorActors, CentriPav, F);
+		  extern void GolaAcquaPiano(UWorld* W, TArray<AActor*>& FA, const TArray<FVector>& Centri, const TArray<FBox2D>& Affacci, float RaggioCorona, int32 F); GolaAcquaPiano(GetWorld(), FloorActors, CentriPav, MzAff, MapN * Tile * 0.5f * 1.42f + 3000.f, F); }   /* (15 nov) alberi vivi e ACQUA (pozze, lago, cascate: GolaAcqua.cpp) */ }   /* (14 nov) vegetazione dello strato e parete della Gola attorno */   /* (14 nov) pavimento unico senza giunture (GolaPavimento.cpp) */
 	// LE TORCE fanno luce davvero: una luce arancione piccola per torcia (le lontane le spegne LuciTick, quelle vicine tremano come fiamme)
 	{ int32 Nt = 0; for (const FVector& Tp : Torce) { if (Nt >= 220) break;
 		if (APointLight* L = GetWorld()->SpawnActor<APointLight>(Tp, FRotator::ZeroRotator)) { UPointLightComponent* Lc = L->PointLightComponent; Lc->SetMobility(EComponentMobility::Movable);
@@ -1972,7 +1973,7 @@ void AGolaGameMode::TogglePause() { bPaused = !bPaused; UGameplayStatics::SetGam
 #include "GolaProf.h"
 void GolaSentinellaTick(AGolaGameMode* GM, float Dt);   // GolaSentinella.cpp: prestazioni e stati anomali
 void AGolaGameMode::Tick(float Dt) {
-	{ extern void GolaCieloSegui(UWorld* W); GolaCieloSegui(GetWorld()); extern void GolaAlberiViviTick(UWorld* W, float Dt); if (CurrentFloor > 0) GolaAlberiViviTick(GetWorld(), Dt); extern void GolaCorrentiTick(UWorld* W, float Dt); GolaCorrentiTick(GetWorld(), Dt); extern void GolaRampinoTick(UWorld* W, float Dt); GolaRampinoTick(GetWorld(), Dt); extern void GolaTrappoleTick(UWorld* W, float Dt); GolaTrappoleTick(GetWorld(), Dt); }   /* (15 nov) la cupola del cielo segue la camera */
+	{ extern void GolaCieloSegui(UWorld* W); GolaCieloSegui(GetWorld()); extern void GolaAlberiViviTick(UWorld* W, float Dt); if (CurrentFloor > 0) GolaAlberiViviTick(GetWorld(), Dt); extern void GolaCorrentiTick(UWorld* W, float Dt); GolaCorrentiTick(GetWorld(), Dt); extern void GolaRampinoTick(UWorld* W, float Dt); GolaRampinoTick(GetWorld(), Dt); extern void GolaTrappoleTick(UWorld* W, float Dt); GolaTrappoleTick(GetWorld(), Dt); extern void GolaMeteoTick(UWorld* W, float Dt); GolaMeteoTick(GetWorld(), Dt); }   /* (15 nov) la cupola del cielo segue la camera */
 	Super::Tick(Dt); GolaSentinellaTick(this, Dt);
 	{ extern void GolaVoragineTick(float Dt); GolaVoragineTick(Dt); extern void GolaVoragineEsposizione(UWorld* W, bool bCitta, float Dt); GolaVoragineEsposizione(GetWorld(), CurrentFloor <= 0 && !InInterior(), Dt);
 	  if (CurrentFloor <= 0 && !InInterior()) if (APawn* MzPw = UGameplayStatics::GetPlayerPawn(this, 0)) { extern float GolaTerrenoAltezza(float X, float Y); const FVector MzL = MzPw->GetActorLocation(); const float MzH = GolaTerrenoAltezza(MzL.X, MzL.Y);
