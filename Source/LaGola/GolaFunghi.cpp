@@ -24,7 +24,7 @@ namespace {
 struct FGfPedana { FVector Top; float R; };
 struct FGfCorrente { FVector Base; float R; float ZTop; TArray<TWeakObjectPtr<AActor>> Spore; };
 TArray<FGfPedana> GfPedane; TArray<FGfCorrente> GfCorrenti; bool GfInCorrente = false; float GfAirControlOrig = -1.f; bool GfNeon = false; bool GfOmbra = true;
-UMaterialInterface* GfBagliore() { static UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/VFX/M_VFX_Additivo.M_VFX_Additivo")); return M; }
+UMaterialInterface* GfBagliore() { static UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/VFX/M_VFX_Additivo.M_VFX_Additivo")); if (M && !M->IsRooted()) M->AddToRoot();   /* (15 nov) senza radice il GC la liberava al cambio di piano: crash in GfPezzo */ return M; }
 AStaticMeshActor* GfPezzo(UWorld* W, TArray<AActor*>& FA, UStaticMesh* M, const FTransform& T, UMaterialInterface* Mat, bool bCol)
 {
 	if (!W || !M) return nullptr;
@@ -44,14 +44,14 @@ bool GolaInCorrente() { return GfInCorrente; }
 // un fungo capovolto: faccia piatta del cappello in alto (si cammina lì), cappello che si stringe verso il basso, gambo che sale fino a GamboVerso
 void GolaFungoPedana(UWorld* W, TArray<AActor*>& FA, const FVector& Top, float Diam, const FVector& GamboVerso, FRandomStream& R)
 {
-	static UStaticMesh* Cono = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone"));
-	static UStaticMesh* Cil = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	static UStaticMesh* Sfera = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	static UStaticMesh* Cono = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone")); if (Cono && !Cono->IsRooted()) Cono->AddToRoot();   /* (15 nov) senza radice il GC la liberava al cambio di piano: crash in GfPezzo */
+	static UStaticMesh* Cil = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")); if (Cil && !Cil->IsRooted()) Cil->AddToRoot();   /* (15 nov) senza radice il GC la liberava al cambio di piano: crash in GfPezzo */
+	static UStaticMesh* Sfera = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")); if (Sfera && !Sfera->IsRooted()) Sfera->AddToRoot();   /* (15 nov) senza radice il GC la liberava al cambio di piano: crash in GfPezzo */
 	if (!Cono || !Cil) return;
 	UObject* Outer = W->GetWorldSettings();
 	UMaterialInterface* Carne = GcmPBR(Outer, TEXT("leaves_forest_ground"), 140.f, FLinearColor(0.95f, 0.78f, 0.55f));   // faccia del cappello: lamelle chiare
 	UMaterialInterface* Pelle = GcmPBR(Outer, TEXT("weathered_peeling_timber"), 160.f, GfNeon ? FLinearColor(0.32f, 0.24f, 0.42f) : FLinearColor(0.75f, 0.42f, 0.25f));   // cappello e gambo: bruno-arancio (viola scuro nei piani neon)
-	if (GfNeon) { static UMaterialInterface* Neon = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/Env/M_FungoNeon.M_FungoNeon"));
+	if (GfNeon) { static UMaterialInterface* Neon = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/Env/M_FungoNeon.M_FungoNeon")); if (Neon && !Neon->IsRooted()) Neon->AddToRoot();   /* (15 nov) senza radice il GC la liberava al cambio di piano: crash in GfPezzo */
 		if (Neon) { UMaterialInstanceDynamic* Mn = UMaterialInstanceDynamic::Create(Neon, Outer); const bool bViola = R.FRand() < 0.4f;
 			Mn->SetVectorParameterValue(TEXT("ColoreA"), bViola ? FLinearColor(0.7f, 0.2f, 1.f) : FLinearColor(0.15f, 0.6f, 1.f)); Mn->SetVectorParameterValue(TEXT("ColoreB"), bViola ? FLinearColor(0.3f, 0.35f, 1.f) : FLinearColor(0.6f, 0.25f, 1.f));
 			Mn->SetScalarParameterValue(TEXT("Forza"), 2.5f); Carne = Mn; } }
@@ -75,7 +75,7 @@ void GolaFungoPedana(UWorld* W, TArray<AActor*>& FA, const FVector& Top, float D
 void GolaCorrenteAggiungi(UWorld* W, TArray<AActor*>& FA, const FVector& Base, float Raggio, float ZTop)
 {
 	FGfCorrente C; C.Base = Base; C.R = Raggio; C.ZTop = ZTop;
-	static UStaticMesh* Sfera = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	static UStaticMesh* Sfera = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")); if (Sfera && !Sfera->IsRooted()) Sfera->AddToRoot();   /* (15 nov) senza radice il GC la liberava al cambio di piano: crash in GfPezzo */
 	FRandomStream R(GetTypeHash(Base.ToString()));
 	if (Sfera && GfBagliore()) for (int32 k = 0; k < 26; k++) {
 		const float A = R.FRandRange(0.f, 2.f * PI), D = Raggio * FMath::Sqrt(R.FRand());
@@ -144,9 +144,9 @@ UStaticMesh* GolaMeshPH(const FString& Id);   // GolaAssetReali.cpp
 void GolaFunghiCapovoltiCielo(UWorld* W, TArray<AActor*>& FA, float RaggioStrato, int32 F)
 {
 	if (!W || F < 16 || F > 20) return;
-	static UStaticMesh* Cono = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone"));
-	static UStaticMesh* Cil = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	static UStaticMesh* Cubo = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	static UStaticMesh* Cono = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone")); if (Cono && !Cono->IsRooted()) Cono->AddToRoot();   /* (15 nov) senza radice il GC la liberava al cambio di piano: crash in GfPezzo */
+	static UStaticMesh* Cil = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")); if (Cil && !Cil->IsRooted()) Cil->AddToRoot();   /* (15 nov) senza radice il GC la liberava al cambio di piano: crash in GfPezzo */
+	static UStaticMesh* Cubo = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")); if (Cubo && !Cubo->IsRooted()) Cubo->AddToRoot();   /* (15 nov) senza radice il GC la liberava al cambio di piano: crash in GfPezzo */
 	UMaterialInterface* Neon = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/Env/M_FungoNeon.M_FungoNeon"));
 	if (!Cono || !Cil || !Cubo || !Neon) return;
 	UObject* Outer = W->GetWorldSettings(); FRandomStream R(F * 4049 + 5); GfOmbra = false;   /* scenografia alta: niente ombre (giganti e costose) */

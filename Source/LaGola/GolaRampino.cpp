@@ -30,9 +30,9 @@ void GolaRampinoPulisci() { GrAncore.Reset(); GrMira = GrTiro = -1; GrCorda = nu
 void GolaAncoraAggiungi(UWorld* W, TArray<AActor*>& FA, const FVector& Anello, const FVector& Arrivo)
 {
 	if (!W) return;
-	static UStaticMesh* Sfera = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-	static UStaticMesh* Cil = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	static UMaterialInterface* Bagliore = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/VFX/M_VFX_Additivo.M_VFX_Additivo"));
+	static UStaticMesh* Sfera = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")); if (Sfera && !Sfera->IsRooted()) Sfera->AddToRoot();   /* (15 nov) senza radice il GC la liberava al cambio di piano: crash in GfPezzo */
+	static UStaticMesh* Cil = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")); if (Cil && !Cil->IsRooted()) Cil->AddToRoot();   /* (15 nov) senza radice il GC la liberava al cambio di piano: crash in GfPezzo */
+	static UMaterialInterface* Bagliore = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/VFX/M_VFX_Additivo.M_VFX_Additivo")); if (Bagliore && !Bagliore->IsRooted()) Bagliore->AddToRoot();   /* (15 nov) senza radice il GC la liberava al cambio di piano: crash in GfPezzo */
 	FGrAncora A; A.Pos = Anello; A.Arrivo = Arrivo;
 	if (Cil) if (AStaticMeshActor* F = W->SpawnActor<AStaticMeshActor>(Anello, FRotator(90.f, 0.f, 0.f))) {   // l'anello di ferro (un disco scuro)
 		F->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable); F->GetStaticMeshComponent()->SetStaticMesh(Cil); F->SetActorScale3D(FVector(0.5f, 0.5f, 0.08f));
@@ -76,8 +76,19 @@ void GolaRampinoTick(UWorld* W, float Dt)
 	GrMira = Best;
 	if (Best >= 0 && GM->MenuKind == 0 && !GM->InDialogue() && (PC->WasInputKeyJustPressed(EKeys::Y) || PC->WasInputKeyJustPressed(EKeys::MiddleMouseButton))) {
 		GrTiro = Best; GrTiroT = 0.f; GolaSfx(P, TEXT("Colpo_Metallo"), P->GetActorLocation(), 0.5f, 1.4f);
-		if (!GrCorda.IsValid()) { static UStaticMesh* Cil = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+		if (!GrCorda.IsValid()) { static UStaticMesh* Cil = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")); if (Cil && !Cil->IsRooted()) Cil->AddToRoot();   /* (15 nov) senza radice il GC la liberava al cambio di piano: crash in GfPezzo */
 			if (AStaticMeshActor* C = W->SpawnActor<AStaticMeshActor>(P->GetActorLocation(), FRotator::ZeroRotator)) { C->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable); C->GetStaticMeshComponent()->SetStaticMesh(Cil);
 				C->GetStaticMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->GetStaticMeshComponent()->SetCastShadow(false); GrCorda = C; } }
 	}
 }
+
+// per il collaudo: tira il giocatore verso l'anello più vicino (senza mira) e dice dove deve arrivare
+bool GolaRampinoProva(AGolaCharacter* P, FVector& Arrivo)
+{
+	if (!P || GrAncore.Num() == 0) return false; int32 Best = -1; float Bd = 1e18f;
+	for (int32 i = 0; i < GrAncore.Num(); i++) { const float D2 = FVector::DistSquared(GrAncore[i].Pos, P->GetActorLocation()); if (D2 < Bd) { Bd = D2; Best = i; } }
+	const FVector Dir = (GrAncore[Best].Pos - P->GetActorLocation()).GetSafeNormal();
+	P->SetActorLocation(GrAncore[Best].Pos - Dir * 900.f, false, nullptr, ETeleportType::TeleportPhysics);   // a 9 m dall'anello, sulla sua linea
+	GrTiro = Best; GrTiroT = 0.f; Arrivo = GrAncore[Best].Arrivo; return true;
+}
+int32 GolaRampinoAncore() { return GrAncore.Num(); }

@@ -37,6 +37,10 @@
 #include "Misc/Parse.h"
 #include "NavigationSystem.h"
 #include "NavigationPath.h"
+#include "Engine/StaticMeshActor.h"
+#include "Components/StaticMeshComponent.h"
+#include "Materials/MaterialInterface.h"
+#include "Materials/Material.h"
 
 static FAutoConsoleCommandWithWorld GolaCollaudoCmd(TEXT("gola.Collaudo"), TEXT("Prova automatica di tutti i comandi e sistemi"),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W) { if (AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(W, 0))) { if (P->UIState != 3) P->StartPlay(); P->StartSelfTest(); } }));
@@ -76,6 +80,23 @@ void AGolaCharacter::PhotoTick(float Dt) {
 			else { UE_LOG(LogTemp, Warning, TEXT("[FUNGHI] nella corrente: z da %.0f a %.0f (%s)"), MzZ0, GetActorLocation().Z, GetActorLocation().Z > MzZ0 + 150.f ? TEXT("SALE") : TEXT("NON SALE")); } }
 		const float Attesa = PhotoStep == 0 ? 6.f : 3.f;
 		if (PhotoStep > 0 && PhotoT >= Attesa && PhotoT - Dt < Attesa) Shot(*FString::Printf(TEXT("funghi_%d"), PhotoStep));
+		if (PhotoT >= Attesa + 0.8f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
+		return;
+	}
+	// (15 nov) -foto -fotoacqua: l'acqua di quattro strati (Bosco, Lago, Caldera, Mare): la pozza o il lago più vicino, poi le cascate sulla parete
+	if (FParse::Param(FCommandLine::Get(), TEXT("fotoacqua")) && GM) {
+		extern bool GolaAcquaLago(FVector& Pos); static const int32 Pi[4] = { 15, 25, 35, 45 };
+		const int32 S = PhotoStep / 3, Sub = PhotoStep % 3;
+		if (S >= 4) { Mine(); PhotoStep = -1; UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE")); PC->ConsoleCommand(TEXT("quit")); return; }
+		bGodMode = true;
+		if (!bPhotoPrepared) { bPhotoPrepared = true;
+			if (Sub == 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); GM->EnterFloor(Pi[S]); Mine(); }
+			else if (Sub == 1) { FVector Tg; if (!GolaAcquaLago(Tg)) { Tg = GetActorLocation(); float Bd = 1e18f; for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It) { UStaticMeshComponent* C = It->GetStaticMeshComponent();
+					if (C && C->GetMaterial(0) && C->GetMaterial(0)->GetName().Contains(TEXT("MaterialInstanceDynamic")) && C->GetMaterial(0)->GetMaterial() && C->GetMaterial(0)->GetMaterial()->GetName() == TEXT("M_GolaAcqua")) { const float D2 = FVector::DistSquared(It->GetActorLocation(), GetActorLocation()); if (D2 < Bd) { Bd = D2; Tg = It->GetActorLocation(); } } } }
+				const FVector MzC = Tg + FVector(-700.f, -500.f, 380.f); FreeCam(MzC, (Tg - MzC).Rotation()); }
+			else FreeCam(GetActorLocation() + FVector(0, 0, 300.f), FRotator(12.f, 0.f, 0.f)); }
+		const float Attesa = Sub == 0 ? 0.5f : (Sub == 1 ? 8.f : 3.f);
+		if (Sub > 0 && PhotoT >= Attesa && PhotoT - Dt < Attesa) Shot(*FString::Printf(TEXT("acqua_%d_piano%d_%s"), S, Pi[S], Sub == 1 ? TEXT("pozza") : TEXT("cascate")));
 		if (PhotoT >= Attesa + 0.8f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
 		return;
 	}
@@ -1004,6 +1025,19 @@ void AGolaCharacter::TestTick(float Dt) {
 				Armi.RemoveAt(Armi.Num() - 1); ArmaSel = S0; Monete = M0; GM->RitoPianoPenale = -1; }
 			else Det = TEXT("nessuna spada maledetta nel catalogo");
 			Res(TEXT("Rito: benedire e maledire"), bOk, Det); Next(); } break;
+	// --- (15 nov) Bosco Rovesciato: funghi-pedana, rampino e trappole a ganasce ---
+	case 99: { static FVector Arr = FVector::ZeroVector; static bool bRamp = false; static FString DetT;
+		extern bool GolaRampinoProva(AGolaCharacter* P, FVector& Arrivo); extern int32 GolaRampinoAncore(); extern void GolaTrappolaPosaProva(AGolaGameMode* GM, AGolaCharacter* P);
+		extern int32 GolaTrappoleScattate(); extern bool GolaTrappolaUltima(FVector& Pos);
+		if (Once(0, 0.f) && GM) { bGodMode = true; GM->NegozioApri(TEXT("fabbri")); bool bInVendita = false; for (const auto& V : GM->NegozioVoci) if (V.Nome == TEXT("Trappola a ganasce")) bInVendita = true; GM->CloseMenu();
+			Res(TEXT("Trappole dal fabbro"), bInVendita, bInVendita ? TEXT("in vendita") : TEXT("non c'è nel catalogo")); GM->EnterFloor(17); }
+		if (Once(1, 2.5f) && GM) { GM->Materials.FindOrAdd(TEXT("Trappola a ganasce")) = 2; GolaTrappolaPosaProva(GM, this); FVector Tp; DetT = TEXT("nessuna trappola posata");
+			if (GolaTrappolaUltima(Tp)) { AGolaFoe* Best = nullptr; float Bd = 1e18f; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead && !It->bBoss) { const float D2 = FVector::DistSquared(It->GetActorLocation(), Tp); if (D2 < Bd) { Bd = D2; Best = *It; } }
+				DetT = Best ? FString::Printf(TEXT("mostro %s portato sulla trappola"), *Best->Def.Name) : FString(TEXT("nessun mostro"));
+				if (Best) Best->SetActorLocation(Tp + FVector(0, 0, 100.f), false, nullptr, ETeleportType::TeleportPhysics); } }
+		if (Once(2, 3.6f) && GM) { const int32 Sc = GolaTrappoleScattate(); Res(TEXT("Trappola a ganasce"), Sc >= 1, FString::Printf(TEXT("%s, scattate %d, rimaste %d"), *DetT, Sc, GM->Materials.FindRef(TEXT("Trappola a ganasce"))));
+			bRamp = GolaRampinoProva(this, Arr); if (!bRamp) { Res(TEXT("Rampino"), false, FString::Printf(TEXT("nessun anello sul piano (%d)"), GolaRampinoAncore())); Next(); } }
+		if (bRamp && Once(3, 7.f)) { const float D = FVector::Dist(GetActorLocation(), Arr); Res(TEXT("Rampino"), D < 300.f, FString::Printf(TEXT("arrivato a %.0f cm dal punto d'arrivo, anelli %d"), D, GolaRampinoAncore())); bGodMode = false; GM->EnterCity(); Next(); } } break;
 	default: {
 		TestLog.Add(FString::Printf(TEXT("TOTALE: %d ok, %d ko"), GT.Ok, GT.Ko));
 		FFileHelper::SaveStringArrayToFile(TestLog, *(FPaths::ProjectSavedDir() / TEXT("collaudo.txt")), FFileHelper::EEncodingOptions::ForceUTF8);

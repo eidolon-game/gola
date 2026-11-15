@@ -39,8 +39,8 @@ static void GolaTrappolaPosa(AGolaGameMode* GM, AGolaCharacter* P)
 	const FVector Da = P->GetActorLocation() + P->GetActorForwardVector() * 150.f; FHitResult H; FCollisionQueryParams Q; Q.AddIgnoredActor(P);
 	if (!W->LineTraceSingleByChannel(H, Da + FVector(0, 0, 100.f), Da - FVector(0, 0, 400.f), ECC_Visibility, Q)) { P->Say(TEXT("Lì non c'è terra dove posarla.")); return; }
 	const FVector Pt = H.ImpactPoint + FVector(0, 0, 2.f);
-	static UStaticMesh* Cil = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	static UStaticMesh* Cono = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone"));
+	static UStaticMesh* Cil = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")); if (Cil && !Cil->IsRooted()) Cil->AddToRoot();   /* (15 nov) senza radice il GC la liberava al cambio di piano: crash in GfPezzo */
+	static UStaticMesh* Cono = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone")); if (Cono && !Cono->IsRooted()) Cono->AddToRoot();   /* (15 nov) senza radice il GC la liberava al cambio di piano: crash in GfPezzo */
 	UMaterialInterface* Ferro = GcmPBR(W->GetWorldSettings(), TEXT("rusty_metal_02"), 60.f, FLinearColor(0.55f, 0.45f, 0.38f));
 	if (!Ferro) Ferro = GcmPBR(W->GetWorldSettings(), TEXT("old_stone_wall"), 60.f, FLinearColor(0.25f, 0.22f, 0.2f));
 	auto Pezzo = [&](UStaticMesh* M, const FTransform& Tr) -> AStaticMeshActor* { AStaticMeshActor* A = W->SpawnActor<AStaticMeshActor>(Tr.GetLocation(), Tr.Rotator()); if (!A) return nullptr;
@@ -81,3 +81,8 @@ void GolaTrappoleTick(UWorld* W, float Dt)
 	}
 	GtTrappole.RemoveAll([](const FGtTrappola& Tr) { return !Tr.Base.IsValid(); });
 }
+
+// per il collaudo
+void GolaTrappolaPosaProva(AGolaGameMode* GM, AGolaCharacter* P) { if (GM && P) GolaTrappolaPosa(GM, P); }
+int32 GolaTrappoleScattate() { int32 N = 0; for (const FGtTrappola& Tr : GtTrappole) if (Tr.bScattata) N++; return N; }
+bool GolaTrappolaUltima(FVector& Pos) { if (!GtTrappole.Num()) return false; Pos = GtTrappole.Last().Pos; return true; }
