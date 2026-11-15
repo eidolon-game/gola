@@ -137,7 +137,10 @@ void AGolaCharacter::PhotoTick(float Dt) {
 		extern float GolaTerrenoAltezza(float X, float Y);
 		static const FVector Pos[4] = { FVector(0, -4200, 170), FVector(-1700, -4300, 600), FVector(-2600, -600, 400), FVector(1500, -3900, 150) };
 		static const FVector Mira[4] = { FVector(0, -1900, 700), FVector(0, -1600, 900), FVector(0, -1300, 800), FVector(0, -1900, 2200) };
-		if (PhotoStep >= 9) { Mine(); PhotoStep = -1; UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE")); PC->ConsoleCommand(TEXT("quit")); return; }
+		if (!bPhotoPrepared && PhotoStep == 9) { bPhotoPrepared = true; extern float GolaTerrenoAltezza(float X, float Y);   /* il canale e la cascata nella Gola */
+			const FVector MzO(-3000.f, 5304.f, 0.f), MzD(-0.5f, -0.866f, 0.f), MzP(0.866f, -0.5f, 0.f); FVector MzC = MzO + MzD * 1600.f + MzP * 1100.f; MzC.Z = GolaTerrenoAltezza(MzC.X, MzC.Y) + 450.f;
+			FreeCam(MzC, (FVector(MzO.X, MzO.Y, GolaTerrenoAltezza(MzO.X + MzD.X * 200.f, MzO.Y + MzD.Y * 200.f) - 500.f) - MzC).Rotation()); }
+		if (PhotoStep >= 10) { Mine(); PhotoStep = -1; UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE")); PC->ConsoleCommand(TEXT("quit")); return; }
 		bGodMode = true;
 		if (!bPhotoPrepared && PhotoStep == 8) { bPhotoPrepared = true; if (GM->InInterior()) GM->ExitInterior(); extern float GolaTerrenoAltezza(float X, float Y);   /* l orlo della Gola con gli ex voto */
 			const FVector MzC(500.f, 3400.f, GolaTerrenoAltezza(500.f, 3400.f) + 230.f); FreeCam(MzC, (FVector(-300.f, 4700.f, GolaTerrenoAltezza(-300.f, 4700.f) + 20.f) - MzC).Rotation()); }

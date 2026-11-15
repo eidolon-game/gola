@@ -17,6 +17,7 @@
 #include "Engine/LocalFogVolume.h"
 #include "ProceduralMeshComponent.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 static TWeakObjectPtr<UPointLightComponent> GvLuceFondo;
 static TWeakObjectPtr<UPointLightComponent> GvLuceMedia;
@@ -163,4 +164,31 @@ void GolaOrloExVoto(UWorld* W, const FVector& GC, float RG, TArray<AActor*>& FA)
 			Pl->PointLightComponent->SetLightColor(FLinearColor(1.f, 0.6f, 0.25f)); Pl->PointLightComponent->SetIntensity(900.f); Pl->PointLightComponent->SetAttenuationRadius(450.f); Pl->PointLightComponent->SetCastShadows(false); FA.Add(Pl); L++; }
 	}
 	UE_LOG(LogTemp, Log, TEXT("[Gola] ex voto sull'orlo: %d oggetti, %d fiammelle"), N, L);
+}
+
+// (15 nov) IL CANALE CHE CADE NELLA VORAGINE (Docs\SCHEDE_BIOMI.md, Soglia: "un canale che cade nella voragine"): un ruscello di acqua (dischi allungati del
+// materiale M_GolaAcqua, appoggiati al terreno della conca) che arriva all'orlo, e lì una cascata (M_GolaCascata) che precipita per 50 m nel buio.
+float GolaTerrenoAltezza(float X, float Y);   // GolaTerreno.cpp
+void GolaCanaleCascata(UWorld* W, const FVector& GC, float RG, TArray<AActor*>& FA)
+{
+	if (!W) return;
+	UStaticMesh* Disco = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")); UStaticMesh* Piano = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+	UMaterialInterface* MA = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/Env/M_GolaAcqua.M_GolaAcqua")); UMaterialInterface* MC = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/Env/M_GolaCascata.M_GolaCascata"));
+	if (!Disco || !Piano || !MA || !MC) return;
+	UObject* Outer = W->GetWorldSettings();
+	UMaterialInstanceDynamic* Ma = UMaterialInstanceDynamic::Create(MA, Outer); Ma->SetVectorParameterValue(TEXT("ColoreFondo"), FLinearColor(0.03f, 0.07f, 0.08f)); Ma->SetVectorParameterValue(TEXT("ColoreRiva"), FLinearColor(0.15f, 0.22f, 0.22f)); Ma->SetScalarParameterValue(TEXT("Onde"), 1.2f); Ma->SetScalarParameterValue(TEXT("Velocita"), 2.f);
+	UMaterialInstanceDynamic* Mc = UMaterialInstanceDynamic::Create(MC, Outer); Mc->SetVectorParameterValue(TEXT("Colore"), FLinearColor(0.75f, 0.85f, 0.9f)); Mc->SetScalarParameterValue(TEXT("Forza"), 1.8f);
+	auto Pezzo = [&](UStaticMesh* M, const FTransform& T, UMaterialInterface* Mat) { AStaticMeshActor* A = W->SpawnActor<AStaticMeshActor>(T.GetLocation(), T.Rotator()); if (!A) return;
+		UStaticMeshComponent* C = A->GetStaticMeshComponent(); C->SetMobility(EComponentMobility::Movable); C->SetStaticMesh(M); A->SetActorScale3D(T.GetScale3D()); C->SetMaterial(0, Mat);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCastShadow(false); FA.Add(A); };
+	const float Ang = FMath::DegreesToRadians(-120.f); const FVector Dir(FMath::Cos(Ang), FMath::Sin(Ang), 0.f); const FVector Orlo = GC + Dir * RG;
+	const float Yaw = FMath::RadiansToDegrees(Ang);
+	for (int32 k = 0; k < 9; k++) {   // il ruscello: dischi allungati e un po' sfalsati, dall'interno verso l'orlo
+		const FVector P = Orlo + Dir * (250.f + k * 380.f) + FVector(-Dir.Y, Dir.X, 0.f) * FMath::Sin(k * 0.9f) * 120.f;
+		Pezzo(Disco, FTransform(FRotator(0.f, Yaw, 0.f), FVector(P.X, P.Y, 3.f), FVector(560.f / 100.f, 220.f / 100.f, 0.01f)), Ma); }   /* quota 0: la conca li alza da sola (GolaTerrenoApplica) */
+	// la cascata sull'orlo: giù nel buio della Gola
+	const float Zt = GolaTerrenoAltezza(Orlo.X + Dir.X * 150.f, Orlo.Y + Dir.Y * 150.f) + 5.f;
+	Pezzo(Piano, FTransform(FRotator(0.f, Yaw + 90.f, 90.f), FVector(Orlo.X, Orlo.Y, Zt - 2500.f), FVector(2.6f, 50.f, 1.f)), Mc);
+	if (APointLight* L = W->SpawnActor<APointLight>(FVector(Orlo.X, Orlo.Y, 150.f), FRotator::ZeroRotator)) { L->PointLightComponent->SetLightColor(FLinearColor(0.7f, 0.85f, 0.9f)); L->PointLightComponent->SetIntensity(2000.f); L->PointLightComponent->SetAttenuationRadius(900.f); L->PointLightComponent->SetCastShadows(false); FA.Add(L); }
+	UE_LOG(LogTemp, Log, TEXT("[Gola] canale e cascata nella Gola all'orlo (%.0f %.0f %.0f)"), Orlo.X, Orlo.Y, Zt);
 }
