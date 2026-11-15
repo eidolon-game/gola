@@ -11,6 +11,7 @@
 #include "Engine/PointLight.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Kismet/GameplayStatics.h"
@@ -83,13 +84,12 @@ void GolaAlberiViviPiano(UWorld* W, TArray<AActor*>& FloorActors, const TArray<F
 		A->SetActorScale3D(FVector(Sc)); A->AddActorWorldOffset(FVector(0, 0, -Bb.Min.Z * Sc - 10.f));
 		Mc->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics); FloorActors.Add(A);
 		// i FRUTTI luminosi del suo elemento attorno alla chioma
-		if (Sfera && Bagliore) for (int32 k = 0; k < 9; k++) {
-			const FVector Fp = P0 + FVector(R.FRandRange(-160.f, 160.f), R.FRandRange(-160.f, 160.f), Ss.Alt * R.FRandRange(0.6f, 0.92f));
-			AStaticMeshActor* Fr = W->SpawnActor<AStaticMeshActor>(Fp, FRotator::ZeroRotator); if (!Fr) continue;
-			UStaticMeshComponent* Fc = Fr->GetStaticMeshComponent(); Fc->SetMobility(EComponentMobility::Movable); Fc->SetStaticMesh(Sfera); Fc->SetCollisionEnabled(ECollisionEnabled::NoCollision); Fc->SetCastShadow(false);
-			Fr->SetActorScale3D(FVector(R.FRandRange(0.1f, 0.18f)));
-			UMaterialInstanceDynamic* Md = UMaterialInstanceDynamic::Create(Bagliore, Fr); Md->SetVectorParameterValue(TEXT("Colore"), Cc); Md->SetScalarParameterValue(TEXT("Forza"), 1.6f);   /* a 6 il colore saturava al bianco */ Fc->SetMaterial(0, Md);
-			FloorActors.Add(Fr);
+		if (Sfera && Bagliore) {   /* (15 nov) i frutti in un gruppo di istanze sul tronco: prima 9 attori per albero */
+			UInstancedStaticMeshComponent* Fi = NewObject<UInstancedStaticMeshComponent>(A); Fi->SetStaticMesh(Sfera); Fi->SetupAttachment(A->GetRootComponent()); Fi->SetMobility(EComponentMobility::Movable);
+			Fi->SetCollisionEnabled(ECollisionEnabled::NoCollision); Fi->SetCastShadow(false); Fi->SetCanEverAffectNavigation(false); Fi->RegisterComponent();
+			UMaterialInstanceDynamic* Md = UMaterialInstanceDynamic::Create(Bagliore, A); Md->SetVectorParameterValue(TEXT("Colore"), Cc); Md->SetScalarParameterValue(TEXT("Forza"), 1.6f); Fi->SetMaterial(0, Md);
+			TArray<FTransform> MzFr; for (int32 k = 0; k < 9; k++) { const FVector Fp = P0 + FVector(R.FRandRange(-160.f, 160.f), R.FRandRange(-160.f, 160.f), Ss.Alt * R.FRandRange(0.6f, 0.92f)); MzFr.Add(FTransform(FRotator::ZeroRotator, Fp, FVector(R.FRandRange(0.1f, 0.18f)))); }
+			Fi->AddInstances(MzFr, false, true);
 		}
 		APointLight* L = W->SpawnActor<APointLight>(P0 + FVector(0, 0, Ss.Alt * 0.7f), FRotator::ZeroRotator);
 		if (L) { L->PointLightComponent->SetLightColor(Cc); L->PointLightComponent->SetIntensity(5000.f); L->PointLightComponent->SetAttenuationRadius(1100.f); L->PointLightComponent->SetCastShadows(false); FloorActors.Add(L); }

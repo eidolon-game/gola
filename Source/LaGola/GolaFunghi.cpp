@@ -24,7 +24,7 @@ UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinear
 namespace {
 struct FGfPedana { FVector Top; float R; };
 struct FGfCorrente { FVector Base; float R; float ZTop; TWeakObjectPtr<UInstancedStaticMeshComponent> Ism; TArray<FVector> Pos; TArray<float> Sc; };   /* (15 nov) spore in un gruppo di istanze: prima 26 attori per corrente */
-TArray<FGfPedana> GfPedane; TArray<FGfCorrente> GfCorrenti; bool GfInCorrente = false; float GfAirControlOrig = -1.f; bool GfNeon = false; bool GfOmbra = true;
+TArray<FGfPedana> GfPedane; TArray<FGfCorrente> GfCorrenti; bool GfInCorrente = false; float GfAirControlOrig = -1.f; bool GfNeon = false; bool GfOmbra = true; TWeakObjectPtr<UInstancedStaticMeshComponent> GfOrli;
 UMaterialInterface* GfBagliore() { static UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/VFX/M_VFX_Additivo.M_VFX_Additivo")); if (M && !M->IsRooted()) M->AddToRoot();   /* (15 nov) senza radice il GC la liberava al cambio di piano: crash in GfPezzo */ return M; }
 AStaticMeshActor* GfPezzo(UWorld* W, TArray<AActor*>& FA, UStaticMesh* M, const FTransform& T, UMaterialInterface* Mat, bool bCol)
 {
@@ -38,7 +38,7 @@ AStaticMeshActor* GfPezzo(UWorld* W, TArray<AActor*>& FA, UStaticMesh* M, const 
 }
 
 void GolaFunghiNeon(bool b) { GfNeon = b; }   /* piani 16-20: lamelle neon azzurre e viola (M_FungoNeon) */
-void GolaFunghiPulisci() { GfPedane.Reset(); GfCorrenti.Reset(); GfInCorrente = false; }
+void GolaFunghiPulisci() { GfPedane.Reset(); GfCorrenti.Reset(); GfInCorrente = false; GfOrli = nullptr; }
 bool GolaSuPedana(const FVector& L) { for (const FGfPedana& P : GfPedane) if (FVector::Dist2D(L, P.Top) < P.R + 40.f && L.Z > P.Top.Z - 50.f && L.Z < P.Top.Z + 260.f) return true; return false; }
 bool GolaInCorrente() { return GfInCorrente; }
 
@@ -65,10 +65,12 @@ void GolaFungoPedana(UWorld* W, TArray<AActor*>& FA, const FVector& Top, float D
 	const FVector G0 = Top + FVector(0, 0, 4.f) + (GamboVerso - Top).GetSafeNormal2D() * Diam * 0.25f; const FVector Dg = GamboVerso - G0; const float Lg = Dg.Size();
 	if (Lg > 50.f) GfPezzo(W, FA, Cil, FTransform(FRotationMatrix::MakeFromZ(Dg / Lg).Rotator(), G0 + Dg * 0.5f, FVector(Diam * 0.16f / 100.f, Diam * 0.16f / 100.f, Lg / 100.f)), Pelle, true);
 	// orlo luminoso: spore dorate sotto il bordo del cappello
-	if (Sfera && GfBagliore()) for (int32 k = 0; k < 7; k++) { const float A = k / 7.f * 2.f * PI + R.FRandRange(-0.2f, 0.2f);
-		if (AStaticMeshActor* S = GfPezzo(W, FA, Sfera, FTransform(FRotator::ZeroRotator, Top + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * Diam * 0.47f - FVector(0, 0, 30.f), FVector(0.12f)), nullptr, false)) {
-			UMaterialInstanceDynamic* Md = UMaterialInstanceDynamic::Create(GfBagliore(), S); Md->SetVectorParameterValue(TEXT("Colore"), FLinearColor(1.f, 0.75f, 0.3f)); Md->SetScalarParameterValue(TEXT("Forza"), 1.2f);
-			S->GetStaticMeshComponent()->SetMaterial(0, Md); S->GetStaticMeshComponent()->SetCastShadow(false); } }
+	if (Sfera && GfBagliore()) {   /* (15 nov) un solo gruppo di istanze per tutti gli orli del piano: prima 7 attori per fungo */
+		if (!GfOrli.IsValid()) if (AActor* MzHo = W->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator)) { USceneComponent* Rt = NewObject<USceneComponent>(MzHo, TEXT("Orli")); MzHo->SetRootComponent(Rt); Rt->RegisterComponent(); FA.Add(MzHo);
+			UInstancedStaticMeshComponent* I = NewObject<UInstancedStaticMeshComponent>(MzHo); I->SetStaticMesh(Sfera); I->SetupAttachment(Rt); I->SetCollisionEnabled(ECollisionEnabled::NoCollision); I->SetCastShadow(false); I->SetCanEverAffectNavigation(false); I->RegisterComponent();
+			UMaterialInstanceDynamic* Md = UMaterialInstanceDynamic::Create(GfBagliore(), MzHo); Md->SetVectorParameterValue(TEXT("Colore"), GfNeon ? FLinearColor(0.4f, 0.8f, 1.f) : FLinearColor(1.f, 0.75f, 0.3f)); Md->SetScalarParameterValue(TEXT("Forza"), 1.2f); I->SetMaterial(0, Md); GfOrli = I; }
+		if (UInstancedStaticMeshComponent* I = GfOrli.Get()) for (int32 k = 0; k < 7; k++) { const float A = k / 7.f * 2.f * PI + R.FRandRange(-0.2f, 0.2f);
+			I->AddInstance(FTransform(FRotator::ZeroRotator, Top + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * Diam * 0.47f - FVector(0, 0, 30.f), FVector(0.12f)), true); } }
 	GfPedane.Add({ Top, Diam * 0.5f });
 }
 
