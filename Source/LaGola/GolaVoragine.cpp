@@ -8,6 +8,8 @@
 #include "CoreMinimal.h"
 #include "Engine/World.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/PointLight.h"
 #include "Components/PointLightComponent.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
@@ -138,4 +140,27 @@ void GolaVoragineEsposizione(UWorld* W, bool bCitta, float Dt)
 	for (TActorIterator<APostProcessVolume> It(W); It; ++It) { FPostProcessSettings& S = It->Settings;
 		if (BiasBase < -100.f || (FMath::Abs(Extra) < 0.01f && FMath::Abs(Target) < 0.01f)) BiasBase = S.AutoExposureBias - (BiasBase < -100.f ? 0.f : 0.f);
 		if (bCitta) { S.bOverride_AutoExposureBias = true; S.AutoExposureBias = -0.6f + Extra; } break; }
+}
+
+// (15 nov) GLI EX VOTO SULL'ORLO (Docs\SCHEDE_BIOMI.md, Soglia: "ex voto e candele sull'orlo"): candelieri, lanterne, ceste di offerte e piccole luci calde
+// tutt'attorno alla Gola, per chi è sceso e non è tornato. Il terreno della conca li appoggia alla sua quota (GolaTerrenoApplica sposta gli oggetti della città).
+UStaticMesh* GolaMeshPH(const FString& Id);   // GolaAssetReali.cpp
+void GolaOrloExVoto(UWorld* W, const FVector& GC, float RG, TArray<AActor*>& FA)
+{
+	if (!W) return;
+	const TCHAR* Ids[] = { TEXT("wooden_candlestick"), TEXT("brass_candleholders"), TEXT("Lantern_01"), TEXT("wicker_basket_01"), TEXT("wooden_lantern_01"), TEXT("wooden_bowl_01") };
+	TArray<UStaticMesh*> M; for (const TCHAR* I : Ids) { M.Add(GolaMeshPH(I)); }
+	FRandomStream R(4242); int32 N = 0, L = 0;
+	for (int32 k = 0; k < 90; k++) {
+		const float A = (k + R.FRandRange(-0.3f, 0.3f)) / 90.f * 2.f * PI; const float Rr = RG + R.FRandRange(120.f, 320.f);
+		const FVector P = GC + FVector(FMath::Cos(A) * Rr, FMath::Sin(A) * Rr, 0.f);
+		const int32 Q = R.RandRange(1, 3);
+		for (int32 j = 0; j < Q; j++) { UStaticMesh* Mm = M[R.RandRange(0, M.Num() - 1)]; if (!Mm) continue;
+			AStaticMeshActor* Ac = W->SpawnActor<AStaticMeshActor>(P + FVector(R.FRandRange(-60.f, 60.f), R.FRandRange(-60.f, 60.f), 0.f), FRotator(0.f, R.FRandRange(0.f, 360.f), 0.f)); if (!Ac) continue;
+			UStaticMeshComponent* C = Ac->GetStaticMeshComponent(); C->SetMobility(EComponentMobility::Movable); C->SetStaticMesh(Mm); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCastShadow(false); C->SetCullDistance(6000.f);
+			FA.Add(Ac); N++; }
+		if (k % 6 == 0) if (APointLight* Pl = W->SpawnActor<APointLight>(P + FVector(0, 0, 60.f), FRotator::ZeroRotator)) {   // la fiammella delle candele
+			Pl->PointLightComponent->SetLightColor(FLinearColor(1.f, 0.6f, 0.25f)); Pl->PointLightComponent->SetIntensity(900.f); Pl->PointLightComponent->SetAttenuationRadius(450.f); Pl->PointLightComponent->SetCastShadows(false); FA.Add(Pl); L++; }
+	}
+	UE_LOG(LogTemp, Log, TEXT("[Gola] ex voto sull'orlo: %d oggetti, %d fiammelle"), N, L);
 }
