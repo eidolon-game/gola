@@ -337,7 +337,7 @@ AActor* AGolaGameMode::Prop(UStaticMesh* M, FVector Loc, FVector Scale, FLinearC
 	FloorActors.Add(A); return A;
 }
 
-void AGolaGameMode::ClearFloor() { GolaRilievoImposta(0.f, 0, 0.f);
+void AGolaGameMode::ClearFloor() { GolaRilievoImposta(0.f, 0, 0.f); { extern void GolaFunghiPulisci(); GolaFunghiPulisci(); extern void GolaRampinoPulisci(); GolaRampinoPulisci(); extern void GolaTrappolePulisci(); GolaTrappolePulisci(); }
 	for (AActor* A : FloorActors) if (A) A->Destroy();
 	FloorActors.Empty(); Interactables.Empty(); Coins.Empty(); KeyDrop = nullptr; ActiveBoss = nullptr; BossBarName.Empty();
 	for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) It->Destroy();
@@ -927,6 +927,34 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 	AActor* Dn = Prop(CubeMesh, TileToWorld(StairsDown, 30), FVector(1.6f, 1.6f, 0.6f), FLinearColor(0.1f,0.1f,0.12f));
 	Interactables.Add({Dn, TEXT("stairs_down"), bScendiCorda ? FString::Printf(TEXT("La corda sul baratro — Calati al piano %d"), F + 1) : FString::Printf(TEXT("Porta d'uscita — Piano %d"), F + 1)});
 	if (Dn) if (UStaticMeshComponent* DnC = Dn->FindComponentByClass<UStaticMeshComponent>()) DnC->SetCollisionEnabled(ECollisionEnabled::QueryOnly);   // il segnaposto non deve far inciampare davanti al buco
+	const bool bFunghi = bScendiCorda && (F - 1) / 10 == 1;   /* (15 nov) Bosco Rovesciato: si scende di fungo in fungo (GolaFunghi.cpp) */
+	if (bFunghi) {
+		if (Dn) if (UStaticMeshComponent* DnC = Dn->FindComponentByClass<UStaticMeshComponent>()) DnC->SetVisibility(false);
+		extern FVector GolaFunghiDiscesa(UWorld* W, TArray<AActor*>& FA, const FVector& Orlo, const FVector& Centro, float Rg, int32 F);
+		extern void GolaCorrenteAggiungi(UWorld* W, TArray<AActor*>& FA, const FVector& Base, float Raggio, float ZTop);
+		extern void GolaFunghiNeon(bool b); GolaFunghiNeon(F >= 16);
+		extern void GolaFungoPedana(UWorld* W, TArray<AActor*>& FA, const FVector& Top, float Diam, const FVector& GamboVerso, FRandomStream& R); extern void GolaAncoraAggiungi(UWorld* W, TArray<AActor*>& FA, const FVector& Anello, const FVector& Arrivo);
+		const FVector MzOrlo = TileToWorld(StairsDown, 0.f) + FVector(NicchiaDir.X, NicchiaDir.Y, 0) * (Tile * 0.42f);
+		int32 MzBest = -1; float MzD = 1e12f; TArray<FBox2D> MzMondo;
+		for (const FBox2D& Bv : BuchiVuoto) { const FVector MzA = TileToWorld(FIntPoint(Bv.Min.X, Bv.Min.Y)) - FVector(Tile * 0.5f, Tile * 0.5f, 0), MzB = TileToWorld(FIntPoint(Bv.Max.X, Bv.Max.Y)) - FVector(Tile * 0.5f, Tile * 0.5f, 0);
+			MzMondo.Add(FBox2D(FVector2D(MzA.X, MzA.Y), FVector2D(MzB.X, MzB.Y))); const float D2 = FVector2D::DistSquared(MzMondo.Last().GetCenter(), FVector2D(MzOrlo.X, MzOrlo.Y)); if (D2 < MzD) { MzD = D2; MzBest = MzMondo.Num() - 1; } }
+		if (MzBest >= 0) {
+			const FBox2D& Eb = MzMondo[MzBest]; const FVector MzC(Eb.GetCenter().X, Eb.GetCenter().Y, MzOrlo.Z);
+			const FVector MzFondo = GolaFunghiDiscesa(GetWorld(), FloorActors, MzOrlo, MzC, FMath::Min(Eb.GetExtent().X, Eb.GetExtent().Y), F);
+			if (Dn) Dn->SetActorLocation(MzFondo + FVector(0, 0, 40.f));
+			if (Interactables.Num() && Interactables.Last().Actor == Dn) Interactables.Last().Label = FString::Printf(TEXT("Il fungo più profondo — Scendi al piano %d"), F + 1);
+			for (int32 k = 0; k < MzMondo.Num(); k++) if (k != MzBest) {   // negli altri affacci una corrente per attraversare il vuoto
+				const FVector2D Cc = MzMondo[k].GetCenter(); const float Rk = FMath::Min(MzMondo[k].GetExtent().X, MzMondo[k].GetExtent().Y); if (Rk < 240.f) continue;
+				const float Ak = FMath::FRandRange(0.f, 2.f * PI); const FVector Pk(Cc.X + FMath::Cos(Ak) * Rk * 0.7f, Cc.Y + FMath::Sin(Ak) * Rk * 0.7f, 0.f);
+				GolaCorrenteAggiungi(GetWorld(), FloorActors, FVector(Pk.X, Pk.Y, GolaRilievoQuota(Pk.X, Pk.Y) - 4000.f), FMath::Min(260.f, Rk * 0.45f), GolaRilievoQuota(Pk.X, Pk.Y) + 250.f);
+				/* AREA SEGRETA: un fungo altissimo sulla guglia, con un forziere. Da terra l anello e troppo lontano: prima la corrente ti alza, poi il rampino */
+				{ const float MzZs = GolaRilievoQuota(Pk.X, Pk.Y) + 1750.f; const FVector MzLed(Cc.X + FMath::Cos(Ak) * Rk * 0.3f, Cc.Y + FMath::Sin(Ak) * Rk * 0.3f, MzZs); FRandomStream MzRsg(F * 97 + k);
+				  GolaFungoPedana(GetWorld(), FloorActors, MzLed, 420.f, MzLed + FVector(0, 0, 900.f), MzRsg);
+				  GolaAncoraAggiungi(GetWorld(), FloorActors, MzLed + FVector(FMath::Cos(Ak), FMath::Sin(Ak), 0.f) * 190.f + FVector(0, 0, 70.f), MzLed + FVector(0, 0, 10.f));
+				  if (AGolaChest* MzCh = GetWorld()->SpawnActor<AGolaChest>(MzLed + FVector(-FMath::Cos(Ak) * 90.f, -FMath::Sin(Ak) * 90.f, 40.f), FRotator(0, FMath::RadiansToDegrees(Ak) + 180.f, 0))) { MzCh->Setup(true, F, false); FloorActors.Add(MzCh); } } }
+			GolaAncoraAggiungi(GetWorld(), FloorActors, MzOrlo + FVector(0, 0, 160.f), MzOrlo + FVector(-NicchiaDir.X, -NicchiaDir.Y, 0) * 120.f);   /* dal fondo dei funghi si risale col rampino */ }
+	}
+	else
 	if (bScendiCorda) {   // il palo piantato sull'orlo, la corda arrotolata e il capo che scende nel buio
 		if (Dn) if (UStaticMeshComponent* DnC = Dn->FindComponentByClass<UStaticMeshComponent>()) DnC->SetVisibility(false);
 		const FVector Orlo = TileToWorld(StairsDown, 0.f) + FVector(NicchiaDir.X, NicchiaDir.Y, 0) * (Tile * 0.42f); const FLinearColor Legno(0.3f, 0.2f, 0.11f), Canapa(0.62f, 0.52f, 0.34f);
@@ -940,6 +968,8 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 	// PORTA DELLA TANA: il piano del boss è un piano come gli altri, ma la Chiave del Piano apre la tana (ogni varco attorno all'arena ha la sua porta)
 	bLairOpen = false;
 	{ const int32 LB = MajorBrainOf(F); if (LB < 0 || !Brains[LB].bAlive) bLairOpen = true; }   // padrone già morto (anche se ucciso mentre vagava): niente porta
+	if (bLairFloor && !bLairOpen) { int32 MzAnello = 0, MzDentro = 0; for (int dy = -9; dy <= 8; dy++) for (int dx = -9; dx <= 8; dx++) { const bool MzBordo = dx == -9 || dx == 8 || dy == -9 || dy == 8; if (Walk(Lair + FIntPoint(dx, dy))) { if (MzBordo) MzAnello++; else MzDentro++; } }
+		UE_LOG(LogTemp, Warning, TEXT("[Gola] tana del piano %d: %d varchi nell'anello, %d caselle calpestabili dentro, stanze %d"), F, MzAnello, MzDentro, Rooms.Num()); }   /* (15 nov) diagnosi: a volte il collaudo trova 0 porte */
 	if (bLairFloor && !bLairOpen) for (int dy = -9; dy <= 8; dy++) for (int dx = -9; dx <= 8; dx++) { if (dx != -9 && dx != 8 && dy != -9 && dy != 8) continue; const FIntPoint T = Lair + FIntPoint(dx, dy); if (!Walk(T)) continue;
 		AActor* D = Prop(CubeMesh, TileToWorld(T, 230.f), FVector(Tile / 100.f, Tile / 100.f, 4.6f), FLinearColor(0.16f, 0.12f, 0.1f)); D->Tags.Add("porta_tana");
 		Interactables.Add({D, TEXT("lair_door"), TEXT("Porta della Tana — serve la Chiave del Piano")}); }
@@ -1942,7 +1972,7 @@ void AGolaGameMode::TogglePause() { bPaused = !bPaused; UGameplayStatics::SetGam
 #include "GolaProf.h"
 void GolaSentinellaTick(AGolaGameMode* GM, float Dt);   // GolaSentinella.cpp: prestazioni e stati anomali
 void AGolaGameMode::Tick(float Dt) {
-	{ extern void GolaCieloSegui(UWorld* W); GolaCieloSegui(GetWorld()); extern void GolaAlberiViviTick(UWorld* W, float Dt); if (CurrentFloor > 0) GolaAlberiViviTick(GetWorld(), Dt); }   /* (15 nov) la cupola del cielo segue la camera */
+	{ extern void GolaCieloSegui(UWorld* W); GolaCieloSegui(GetWorld()); extern void GolaAlberiViviTick(UWorld* W, float Dt); if (CurrentFloor > 0) GolaAlberiViviTick(GetWorld(), Dt); extern void GolaCorrentiTick(UWorld* W, float Dt); GolaCorrentiTick(GetWorld(), Dt); extern void GolaRampinoTick(UWorld* W, float Dt); GolaRampinoTick(GetWorld(), Dt); extern void GolaTrappoleTick(UWorld* W, float Dt); GolaTrappoleTick(GetWorld(), Dt); }   /* (15 nov) la cupola del cielo segue la camera */
 	Super::Tick(Dt); GolaSentinellaTick(this, Dt);
 	{ extern void GolaVoragineTick(float Dt); GolaVoragineTick(Dt); extern void GolaVoragineEsposizione(UWorld* W, bool bCitta, float Dt); GolaVoragineEsposizione(GetWorld(), CurrentFloor <= 0 && !InInterior(), Dt);
 	  if (CurrentFloor <= 0 && !InInterior()) if (APawn* MzPw = UGameplayStatics::GetPlayerPawn(this, 0)) { extern float GolaTerrenoAltezza(float X, float Y); const FVector MzL = MzPw->GetActorLocation(); const float MzH = GolaTerrenoAltezza(MzL.X, MzL.Y);

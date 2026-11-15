@@ -108,13 +108,14 @@ void GolaSentinellaTick(AGolaGameMode* GM, float Dt)
 		bIncastrato = W->OverlapBlockingTestByChannel(L, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(R, H), Q);
 	}
 	const bool bDungeon = GM->CurrentFloor > 0 && !GM->InInterior();
-	const bool bFuori = bDungeon && bATerra && !GM->IsWalkableWorld(L);
+	extern bool GolaSuPedana(const FVector& L); extern bool GolaInCorrente();   /* (15 nov) funghi-pedana e correnti del Bosco Rovesciato (GolaFunghi.cpp) */
+	const bool bFuori = bDungeon && bATerra && !GM->IsWalkableWorld(L) && !GolaSuPedana(L);
 	const float Mosso = FVector::Dist2D(L, GS.UltimaPos); GS.UltimaPos = L;
 	if (Mosso > 2000.f) { GS.Sicure.Reset(); GS.IncastroT = GS.FuoriT = GS.CadutaT = GS.FermoT = 0.f; GS.ProssimaSicura = Ora + 1.0; return; }   // (13 nov) teletrasporto (foto, prove, porte): le posizioni sicure di prima non valgono
 
 	GS.IncastroT = (bIncastrato && (bSpinge || !bATerra)) ? GS.IncastroT + Passo : 0.f;   // stare fermi a contatto con un oggetto non è un incastro
 	GS.FuoriT = bFuori ? GS.FuoriT + Passo : 0.f;
-	GS.CadutaT = (!bATerra && !bVolo && MC->IsFalling()) ? GS.CadutaT + Passo : 0.f;
+	GS.CadutaT = (!bATerra && !bVolo && MC->IsFalling() && !GolaInCorrente()) ? GS.CadutaT + Passo : 0.f;
 	GS.FermoT = (bSpinge && Mosso < 2.f && GM->MenuKind == 0) ? GS.FermoT + Passo : 0.f;
 
 	// posizione sicura: a terra, libero, su una casella buona, una volta al secondo

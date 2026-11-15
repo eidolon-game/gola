@@ -60,6 +60,25 @@ void AGolaCharacter::PhotoTick(float Dt) {
 	auto Mine = [&]() { PC->SetViewTarget(this); };
 	const float Wt = 2.5f;   // attesa prima di ogni scatto (streaming, ombre)
 	// (15 nov) -foto -fotocieli: il giro dei CIELI. Per ogni strato entra in un piano a cielo aperto e scatta verso il sole e verso l'affaccio più vicino.
+	// (15 nov) -foto -fotofunghi: la discesa dei funghi nel Bosco Rovesciato. Foto dall'alto, poi il giocatore sul fungo più profondo (deve restarci) e dentro una corrente (deve salire)
+	if (FParse::Param(FCommandLine::Get(), TEXT("fotofunghi")) && GM) {
+		extern bool GolaCorrentePrima(FVector& Base, float& ZTop);
+		static FVector MzFondo = FVector::ZeroVector; static float MzZ0 = 0.f;
+		if (PhotoStep >= 5) { Mine(); PhotoStep = -1; UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE")); PC->ConsoleCommand(TEXT("quit")); return; }
+		bGodMode = true;
+		if (!bPhotoPrepared) { bPhotoPrepared = true;
+			if (PhotoStep == 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); { int32 MzPf = 12; FParse::Value(FCommandLine::Get(), TEXT("fotofunghipiano="), MzPf); GM->EnterFloor(MzPf); }
+				for (auto& I : GM->Interactables) if (I.Kind == TEXT("stairs_down") && I.Actor) MzFondo = I.Actor->GetActorLocation(); UE_LOG(LogTemp, Warning, TEXT("[FUNGHI] fungo più profondo a (%.0f %.0f %.0f)"), MzFondo.X, MzFondo.Y, MzFondo.Z); }
+			else if (PhotoStep == 1) { const FVector MzC = MzFondo + FVector(-1000.f, -800.f, 1300.f); FreeCam(MzC, (MzFondo + FVector(0, 0, 250.f) - MzC).Rotation()); }
+			else if (PhotoStep == 2) { Mine(); SetActorLocation(MzFondo + FVector(0, 0, 140.f), false, nullptr, ETeleportType::TeleportPhysics); MzZ0 = GetActorLocation().Z; }
+			else if (PhotoStep == 3) { UE_LOG(LogTemp, Warning, TEXT("[FUNGHI] sul fungo: z da %.0f a %.0f (%s)"), MzZ0, GetActorLocation().Z, FMath::Abs(GetActorLocation().Z - MzZ0) < 150.f ? TEXT("RESTA IN PIEDI") : TEXT("CADE"));
+				FVector Cb; float Ct; if (GolaCorrentePrima(Cb, Ct)) { SetActorLocation(FVector(Cb.X, Cb.Y, Ct - 700.f), false, nullptr, ETeleportType::TeleportPhysics); MzZ0 = GetActorLocation().Z; } }
+			else { UE_LOG(LogTemp, Warning, TEXT("[FUNGHI] nella corrente: z da %.0f a %.0f (%s)"), MzZ0, GetActorLocation().Z, GetActorLocation().Z > MzZ0 + 150.f ? TEXT("SALE") : TEXT("NON SALE")); } }
+		const float Attesa = PhotoStep == 0 ? 6.f : 3.f;
+		if (PhotoStep > 0 && PhotoT >= Attesa && PhotoT - Dt < Attesa) Shot(*FString::Printf(TEXT("funghi_%d"), PhotoStep));
+		if (PhotoT >= Attesa + 0.8f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
+		return;
+	}
 	// (15 nov) -foto -fotochiesa: la chiesa della Fiamma Vigile da quattro punti (sagrato, tre quarti, fianco, dal basso)
 	if (FParse::Param(FCommandLine::Get(), TEXT("fotochiesa")) && GM) {
 		extern float GolaTerrenoAltezza(float X, float Y);
@@ -89,7 +108,9 @@ void AGolaCharacter::PhotoTick(float Dt) {
 		if (!bPhotoPrepared) { bPhotoPrepared = true;
 			bGodMode = true;   /* i mostri non devono riportarci in città durante le foto */
 			if (Sub == 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); GM->EnterFloor(Fp); Mine(); }   /* prima si gioca: altrimenti resta il menu del titolo */
-			else if (Sub == 1) { const FVector Sd = GolaCieloSoleDir(Fp); FreeCam(GetActorLocation() + FVector(0, 0, 250), FRotator(S == 4 ? 50.f : 20.f, FMath::RadiansToDegrees(FMath::Atan2(Sd.Y, Sd.X)), 0.f)); }
+			else if (Sub == 1) { const FVector Sd = GolaCieloSoleDir(Fp); const FVector MzCam = GetActorLocation() + FVector(0, 0, 250);
+				if (S == 1) FreeCam(MzCam, (FVector(0, 0, 7500.f) - MzCam).Rotation());   /* Bosco: l albero colossale capovolto sopra il centro */
+				else FreeCam(MzCam, FRotator(S == 4 ? 50.f : 20.f, FMath::RadiansToDegrees(FMath::Atan2(Sd.Y, Sd.X)), 0.f)); }
 			else if (Sub == 3) { FVector Ap; float Aa = 700.f; if (GolaAlberoVivoVicino(GetActorLocation(), Ap, Aa)) { const FVector MzT = Ap + FVector(0, 0, Aa * 0.55f); FVector MzC = Ap + (GetActorLocation() - Ap).GetSafeNormal2D() * 1400.f + FVector(0, 0, 500.f);   /* (15 nov) 8 direzioni: la prima con la vista libera sull albero */
 				FCollisionQueryParams MzQ; MzQ.AddIgnoredActor(this); for (int32 MzK = 0; MzK < 8; MzK++) { const FVector MzD = FRotator(0.f, MzK * 45.f, 0.f).Vector(); const FVector MzP = Ap + MzD * 1400.f + FVector(0, 0, 500.f); FHitResult MzH; if (!GetWorld()->LineTraceSingleByChannel(MzH, MzP, MzT + MzD * 250.f, ECC_Visibility, MzQ)) { MzC = MzP; break; } }
 				FreeCam(MzC, (MzT - MzC).Rotation()); } else Mine(); }

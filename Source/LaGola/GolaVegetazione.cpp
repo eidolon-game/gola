@@ -82,6 +82,19 @@ static void GolaBoscoRovesciato(UWorld* W, AActor* Host, USceneComponent* Rt, co
 		const float Rr = RaggioCorona - R.FRandRange(900.f, 1600.f); const FVector P(Dir.X * Rr, Dir.Y * Rr, R.FRandRange(2600.f, 7000.f));
 		Albero(P, FMath::RadiansToDegrees(A) + 180.f + R.FRandRange(-20.f, 20.f), R.FRandRange(30.f, 55.f), R.FRandRange(1800.f, 3000.f), false);
 	}
+	// 3) LA FORMA GIGANTE DELLO STRATO (Docs\SCHEDE_BIOMI.md): l'ALBERO COLOSSALE CAPOVOLTO. Una massa di roccia sospesa altissima sopra il centro del piano,
+	// da cui pende un albero enorme verso il vuoto, con altri alberi e radici giganti attorno. Si vede da ogni punto dello strato.
+	{ const FVector Cm(R.FRandRange(-2500.f, 2500.f), R.FRandRange(-2500.f, 2500.f), 9500.f);
+	  for (int32 k = 0; k < 3; k++) { UStaticMesh* Rm = Pesca(Rocce); const FBox Rb = Rm->GetBoundingBox(); const FVector Rs = Rb.GetSize();
+		const FVector Sc(4200.f / FMath::Max(1.f, (float)Rs.X), 4200.f / FMath::Max(1.f, (float)Rs.Y), (k == 0 ? 2600.f : 1600.f) / FMath::Max(1.f, (float)Rs.Z)); const FQuat Q(FRotator(k == 0 ? 0.f : 180.f, k * 120.f, 0.f));
+		Metti(Rm, FTransform(Q, Cm + FVector(0, 0, k == 0 ? -400.f : -900.f) - Q.RotateVector(FVector((Rb.Min.X + Rb.Max.X) * 0.5f, (Rb.Min.Y + Rb.Max.Y) * 0.5f, Rb.Min.Z) * Sc), Sc), true); }
+	  if (Tronchi.Num() || Conifere.Num()) { UStaticMesh* Gm = Tronchi.Num() ? Tronchi.Last() : Conifere[0]; const FBox Gb = Gm->GetBoundingBox(); const float Gs = 6500.f / FMath::Max(1.f, (float)Gb.GetSize().Z);
+		const FQuat Qg(FRotator(0.f, R.FRandRange(0.f, 360.f), 180.f));
+		Metti(Gm, FTransform(Qg, Cm + FVector(0, 0, -800.f) - Qg.RotateVector(FVector((Gb.Min.X + Gb.Max.X) * 0.5f, (Gb.Min.Y + Gb.Max.Y) * 0.5f, Gb.Min.Z) * Gs), FVector(Gs)), true); }
+	  for (int32 k = 0; k < 7; k++) { const float A = k / 7.f * 360.f; const FVector Dir = FRotator(0.f, A, 0.f).Vector();
+		Albero(Cm + Dir * R.FRandRange(1300.f, 1900.f) + FVector(0, 0, -900.f), A, R.FRandRange(20.f, 45.f), R.FRandRange(2500.f, 3800.f), false); }
+	  if (Liane.Num()) for (int32 k = 0; k < 10; k++) { UStaticMesh* Lm = Pesca(Liane); const float Ls = 1800.f / FMath::Max(1.f, (float)Lm->GetBoundingBox().GetSize().GetMax());
+		Metti(Lm, FTransform(FRotator(R.FRandRange(-15.f, 15.f), R.FRandRange(0.f, 360.f), 180.f), Cm + FVector(R.FRandRange(-1600.f, 1600.f), R.FRandRange(-1600.f, 1600.f), -1000.f), FVector(Ls, Ls, Ls * 2.5f)), false); } }
 	UE_LOG(LogTemp, Log, TEXT("[Gola] bosco rovesciato: %d alberi capovolti, %d guglie dagli affacci"), NAlberi, Affacci.Num());
 }
 
@@ -146,5 +159,6 @@ void GolaVegetazionePiano(UWorld* W, TArray<AActor*>& FloorActors, const TArray<
 			C->AddInstance(FTransform(FRotator(R.FRandRange(-6.f, 6.f), FMath::RadiansToDegrees(A) + 90.f + R.FRandRange(-18.f, 18.f), 0.f),
 				FVector(FMath::Cos(A) * Dist, FMath::Sin(A) * Dist, -1800.f + Giro * 5200.f - Bb.Min.Z * Sc), FVector(Sc, Sc, Sc * R.FRandRange(1.6f, 2.6f))), true); } } }
 	if (B == 1) GolaBoscoRovesciato(W, Host, Rt, Affacci, MezzoLato * 1.42f + 3000.f, F);
+	if (B == 1 && F >= 16) { extern void GolaFunghiCapovoltiCielo(UWorld* W, TArray<AActor*>& FA, float RaggioStrato, int32 F); GolaFunghiCapovoltiCielo(W, FloorActors, MezzoLato * 1.1f, F); }   /* (15 nov) i funghi capovolti neon degli ultimi 5 piani del Bosco */
 	UE_LOG(LogTemp, Log, TEXT("[Gola] vegetazione dello strato %d: %d piante di %d specie (densità %.2f)"), F, Tot, Tipi, D);
 }

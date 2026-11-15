@@ -150,6 +150,13 @@ else {                      // LA BOCCA: cielo cremisi, nubi, stelle nelle zone 
   float2 fp = frac(q) - 0.5 - (float2(g.h(cl+1.7), g.h(cl+4.4)) - 0.5)*0.6;
   c += Accento * smoothstep(0.13, 0.0, length(fp)) * step(0.965, r) * (0.4 + 0.6*sin(tm*6.0 + r*50.0)) * 2.5;
 }
+// (15 nov) SOTTO L ORIZZONTE: e l abisso della Gola, non la meta bassa della foto (dagli affacci si vedeva un pavimento grigio chiaro)
+if (el < 0.0 && tipo != 4) {
+  float2 uvm = float2(uv.x, acos(clamp(-d.z, -1.0, 1.0)) / MzPI);
+  float3 sotto = Texture2DSampleLevel(Tex, TexSampler, uvm, 2.0).rgb * Tinta;
+  float3 abisso = (tipo == 1) ? float3(0.05, 0.03, 0.08) : float3(0.015, 0.012, 0.014);
+  c = lerp(c, lerp(sotto * 0.4 + abisso, abisso, saturate(-el * 1.4)), saturate(-el * 3.0));
+}
 return max(c * Luce, 0.0);
 """
 
