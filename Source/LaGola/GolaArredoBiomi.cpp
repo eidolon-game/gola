@@ -1,0 +1,66 @@
+// ARREDO DEGLI STRATI PROFONDI (15 nov) — Sole Nero, Tempo, Ventre e Bocca avevano un suolo spoglio (lì non crescono piante). Arredo coerente col luogo, con asset già nel progetto,
+// in gruppi di istanze senza collisioni (mai intralcio ai percorsi): Sole Nero: schegge d'ossidiana e qualche cristallo viola che brilla; Rovescio del Tempo: massi fermi a mezz'aria
+// e colonne spezzate; Ventre: ossa sparse (femori, costole, crani: la Gola digerisce); Bocca: denti che spuntano dal terreno.
+#include "CoreMinimal.h"
+#include "Engine/World.h"
+#include "Engine/StaticMesh.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
+
+UStaticMesh* GolaMeshPH(const FString& Id);   // GolaAssetReali.cpp
+UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta);   // GolaCittaMateriali.cpp
+float GolaRilievoQuota(float X, float Y);     // GolaPavimento.cpp
+
+void GolaArredoBioma(UWorld* W, TArray<AActor*>& FA, const TArray<FVector>& Centri, int32 F)
+{
+	if (!W || Centri.Num() < 30 || F == 69) return;
+	const int32 B = FMath::Clamp((F - 1) / 10, 0, 9); if (B < 6) return;
+	AActor* Host = W->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator); if (!Host) return;
+	USceneComponent* Rt = NewObject<USceneComponent>(Host, TEXT("Arredo")); Host->SetRootComponent(Rt); Rt->RegisterComponent(); FA.Add(Host);
+	TMap<UStaticMesh*, UHierarchicalInstancedStaticMeshComponent*> Pool;
+	auto Metti = [&](UStaticMesh* M, const FTransform& T, UMaterialInterface* Mat, bool bOmbra) { if (!M) return;
+		UHierarchicalInstancedStaticMeshComponent*& C = Pool.FindOrAdd(M);
+		if (!C) { C = NewObject<UHierarchicalInstancedStaticMeshComponent>(Host); C->SetStaticMesh(M); C->SetupAttachment(Rt); C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			C->SetCastShadow(bOmbra); C->SetCanEverAffectNavigation(false); C->SetCullDistances(5000, 7000); if (Mat) C->SetMaterial(0, Mat); C->RegisterComponent(); }
+		C->AddInstance(T, true); };
+	auto Mesh = [](const TCHAR* P) { UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, P, nullptr, LOAD_NoWarn | LOAD_Quiet); return M; };
+	auto Alto = [](UStaticMesh* M, float Cm) { return M ? Cm / FMath::Max(1.f, (float)M->GetBoundingBox().GetSize().GetMax()) : 1.f; };
+	FRandomStream R(F * 9001 + 7); int32 N = 0;
+	const int32 Quanti = FMath::Min(260, Centri.Num() / 5);
+	for (int32 i = 0; i < Quanti; i++) {
+		const FVector C = Centri[R.RandRange(0, Centri.Num() - 1)]; const FVector P(C.X + R.FRandRange(-110.f, 110.f), C.Y + R.FRandRange(-110.f, 110.f), GolaRilievoQuota(C.X, C.Y));
+		switch (B) {
+		case 6: {   // SOLE NERO: schegge d'ossidiana
+			static UStaticMesh* Cono = nullptr; if (!Cono) { Cono = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone")); if (Cono) Cono->AddToRoot(); }
+			static UMaterialInterface* Oss = nullptr; if (!Oss) { Oss = GcmPBR(W->GetWorldSettings(), TEXT("old_stone_wall"), 90.f, FLinearColor(0.04f, 0.035f, 0.06f)); if (Oss) Oss->AddToRoot(); }   /* con radice: il GC la liberava */
+			const float H = R.FRandRange(120.f, 420.f);
+			Metti(Cono, FTransform(FRotator(R.FRandRange(-25.f, 25.f), R.FRandRange(0.f, 360.f), R.FRandRange(-25.f, 25.f)), P + FVector(0, 0, H * 0.4f), FVector(H * 0.22f / 100.f, H * 0.22f / 100.f, H / 100.f)), Oss, true); N++;
+			break; }
+		case 7: {   // ROVESCIO DEL TEMPO: massi fermi a mezz'aria e colonne spezzate inclinate
+			if (R.FRand() < 0.6f) { UStaticMesh* Mb = GolaMeshPH(R.FRand() < 0.5f ? TEXT("namaqualand_boulder_02") : TEXT("namaqualand_boulder_05"));
+				Metti(Mb, FTransform(FRotator(R.FRandRange(0.f, 360.f), R.FRandRange(0.f, 360.f), R.FRandRange(0.f, 360.f)), P + FVector(0, 0, R.FRandRange(180.f, 600.f)), FVector(Alto(Mb, R.FRandRange(60.f, 220.f)))), nullptr, false); }
+			else { UStaticMesh* Pz = Mesh(TEXT("/Game/MedievalDungeon/Meshes/Architecture/Crypt/SM_Crypt_Pillar.SM_Crypt_Pillar"));
+				Metti(Pz, FTransform(FRotator(R.FRandRange(-35.f, 35.f), R.FRandRange(0.f, 360.f), R.FRandRange(-35.f, 35.f)), P + FVector(0, 0, R.FRandRange(-80.f, 40.f)), FVector(Alto(Pz, R.FRandRange(180.f, 380.f)))), nullptr, true); }
+			N++; break; }
+		case 8: {   // IL VENTRE: ossa sparse
+			static const TCHAR* Ossa[] = { TEXT("SM_Femur"), TEXT("SM_RibCage"), TEXT("SM_Cranium"), TEXT("SM_Pelvis"), TEXT("SM_Humerus"), TEXT("SM_Femur") };
+			const int32 k = R.RandRange(0, 5); UStaticMesh* Mo = Mesh(*FString::Printf(TEXT("/Game/Human_Skeleton/Meshes/%s.%s"), Ossa[k], Ossa[k]));
+			Metti(Mo, FTransform(FRotator(R.FRandRange(-80.f, 80.f), R.FRandRange(0.f, 360.f), R.FRandRange(-80.f, 80.f)), P + FVector(0, 0, 8.f), FVector(Alto(Mo, k == 1 ? R.FRandRange(90.f, 160.f) : R.FRandRange(40.f, 110.f)))), nullptr, false); N++;
+			break; }
+		case 9: {   // LA BOCCA: denti che spuntano dal terreno
+			static const TCHAR* Denti[] = { TEXT("SM_LowerCanine"), TEXT("SM_LowerFirstMolar"), TEXT("SM_LowerFirstPremolar"), TEXT("SM_LowerCentralIncisor") };
+			const int32 k = R.RandRange(0, 3); UStaticMesh* Md = Mesh(*FString::Printf(TEXT("/Game/Human_Skeleton/Meshes/%s.%s"), Denti[k], Denti[k]));
+			Metti(Md, FTransform(FRotator(R.FRandRange(-15.f, 15.f), R.FRandRange(0.f, 360.f), R.FRandRange(-15.f, 15.f)), P + FVector(0, 0, -30.f), FVector(Alto(Md, R.FRandRange(150.f, 420.f)))), nullptr, true); N++;
+			break; }
+		default: break;
+		}
+	}
+	// SOLE NERO: qualche cristallo viola che brilla tra le schegge
+	if (B == 6) if (UStaticMesh* Cr = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone"))) if (UMaterialInterface* Bg = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/VFX/M_VFX_Additivo.M_VFX_Additivo"))) {
+		UMaterialInstanceDynamic* Mv = UMaterialInstanceDynamic::Create(Bg, Host); Mv->SetVectorParameterValue(TEXT("Colore"), FLinearColor(0.6f, 0.2f, 1.f)); Mv->SetScalarParameterValue(TEXT("Forza"), 1.5f);
+		UHierarchicalInstancedStaticMeshComponent* Cv = NewObject<UHierarchicalInstancedStaticMeshComponent>(Host); Cv->SetStaticMesh(Cr); Cv->SetupAttachment(Rt); Cv->SetCollisionEnabled(ECollisionEnabled::NoCollision); Cv->SetCastShadow(false); Cv->SetMaterial(0, Mv); Cv->RegisterComponent();
+		for (int32 i = 0; i < 40; i++) { const FVector C = Centri[R.RandRange(0, Centri.Num() - 1)]; const float H = R.FRandRange(40.f, 120.f);
+			Cv->AddInstance(FTransform(FRotator(R.FRandRange(-20.f, 20.f), R.FRandRange(0.f, 360.f), R.FRandRange(-20.f, 20.f)), FVector(C.X, C.Y, GolaRilievoQuota(C.X, C.Y) + H * 0.4f), FVector(H * 0.2f / 100.f, H * 0.2f / 100.f, H / 100.f)), true); } }
+	UE_LOG(LogTemp, Log, TEXT("[Gola] arredo dello strato %d: %d pezzi"), B, N);
+}

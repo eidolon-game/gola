@@ -189,3 +189,4 @@ Ordine: 1) Soglia a conca a terrazze + corona di montagne + foschia e raggi. 2) 
 - 15 nov 08:40 — **Collaudo 132/132** a cache calda (la cavalcatura passa: era la compilazione degli shader). Torre sommersa al posto giusto (foto dall'alto) ma chiara su cielo coperto: ora scura con una luce calda in alto.
 - 15 nov 09:30 — Meno attori: orli luminosi dei funghi-pedana (un gruppo di istanze per piano) e frutti degli alberi vivi (un gruppo per albero). Giro foto leggero senza crash.
 - 15 nov 10:15 — Colonna di fiamma gelata della Caldera leggibile: lingue di fiamma azzurre, strette e alte, ferme a mezz'aria attorno e sopra la colonna.
+- 15 nov 11:00 — **Arredo degli strati profondi** (`GolaArredoBiomi.cpp`, istanze senza collisioni): Sole Nero schegge d'ossidiana e cristalli viola, Tempo massi sospesi e colonne spezzate, Ventre ossa sparse, Bocca denti dal terreno (260 pezzi per strato).
