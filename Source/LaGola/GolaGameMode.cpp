@@ -800,11 +800,12 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 		  for (int32 dy = -1; dy <= 1; dy++) for (int32 dx = -1; dx <= 1; dx++) { const FIntPoint Nn(P.X + dx, P.Y + dy); if (Nn.X < 0 || Nn.Y < 0 || Nn.X >= MapN || Nn.Y >= MapN || !Walk(Nn) || MzD[Nn.Y * MapN + Nn.X] != 0) continue; MzD[Nn.Y * MapN + Nn.X] = (uint8)FMath::Min(250, (int32)Dv + 1); MzQ.Add(Nn); } }
 	  GolaRilievoDistanze(MzD, MapN, Tile); }
 	TArray<FVector> CentriPav;   /* caselle del pavimento continuo (kit rovinato) */
+	TArray<FVector> CentriTutti;   /* (15 nov) tutte le caselle calpestabili: servono alle Cripte (alberi di sale, salamoia, colonna di sale) */
 	for (int y = 0; y < MapN; y++) for (int x = 0; x < MapN; x++) {
 		if (!Walk(FIntPoint(x, y))) continue;
 		const FVector C = TileToWorld(FIntPoint(x, y), 0);
 		UStaticMesh* FM = InBraceTile(x, y) && BraceFloor ? BraceFloor : KFloor;
-		if (bKitGS) CentriPav.Add(C); if (bKitGS && FM == KFloor) {} else Inst(FM, FTransform(FRotator(0, 90.f * FMath::RandRange(0, 3), 0), C, FVector(1)));
+		if (bKitGS) CentriPav.Add(C); CentriTutti.Add(C); if (bKitGS && FM == KFloor) {} else Inst(FM, FTransform(FRotator(0, 90.f * FMath::RandRange(0, 3), 0), C, FVector(1)));
 		if (bKitGS && SoffittoGS && !GolaCieloAperto(F) && GolaRilievoAmpiezza() <= 0.f) Inst(SoffittoGS, FTransform(FRotator(0, 90.f * FMath::RandRange(0, 3), 0), C + FVector(0, 0, 465.f), FVector(Tile / 400.f + 0.03f, Tile / 400.f + 0.03f, 1.f)));   /* (14 nov) soffitto irregolare al posto della lastra piatta */
 		if (!bKit) continue;
 		// un muro su ogni lato che confina con roccia piena, rivolto verso il corridoio
@@ -821,6 +822,7 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 			if (FMath::FRand() < 0.09f) if (UStaticMesh* T = Env(TEXT("Torcia_Muro"))) { Inst(T, FTransform(FRotator(0, Yaw, 0), C + FVector(D.X, D.Y, 0) * (Tile * 0.5f - 15.f) + FVector(0, 0, 0), FVector(1))); Torce.Add(C + FVector(D.X, D.Y, 0) * (Tile * 0.5f - 60.f) + FVector(0, 0, 230)); }
 		}
 	}
+if (!bKitGS && F >= 1 && F <= 10 && CentriTutti.Num()) {   /* (15 nov) LE CRIPTE DI SALE: alberi di sale vivi, pozze di salamoia a specchio, la colonna di sale gigante */		extern void GolaAlberiViviPiano(UWorld* W, TArray<AActor*>& FloorActors, const TArray<FVector>& Centri, int32 F); GolaAlberiViviPiano(GetWorld(), FloorActors, CentriTutti, F);		extern void GolaAcquaPiano(UWorld* W, TArray<AActor*>& FA, const TArray<FVector>& Centri, const TArray<FBox2D>& Affacci, float RaggioCorona, int32 F); GolaAcquaPiano(GetWorld(), FloorActors, CentriTutti, TArray<FBox2D>(), MapN * Tile * 0.5f * 1.42f + 3000.f, F);		extern void GolaFormaGigante(UWorld* W, TArray<AActor*>& FA, float RaggioCorona, int32 F); if (GolaCieloAperto(F)) GolaFormaGigante(GetWorld(), FloorActors, MapN * Tile * 0.5f * 1.42f + 3000.f, F); }
 	if (bKitGS && CentriPav.Num()) { extern void GolaPavimentoContinuo(UWorld* W, TArray<AActor*>& FloorActors, const TArray<FVector>& Centri, float Tile, UMaterialInterface* Mat, int32 Seme, UMaterialInterface* MatSoffitto);
 		extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta);
 		static const TCHAR* SuoloP[10] = { TEXT("monastery_stone_floor"), TEXT("leaves_forest_ground"), TEXT("muddy_tracks"), TEXT("dry_ground_rocks"), TEXT("rocks_ground_05"), TEXT("stony_dirt_path"), TEXT("burned_ground_01"), TEXT("dirt_floor"), TEXT("rocks_ground_05"), TEXT("burned_ground_01") };

@@ -73,6 +73,7 @@ void AGolaCharacter::PhotoTick(float Dt) {
 		if (!bPhotoPrepared) { bPhotoPrepared = true;
 			if (PhotoStep == 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); { int32 MzPf = 12; FParse::Value(FCommandLine::Get(), TEXT("fotofunghipiano="), MzPf); GM->EnterFloor(MzPf); }
 				for (auto& I : GM->Interactables) if (I.Kind == TEXT("stairs_down") && I.Actor) MzFondo = I.Actor->GetActorLocation(); UE_LOG(LogTemp, Warning, TEXT("[FUNGHI] fungo più profondo a (%.0f %.0f %.0f)"), MzFondo.X, MzFondo.Y, MzFondo.Z); }
+			else if (PhotoStep == 1 && FParse::Param(FCommandLine::Get(), TEXT("fotoalto"))) FreeCam(FVector(0, 0, 150000.f), FRotator(-89.f, 0.f, 0.f));   /* diagnosi: tutto il piano dall alto */
 			else if (PhotoStep == 1) { const FVector MzC = MzFondo + FVector(-1000.f, -800.f, 1300.f); FreeCam(MzC, (MzFondo + FVector(0, 0, 250.f) - MzC).Rotation()); }
 			else if (PhotoStep == 2) { Mine(); SetActorLocation(MzFondo + FVector(0, 0, 140.f), false, nullptr, ETeleportType::TeleportPhysics); MzZ0 = GetActorLocation().Z; }
 			else if (PhotoStep == 3) { UE_LOG(LogTemp, Warning, TEXT("[FUNGHI] sul fungo: z da %.0f a %.0f (%s)"), MzZ0, GetActorLocation().Z, FMath::Abs(GetActorLocation().Z - MzZ0) < 150.f ? TEXT("RESTA IN PIEDI") : TEXT("CADE"));
