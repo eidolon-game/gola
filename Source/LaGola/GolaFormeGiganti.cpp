@@ -63,6 +63,11 @@ void GolaFormaGigante(UWorld* W, TArray<AActor*>& FA, float RaggioCorona, int32 
 		if (Rc) { UMaterialInterface* Gh = GcmPBR(Outer, TEXT("old_stone_wall"), 2000.f, FLinearColor(0.75f, 0.92f, 1.f));
 			const float Dl = Lontano.Size2D(); for (int32 k = 0; k < 6; k++) GfgPezzo(W, FA, Rc, Lontano + FVector(R.FRandRange(-1500.f, 1500.f), R.FRandRange(-1500.f, 1500.f), -2000.f + k * Dl * 0.18f), FRotator(R.FRandRange(-6.f, 6.f), R.FRandRange(0.f, 360.f), 0.f), Dl * (0.35f - k * 0.03f), Gh);   /* (15 nov) alta quanto la distanza: spunta sempre sopra la corona */
 			for (int32 k = 0; k < 4; k++) GfgLuce(W, FA, Lontano + FVector(0, 0, 4000.f + k * 7000.f), FLinearColor(0.35f, 0.85f, 1.f), 250000.f, 7000.f); Cosa = TEXT("colonna di fiamma gelata"); }
+		// (15 nov) le LINGUE DI FIAMMA ferme a mezz aria: coni azzurri luminosi e trasparenti attorno e sopra la colonna (prima erano solo rocce grigie)
+		if (UStaticMesh* Cn = GfgMesh(TEXT("/Engine/BasicShapes/Cone.Cone"))) if (UMaterialInterface* Bg = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/VFX/M_VFX_Additivo.M_VFX_Additivo"))) {
+			const float Dl = Lontano.Size2D(); UMaterialInstanceDynamic* Mf = UMaterialInstanceDynamic::Create(Bg, Outer); Mf->SetVectorParameterValue(TEXT("Colore"), FLinearColor(0.3f, 0.75f, 1.f)); Mf->SetScalarParameterValue(TEXT("Forza"), 0.9f);
+			for (int32 k = 0; k < 14; k++) { const float Zf = Dl * R.FRandRange(0.25f, 1.15f); const float Af = R.FRandRange(0.f, 2.f * PI); const float Rf = Dl * 0.06f * (1.2f - Zf / (Dl * 1.3f));
+				if (AStaticMeshActor* Fa = GfgPezzo(W, FA, Cn, Lontano + FVector(FMath::Cos(Af) * Rf, FMath::Sin(Af) * Rf, Zf), FRotator(R.FRandRange(-12.f, 12.f), R.FRandRange(0.f, 360.f), R.FRandRange(-12.f, 12.f)), Dl * R.FRandRange(0.12f, 0.3f), Mf)) Fa->SetActorScale3D(Fa->GetActorScale3D() * FVector(0.3f, 0.3f, 1.f)); } }   /* lingue strette e alte */
 		break; }
 	case 4: {   // IL LEVIATANO: cranio enorme a metà sepolto e la spina che si perde dietro la parete
 		if (UStaticMesh* Cr = GfgMesh(TEXT("/Game/Human_Skeleton/Meshes/SM_Cranium.SM_Cranium"))) GfgPezzo(W, FA, Cr, Lontano + FVector(0, 0, Lontano.Size2D() * 0.1f), FRotator(-15.f, Yaw + 180.f, 10.f), Lontano.Size2D() * 0.75f);   /* girato: dall altra parte era un uovo liscio */
