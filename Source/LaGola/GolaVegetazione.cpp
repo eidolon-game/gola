@@ -98,13 +98,33 @@ static void GolaBoscoRovesciato(UWorld* W, AActor* Host, USceneComponent* Rt, co
 	UE_LOG(LogTemp, Log, TEXT("[Gola] bosco rovesciato: %d alberi capovolti, %d guglie dagli affacci"), NAlberi, Affacci.Num());
 }
 
+// (15 nov) Brendon: "la vegetazione la voglio coerente col luogo". Prima ogni strato usava le piante del Bosco, cambiava solo la densità
+// (felci e fiori nella Caldera di ghiaccio). Ora ogni strato ha le sue specie.
+static bool GvAmmessa(int32 B, const TCHAR* Id)
+{
+	static const TArray<FString> Liste[10] = {
+		{},
+		{ TEXT("fern_02"), TEXT("shrub_sorrel_01"), TEXT("flower_empodium"), TEXT("anthurium_botany_01"), TEXT("weed_plant_02"), TEXT("calathea_orbifolia_01"), TEXT("flower_gazania"), TEXT("shrub_03"),
+		  TEXT("grass_medium_01"), TEXT("moss_01"), TEXT("nettle_plant"), TEXT("dandelion_01"), TEXT("shrub_04"), TEXT("pachira_aquatica_01"), TEXT("wild_rooibos_bush"), TEXT("single_root"), TEXT("root_cluster_01"),
+		  TEXT("rock_moss_set_01"), TEXT("jacaranda_tree"), TEXT("quiver_tree_01"), TEXT("quiver_tree_02"), TEXT("fir_sapling"), TEXT("pine_sapling_small") },   // Bosco: tutto
+		{ TEXT("fern_02"), TEXT("shrub_sorrel_01"), TEXT("weed_plant_02"), TEXT("grass_medium_01"), TEXT("grass_medium_02"), TEXT("nettle_plant"), TEXT("single_root"), TEXT("root_cluster_01"),
+		  TEXT("rock_moss_set_01"), TEXT("dry_branches_medium_01"), TEXT("tree_stump_01"), TEXT("fir_sapling") },   // Lago: canneti, erbe, ceppi
+		{ TEXT("crystalline_iceplant"), TEXT("dry_branches_medium_01"), TEXT("rock_moss_set_01"), TEXT("tree_stump_02"), TEXT("pine_sapling_small") },   // Caldera: piante cristalline e rami secchi
+		{ TEXT("rock_moss_set_01"), TEXT("root_cluster_01"), TEXT("crystalline_iceplant"), TEXT("anthurium_botany_01"), TEXT("single_root"), TEXT("moss_01") },   // Mare: muschi e radici a corallo
+		{ TEXT("rock_moss_set_01"), TEXT("moss_01"), TEXT("dry_branches_medium_01"), TEXT("single_root"), TEXT("weed_plant_02"), TEXT("quiver_tree_01"), TEXT("quiver_tree_02") },   // Selva di Pietra
+		{ TEXT("dry_branches_medium_01"), TEXT("tree_stump_01"), TEXT("single_root") },   // Sole Nero: secco
+		{ TEXT("dry_branches_medium_01"), TEXT("tree_stump_02"), TEXT("root_cluster_01"), TEXT("grass_medium_02") },   // Tempo: carbonizzato
+		{}, {} };
+	const TArray<FString>& L = Liste[FMath::Clamp(B, 0, 9)]; return L.Num() == 0 || L.Contains(FString(Id));
+}
+
 void GolaVegetazionePiano(UWorld* W, TArray<AActor*>& FloorActors, const TArray<FVector>& Centri, float Tile, int32 F, float MezzoLato, const TArray<FBox2D>& Affacci)
 {
 	if (!W || Centri.Num() == 0 || F < 11 || F == 69) return;
 { extern void GolaFormaGigante(UWorld* W, TArray<AActor*>& FA, float RaggioCorona, int32 F); GolaFormaGigante(W, FloorActors, MezzoLato * 1.42f + 3000.f, F); extern void GolaAffacciPareti(UWorld* W, TArray<AActor*>& FA, const TArray<FBox2D>& Affacci, int32 F); GolaAffacciPareti(W, FloorActors, Affacci, F); }   /* (15 nov) la forma gigante dello strato (GolaFormeGiganti.cpp), anche dove non crescono piante */
 	const int32 B = FMath::Clamp((F - 1) / 10, 0, 9);
 	// densità generale per bioma (1 = Bosco rigoglioso)
-	static const float Dens[10] = { 0.f, 1.f, 0.45f, 0.12f, 0.3f, 0.35f, 0.08f, 0.15f, 0.f, 0.f };
+	static const float Dens[10] = { 0.f, 1.f, 0.45f, 0.25f, 0.3f, 0.35f, 0.15f, 0.25f, 0.f, 0.f };   /* (15 nov) un po piu fitti gli strati secchi: ora hanno solo le loro specie */
 	const float D = Dens[B]; if (D <= 0.f) return;
 	static const FGvSpecie Specie[] = {
 		// tappeto basso (leggero: tanti)
@@ -116,6 +136,15 @@ void GolaVegetazionePiano(UWorld* W, TArray<AActor*>& FloorActors, const TArray<
 		{ TEXT("calathea_orbifolia_01"), 0.12f, 1.0f, 2.2f, 1800.f, 0.f, false },
 		{ TEXT("flower_gazania"),        0.14f, 1.0f, 1.6f, 1400.f, 0.f, false },
 		{ TEXT("shrub_03"),              0.10f, 1.0f, 1.8f, 2200.f, 0.f, false },
+		{ TEXT("grass_medium_01"),       0.40f, 0.9f, 1.6f, 1400.f, 0.f, false },   /* (15 nov) specie nuove per la vegetazione coerente di ogni strato */
+		{ TEXT("grass_medium_02"),       0.30f, 0.9f, 1.6f, 1400.f, 0.f, false },
+		{ TEXT("moss_01"),               0.15f, 0.8f, 1.6f, 1600.f, 0.f, false },
+		{ TEXT("nettle_plant"),          0.12f, 0.9f, 1.5f, 1500.f, 0.f, false },
+		{ TEXT("dandelion_01"),          0.10f, 0.9f, 1.5f, 1300.f, 0.f, false },
+		{ TEXT("crystalline_iceplant"),  0.35f, 0.9f, 2.0f, 1800.f, 0.f, false },
+		{ TEXT("dry_branches_medium_01"),0.05f, 0.8f, 1.4f, 2500.f, 70.f, false },
+		{ TEXT("tree_stump_01"),         0.012f, 0.8f, 1.3f, 3500.f, 70.f, true },
+		{ TEXT("tree_stump_02"),         0.012f, 0.8f, 1.3f, 3500.f, 80.f, true },
 		// arbusti e radici
 		{ TEXT("shrub_04"),              0.035f, 0.8f, 1.3f, 3500.f, 130.f, true },
 		{ TEXT("pachira_aquatica_01"),   0.03f, 0.8f, 1.4f, 4500.f, 260.f, true },
@@ -133,7 +162,7 @@ void GolaVegetazionePiano(UWorld* W, TArray<AActor*>& FloorActors, const TArray<
 	AActor* Host = W->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator); if (!Host) return;
 	USceneComponent* Rt = NewObject<USceneComponent>(Host, TEXT("Vegetazione")); Host->SetRootComponent(Rt); Rt->RegisterComponent(); FloorActors.Add(Host);
 	FRandomStream R(F * 9173 + 5); int32 Tot = 0, Tipi = 0;
-	for (const FGvSpecie& S : Specie) {
+	for (const FGvSpecie& S : Specie) { if (!GvAmmessa(B, S.Id)) continue;
 		TArray<UStaticMesh*> Var; GolaMeshPHVarianti(S.Id, Var); if (Var.Num() == 0) continue; Tipi++; if (Var.Num() > 2) Var.SetNum(2);   /* (14 nov) max 2 varianti: decine di gruppi di istanze costavano fps */
 		for (UStaticMesh* M : Var) {
 		UHierarchicalInstancedStaticMeshComponent* C = NewObject<UHierarchicalInstancedStaticMeshComponent>(Host); C->SetStaticMesh(M); C->SetupAttachment(Rt);
