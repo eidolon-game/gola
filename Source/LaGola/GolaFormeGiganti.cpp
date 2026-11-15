@@ -55,8 +55,8 @@ void GolaFormaGigante(UWorld* W, TArray<AActor*>& FA, float RaggioCorona, int32 
 		break; }
 	case 2: {   // LA TORRE SOMMERSA: la chiesa di Soglia, enorme, affondata e inclinata; una luce calda nelle finestre
 		if (UStaticMesh* Ch = GfgMesh(TEXT("/Game/LaGola/Env/SM_Soglia_Chiesa.SM_Soglia_Chiesa"))) {
-			const float Dl = Lontano.Size2D(); GfgPezzo(W, FA, Ch, Lontano + FVector(0, 0, -Dl * 0.4f), FRotator(9.f, Yaw, -6.f), Dl * 1.25f, GcmPBR(Outer, TEXT("old_stone_wall"), 1500.f, FLinearColor(0.55f, 0.6f, 0.62f)));
-			GfgLuce(W, FA, Lontano + FVector(0, 0, 14000.f), FLinearColor(1.f, 0.7f, 0.35f), 600000.f, 14000.f); Cosa = TEXT("torre sommersa"); }
+			const float Dl = Lontano.Size2D(); GfgPezzo(W, FA, Ch, Lontano + FVector(0, 0, -Dl * 0.4f), FRotator(9.f, Yaw, -6.f), Dl * 1.25f, GcmPBR(Outer, TEXT("old_stone_wall"), 1500.f, FLinearColor(0.22f, 0.24f, 0.25f)));   /* scura: chiara si confondeva col cielo coperto e la nebbia del Lago */
+			GfgLuce(W, FA, Lontano + FVector(0, 0, Dl * 0.62f), FLinearColor(1.f, 0.65f, 0.3f), 900000.f, Dl * 0.5f); Cosa = TEXT("torre sommersa"); }
 		break; }
 	case 3: {   // LA COLONNA DI FIAMMA GELATA: rocce verticali sovrapposte color ghiaccio con un bagliore ciano dentro
 		UStaticMesh* Rc = GolaMeshPH(TEXT("rock_face_02")); if (!Rc) Rc = GolaMeshPH(TEXT("rock_face_01"));
