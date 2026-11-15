@@ -1311,6 +1311,7 @@ void AGolaGameMode::EnterInterior(const FString& Kind, const FString& Label, AAc
 		UStaticMesh* M = GolaEnvMesh(N); if (!M) return nullptr;
 		AActor* X = Add(Prop(M, O + L, FVector(Sc), FLinearColor(1, 1, 1, 0))); if (X) X->SetActorRotation(FRotator(0, Yaw, 0)); return X; };
 	// guscio
+	const int32 MzI0 = InteriorActors.Num();   /* (15 nov) per rivestire pavimento, soffitto e pareti con i materiali fotografici */
 	if (bGuild) BoxT(FVector(0, 0, -10), FVector(W, D, 20), StoneC, 4);   // lastricato di pietra
 	else if (bInn) BoxT(FVector(0, 0, -10), FVector(W, D, 20), Plank, 8);   // assi di legno consumate
 	else if (bPiacere) BoxT(FVector(0, 0, -10), FVector(W, D, 20), FLinearColor(0.16f, 0.07f, 0.05f), 8);   // legno scuro lucido
@@ -1320,7 +1321,26 @@ void AGolaGameMode::EnterInterior(const FString& Kind, const FString& Label, AAc
 	const int32 WallTex = bInn ? 5 : bTemple ? 7 : 0;   // la Locanda ha le pareti di legno, la Gilda di pietra
 	BoxT(FVector(0, D / 2 + 10, Hh / 2), FVector(W, 20, Hh), WallC, WallTex); BoxT(FVector(0, -D / 2 - 10, Hh / 2), FVector(W, 20, Hh), WallC, WallTex);
 	BoxT(FVector(W / 2 + 10, 0, Hh / 2), FVector(20, D, Hh), WallC, WallTex); BoxT(FVector(-W / 2 - 10, 0, Hh / 2), FVector(20, D, Hh), WallC, WallTex);
-	if (!bTemple) for (int i = -1; i <= 1; i++) Box(FVector(i * W / 4.f, 0, Hh - 10), FVector(26, D, 26), Wood);   // travi (la chiesa ha le capriate)
+	if (bPiacere) for (int i = -1; i <= 1; i++) Box(FVector(i * W / 4.f, 0, Hh - 10), FVector(26, D, 26), Wood);   // travi (la chiesa ha le capriate; gli altri le travi fotografiche qui sotto)
+	if (!bTemple && !bPiacere && InteriorActors.Num() >= MzI0 + 6) {   /* (15 nov) INTERNI FOTOGRAFICI: pietra o intonaco, assi o lastricato, travi a vista, intelaiatura di legno, finestre con la luce */
+		const bool bPietra = bGuild || bSmith;
+		auto Rivesti = [&](int32 k, const TCHAR* Id, float Sc, FLinearColor T) { if (AStaticMeshActor* Sm = Cast<AStaticMeshActor>(InteriorActors[MzI0 + k])) if (UMaterialInterface* Mm = GcmPBR(Sm, Id, Sc, T)) Sm->GetStaticMeshComponent()->SetMaterial(0, Mm); };
+		Rivesti(0, bGuild ? TEXT("monastery_stone_floor") : bSmith ? TEXT("dirt_floor") : TEXT("weathered_peeling_timber"), bGuild ? 260.f : 140.f, bPietra ? FLinearColor::White : FLinearColor(0.72f, 0.58f, 0.46f));
+		Rivesti(1, TEXT("weathered_peeling_timber"), 160.f, FLinearColor(0.45f, 0.36f, 0.28f));
+		for (int32 k = 2; k < 6; k++) Rivesti(k, bPietra ? TEXT("old_stone_wall") : TEXT("worn_mossy_plasterwall"), 300.f, bPietra ? FLinearColor(0.9f, 0.88f, 0.85f) : FLinearColor(0.85f, 0.8f, 0.72f));
+		UMaterialInterface* MzLegno = GcmPBR(this, TEXT("weathered_peeling_timber"), 140.f, FLinearColor(0.55f, 0.42f, 0.32f));
+		auto Trave = [&](FVector L, FVector Sz) { if (AStaticMeshActor* Sm = Cast<AStaticMeshActor>(Box(L, Sz, Wood, false))) if (MzLegno) Sm->GetStaticMeshComponent()->SetMaterial(0, MzLegno); };
+		for (float x = -W / 2 + 150.f; x < W / 2; x += 300.f) Trave(FVector(x, 0, Hh - 22.f), FVector(28, D, 36));   // travi del soffitto
+		if (!bPietra) {   // intelaiatura di legno sull'intonaco (niente pali davanti alla porta)
+			for (float x = -W / 2 + 10.f; x <= W / 2; x += 250.f) { Trave(FVector(x, D / 2 - 4, Hh / 2), FVector(22, 10, Hh)); if (FMath::Abs(x) > 160.f) Trave(FVector(x, -D / 2 + 4, Hh / 2), FVector(22, 10, Hh)); }
+			for (float y = -D / 2 + 10.f; y <= D / 2; y += 250.f) { Trave(FVector(W / 2 - 4, y, Hh / 2), FVector(10, 22, Hh)); Trave(FVector(-W / 2 + 4, y, Hh / 2), FVector(10, 22, Hh)); }
+			for (int32 s = -1; s <= 1; s += 2) { Trave(FVector(0, s * (D / 2 - 4), Hh * 0.62f), FVector(W, 10, 20)); Trave(FVector(s * (W / 2 - 4), 0, Hh * 0.62f), FVector(10, D, 20)); } }
+		for (int32 s = -1; s <= 1; s += 2) for (int32 k = 0; k < 2; k++) {   // finestre: vetro chiaro e un fascio di luce del giorno
+			const float Yf = -D / 4.f + k * D / 2.f; Box(FVector(s * (W / 2 - 7), Yf, Hh * 0.56f), FVector(6, 120, 160), FLinearColor(1.f, 0.9f, 0.72f), false);
+			if (ASpotLight* Sl = GetWorld()->SpawnActor<ASpotLight>(O + FVector(s * (W / 2 - 120.f), Yf, Hh * 0.62f), FVector(-s, 0.1f, -0.9f).Rotation())) {   /* lontano dal muro: accanto alla finestra faceva una macchia bianca */
+				Sl->SpotLightComponent->SetIntensity(5000.f); Sl->SpotLightComponent->SetLightColor(FLinearColor(1.f, 0.9f, 0.75f)); Sl->SpotLightComponent->SetAttenuationRadius(1300.f);
+				Sl->SpotLightComponent->SetOuterConeAngle(28.f); Sl->SpotLightComponent->SetInnerConeAngle(10.f); Sl->SpotLightComponent->SetCastShadows(false); InteriorActors.Add(Sl); } }
+	}
 	if (bGuild) {   // zoccolo di legno scuro lungo le pareti e pilastri di pietra: un salone, non una stanza
 		BoxT(FVector(0, D / 2 - 4, 60), FVector(W, 8, 120), Wood, 5, false); BoxT(FVector(W / 2 - 4, 0, 60), FVector(8, D, 120), Wood, 5, false); BoxT(FVector(-W / 2 + 4, 0, 60), FVector(8, D, 120), Wood, 5, false);
 		BoxT(FVector(-W / 4.f, -D / 2 + 4, 60), FVector(W / 2 - 160, 8, 120), Wood, 5, false); BoxT(FVector(W / 4.f, -D / 2 + 4, 60), FVector(W / 2 - 160, 8, 120), Wood, 5, false);

@@ -10,8 +10,8 @@ struct GN { float h(float2 p){ p = frac(p*float2(123.34,456.21)); p += dot(p, p+
 GN g;
 float r = saturate(length(LP.xy) / 50.0);
 float a = atan2(LP.y, LP.x);
-float w = g.n(float2(a * 6.0, r * 3.0)) * 2.5;
-float lam = pow(abs(sin(a * Lamelle * 0.5 + w)), 10.0);
+float w = g.n(float2(a * 6.0, r * 3.0)) * 2.5 + g.n(float2(a * 23.0, r * 9.0)) * 0.8 + r * 1.6;   // (15 nov) lamelle che si curvano e si sfrangiano: prima erano un ventaglio regolare
+float lam = pow(abs(sin(a * Lamelle * 0.5 + w)), 10.0) * (0.55 + 0.45 * g.n(float2(a * Lamelle * 0.25, r * 4.0)));
 float lam2 = pow(abs(sin(a * Lamelle + w * 1.7)), 24.0) * 0.6;
 float bordo = smoothstep(0.15, 1.0, r);
 float3 col = lerp(ColoreA, ColoreB, saturate(g.n(float2(a * 3.0, r * 2.0 + T * 0.05)) * 1.3 - 0.15));

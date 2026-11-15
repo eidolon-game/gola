@@ -117,6 +117,21 @@ void AGolaCharacter::PhotoTick(float Dt) {
 		if (PhotoT >= Attesa + 0.8f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
 		return;
 	}
+	// (15 nov) -foto -fotointerni: Gilda, Locanda, erborista, fucina (dalla porta verso il fondo)
+	if (FParse::Param(FCommandLine::Get(), TEXT("fotointerni")) && GM) {
+		static const TCHAR* Porte[4] = { TEXT("door:guild"), TEXT("door:inn"), TEXT("door:shop"), TEXT("door:smith") };
+		if (PhotoStep >= 5) { Mine(); PhotoStep = -1; UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE")); PC->ConsoleCommand(TEXT("quit")); return; }
+		bGodMode = true;
+		if (!bPhotoPrepared) { bPhotoPrepared = true;
+			if (PhotoStep == 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); }
+			else { if (GM->InInterior()) GM->ExitInterior(); const FString Want = Porte[PhotoStep - 1];
+				for (auto& I : GM->Interactables) if (I.Actor && I.Kind == Want) { FString Lb = I.Label; Lb.RemoveFromStart(TEXT("Entra — ")); GM->EnterInterior(Want.Mid(5), Lb, I.Actor); break; }
+				Mine(); if (PC) PC->SetControlRotation(FRotator(-6.f, 90.f, 0.f)); } }
+		const float Attesa = PhotoStep == 0 ? 6.f : 3.f;
+		if (PhotoStep > 0 && PhotoT >= Attesa && PhotoT - Dt < Attesa) Shot(*FString::Printf(TEXT("interno_%d"), PhotoStep));
+		if (PhotoT >= Attesa + 0.8f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
+		return;
+	}
 	// (15 nov) -foto -fotochiesa: la chiesa della Fiamma Vigile da quattro punti (sagrato, tre quarti, fianco, dal basso)
 	if (FParse::Param(FCommandLine::Get(), TEXT("fotochiesa")) && GM) {
 		extern float GolaTerrenoAltezza(float X, float Y);

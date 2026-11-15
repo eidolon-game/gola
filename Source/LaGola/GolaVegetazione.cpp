@@ -101,7 +101,7 @@ static void GolaBoscoRovesciato(UWorld* W, AActor* Host, USceneComponent* Rt, co
 void GolaVegetazionePiano(UWorld* W, TArray<AActor*>& FloorActors, const TArray<FVector>& Centri, float Tile, int32 F, float MezzoLato, const TArray<FBox2D>& Affacci)
 {
 	if (!W || Centri.Num() == 0 || F < 11 || F == 69) return;
-{ extern void GolaFormaGigante(UWorld* W, TArray<AActor*>& FA, float RaggioCorona, int32 F); GolaFormaGigante(W, FloorActors, MezzoLato * 1.42f + 3000.f, F); }   /* (15 nov) la forma gigante dello strato (GolaFormeGiganti.cpp), anche dove non crescono piante */
+{ extern void GolaFormaGigante(UWorld* W, TArray<AActor*>& FA, float RaggioCorona, int32 F); GolaFormaGigante(W, FloorActors, MezzoLato * 1.42f + 3000.f, F); extern void GolaAffacciPareti(UWorld* W, TArray<AActor*>& FA, const TArray<FBox2D>& Affacci, int32 F); GolaAffacciPareti(W, FloorActors, Affacci, F); }   /* (15 nov) la forma gigante dello strato (GolaFormeGiganti.cpp), anche dove non crescono piante */
 	const int32 B = FMath::Clamp((F - 1) / 10, 0, 9);
 	// densità generale per bioma (1 = Bosco rigoglioso)
 	static const float Dens[10] = { 0.f, 1.f, 0.45f, 0.12f, 0.3f, 0.35f, 0.08f, 0.15f, 0.f, 0.f };
@@ -163,4 +163,27 @@ void GolaVegetazionePiano(UWorld* W, TArray<AActor*>& FloorActors, const TArray<
 	if (B == 1 && F <= 15) { extern void GolaFunghiTorrePiano(UWorld* W, TArray<AActor*>& FA, const TArray<FVector>& Centri, int32 F); GolaFunghiTorrePiano(W, FloorActors, Centri, F); }   /* (15 nov) i funghi-torre coi ponti dei primi piani del Bosco */
 	if (B == 1 && F >= 16) { extern void GolaFunghiCapovoltiCielo(UWorld* W, TArray<AActor*>& FA, float RaggioStrato, int32 F); GolaFunghiCapovoltiCielo(W, FloorActors, MezzoLato * 1.1f, F); }   /* (15 nov) i funghi capovolti neon degli ultimi 5 piani del Bosco */
 	UE_LOG(LogTemp, Log, TEXT("[Gola] vegetazione dello strato %d: %d piante di %d specie (densità %.2f)"), F, Tot, Tipi, D);
+}
+
+// (15 nov) PARETI DI ROCCIA DENTRO GLI AFFACCI: dal vuoto si vedevano i quadrati scuri del sotto-pavimento. Ogni affaccio ha ora la sua gola di roccia che scende.
+void GolaAffacciPareti(UWorld* W, TArray<AActor*>& FA, const TArray<FBox2D>& Affacci, int32 F)
+{
+	if (!W || !Affacci.Num()) return;
+	TArray<UStaticMesh*> Rocce; for (const TCHAR* Id : { TEXT("rock_face_01"), TEXT("rock_face_02"), TEXT("namaqualand_cliff_01") }) if (UStaticMesh* M = GolaMeshPH(Id)) Rocce.Add(M);
+	if (!Rocce.Num()) return;
+	AActor* Host = W->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator); if (!Host) return;
+	USceneComponent* Rt = NewObject<USceneComponent>(Host, TEXT("AffacciPareti")); Host->SetRootComponent(Rt); Rt->RegisterComponent(); FA.Add(Host);
+	TMap<UStaticMesh*, UHierarchicalInstancedStaticMeshComponent*> Pool; FRandomStream R(F * 811 + 3); int32 N = 0;
+	for (const FBox2D& Bx : Affacci) {
+		const FVector2D C = Bx.GetCenter(); const float Rg = FMath::Max(Bx.GetExtent().X, Bx.GetExtent().Y); const float Z = GolaRilievoQuota(C.X, C.Y);
+		const int32 Np = FMath::Clamp(FMath::RoundToInt(2.f * PI * Rg / 450.f), 8, 20);
+		for (int32 k = 0; k < Np; k++) { const float A = (k + R.FRandRange(-0.2f, 0.2f)) / Np * 2.f * PI; const FVector2D D2(FMath::Cos(A), FMath::Sin(A));
+			UStaticMesh* M = Rocce[R.RandRange(0, Rocce.Num() - 1)]; UHierarchicalInstancedStaticMeshComponent*& Hc = Pool.FindOrAdd(M);
+			if (!Hc) { Hc = NewObject<UHierarchicalInstancedStaticMeshComponent>(Host); Hc->SetStaticMesh(M); Hc->SetupAttachment(Rt); Hc->SetCollisionEnabled(ECollisionEnabled::NoCollision); Hc->SetCastShadow(false); Hc->SetCanEverAffectNavigation(false); Hc->RegisterComponent(); }
+			const FBox Bb = M->GetBoundingBox(); const FVector Sz = Bb.GetSize(); const float Larg = FMath::Max3(1.f, (float)Sz.X, (float)Sz.Y);
+			const float S = (2.f * PI * Rg / Np) * 1.6f / Larg; const float Alt = 3200.f;
+			const FVector P(C.X + D2.X * Rg * 1.02f, C.Y + D2.Y * Rg * 1.02f, Z - 40.f - Alt);
+			Hc->AddInstance(FTransform(FRotator(0.f, FMath::RadiansToDegrees(A) + 90.f + R.FRandRange(-15.f, 15.f), 0.f), P - FVector(0, 0, Bb.Min.Z * (Alt / FMath::Max(1.f, (float)Sz.Z))), FVector(S, S, Alt / FMath::Max(1.f, (float)Sz.Z))), true); N++; }
+	}
+	UE_LOG(LogTemp, Log, TEXT("[Gola] pareti negli affacci: %d rocce in %d affacci"), N, Affacci.Num());
 }
