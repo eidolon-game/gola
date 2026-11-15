@@ -948,7 +948,7 @@ if (!bKitGS && F >= 1 && F <= 10 && CentriTutti.Num()) {   /* (15 nov) LE CRIPTE
 			if (Interactables.Num() && Interactables.Last().Actor == Dn) Interactables.Last().Label = FString::Printf(TEXT("Il fungo più profondo — Scendi al piano %d"), F + 1);
 			for (int32 k = 0; k < MzMondo.Num(); k++) if (k != MzBest) {   // negli altri affacci una corrente per attraversare il vuoto
 				const FVector2D Cc = MzMondo[k].GetCenter(); const float Rk = FMath::Min(MzMondo[k].GetExtent().X, MzMondo[k].GetExtent().Y); if (Rk < 240.f) continue;
-				const float Ak = FMath::FRandRange(0.f, 2.f * PI); const FVector Pk(Cc.X + FMath::Cos(Ak) * Rk * 0.7f, Cc.Y + FMath::Sin(Ak) * Rk * 0.7f, 0.f);
+				const float Ak = FMath::FRandRange(0.f, 2.f * PI); const FVector Pk(Cc.X + FMath::Cos(Ak) * Rk * 0.4f, Cc.Y + FMath::Sin(Ak) * Rk * 0.4f, 0.f);   /* a 0,7 a volte finiva sopra il bordo calpestabile */
 				GolaCorrenteAggiungi(GetWorld(), FloorActors, FVector(Pk.X, Pk.Y, GolaRilievoQuota(Pk.X, Pk.Y) - 4000.f), FMath::Min(260.f, Rk * 0.45f), GolaRilievoQuota(Pk.X, Pk.Y) + 250.f);
 				/* AREA SEGRETA: un fungo altissimo sulla guglia, con un forziere. Da terra l anello e troppo lontano: prima la corrente ti alza, poi il rampino */
 				{ const float MzZs = GolaRilievoQuota(Pk.X, Pk.Y) + 1750.f; const FVector MzLed(Cc.X + FMath::Cos(Ak) * Rk * 0.3f, Cc.Y + FMath::Sin(Ak) * Rk * 0.3f, MzZs); FRandomStream MzRsg(F * 97 + k);

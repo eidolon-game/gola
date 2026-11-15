@@ -77,8 +77,8 @@ void AGolaCharacter::PhotoTick(float Dt) {
 			else if (PhotoStep == 1) { const FVector MzC = MzFondo + FVector(-1000.f, -800.f, 1300.f); FreeCam(MzC, (MzFondo + FVector(0, 0, 250.f) - MzC).Rotation()); }
 			else if (PhotoStep == 2) { Mine(); SetActorLocation(MzFondo + FVector(0, 0, 140.f), false, nullptr, ETeleportType::TeleportPhysics); MzZ0 = GetActorLocation().Z; }
 			else if (PhotoStep == 3) { UE_LOG(LogTemp, Warning, TEXT("[FUNGHI] sul fungo: z da %.0f a %.0f (%s)"), MzZ0, GetActorLocation().Z, FMath::Abs(GetActorLocation().Z - MzZ0) < 150.f ? TEXT("RESTA IN PIEDI") : TEXT("CADE"));
-				FVector Cb; float Ct; if (GolaCorrentePrima(Cb, Ct)) { SetActorLocation(FVector(Cb.X, Cb.Y, Ct - 700.f), false, nullptr, ETeleportType::TeleportPhysics); MzZ0 = GetActorLocation().Z; } }
-			else { UE_LOG(LogTemp, Warning, TEXT("[FUNGHI] nella corrente: z da %.0f a %.0f (%s)"), MzZ0, GetActorLocation().Z, GetActorLocation().Z > MzZ0 + 150.f ? TEXT("SALE") : TEXT("NON SALE")); } }
+				FVector Cb; float Ct; if (GolaCorrentePrima(Cb, Ct)) { SetActorLocation(FVector(Cb.X, Cb.Y, Ct - 380.f), false, nullptr, ETeleportType::TeleportPhysics); MzZ0 = GetActorLocation().Z; } }
+			else { UE_LOG(LogTemp, Warning, TEXT("[FUNGHI] nella corrente: z da %.0f a %.0f (%s)"), MzZ0, GetActorLocation().Z, GetActorLocation().Z > MzZ0 + 120.f ? TEXT("SALE") : TEXT("NON SALE")); } }
 		const float Attesa = PhotoStep == 0 ? 6.f : 3.f;
 		if (PhotoStep > 0 && PhotoT >= Attesa && PhotoT - Dt < Attesa) Shot(*FString::Printf(TEXT("funghi_%d"), PhotoStep));
 		if (PhotoT >= Attesa + 0.8f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }

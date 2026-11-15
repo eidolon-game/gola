@@ -12,6 +12,7 @@
 #include "Engine/PointLight.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "GameFramework/Character.h"
@@ -22,7 +23,7 @@ UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinear
 
 namespace {
 struct FGfPedana { FVector Top; float R; };
-struct FGfCorrente { FVector Base; float R; float ZTop; TArray<TWeakObjectPtr<AActor>> Spore; };
+struct FGfCorrente { FVector Base; float R; float ZTop; TWeakObjectPtr<UInstancedStaticMeshComponent> Ism; TArray<FVector> Pos; TArray<float> Sc; };   /* (15 nov) spore in un gruppo di istanze: prima 26 attori per corrente */
 TArray<FGfPedana> GfPedane; TArray<FGfCorrente> GfCorrenti; bool GfInCorrente = false; float GfAirControlOrig = -1.f; bool GfNeon = false; bool GfOmbra = true;
 UMaterialInterface* GfBagliore() { static UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/VFX/M_VFX_Additivo.M_VFX_Additivo")); if (M && !M->IsRooted()) M->AddToRoot();   /* (15 nov) senza radice il GC la liberava al cambio di piano: crash in GfPezzo */ return M; }
 AStaticMeshActor* GfPezzo(UWorld* W, TArray<AActor*>& FA, UStaticMesh* M, const FTransform& T, UMaterialInterface* Mat, bool bCol)
@@ -77,11 +78,15 @@ void GolaCorrenteAggiungi(UWorld* W, TArray<AActor*>& FA, const FVector& Base, f
 	FGfCorrente C; C.Base = Base; C.R = Raggio; C.ZTop = ZTop;
 	static UStaticMesh* Sfera = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")); if (Sfera && !Sfera->IsRooted()) Sfera->AddToRoot();   /* (15 nov) senza radice il GC la liberava al cambio di piano: crash in GfPezzo */
 	FRandomStream R(GetTypeHash(Base.ToString()));
-	if (Sfera && GfBagliore()) for (int32 k = 0; k < 26; k++) {
-		const float A = R.FRandRange(0.f, 2.f * PI), D = Raggio * FMath::Sqrt(R.FRand());
-		if (AStaticMeshActor* S = GfPezzo(W, FA, Sfera, FTransform(FRotator::ZeroRotator, FVector(Base.X + FMath::Cos(A) * D, Base.Y + FMath::Sin(A) * D, R.FRandRange(ZTop - 1800.f, ZTop + 200.f)), FVector(R.FRandRange(0.05f, 0.1f))), nullptr, false)) {
-			UMaterialInstanceDynamic* Md = UMaterialInstanceDynamic::Create(GfBagliore(), S); Md->SetVectorParameterValue(TEXT("Colore"), FLinearColor(0.85f, 1.f, 0.55f)); Md->SetScalarParameterValue(TEXT("Forza"), 1.4f);
-			S->GetStaticMeshComponent()->SetMaterial(0, Md); S->GetStaticMeshComponent()->SetCastShadow(false); C.Spore.Add(S); } }
+	if (Sfera && GfBagliore()) if (AActor* H = W->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator)) {
+		USceneComponent* Rt = NewObject<USceneComponent>(H, TEXT("Corrente")); H->SetRootComponent(Rt); Rt->RegisterComponent(); FA.Add(H);
+		UInstancedStaticMeshComponent* I = NewObject<UInstancedStaticMeshComponent>(H); I->SetStaticMesh(Sfera); I->SetupAttachment(Rt); I->SetMobility(EComponentMobility::Movable);
+		I->SetCollisionEnabled(ECollisionEnabled::NoCollision); I->SetCastShadow(false); I->SetCanEverAffectNavigation(false); I->RegisterComponent();
+		UMaterialInstanceDynamic* Md = UMaterialInstanceDynamic::Create(GfBagliore(), H); Md->SetVectorParameterValue(TEXT("Colore"), FLinearColor(0.85f, 1.f, 0.55f)); Md->SetScalarParameterValue(TEXT("Forza"), 1.4f); I->SetMaterial(0, Md);
+		TArray<FTransform> Tr;
+		for (int32 k = 0; k < 26; k++) { const float A = R.FRandRange(0.f, 2.f * PI), D = Raggio * FMath::Sqrt(R.FRand()); const FVector P(Base.X + FMath::Cos(A) * D, Base.Y + FMath::Sin(A) * D, R.FRandRange(ZTop - 1800.f, ZTop + 200.f)); const float S = R.FRandRange(0.05f, 0.1f);
+			C.Pos.Add(P); C.Sc.Add(S); Tr.Add(FTransform(FRotator::ZeroRotator, P, FVector(S))); }
+		I->AddInstances(Tr, false, true); C.Ism = I; }
 	if (APointLight* L = W->SpawnActor<APointLight>(FVector(Base.X, Base.Y, ZTop - 300.f), FRotator::ZeroRotator)) {
 		L->PointLightComponent->SetLightColor(FLinearColor(0.8f, 1.f, 0.55f)); L->PointLightComponent->SetIntensity(3000.f); L->PointLightComponent->SetAttenuationRadius(Raggio * 3.f); L->PointLightComponent->SetCastShadows(false); FA.Add(L); }
 	GfCorrenti.Add(C);
@@ -95,8 +100,10 @@ void GolaCorrentiTick(UWorld* W, float Dt)
 	static int32 GfFot = 0; GfFot++; const FVector GfPl = P ? P->GetActorLocation() : FVector::ZeroVector;
 	for (FGfCorrente& C : GfCorrenti) {
 		if ((GfFot & 1) == 0 && FVector::Dist2D(GfPl, C.Base) < 6000.f)   /* (15 nov) spore mosse a fotogrammi alterni e solo vicino al giocatore: 200 attori a ogni fotogramma costavano */
-		for (TWeakObjectPtr<AActor>& S : C.Spore) if (AActor* A = S.Get()) { FVector L = A->GetActorLocation(); L.Z += Dt * 840.f; if (L.Z > C.ZTop + 250.f) L.Z -= 2000.f; A->SetActorLocation(L); }
-		if (M && FVector::Dist2D(P->GetActorLocation(), C.Base) < C.R && P->GetActorLocation().Z < C.ZTop + 150.f && P->GetActorLocation().Z > C.ZTop - 4000.f) bDentro = true;
+		if (UInstancedStaticMeshComponent* I = C.Ism.Get()) { TArray<FTransform> Tr; Tr.Reserve(C.Pos.Num());
+			for (int32 k = 0; k < C.Pos.Num(); k++) { FVector& L = C.Pos[k]; L.Z += Dt * 840.f; if (L.Z > C.ZTop + 250.f) L.Z -= 2000.f; Tr.Add(FTransform(FRotator::ZeroRotator, L, FVector(C.Sc[k]))); }
+			I->BatchUpdateInstancesTransforms(0, Tr, true, true, true); }
+		if (M && FVector::Dist2D(P->GetActorLocation(), C.Base) < C.R && P->GetActorLocation().Z < C.ZTop + 150.f && P->GetActorLocation().Z > C.ZTop - 450.f) bDentro = true;   /* solo nella sua fascia: non risucchia i funghi del giro sotto */
 	}
 	if (M) {
 		if (bDentro) {
@@ -115,6 +122,8 @@ FVector GolaFunghiDiscesa(UWorld* W, TArray<AActor*>& FA, const FVector& Orlo, c
 	GfNeon = F >= 16;
 	FRandomStream R(F * 313 + 11);
 	const float Rr = FMath::Max(Rg * 0.7f, 320.f), Diam = 390.f, Passo = 330.f; const float Ang = Passo / Rr;
+	// (15 nov) negli affacci stretti la spirale fa piu di un giro: niente vuoto con la corrente (passava sopra i funghi bassi e ti risucchiava) e giri separati di almeno 3,4 m
+	const float PerGiro = 2.f * PI * Rr / Passo; const bool bVuoto = PerGiro > 10.f;   /* un giro sotto = almeno 10 x 48 cm: fuori dalla fascia della corrente (4,5 m) */ const float Gradino = FMath::Max(48.f, 340.f / FMath::Max(1.f, PerGiro));
 	const FVector Ov = Orlo - Centro; float A = FMath::Atan2(Ov.Y, Ov.X); const float Verso = R.FRand() < 0.5f ? 1.f : -1.f;
 	float Z = Orlo.Z - 45.f; FVector Ultimo = Orlo;
 	auto Punto = [&](float An, float Zz, float Rad) { return FVector(Centro.X + FMath::Cos(An) * Rad, Centro.Y + FMath::Sin(An) * Rad, Zz); };
@@ -122,18 +131,18 @@ FVector GolaFunghiDiscesa(UWorld* W, TArray<AActor*>& FA, const FVector& Orlo, c
 	// il primo fungo sporge dall'orlo, poi la spirale
 	{ const FVector T0 = Orlo + (Centro - Orlo).GetSafeNormal2D() * 160.f + FVector(0, 0, -45.f); GolaFungoPedana(W, FA, T0, Diam + 40.f, T0 + FVector(0, 0, 500.f), R); Ultimo = T0; Z = T0.Z; }
 	for (int32 i = 1; i <= 13; i++) {
-		if (i == 7) {   // IL VUOTO: tre passi senza funghi, in mezzo la corrente che ti porta dall'altra parte
+		if (i == 7 && bVuoto) {   // IL VUOTO: tre passi senza funghi, in mezzo la corrente che ti porta dall'altra parte
 			const FVector Mid = Punto(A + Verso * Ang * 2.f, Z, Rr);
 			GolaCorrenteAggiungi(W, FA, FVector(Mid.X, Mid.Y, Z - 4000.f), 260.f, Z + 220.f);
 			A += Verso * Ang * 4.f;
 		} else A += Verso * Ang;
-		Z -= 48.f;   // gradino: si scende camminando e si risale saltando
+		Z -= Gradino;   // gradino: si scende camminando e si risale saltando
 		const FVector T = Punto(A, Z, Rr); const bool bUltimo = i == 13;
 		GolaFungoPedana(W, FA, T, bUltimo ? Diam * 1.45f : Diam, Gambo(T), R); Ultimo = T;
 	}
 	if (APointLight* L = W->SpawnActor<APointLight>(Ultimo + FVector(0, 0, 220.f), FRotator::ZeroRotator)) {
 		L->PointLightComponent->SetLightColor(FLinearColor(1.f, 0.8f, 0.4f)); L->PointLightComponent->SetIntensity(6000.f); L->PointLightComponent->SetAttenuationRadius(900.f); L->PointLightComponent->SetCastShadows(false); FA.Add(L); }
-	UE_LOG(LogTemp, Log, TEXT("[Gola] discesa dei funghi: %d cappelli, 1 corrente; fondo a %.0f cm sotto l'orlo"), GfPedane.Num(), Orlo.Z - Ultimo.Z);
+	UE_LOG(LogTemp, Log, TEXT("[Gola] discesa dei funghi: %d cappelli, %d correnti (giri di %.1f funghi, gradino %.0f cm); fondo a %.0f cm sotto l orlo"), GfPedane.Num(), bVuoto ? 1 : 0, PerGiro, Gradino, Orlo.Z - Ultimo.Z);
 	return Ultimo;
 }
 
