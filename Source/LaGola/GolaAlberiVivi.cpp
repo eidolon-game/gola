@@ -39,7 +39,7 @@ const FGavSpecie GavSpecie[10] = {
 	{ TEXT("albero di vene"),     7, 1u << 0,               TEXT("quiver_tree_01"),    700.f, TEXT("Le vene dell'albero pulsano più forte: odiano il fuoco."),           TEXT("Le vene ti frustano.") },
 	{ TEXT("albero di vuoto"),    5, 1u << 4,               TEXT("quiver_tree_01"),    820.f, TEXT("L'albero di vuoto beve la luce: sente il Sacro che porti."),         TEXT("Radici d'ombra ti afferrano e ti succhiano la vita.") },
 };
-struct FGavAlbero { TWeakObjectPtr<AActor> Tronco; TWeakObjectPtr<UPointLightComponent> Luce; FVector Pos; int32 Specie = 0; float AvvisoT = -1.f, Cd = 0.f, Fase = 0.f; bool bDono = false; };
+struct FGavAlbero { TWeakObjectPtr<AActor> Tronco; TWeakObjectPtr<UPointLightComponent> Luce; FVector Pos; int32 Specie = 0; float AvvisoT = -1.f, Cd = 0.f, Fase = 0.f; bool bDono = false; TWeakObjectPtr<UInstancedStaticMeshComponent> Archi; float ArcoT = 0.f, ArcoVita = 0.f; };   /* Archi: le scariche tra le punte degli alberi elettrici */
 TArray<FGavAlbero> GavAlberi; int32 GavPiano = -1;
 FLinearColor GavColore(int32 E)
 {
@@ -94,6 +94,12 @@ void GolaAlberiViviPiano(UWorld* W, TArray<AActor*>& FloorActors, const TArray<F
 		APointLight* L = W->SpawnActor<APointLight>(P0 + FVector(0, 0, Ss.Alt * 0.7f), FRotator::ZeroRotator);
 		if (L) { L->PointLightComponent->SetLightColor(Cc); L->PointLightComponent->SetIntensity(5000.f); L->PointLightComponent->SetAttenuationRadius(1100.f); L->PointLightComponent->SetCastShadows(false); FloorActors.Add(L); }
 		FGavAlbero G; G.Tronco = A; G.Luce = L ? L->PointLightComponent : nullptr; G.Pos = P0; G.Specie = Sp; G.Fase = R.FRandRange(0.f, 6.f); GavAlberi.Add(G);
+		if (Ss.Elem == 2 && Sfera && Bagliore) {   /* (15 nov) ALBERI ELETTRICI: archi tra le punte (8 segmenti a zig-zag, accesi per un attimo ogni pochi secondi) */
+			UInstancedStaticMeshComponent* Ai = NewObject<UInstancedStaticMeshComponent>(A); Ai->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"))); Ai->SetupAttachment(A->GetRootComponent());
+			Ai->SetMobility(EComponentMobility::Movable); Ai->SetCollisionEnabled(ECollisionEnabled::NoCollision); Ai->SetCastShadow(false); Ai->SetCanEverAffectNavigation(false); Ai->RegisterComponent();
+			UMaterialInstanceDynamic* Ma = UMaterialInstanceDynamic::Create(Bagliore, A); Ma->SetVectorParameterValue(TEXT("Colore"), FLinearColor(0.55f, 0.85f, 1.f)); Ma->SetScalarParameterValue(TEXT("Forza"), 4.f); Ai->SetMaterial(0, Ma);
+			TArray<FTransform> Zero; for (int32 k = 0; k < 8; k++) Zero.Add(FTransform(FRotator::ZeroRotator, P0, FVector(0.f))); Ai->AddInstances(Zero, false, true); Ai->SetVisibility(false);
+			GavAlberi.Last().Archi = Ai; GavAlberi.Last().ArcoT = R.FRandRange(1.f, 4.f); }
 	}
 	UE_LOG(LogTemp, Log, TEXT("[Gola] alberi vivi del piano %d: %d (%s)"), F, GavAlberi.Num(), S.Nome);
 }
@@ -106,6 +112,14 @@ void GolaAlberiViviTick(UWorld* W, float Dt)
 	for (FGavAlbero& G : GavAlberi) {
 		if (!G.Tronco.IsValid()) continue;
 		const FGavSpecie& S = GavSpecie[G.Specie]; UPointLightComponent* L = G.Luce.Get();
+		if (UInstancedStaticMeshComponent* Ai = G.Archi.Get()) {   /* l arco elettrico tra due punte della chioma */
+			if (G.ArcoVita > 0.f) { G.ArcoVita -= Dt; if (G.ArcoVita <= 0.f) Ai->SetVisibility(false); }
+			G.ArcoT -= Dt; if (G.ArcoT <= 0.f) { G.ArcoT = FMath::FRandRange(1.5f, 4.f); G.ArcoVita = 0.15f;
+				const FVector A0 = G.Pos + FVector(FMath::FRandRange(-180.f, 180.f), FMath::FRandRange(-180.f, 180.f), S.Alt * FMath::FRandRange(0.6f, 0.95f)), A1 = G.Pos + FVector(FMath::FRandRange(-180.f, 180.f), FMath::FRandRange(-180.f, 180.f), S.Alt * FMath::FRandRange(0.6f, 0.95f));
+				TArray<FTransform> Tr; FVector Prev = A0;
+				for (int32 k = 1; k <= 8; k++) { FVector Nx = FMath::Lerp(A0, A1, k / 8.f); if (k < 8) Nx += FMath::VRand() * 35.f; const FVector Ds = Nx - Prev;
+					Tr.Add(FTransform(FRotationMatrix::MakeFromZ(Ds.GetSafeNormal()).Rotator(), Prev + Ds * 0.5f, FVector(0.025f, 0.025f, Ds.Size() / 100.f))); Prev = Nx; }
+				Ai->BatchUpdateInstancesTransforms(0, Tr, true, true, true); Ai->SetVisibility(true); if (L) L->SetIntensity(30000.f); } }
 		const float D = FVector::Dist2D(Pl, G.Pos); G.Cd = FMath::Max(0.f, G.Cd - Dt);
 		const bool bIrritato = Porto >= 0 && (S.Irrita & (1u << Porto)) && D < 900.f;
 		if (G.AvvisoT >= 0.f) {   // AVVISO: la luce cresce e vibra, poi il colpo
@@ -118,7 +132,7 @@ void GolaAlberiViviTick(UWorld* W, float Dt)
 					FGolaAttackDef Atk; Atk.Damage = 10.f + 0.7f * GavPiano;   /* cresce con la profondità */
 					GolaVfx_MagiaImpatto(W, Pl, S.Elem, 160.f); P->ReceiveHit(nullptr, Atk, Da); P->Say(S.Colpo); } } }
 		else if (bIrritato && G.Cd <= 0.f) { G.AvvisoT = 0.f; P->Say(S.Avviso); }
-		else if (L) L->SetIntensity(5000.f * (0.8f + 0.2f * FMath::Sin(T * 1.3f + G.Fase)));   // respiro lento
+		else if (L && G.ArcoVita <= 0.f) L->SetIntensity(5000.f * (0.8f + 0.2f * FMath::Sin(T * 1.3f + G.Fase)));   // respiro lento (non durante il lampo dell arco)
 		// DONO: porti il suo stesso elemento e ti avvicini -> una volta ti cura
 		if (!G.bDono && Porto == S.Elem && D < 500.f) { G.bDono = true; P->HP = FMath::Min(P->MaxHP, P->HP + P->MaxHP * 0.25f); P->Say(FString::Printf(TEXT("Il %s riconosce il tuo elemento e ti dona la sua linfa (+25%% vita)."), S.Nome)); GolaVfx_MagiaImpatto(W, Pl, S.Elem, 120.f); }
 	}

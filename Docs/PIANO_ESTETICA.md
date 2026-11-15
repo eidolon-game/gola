@@ -191,3 +191,4 @@ Ordine: 1) Soglia a conca a terrazze + corona di montagne + foschia e raggi. 2) 
 - 15 nov 10:15 — Colonna di fiamma gelata della Caldera leggibile: lingue di fiamma azzurre, strette e alte, ferme a mezz'aria attorno e sopra la colonna.
 - 15 nov 11:00 — **Arredo degli strati profondi** (`GolaArredoBiomi.cpp`, istanze senza collisioni): Sole Nero schegge d'ossidiana e cristalli viola, Tempo massi sospesi e colonne spezzate, Ventre ossa sparse, Bocca denti dal terreno (260 pezzi per strato).
 - 15 nov 12:00 — Soglia: **ex voto sull'orlo della Gola** (171 tra candelieri, lanterne, ceste e ciotole, 15 fiammelle). Scatto dell'orlo aggiunto a `-fotochiesa` (n. 8).
+- 15 nov 12:40 — Alberi elettrici (Selva, 51-60): archi a zig-zag tra le punte della chioma ogni 1,5-4 s con lampo della luce. Piano 52 senza errori (arco troppo breve per la foto).
