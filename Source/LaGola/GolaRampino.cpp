@@ -33,6 +33,7 @@ struct FGrAncora { FVector Pos, Arrivo; TWeakObjectPtr<AStaticMeshActor> Luce; T
 TArray<FGrAncora> GrAncore; int32 GrMira = -1; int32 GrTiro = -1; float GrTiroT = 0.f; TWeakObjectPtr<AStaticMeshActor> GrCorda;
 const float GrPortata = 1600.f;
 TWeakObjectPtr<AGolaFoe> GrFoeMira, GrFoeTiro; float GrFoeT = 0.f; float GrCariche = 2.f; const float GrFoePortata = 1400.f;
+TWeakObjectPtr<AGolaFoe> GrPreso; float GrPresoT = 0.f;   /* (19 nov) strappo: il mostro viene trascinato verso di te per qualche decimo di secondo */
 bool GrPiccolo(const AGolaFoe* F) { return F && !F->bBoss && !F->bMini && !F->bElite && F->Def.Scale <= 1.35f; }
 void GrCordaVerso(AStaticMeshActor* C, const FVector& Da, const FVector& A)
 {
@@ -52,14 +53,14 @@ void GrStrappo(AGolaCharacter* P, AGolaFoe* F)
 	F->SetActorTickInterval(0.f); if (F->GetCharacterMovement()) F->GetCharacterMovement()->SetComponentTickInterval(0.f);   /* (19 nov) un mostro lontano "dorme" (movimento ogni 0,5 s): lo strappo lo sveglia */
 	const FVector D = P->GetActorLocation() - F->GetActorLocation(); const float Dist = D.Size2D();
 	const bool bCaricava = F->GetWindup() > 0.f;
-	F->LaunchCharacter(D.GetSafeNormal2D() * FMath::Clamp((Dist - 180.f) * 2.1f, 400.f, 2600.f) + FVector(0, 0, 320.f), true, true);
+	F->LaunchCharacter(FVector(0, 0, 300.f), true, true); GrPreso = F; GrPresoT = 0.75f; (void)Dist;   /* si stacca da terra; lo trascina il tick (prima solo una spinta: con attrito e ostacoli a volte faceva 2 m invece di 8) */
 	F->Stagger(bCaricava ? 1.6f : 1.1f);
 	GolaPosturaColpo(F, bCaricava ? 40.f : 22.f, P);
 	P->Say(bCaricava ? FString::Printf(TEXT("STRAPPO — %s interrotto e sbilanciato!"), *F->Def.Name) : FString::Printf(TEXT("STRAPPO — %s arriva sbilanciato"), *F->Def.Name));
 }
 }
 
-void GolaRampinoPulisci() { GrAncore.Reset(); GrMira = GrTiro = -1; GrCorda = nullptr; GrFoeMira = nullptr; GrFoeTiro = nullptr; GrCariche = 2.f; }
+void GolaRampinoPulisci() { GrAncore.Reset(); GrMira = GrTiro = -1; GrCorda = nullptr; GrFoeMira = nullptr; GrFoeTiro = nullptr; GrPreso = nullptr; GrCariche = 2.f; }
 float GolaRampinoCariche() { return GrCariche; }
 
 void GolaAncoraAggiungi(UWorld* W, TArray<AActor*>& FA, const FVector& Anello, const FVector& Arrivo)
@@ -98,6 +99,7 @@ void GolaRampinoTick(UWorld* W, float Dt)
 				C->SetActorLocationAndRotation(H + Dc * 0.5f, FRotationMatrix::MakeFromZ(Dc.GetSafeNormal()).Rotator()); C->SetActorScale3D(FVector(0.03f, 0.03f, Dc.Size() / 100.f)); } }
 		return;
 	}
+if (AGolaFoe* Fp = GrPreso.Get()) { GrPresoT -= Dt;   /* STRAPPO in corso */		const FVector Dp = P->GetActorLocation() - Fp->GetActorLocation(); const float Lp = Dp.Size2D(); const float Stop = 130.f + Fp->GetSimpleCollisionRadius();		if (Fp->bDead || GrPresoT <= 0.f || Lp <= Stop) GrPreso = nullptr;		else { FHitResult Hh; Fp->SetActorLocation(Fp->GetActorLocation() + Dp.GetSafeNormal2D() * FMath::Min(Lp - Stop, 2300.f * Dt), true, &Hh);			if (Hh.bBlockingHit && Hh.ImpactNormal.Z < 0.5f) GrPreso = nullptr; } }
 	// LANCIO in corso: la corda ti porta sul mostro grosso, calcio volante all'arrivo
 	if (AGolaFoe* Ft = GrFoeTiro.Get()) {
 		GrFoeT += Dt; const FVector L = P->GetActorLocation(); const FVector Fp = Ft->GetActorLocation(); const FVector D = Fp - L;
