@@ -1,4 +1,6 @@
 #include "GolaCharacter.h"
+#include "Misc/PackageName.h"
+#include "Animation/AnimSingleNodeInstance.h"
 #include "GolaVfx.h"
 #include "GolaProf.h"
 #include "GolaFoe.h"
@@ -288,9 +290,19 @@ void AGolaCharacter::ToggleMount() {
 // stato della rotolata e della corsa (un solo giocatore: niente campi nuovi nell'header, che farebbero ricompilare tutto)
 UMaterialInterface* GolaVfxAdditivo(const FString& NomeMat);   /* GolaVfx.cpp */
 static FVector GolaRollDir = FVector::ForwardVector, GolaRollStart = FVector::ZeroVector; static float GolaRollDur = 0.5f, GolaRollDist = 400.f, GolaRollVelBase = 0.f, GolaRollAccBase = 2048.f, GolaRollCoda = 0.f, GolaAtkCoda = 0.f, GolaCorsaVelBase = 0.f; static bool GolaRollPasso = false, GolaCorsa = false;
+// (19 nov) LEGGERO / PESANTE su due tasti (Docs\COMBATTIMENTO.md): il pesante è R / Y del pad (quando non tieni un oggetto) e il clic destro per chi non lo usa
+// per scudo, arco o magia. Le COMBO dipendono dalla sequenza: L-L-P Squarcio (lancia in aria i piccoli), L-P-P Rintocco (colpo a terra tutto attorno),
+// P-P Spezzaguardia (tanta postura), L-L-L-P Mietitura (giro completo); pesante dopo la capriola = affondo pesante, in corsa = spallata, in aria = picchiata.
+static bool GolaPesanteNext = false, GolaCodaPesante = false, GolaPicchiata = false; static FString GolaSeq; static float GolaSeqT = -10.f, GolaPicchiataT = 0.f; static int32 GolaSwingTipo = 0, GolaTipoMemo = 0;
+static const TCHAR* GolaAnimOVecchia(const TCHAR* Nome) {   /* l'animazione nuova se c'è, altrimenti il vecchio Attack3 */	static TMap<FString, bool> MzC; const FString K(Nome); if (const bool* B = MzC.Find(K)) return *B ? Nome : TEXT("Attack3");	const bool bOk = FPackageName::DoesPackageExist(FString::Printf(TEXT("/Game/LaGola/Creatures/Gola_Corpo/A_Gola_Corpo_%s"), Nome)); MzC.Add(K, bOk); return bOk ? Nome : TEXT("Attack3"); }
+float GolaFameMulDanno(); float GolaFameRisucchio(float Dmg); void GolaFameAggiungi(float Q); void GolaFameDivora(AGolaCharacter* P, AGolaFoe* F); void GolaFameTick(AGolaCharacter* P, float Dt);   /* GolaFame.cpp */
+void GolaPosturaColpo(AGolaFoe* F, float Q, AGolaCharacter* P);   /* GolaPostura.cpp */
+int32 GolaUltimaCombo() { return GolaTipoMemo; }   /* per il collaudo: tipo dell'ultimo colpo (0 leggero, 1 pesante, 2 Squarcio, 3 Rintocco, 4 Spezzaguardia, 5 Mietitura, 6 affondo pesante, 7 spallata, 8 picchiata) */
+void GolaPesanteArma() { GolaPesanteNext = true; }   /* il prossimo AttackPressed è un colpo pesante (collaudo) */
 void AGolaCharacter::AttackPressed() {
+	const bool bPes = GolaPesanteNext; GolaPesanteNext = false;
 	if (auto* Gq = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) if (Gq->QteAttivo()) { Gq->QtePremi(0, this); return; }   // tasti a tempo del gigante
-	if (bRolling) { GolaAtkCoda = RollT + 0.25f; return; }   /* (13 nov) premuto in capriola: parte appena finisce (ed è un Affondo) */ if (bStaggered) return;
+	if (bRolling) { GolaAtkCoda = RollT + 0.25f; GolaCodaPesante = bPes; return; }   /* (13 nov) premuto in capriola: parte appena finisce (ed è un Affondo) */ if (bStaggered) return;
 	if (auto* GMm = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) if (GMm->MenuKind > 0) return;
 	if (auto* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) if (GM->InDialogue()) { const int32 N = GM->CurDlg.Nodes[GM->DlgNode].Choices.Num(); GM->Choose(N > 0 ? FMath::Clamp(DlgSel, 0, N - 1) : 0); DlgSel = 0; return; }
 	if (bMounted) { Say(TEXT("Smonta per combattere (E alla stalla o premi 1)")); return; }
@@ -299,8 +311,39 @@ void AGolaCharacter::AttackPressed() {
 	if (Cls == EGolaClass::Pistolero) { DoShoot(); return; }
 	// MGR parry: the swing itself IS the parry when timed against an incoming hit (handled in ReceiveHit via AttackT window)
 	if (AGolaChest* Ch = NearChest()) if (Ch->bBig) { Ch->Open(this, 1); return; }
+	if (bPes) {   // ---- COLPO PESANTE ----
+		if (AttackCd > 0.2f) return;   // niente raffica: il pesante si impegna
+		if (Stamina < 12.f) { Say(TEXT("Troppo stanco per un colpo pesante.")); return; }
+		const float Ora = GetWorld()->GetTimeSeconds();
+		if (Ora - GolaSeqT > 1.1f) GolaSeq.Empty();
+		GolaSeq += TEXT("P"); GolaSeqT = Ora; if (GolaSeq.Len() > 4) GolaSeq = GolaSeq.Right(4);
+		SwingGap = Ora - LastSwingAt; LastSwingAt = Ora; Stamina -= 12.f;
+		// in aria (dopo il rampino o un salto): PICCHIATA, piombi giù e colpisci tutto attorno all'atterraggio
+		if (GetCharacterMovement()->IsFalling()) { FHitResult Hg; FCollisionQueryParams Qg; Qg.AddIgnoredActor(this);
+			const bool bAlto = !GetWorld()->LineTraceSingleByChannel(Hg, GetActorLocation(), GetActorLocation() - FVector(0, 0, 260.f), ECC_WorldStatic, Qg);
+			if (bAlto) { GolaPicchiata = true; GolaPicchiataT = 2.f; GolaTipoMemo = 8; LaunchCharacter(GetActorForwardVector() * 250.f + FVector(0, 0, -2400.f), true, true);
+				bAttacking = true; AttackT = 0.f; AttackCd = 0.8f; PlayerAnimLock = 0.f; PlayerAnim(GolaAnimOVecchia(TEXT("Picchiata")), false, 0.6f); LastCombo = 0; Say(TEXT("Picchiata")); GolaSeq.Empty(); return; } }
+		int32 Tp = 1; const TCHAR* Nome = nullptr;
+		if (Ora - LastRollEnd < 0.35f || GolaCodaPesante) { Tp = 6; Nome = TEXT("Affondo pesante"); LastRollEnd = -10.f; GolaCodaPesante = false;
+			LaunchCharacter(GetActorForwardVector() * 950.f + FVector(0, 0, 40), true, false); }
+		else if (GolaCorsa && GetVelocity().Size2D() > 600.f) { Tp = 7; Nome = TEXT("Spallata"); LaunchCharacter(GetActorForwardVector() * 800.f, true, false); GolaCorsa = false;
+			if (GolaCorsaVelBase > 0.f) { GetCharacterMovement()->MaxWalkSpeed = GolaCorsaVelBase; GolaCorsaVelBase = 0.f; } }
+		else if (GolaSeq.EndsWith(TEXT("LLLP"))) { Tp = 5; Nome = TEXT("MIETITURA"); }
+		else if (GolaSeq.EndsWith(TEXT("LLP"))) { Tp = 2; Nome = TEXT("SQUARCIO"); }
+		else if (GolaSeq.EndsWith(TEXT("LPP"))) { Tp = 3; Nome = TEXT("RINTOCCO"); }
+		else if (GolaSeq.EndsWith(TEXT("PP"))) { Tp = 4; Nome = TEXT("SPEZZAGUARDIA"); }
+		if (Tp >= 2 && Tp <= 5) GolaSeq.Empty();   // il finale chiude la catena
+		GolaSwingTipo = Tp; GolaTipoMemo = Tp;
+		bAttacking = true; AttackT = 0.f; AttackCd = Tp == 5 ? 0.9f : 0.75f; Combo = 0;   // Combo 0 = colpo pesante per animazione e spinta
+		{ static const TCHAR* MzAn[8] = { TEXT("Attack3"), TEXT("Pesante"), TEXT("Squarcio"), TEXT("Rintocco"), TEXT("Spezzaguardia"), TEXT("Mietitura"), TEXT("AffondoPesante"), TEXT("Spallata") };   /* animazioni Mixamo riadattate (Tools/Blender/mixamo_retarget.py) */
+		  PlayerAnimLock = 0.f; PlayerAnim(GolaAnimOVecchia(MzAn[FMath::Clamp(Tp, 0, 7)]), false, Tp == 5 ? 0.7f : 0.55f); LastCombo = 0;
+		  if (UAnimSingleNodeInstance* MzSi = GetMesh() ? GetMesh()->GetSingleNodeInstance() : nullptr) { const float MzLen = MzSi->GetLength(); const float MzVoluta = Tp == 5 ? 0.95f : 0.8f; if (MzLen > MzVoluta) GetMesh()->SetPlayRate(FMath::Min(MzLen / MzVoluta, 2.8f)); PlayerAnimLock = MzVoluta; } }   /* le animazioni Mixamo sono lunghe: si accelerano per stare nel colpo */
+		if (Nome) Say(Nome);
+		DoSwing(); MeleeHoldT = -1.f;
+		return; }
 	if (AttackCd > 0 && Combo >= 3) return;
-	{ const float Now = GetWorld()->GetTimeSeconds(); SwingGap = Now - LastSwingAt; LastSwingAt = Now; }
+	{ const float Now = GetWorld()->GetTimeSeconds(); SwingGap = Now - LastSwingAt; LastSwingAt = Now;
+	  if (Now - GolaSeqT > 1.1f) GolaSeq.Empty(); GolaSeq += TEXT("L"); GolaSeqT = Now; if (GolaSeq.Len() > 4) GolaSeq = GolaSeq.Right(4); GolaTipoMemo = 0; GolaSwingTipo = 0; }
 	if (GolaCorsa && GetVelocity().Size2D() > 600.f && Stamina >= 8.f && GetWorld()->GetTimeSeconds() - LastRollEnd >= 0.35f) {   /* (13 nov) ATTACCO IN CORSA: il fendente sfrutta lo slancio */		Stamina -= 8.f; SwingMul = 1.4f; SwingRangeAdd = 60.f; LaunchCharacter(GetActorForwardVector() * 520.f, true, false); PlayerAnimLock = 0.f; GolaCorsa = false; if (GolaCorsaVelBase > 0.f) { GetCharacterMovement()->MaxWalkSpeed = GolaCorsaVelBase; GolaCorsaVelBase = 0.f; } }
 	if (GetWorld()->GetTimeSeconds() - LastRollEnd < 0.35f && Stamina >= 10.f) {   // AFFONDO: attacchi appena finita la capriola -> scatto in avanti, colpo più forte e più lungo
 		Stamina -= 10.f; SwingMul = 1.8f; SwingRangeAdd = 90.f; LastRollEnd = -10.f;
@@ -327,6 +370,11 @@ void AGolaCharacter::BlockPressed() {
 		bBlocking = true; BlockRaisedAt = GetWorld()->GetTimeSeconds(); GetCharacterMovement()->MaxWalkSpeed = 240.f; GolaSfx(this, TEXT("Blocco"), GetActorLocation(), 0.5f, 0.8f);
 		if (auto* GMv = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GMv->SpawnVFX(TEXT("Cupola_Scudo"), GetActorLocation() - FVector(0, 0, 80), FRotator::ZeroRotator, 0.8f, 1.0f, 0.45f, 0.f, this); }
 	else if (Cls == EGolaClass::Arciere) { bBowCharging = true; }
+	else if (Cls != EGolaClass::Pistolero) {   /* (19 nov) chi non usa il clic destro per scudo, arco o magia ci ha il COLPO PESANTE (tenerlo premuto non ripete) */
+		static double MzUltimoDx = -10.0; const double MzOra = GetWorld()->GetRealTimeSeconds(); const bool bTenuto = MzOra - MzUltimoDx < 0.15; MzUltimoDx = MzOra;
+		if (bTenuto) return;
+		if (auto* GMq = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) if (GMq->MenuKind > 0 || GMq->InDialogue()) return;
+		GolaPesanteNext = true; AttackPressed(); GolaPesanteNext = false; }
 }
 void AGolaCharacter::BlockReleased() { bBlocking = false; GetCharacterMovement()->MaxWalkSpeed = 520.f; }
 void AGolaCharacter::RollPressed() {
@@ -420,7 +468,10 @@ void AGolaCharacter::GrabPressed() {
 void AGolaCharacter::ThrowPressed() {
 	if (bCreatorOpen) { CreatorIdx = (CreatorIdx + 1) % FGolaCreator::Fields().Num(); return; }
 	if (bSkillsOpen) { SkillsCycle(+1); return; }
-	if (!Held) return;
+	if (!Held) {   /* (19 nov) senza un oggetto in mano, R / Y del pad è il COLPO PESANTE */
+		if (Cls == EGolaClass::Arciere || Cls == EGolaClass::Pistolero) return;
+		if (auto* GMq = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) if (GMq->MenuKind > 0 || GMq->InDialogue() || GMq->bPescaRilasciabile) return;
+		GolaPesanteNext = true; AttackPressed(); GolaPesanteNext = false; return; }
 	UPrimitiveComponent* C = Held; Grab->ReleaseComponent(); Held = nullptr;
 	C->AddImpulse((bFirstPerson ? FPCam : Cam)->GetForwardVector() * (HasPerk("spalle_larghe") ? 2600.f : 1800.f) * C->GetMass());
 }
@@ -479,7 +530,7 @@ static float GSlashYaw = 90.f;
 static FAutoConsoleVariableRef CVarSlashYaw(TEXT("gola.SlashYaw"), GSlashYaw, TEXT("Correzione di rotazione della mezzaluna del fendente"));
 void AGolaCharacter::DoSwing() {
 	const float Base = Weapon.Attack * (1.f + 0.08f * (WeaponLevel - 1)) * (1.f + 0.03f * StatForza);
-	const bool bHeavy = (Combo == 0);
+	const bool bHeavy = (Combo == 0) || GolaSwingTipo > 0;
 	if (auto* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) if (GM->CurrentFloor == 0) { FHitResult H; FCollisionQueryParams Q; Q.AddIgnoredActor(this); if (GetWorld()->LineTraceSingleByChannel(H, GetActorLocation(), GetActorLocation() + GetActorForwardVector() * 220.f, ECC_WorldStatic, Q) && H.GetActor() && H.GetActor()->Tags.Contains("npc")) { FString Id; for (const FName& T : H.GetActor()->Tags) if (T != "npc") Id = T.ToString(); GM->AddCrime(TEXT("aggressione"), 2, true, H.GetActor()->GetActorLocation()); GM->NpcEvent(Id, "danno", 1, TEXT("ti ha colpito")); if (FGolaNpcState* N = GM->NpcById(Id)) { for (const FString& K : N->Kin) GM->NpcEvent(K, "danno_parente", 1, TEXT("ha colpito ") + N->Name); for (auto& Kv : N->Social) if (Kv.Value > 0.5f) GM->NpcEvent(Kv.Key, "danno_amico", 1, TEXT("ha colpito ") + N->Name); } Say(TEXT("Hai colpito un abitante di Soglia.")); return; } }
 	const bool bDanza = (Combo == 3 && HasPerk("danza_di_lame"));
 	if (!bFirstPerson) {   // mira morbida: nella partita automatica i colpi andavano a vuoto su un nemico al fianco — il fendente si gira verso il bersaglio agganciato o il nemico più vicino davanti alla camera
@@ -505,7 +556,23 @@ void AGolaCharacter::DoSwing() {
 				n++; } } }
 	float Mul = SwingMul; const float RAdd = SwingRangeAdd; SwingMul = 1.f; SwingRangeAdd = 0.f;
 	if (bCritNext) { Mul *= 2.2f; bCritNext = false; Kick(12.f, 0.18f); Say(TEXT("CRITICO")); }
-	for (AGolaFoe* F : FoesInCone((bDanza ? 300.f : bHeavy ? 230.f : 200.f) + RAdd, bDanza ? 180.f : 60.f)) { if (!bDanza && Mul <= 1.f && F->TryDodge(this)) continue; DealDamage(F, Base * (bHeavy ? 1.6f : 1.f) * Mul, Mul > 2.f); }
+	{ const int32 Tp = GolaSwingTipo; GolaSwingTipo = 0;
+	  float Rg = bDanza ? 300.f : bHeavy ? 230.f : 200.f, An = bDanza ? 180.f : 60.f, Mt = bHeavy ? 1.6f : 1.f, Pz = 0.f;
+	  switch (Tp) { case 1: Rg = 240.f; An = 70.f; Mt = 1.7f; Pz = 12.f; break; case 2: Rg = 230.f; An = 60.f; Mt = 2.0f; Pz = 10.f; break;
+		case 3: Rg = 320.f; An = 180.f; Mt = 1.8f; Pz = 16.f; break; case 4: Rg = 240.f; An = 60.f; Mt = 1.5f; Pz = 36.f; break;
+		case 5: Rg = 300.f; An = 180.f; Mt = 1.5f; Pz = 8.f; break; case 6: Rg = 270.f; An = 50.f; Mt = 2.4f; Pz = 20.f; break; case 7: Rg = 220.f; An = 70.f; Mt = 1.2f; Pz = 18.f; break; default: break; }
+	  if (Tp > 0) if (auto* GMx = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) {   // effetti propri dei colpi pesanti
+		if (Tp == 3) GMx->SpawnVFX(TEXT("Onda_Urto"), GetActorLocation() - FVector(0, 0, 85), FRotator::ZeroRotator, 0.3f, 2.6f, 0.4f);
+		if (Tp == 5) GMx->SpawnVFX(TEXT("Lame_Orbitanti"), GetActorLocation(), FRotator::ZeroRotator, 1.0f, 1.7f, 0.5f, 900.f, this);
+		if (Tp == 2) GMx->SpawnVFX(TEXT("Fendente_Sangue"), GetActorLocation() + FVector(0, 0, 40), FRotator(70.f, GetActorRotation().Yaw + GSlashYaw, 0.f), 0.9f, 1.4f, 0.35f);
+		Kick(Tp == 3 || Tp == 5 ? 12.f : 8.f, 0.18f); }
+	  for (AGolaFoe* F : FoesInCone(Rg + RAdd, An)) { if (!bDanza && Tp == 0 && Mul <= 1.f && F->TryDodge(this)) continue; DealDamage(F, Base * Mt * Mul, Mul > 2.f);
+		if (F->bDead || Tp == 0) continue; const bool bPic = !F->bBoss && !F->bMini && !F->bElite && F->Def.Scale <= 1.35f;
+		if (Pz > 0.f) GolaPosturaColpo(F, Pz, this);
+		GolaFameAggiungi(1.5f);   // i colpi pesanti a segno nutrono di più la Fame
+		if (Tp == 2 && bPic) { F->LaunchCharacter(FVector(0, 0, 760.f), true, true); F->Stagger(1.3f); }   // Squarcio: lo lancia in aria, inseguilo col rampino o aspettalo giù
+		if ((Tp == 3 || Tp == 1 || Tp == 6) && bPic) F->Stagger(Tp == 3 ? 0.7f : 0.35f);
+		if (Tp == 7 && bPic) { F->LaunchCharacter(GetActorForwardVector() * 950.f + FVector(0, 0, 220.f), true, true); F->Stagger(0.8f); } } }
 }
 void AGolaCharacter::DoShoot() {
 	if (Cls == EGolaClass::Pistolero) {
@@ -594,7 +661,11 @@ void AGolaCharacter::DealDamage(AGolaFoe* F, float Dmg, bool bPerfect) {
 	if (HasPerk("furia_della_gola") && HP < MaxHP * 0.3f) Dmg *= 1.4f;   // furia della Gola: ferito, colpisci più forte
 	if (HasPerk("colpo_nell_ombra") && F->Aware == EGolaAware::Ignaro) Dmg *= 1.5f;   // colpo nell'ombra: non ti ha ancora visto
 	if (HasPerk("mietitore") && !F->bBoss && !F->bMini && F->HP - Dmg < F->MaxHP * 0.15f) Dmg = FMath::Max(Dmg, F->HP + 1.f);   // il mietitore finisce chi è già quasi a terra
-	F->Hurt(Dmg, this);
+	{ extern float GolaPosturaEsecuzione(AGolaFoe* F, float Dmg, AGolaCharacter* P); extern void GolaPosturaColpo(AGolaFoe* F, float Q, AGolaCharacter* P);   /* (18 nov) POSTURA (GolaPostura.cpp) */
+	  const float MzEs = bColpoMagico ? -1.f : GolaPosturaEsecuzione(F, Dmg, this);   /* postura rotta: questo colpo e un esecuzione */
+	  if (MzEs < 0.f) Dmg *= GolaFameMulDanno();   /* (19 nov) più Fame, colpi più forti */
+	  if (MzEs >= 0.f) { Dmg = MzEs; GolaFameDivora(this, F); } else GolaPosturaColpo(F, Dmg * 0.08f + ((F->Ring && F->Ring->IsVisible()) ? 10.f : 0.f) + (bPerfect ? 6.f : 0.f), this); }   /* interromperlo mentre carica sbilancia di piu */
+	F->Hurt(Dmg, this); GolaFameAggiungi(bPerfect ? 6.f : 1.5f); HP = FMath::Min(MaxHP, HP + GolaFameRisucchio(Dmg));   /* (19 nov) ogni colpo nutre la Fame; sopra 75 ti ridà un filo di vita */
 	if (ModoAtt == 19 && !F->bDead && Dmg > 0.f) {   // ECO: un attimo dopo il colpo ne arriva l'eco, a metà forza (l'eco non fa a sua volta eco)
 		TWeakObjectPtr<AGolaFoe> Wf = F; TWeakObjectPtr<AGolaCharacter> Me = this; const float Ed = Dmg * 0.5f; FTimerHandle Te;
 		GetWorldTimerManager().SetTimer(Te, [Wf, Me, Ed]() { AGolaFoe* X = Wf.Get(); AGolaCharacter* Pm = Me.Get(); if (!X || !Pm || X->bDead) return;
@@ -620,7 +691,7 @@ void AGolaCharacter::DealDamage(AGolaFoe* F, float Dmg, bool bPerfect) {
 	if (!F->bDead && !F->bBoss && !F->bMini) F->LaunchCharacter((F->GetActorLocation() - GetActorLocation()).GetSafeNormal2D() * (bPerfect ? 650.f : Combo == 0 ? 420.f : 180.f), true, false);
 	Kick(F->bDead ? 11.f : bPerfect ? 14.f : Combo == 0 ? 8.f : 4.f, F->bDead ? 0.2f : 0.12f);
 	// "peso" del colpo: il mostro si blocca per un istante quando lo prendi (hit-stop), così il colpo si sente
-	if (!F->bDead) { F->CustomTimeDilation = 0.05f; TWeakObjectPtr<AGolaFoe> WF = F; FTimerHandle Th; GetWorldTimerManager().SetTimer(Th, [WF]() { if (WF.IsValid()) WF->CustomTimeDilation = 1.f; }, 0.07f, false); }
+	if (!F->bDead) { F->CustomTimeDilation = 0.05f; TWeakObjectPtr<AGolaFoe> WF = F; FTimerHandle Th; GetWorldTimerManager().SetTimer(Th, [WF]() { if (WF.IsValid()) WF->CustomTimeDilation = 1.f; }, Combo == 0 ? 0.12f : 0.07f, false); }   /* (19 nov) i colpi pesanti si fermano di più */
 	Pops.Add({ F->GetActorLocation() + FVector(FMath::FRandRange(-30.f, 30.f), FMath::FRandRange(-30.f, 30.f), 110.f * F->GetActorScale3D().Z), Dmg, (float)GetWorld()->GetTimeSeconds(), false }); Pops.Last().Elem = PopElem; Pops.Last().bCrit = bPopCrit; PopElem = -1; bPopCrit = false; if (Pops.Num() > 24) Pops.RemoveAt(0);
 	if (F->bDead) { OnKilledFoe(F);   // uccisione: il mondo si ferma per un istante (si sente che è finito)
 		// il KARMA dell'elemento: chi uccide col Vuoto scende, chi uccide col Sacro sale (gli dei e i padroni pesano di più)
@@ -715,22 +786,22 @@ bool AGolaCharacter::ReceiveHit(AGolaFoe* From, const FGolaAttackDef& Atk, const
 	if (From) { LastHitBy = From; LastHitTime = GetWorld()->GetTimeSeconds(); }
 	if ((IFrames > 0 || bRolling) && !bGodMode && From && PerfectDodgeCd <= 0.f && GetWorld()->GetTimeSeconds() - RollStartAt < 0.3f) {
 		// SCHIVATA PERFETTA: hai schivato all'ultimo istante -> mondo al rallentatore per un attimo e il prossimo colpo è critico
-		PerfectDodgeCd = 1.5f; bCritNext = true; Stamina = FMath::Min(MaxStamina, Stamina + 15.f); Say(TEXT("SCHIVATA PERFETTA — il prossimo colpo è critico"));
+		PerfectDodgeCd = 1.5f; bCritNext = true; GolaFameAggiungi(8.f); Stamina = FMath::Min(MaxStamina, Stamina + 15.f); Say(TEXT("SCHIVATA PERFETTA — il prossimo colpo è critico"));
 		UGameplayStatics::SetGlobalTimeDilation(this, 0.3f); FTimerHandle Td; GetWorldTimerManager().SetTimer(Td, [this]{ UGameplayStatics::SetGlobalTimeDilation(this, 1.f); }, 0.12f, false);
 		if (auto* GMv = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GMv->SpawnVFX(TEXT("Onda_Urto"), GetActorLocation() - FVector(0, 0, 85), FRotator::ZeroRotator, 0.2f, 1.6f, 0.3f);
 		Kick(6.f, 0.15f); }
 	if (IFrames > 0 || bRolling || bGodMode) return false;            // roll i-frames (e modalità invincibile del menu di prova)
 	if (bAvatar) { HP -= Atk.Damage * 0.3f; return true; } // Ultima Forma: no stagger
 	bool bPerfect;
-	if (TryParry(From, Atk, FromLoc, bPerfect)) { GolaVfx_Parata(GetWorld(), GetActorLocation() + (FromLoc - GetActorLocation()).GetSafeNormal2D() * 50.f + FVector(0, 0, 30), FromLoc - GetActorLocation(), bPerfect); UsaAbilita(EGolaAbilita::Parata, Atk.Damage / 5.f); bAttacking = false; if (From) From->ParriedCount++; if (bPerfect && From) Riposte(From); else Say(TEXT("Parato")); return false; }
+	if (TryParry(From, Atk, FromLoc, bPerfect)) { GolaVfx_Parata(GetWorld(), GetActorLocation() + (FromLoc - GetActorLocation()).GetSafeNormal2D() * 50.f + FVector(0, 0, 30), FromLoc - GetActorLocation(), bPerfect); UsaAbilita(EGolaAbilita::Parata, Atk.Damage / 5.f); bAttacking = false; if (From) From->ParriedCount++; if (bPerfect && From) Riposte(From); else Say(TEXT("Parato")); { extern void GolaPosturaColpo(AGolaFoe* F, float Q, AGolaCharacter* P); GolaPosturaColpo(From, bPerfect ? 38.f : 16.f, this); } return false; }   /* il parry sbilancia: dopo il contraccolpo, cosi non diventa subito un esecuzione */
 	if (Cls == EGolaClass::Scudiero && bBlocking) {
 		FVector ToFoe = FromLoc - GetActorLocation(); ToFoe.Z = 0; ToFoe.Normalize();
 		const bool bFront = FVector::DotProduct(GetActorForwardVector(), ToFoe) >= FMath::Cos(FMath::DegreesToRadians(60.f));
 		if (bFront && Atk.Kind != EGolaAtk::Imparabile) {
 			const float Since = GetWorld()->GetTimeSeconds() - BlockRaisedAt;
 			const float PG = HasPerk("guardia_di_ferro") ? 0.25f : PerfectGuardWindow;
-			if (Since <= PG) { if (From) From->Stagger(HasPerk("guardia_di_ferro") ? 1.5f : 0.7f); if (HasPerk("urto_di_scudo") && From) { From->LaunchCharacter(ToFoe * 800.f + FVector(0,0,250), true, true); for (AGolaFoe* O : FoesInCone(300.f, 70.f)) if (O != From) O->Stagger(0.8f); } Say(TEXT("Guardia perfetta")); return false; }
-			const float Cost = Atk.Damage * (HasPerk("muro") ? 0.5f : 0.85f); Stamina -= Cost; HP -= Atk.Damage * 0.15f; GolaVfx_Parata(GetWorld(), GetActorLocation() + ToFoe * 45.f + FVector(0, 0, 20), ToFoe, Since <= PG); GolaSfx(this, TEXT("Blocco"), GetActorLocation(), 1.f);
+			if (Since <= PG) { if (From) From->Stagger(HasPerk("guardia_di_ferro") ? 1.5f : 0.7f); if (HasPerk("urto_di_scudo") && From) { From->LaunchCharacter(ToFoe * 800.f + FVector(0,0,250), true, true); for (AGolaFoe* O : FoesInCone(300.f, 70.f)) if (O != From) O->Stagger(0.8f); } Say(TEXT("Guardia perfetta")); { extern void GolaPosturaColpo(AGolaFoe* F, float Q, AGolaCharacter* P); GolaPosturaColpo(From, 30.f, this); } return false; }
+			{ extern void GolaPosturaColpo(AGolaFoe* F, float Q, AGolaCharacter* P); GolaPosturaColpo(From, 8.f, this); } const float Cost = Atk.Damage * (HasPerk("muro") ? 0.5f : 0.85f); Stamina -= Cost; HP -= Atk.Damage * 0.15f; GolaVfx_Parata(GetWorld(), GetActorLocation() + ToFoe * 45.f + FVector(0, 0, 20), ToFoe, Since <= PG); GolaSfx(this, TEXT("Blocco"), GetActorLocation(), 1.f);
 			if (Stamina <= 0) { Stamina = 0; bBlocking = false; bStaggered = true; StaggerT = 1.2f; Say(TEXT("Guardia rotta!")); }
 			return true;
 		}
@@ -846,6 +917,14 @@ void AGolaCharacter::VuotoTick(float Dt) {
 void AGolaCharacter::Tick(float Dt) { GOLA_PROF("Personaggio");
 	Super::Tick(Dt);
 	UpdatePlayerAnim(Dt); AuraTick(Dt); AdeguaStileAllArma(); StatiTick(Dt); GolaEbbrezzaTick(this);
+	GolaFameTick(this, Dt);   /* (19 nov) la Fame si spegne se non attacchi */
+	if (GolaPicchiata) { GolaPicchiataT -= Dt;   /* PICCHIATA: all'atterraggio colpisce tutto attorno */
+		if (!GetCharacterMovement()->IsFalling() || GolaPicchiataT <= 0.f) { GolaPicchiata = false;
+			if (GolaPicchiataT > 0.f) { const float Bp = Weapon.Attack * (1.f + 0.08f * (WeaponLevel - 1)) * (1.f + 0.03f * StatForza);
+				if (auto* GMp = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GMp->SpawnVFX(TEXT("Onda_Urto"), GetActorLocation() - FVector(0, 0, 85), FRotator::ZeroRotator, 0.3f, 3.0f, 0.4f);
+				Kick(16.f, 0.25f); int32 Np = 0;
+				for (AGolaFoe* F : FoesInCone(330.f, 180.f)) { DealDamage(F, Bp * 1.9f, false); if (!F->bDead) { GolaPosturaColpo(F, 18.f, this); if (!F->bBoss && !F->bMini) F->Stagger(0.6f); } Np++; }
+				if (Np > 0) GolaFameAggiungi(3.f); } } }
 	if (FuriaT > 0.f) FuriaT -= Dt; if (OlioT > 0.f) { OlioT -= Dt; if (OlioT <= 0.f) Say(TEXT("L'olio sull'arma si è asciugato.")); } if (CoteT > 0.f) CoteT -= Dt;
 	if (HasPerk("arma_viva")) { ArmaVivaT += Dt; if (ArmaVivaT >= 10.f) { ArmaVivaT = 0.f; if (FGolaArma* Av = ArmaInMano()) Av->WHP = FMath::Min(Av->WHPMax, Av->WHP + 1.f); } }   // arma viva: si ricuce da sola
 	if ((AbilArmature() & GolaAbil::Rigenerazione) && HP > 0.f && HP < MaxHP) HP = FMath::Min(MaxHP, HP + 0.6f * Dt);   // rigenerazione da armatura o arma
@@ -881,7 +960,7 @@ void AGolaCharacter::Tick(float Dt) { GOLA_PROF("Personaggio");
 		if (RollT <= 0) { bRolling = false; LastRollEnd = GetWorld()->GetTimeSeconds(); RCm->MaxAcceleration = GolaRollAccBase; RCm->bOrientRotationToMovement = !bFirstPerson;
 			RCm->MaxWalkSpeed = GolaRollVelBase > 0.f ? GolaRollVelBase : 520.f; GolaRollVelBase = 0.f;
 			if (MoveInput.IsNearlyZero()) RCm->Velocity *= 0.25f;   /* senza direzione ti fermi pulito, niente pattinata */
-			if (GolaAtkCoda > 0.f) { GolaAtkCoda = 0.f; AttackPressed(); }
+			if (GolaAtkCoda > 0.f) { GolaAtkCoda = 0.f; GolaPesanteNext = GolaCodaPesante; AttackPressed(); GolaCodaPesante = false; }
 			else if (GolaRollCoda > 0.f) { GolaRollCoda = 0.f; RollPressed(); } } }
 	PerfectDodgeCd = FMath::Max(0.f, PerfectDodgeCd - Dt);
 	if (bStaggered) { StaggerT -= Dt; if (StaggerT <= 0) bStaggered = false; }

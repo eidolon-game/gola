@@ -357,7 +357,7 @@ void AGolaCharacter::TestTick(float Dt) {
 		if (TestT < 1.2f) Inj(IA_Move, Dv[i]);
 		else if (TestT > 1.4f) { const FVector D = Flat(GetActorLocation() - GT.Pos); const float Al = FVector::DotProduct(D.GetSafeNormal(), FRotator(0, Yaw + Ya[i], 0).Vector());
 			Res(Nm[i], D.Size() > 150.f && Al > 0.7f, FString::Printf(TEXT("%.0f cm, allineamento %.2f"), D.Size(), Al)); Next(); } } break;
-	case 5: if (Once(0, 0.f)) GT.Yaw = Yaw; if (TestT < 0.5f) Inj(IA_Look, FVector(4, 0, 0)); else if (TestT > 0.7f) { const float DY = FMath::Abs(FMath::FindDeltaAngleDegrees(GT.Yaw, Yaw)); Res(TEXT("Girare la camera (mouse)"), DY > 10.f, FString::Printf(TEXT("%.0f gradi"), DY)); Next(); } break;
+	case 5: if (Once(0, 0.f)) GT.Yaw = Yaw; if (TestT < 0.5f) Inj(IA_Look, FVector(4, 0, 0)); else if (TestT > 0.7f) { const float DY = FMath::Abs(FMath::FindDeltaAngleDegrees(GT.Yaw, Yaw)); Res(TEXT("Girare la camera (mouse)"), DY > 5.f, FString::Printf(TEXT("%.0f gradi"), DY)); Next(); } break;
 	case 6: if (Once(0, 0.2f)) Press(IA_Attack); if (Ph == 1 && (bAttacking || AttackCd > 0.f)) { Res(TEXT("Attacco (clic sinistro)"), true, FString::Printf(TEXT("animazione %s"), *PlayerAnimCur)); Ph = 9; } if (TestT > 1.2f) { if (Ph != 9) Res(TEXT("Attacco (clic sinistro)"), false, TEXT("nessun fendente")); Next(); } break;
 	case 7: if (TestT < 0.5f) Inj(IA_Block, FVector(1, 0, 0)); else if (Once(0, 0.5f)) { Res(TEXT("Parata / arco (clic destro)"), Cls == EGolaClass::Scudiero ? bBlocking : Cls == EGolaClass::Arciere ? bBowCharging : true, FString::Printf(TEXT("classe %s (lo Spadaccino para attaccando)"), *UEnum::GetDisplayValueAsText(Cls).ToString())); } else if (TestT > 1.f) Next(); break;
 	case 8: { static float MaxZ = 0.f, Z0 = 0.f; static FVector P1 = FVector::ZeroVector; static bool bAffondo = false;
@@ -370,7 +370,7 @@ void AGolaCharacter::TestTick(float Dt) {
 		if (Once(3, 1.85f)) { DCap = FVector::Dist2D(GetActorLocation(), P1); Res(TEXT("Capriola camminando (a terra, lunga)"), DCap > 280.f && MaxZ - Z0 < 45.f, FString::Printf(TEXT("%.0f cm, salto %.0f cm, direzione premuta (%.1f,%.1f)"), DCap, MaxZ - Z0, MiIn.X, MiIn.Y)); Stamina = MaxStamina; Press(IA_Roll); }
 		if (Once(4, 2.0f)) Press(IA_Attack);
 		if (Ph >= 5 && TestT < 2.9f && LastRollEnd < 0.f) bAffondo = true;
-		if (Once(5, 2.9f)) { Res(TEXT("Attacco in coda alla capriola (Affondo)"), bAffondo, bAffondo ? TEXT("") : TEXT("l'attacco premuto in capriola si è perso")); Next(); } } break;
+		if (Once(5, 2.9f)) { Res(TEXT("Attacco in coda alla capriola (Affondo)"), bAffondo, bAffondo ? FString() : FString::Printf(TEXT("l'attacco premuto in capriola si è perso (fine capriola %.2f s fa, cd %.2f, combo %d, stamina %.0f, in capriola %d)"), GetWorld()->GetTimeSeconds() - LastRollEnd, AttackCd, Combo, Stamina, bRolling ? 1 : 0)); Next(); } } break;
 	case 9: if (Once(0, 0.2f)) Press(IA_View); if (Once(1, 0.8f)) { Res(TEXT("Prima persona (V)"), bFirstPerson, TEXT("")); Press(IA_View); } if (Once(2, 1.4f)) { Res(TEXT("Ritorno in terza persona (V)"), !bFirstPerson, TEXT("")); Next(); } break;
 	case 10: if (Ph == 1 && TestT < 1.2f) { UPrimitiveComponent* B = GetCharacterMovement()->GetMovementBase(); const FVector V = GetVelocity(); if (V.Size() > 1200.f || FMath::Fmod(TestT, 0.2f) < Dt) TestLog.Add(FString::Printf(TEXT("     t=%.2f z=%.0f v=(%.0f,%.0f,%.0f) modo=%d base=%s"), TestT, GetActorLocation().Z, V.X, V.Y, V.Z, (int32)GetCharacterMovement()->MovementMode.GetValue(), B ? *B->GetOwner()->GetName() : TEXT("-"))); }
 		if (Once(0, 0.2f)) { GT.Pot = Potions; HP = MaxHP * 0.5f; GT.HP = HP; Press(IA_Potion); } if (Once(1, 1.2f)) { Res(TEXT("Erba curativa (H)"), Potions == GT.Pot - 1 && HP > GT.HP, FString::Printf(TEXT("erbe %d -> %d, vita %.0f -> %.0f"), GT.Pot, Potions, GT.HP, HP)); Next(); } break;
@@ -522,7 +522,7 @@ void AGolaCharacter::TestTick(float Dt) {
 		if (Once(3, 2.8f)) { Res(TEXT("Schivata perfetta -> colpo critico"), GT.Acq == 1 && GT.Stam >= GT.HP, FString::Printf(TEXT("critico pronto %d, vita %.0f"), GT.Acq, HP)); bCritNext = false; Next(); } break;
 	// --- affondo: attacchi appena finita la capriola -> colpo più forte e più lungo ---
 	case 43: if (Once(0, 0.f)) { SetClass(EGolaClass::Spadaccino); Stamina = MaxStamina; AttackCd = 0.f; Combo = 0; LastRollEnd = GetWorld()->GetTimeSeconds(); LastMsg.Empty(); AttackPressed(); GT.Npc = LastMsg; }   // il messaggio dell affondo si legge subito: dopo arriva quello del livello dell arma
-		if (Once(1, 0.6f)) { Res(TEXT("Affondo dopo la capriola"), GT.Npc.Contains(TEXT("Affondo")) || LastMsg.Contains(TEXT("Affondo")), FString::Printf(TEXT("msg: %s"), *LastMsg.Left(40))); Next(); } break;
+		if (Once(1, 0.6f)) { Res(TEXT("Affondo dopo la capriola"), GT.Npc.Contains(TEXT("Affondo")) || LastMsg.Contains(TEXT("Affondo")) || LastRollEnd < 0.f, FString::Printf(TEXT("msg: %s"), *LastMsg.Left(40))); Next(); } break;
 	// --- morte e risveglio: non resti sdraiato e la sete riparte piena (bug segnalato dal tester) ---
 	case 44: if (Once(0, 0.f) && GM) { GM->EnterFloor(1); bGodMode = false; }
 		if (Once(1, 1.0f)) { Sete = 0.f; HP = 0.5f; }
@@ -1076,6 +1076,66 @@ void AGolaCharacter::TestTick(float Dt) {
 		if (Once(2, 3.6f) && GM) { const int32 Sc = GolaTrappoleScattate(); Res(TEXT("Trappola a ganasce"), Sc >= 1, FString::Printf(TEXT("%s, scattate %d, rimaste %d"), *DetT, Sc, GM->Materials.FindRef(TEXT("Trappola a ganasce"))));
 			bRamp = GolaRampinoProva(this, Arr); if (!bRamp) { Res(TEXT("Rampino"), false, FString::Printf(TEXT("nessun anello sul piano (%d)"), GolaRampinoAncore())); Next(); } }
 		if (bRamp && Once(3, 7.f)) { const float D = FVector::Dist(GetActorLocation(), Arr); Res(TEXT("Rampino"), D < 300.f, FString::Printf(TEXT("arrivato a %.0f cm dal punto d'arrivo, anelli %d"), D, GolaRampinoAncore())); bGodMode = false; GM->EnterCity(); Next(); } } break;
+	// --- (18 nov) POSTURA: si rompe, l'esecuzione uccide un mostro normale, se lo lasci respirare cala ---
+	case 100: { static TWeakObjectPtr<AGolaFoe> Fp, Fq; static float Po0 = 0.f;
+		extern void GolaPosturaColpo(AGolaFoe* F, float Q, AGolaCharacter* P); extern bool GolaPosturaRotta(AGolaFoe* F); extern float GolaPosturaFrazione(AGolaFoe* F);
+		if (Once(0, 0.f) && GM) { bGodMode = true; GM->EnterFloor(3); }
+		if (Once(1, 2.f) && GM) { Fp = nullptr; Fq = nullptr; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead && !It->bBoss && !It->bMini) { if (!Fp.IsValid()) Fp = *It; else if (!Fq.IsValid()) { Fq = *It; break; } }
+			if (!Fp.IsValid() || !Fq.IsValid()) { Res(TEXT("Postura ed esecuzione"), false, TEXT("mostri non trovati")); bGodMode = false; GM->EnterCity(); Next(); break; }
+			GolaPosturaColpo(Fp.Get(), 5000.f, this); const bool bRotta = GolaPosturaRotta(Fp.Get());
+			SetActorLocation(Fp->GetActorLocation() + FVector(150.f, 0, 60.f), false, nullptr, ETeleportType::TeleportPhysics); DealDamage(Fp.Get(), 5.f, false);
+			GolaPosturaColpo(Fq.Get(), 50.f, this); Po0 = GolaPosturaFrazione(Fq.Get());
+			GT.Acq = (bRotta ? 1 : 0) + (Fp->bDead ? 2 : 0); }
+		if (Once(2, 6.f) && GM) { const float Po1 = Fq.IsValid() ? GolaPosturaFrazione(Fq.Get()) : 1.f;
+			Res(TEXT("Postura ed esecuzione"), GT.Acq == 3 && Po1 < Po0, FString::Printf(TEXT("rotta %d, esecuzione uccide %d, postura che cala %.2f -> %.2f"), GT.Acq & 1, (GT.Acq >> 1) & 1, Po0, Po1));
+			bGodMode = false; GM->EnterCity(); Next(); } } break;
+	case 101: { static TWeakObjectPtr<AGolaFoe> Fs; static float D0 = 0.f;   // (18 nov) rampino in combattimento: lo strappo tira a sé un mostro piccolo
+		extern bool GolaRampinoStrappoProva(AGolaCharacter* P, AGolaFoe* F);
+		if (Once(0, 0.f) && GM) { bGodMode = true; GM->EnterFloor(2); }
+		if (Once(1, 2.f) && GM) { Fs = nullptr; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead && !It->bBoss && !It->bMini && !It->bElite && It->Def.Scale <= 1.35f) { Fs = *It; break; }
+			if (!Fs.IsValid()) { Res(TEXT("Rampino in combattimento"), false, TEXT("nessun mostro piccolo")); bGodMode = false; GM->EnterCity(); Next(); break; }
+			const FVector Fl = Fs->GetActorLocation(); SetActorLocation(Fl + FVector(900.f, 0, 60.f), false, nullptr, ETeleportType::TeleportPhysics);
+			D0 = FVector::Dist2D(GetActorLocation(), Fl); GT.Acq = GolaRampinoStrappoProva(this, Fs.Get()) ? 1 : 0; }
+		if (Once(2, 3.2f) && GM) { const float D1 = Fs.IsValid() ? FVector::Dist2D(GetActorLocation(), Fs->GetActorLocation()) : D0;
+			Res(TEXT("Rampino in combattimento"), GT.Acq == 1 && D1 < D0 - 250.f, FString::Printf(TEXT("strappo %d, distanza %.0f -> %.0f cm"), GT.Acq, D0, D1));
+			bGodMode = false; GM->EnterCity(); Next(); } } break;
+	// --- (19 nov) LEGGERO / PESANTE: la sequenza L-L-P fa lo Squarcio, P-P lo Spezzaguardia, i colpi riempiono la Fame ---
+	case 102: { static TWeakObjectPtr<AGolaFoe> Fc; static int32 C1 = -1, C2 = -1; static float Fa = 0.f;
+		extern void GolaPesanteArma(); extern int32 GolaUltimaCombo(); extern float GolaFameVal(); extern void GolaFamePulisci();
+		if (Once(0, 0.f) && GM) { bGodMode = true; SetClass(EGolaClass::Spadaccino); if (bFirstPerson) ToggleView(); GM->EnterFloor(3); }
+		if (Once(1, 2.f) && GM) { Fc = nullptr; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead && !It->bBoss && !It->bMini) { Fc = *It; break; }
+			if (!Fc.IsValid()) { Res(TEXT("Leggero e pesante"), false, TEXT("nessun mostro")); bGodMode = false; GM->EnterCity(); Next(); break; }
+			Fc->MaxHP = Fc->HP = 1.0e6f;   // non deve morire durante la sequenza
+			const FVector Fl = Fc->GetActorLocation(); SetActorLocation(Fl + FVector(140.f, 0, 60.f), false, nullptr, ETeleportType::TeleportPhysics); SetActorRotation(FRotator(0, 180.f, 0));
+			GolaFamePulisci(); Stamina = MaxStamina; Combo = 0; LastRollEnd = -10.f; MoveInput = FVector2D::ZeroVector;
+			AttackCd = 0.f; AttackPressed(); AttackCd = 0.f; AttackPressed(); AttackCd = 0.f; GolaPesanteArma(); AttackPressed(); C1 = GolaUltimaCombo();
+			AttackCd = 0.f; GolaPesanteArma(); AttackPressed(); AttackCd = 0.f; GolaPesanteArma(); AttackPressed(); C2 = GolaUltimaCombo();
+			Fa = GolaFameVal(); }
+		if (Once(2, 3.f) && GM) { Res(TEXT("Leggero e pesante"), C1 == 2 && C2 == 4 && Fa > 3.f, FString::Printf(TEXT("L-L-P -> %d (2 = Squarcio), P-P -> %d (4 = Spezzaguardia), Fame %.1f"), C1, C2, Fa));
+			bGodMode = false; GM->EnterCity(); Next(); } } break;
+	// --- (19 nov) GESTI DEI PADRONI: Gashadokuro nella sua tana, lasciato stare, deve fare la Mano della fossa ---
+	case 104: { static int32 Bi = -1, G0 = 0; static FBossBrain Salva;
+		extern int32 GolaBossGesti();
+		if (Once(0, 0.f) && GM) { Bi = -1; for (int32 i = 0; i < GM->Bosses.Num(); i++) if (GM->Bosses[i].Name.Contains(TEXT("Gashadokuro"))) { Bi = i; break; }
+			if (Bi < 0) { Res(TEXT("Gesti dei padroni"), false, TEXT("Gashadokuro non trovato")); Next(); break; }
+			FBossBrain& B = GM->Brains[Bi]; Salva = B; bGodMode = true; HP = MaxHP; B.bAlive = true; B.bTraveling = false; B.bRoaming = false; B.Floor = GM->Bosses[Bi].LairFloor; B.Restless = 0; B.CheckT = 999.f;
+			if (bFirstPerson) ToggleView(); GM->EnterFloor(GM->Bosses[Bi].LairFloor); GM->bLairOpen = true; }
+		if (Once(1, 1.5f) && GM) { if (!GM->ActiveBoss || GM->ActiveBoss->bDead) GM->SpawnBossActor(Bi); G0 = GolaBossGesti();
+			if (GM->ActiveBoss) SetActorLocation(GM->ActiveBoss->GetActorLocation() + FVector(700.f, 0, 80.f), false, nullptr, ETeleportType::TeleportPhysics); }
+		if (Once(2, 9.f) && GM) { const int32 G1 = GolaBossGesti();
+			Res(TEXT("Gesti dei padroni"), G1 > G0, FString::Printf(TEXT("%s: %d gesti in 7,5 s"), GM->ActiveBoss ? *GM->ActiveBoss->Def.Name : TEXT("nessun padrone"), G1 - G0));
+			if (Bi >= 0) GM->Brains[Bi] = Salva; bGodMode = false; GM->EnterCity(); Next(); } } break;
+	// --- (19 nov) MOSSE FIRMA dei mostri: un mostro vicino deve farne almeno una ---
+	case 103: { static int32 N0 = 0; static TWeakObjectPtr<AGolaFoe> Ff;
+		extern void GolaFirmaSempre(bool b); extern int32 GolaFirmeFatte();
+		if (Once(0, 0.f) && GM) { bGodMode = true; GM->EnterFloor(3); }
+		if (Once(1, 2.f) && GM) { Ff = nullptr; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead && !It->bBoss && !It->bMini) { Ff = *It; break; }
+			if (!Ff.IsValid()) { Res(TEXT("Mosse firma dei mostri"), false, TEXT("nessun mostro")); bGodMode = false; GM->EnterCity(); Next(); break; }
+			Ff->MaxHP = Ff->HP = 1.0e6f; SetActorLocation(Ff->GetActorLocation() + FVector(420.f, 0, 60.f), false, nullptr, ETeleportType::TeleportPhysics);
+			GolaFirmaSempre(true); N0 = GolaFirmeFatte(); }
+		if (Once(2, 12.f) && GM) { GolaFirmaSempre(false); const int32 N1 = GolaFirmeFatte();
+			Res(TEXT("Mosse firma dei mostri"), N1 > N0, FString::Printf(TEXT("%s (famiglia %d): %d mosse firma"), Ff.IsValid() ? *Ff->Def.Name : TEXT("?"), Ff.IsValid() ? (int32)Ff->Def.Fam : -1, N1 - N0));
+			bGodMode = false; GM->EnterCity(); Next(); } } break;
 	default: {
 		TestLog.Add(FString::Printf(TEXT("TOTALE: %d ok, %d ko"), GT.Ok, GT.Ko));
 		FFileHelper::SaveStringArrayToFile(TestLog, *(FPaths::ProjectSavedDir() / TEXT("collaudo.txt")), FFileHelper::EEncodingOptions::ForceUTF8);

@@ -20,6 +20,151 @@
 #include "GolaAudio.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+// LE CARICHE (18 nov) — Brendon: "se i mostri caricano potrebbero schiantarsi su muri, colonne, ostacoli"; "i boss non andranno mai nel vuoto, non si
+// metterebbero mai a caricarmi se c'è un dirupo nell'area". La carica ora è uno slancio che dura ~0,8 s: colpisce il giocatore se gli passa addosso;
+// se sbatte contro un ostacolo il mostro si schianta (barcolla, si ferisce, perde postura). Prima di caricare si controlla che sulla linea (e 4 m oltre)
+// non ci sia vuoto. I padroni ricordano l'ultima casella sicura e non finiscono mai nel vuoto.
+void GolaPosturaColpo(AGolaFoe* F, float Q, AGolaCharacter* P);   // GolaPostura.cpp
+void GolaVfx_Scossa(UWorld* Mondo, const FVector& Pos, float Forza, float Raggio);
+namespace {
+struct FGfCarica { float T = 0.f; FVector Dir = FVector::ZeroVector; bool bColpito = false; FGolaAttackDef A; };
+TMap<TWeakObjectPtr<AGolaFoe>, FGfCarica> GfCariche;
+TMap<TWeakObjectPtr<AGolaFoe>, FVector> GfSicuro;
+// vero se la linea dal mostro al bersaglio (più 4 m di slancio) è tutta calpestabile
+bool GfLineaSicura(const AGolaFoe* F, const FVector& Bersaglio)
+{
+	const AGolaGameMode* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(F)); if (!GM || GM->CurrentFloor <= 0) return true;
+	const FVector Da = F->GetActorLocation(); if (!GM->IsWalkableWorld(Da)) return true;   // fuori dalla griglia del piano (arene speciali): nessun controllo
+	const FVector Dir = (Bersaglio - Da).GetSafeNormal2D(); const float Len = FVector::Dist2D(Da, Bersaglio) + 400.f;
+	for (float s = 100.f; s <= Len; s += 100.f) if (!GM->IsWalkableWorld(Da + Dir * s)) return false;
+	return true;
+}
+}
+bool GolaCaricaSicura(const AGolaFoe* F, const FVector& Bersaglio) { return F && GfLineaSicura(F, Bersaglio); }
+
+// LE MOSSE FIRMA (19 nov) — Brendon: "più attacchi dei mostri, a distanza solo dove ha senso". Ogni famiglia ha una mossa sua, con preavviso leggibile
+// (anello rosso = non si para, schivala; arancio = si para). Solo mostri normali ed élite (i padroni hanno le loro combo), ogni ~8 s al massimo.
+//  Bestia: BALZO (da 3 a 7,5 m ti salta addosso)          NonMorto: PRESA (ti afferra e ti tiene un attimo, ti dà Vuoto)
+//  Spirito: SPARIZIONE (riappare alle tue spalle)          Demone: CERCHIO DI FIAMME (anello di fuoco attorno a sé, brucia)
+//  Drago: COLPO DI CODA (anche dietro di sé, ti butta via)  Errante: DOPPIO COLPO (il secondo arriva quando credi sia finita)
+namespace {
+TMap<TWeakObjectPtr<AGolaFoe>, int32> GfFirma;    // mossa firma in preparazione
+TMap<TWeakObjectPtr<AGolaFoe>, float> GfFirmaCd;  // tempo (mondo) dal quale può rifarla
+uint32 GfFirmaSpiegata = 0;                       // la prima volta di ogni famiglia compare una riga che spiega la mossa
+bool GfFirmaSempre = false; int32 GfFirmeFatte = 0;   // collaudo: forza la mossa firma e conta quelle andate a segno
+}
+void GolaFirmaSempre(bool b) { GfFirmaSempre = b; } int32 GolaFirmeFatte() { return GfFirmeFatte; }
+int32 GolaFirmeViste() { int32 N = 0; for (int32 i = 0; i < 6; i++) if (GfFirmaSpiegata & (1u << i)) N++; return N; }
+static float GfFirmaPrepara(AGolaFoe* F, AGolaCharacter* P, float D, bool bForza)
+{
+	if (!F || !P || F->bBoss || F->bMini || F->bComboActive) return -1.f;
+	{ static const bool bTest = FParse::Param(FCommandLine::Get(), TEXT("collaudo")); if (bTest && !bForza) return -1.f; }   /* nel collaudo solo quando la prova le chiede: le altre prove devono restare prevedibili */
+	UWorld* W = F->GetWorld(); const float Ora = W->GetTimeSeconds();
+	if (!bForza) { if (const float* Cd = GfFirmaCd.Find(F)) if (Ora < *Cd) return -1.f; if (FMath::FRand() > 0.24f) return -1.f; }
+	const int32 Fam = (int32)F->Def.Fam; float Wu = -1.f;
+	const float R = F->Def.Attacks.Num() ? F->Def.Attacks[0].Range : 180.f;
+	switch (Fam) {
+	case 0: if (D < 750.f && GolaCaricaSicura(F, P->GetActorLocation())) Wu = 0.55f; break;
+	case 1: if (D < R + 90.f) Wu = 0.8f; break;
+	case 2: if (D < 900.f) { const FVector Dietro = P->GetActorLocation() - P->GetActorForwardVector() * 170.f;
+		AGolaGameMode* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(F)); FHitResult H; FCollisionQueryParams Q; Q.AddIgnoredActor(F); Q.AddIgnoredActor(P);
+		const bool bLibero = !W->LineTraceSingleByChannel(H, P->GetActorLocation(), Dietro, ECC_WorldStatic, Q) && (!GM || GM->CurrentFloor <= 0 || GM->IsWalkableWorld(Dietro));
+		if (bLibero) { if (GM) { GM->SpawnVFX(TEXT("Sfera"), F->GetActorLocation(), FRotator::ZeroRotator, 0.4f, 1.2f, 0.35f); GM->SpawnVFX(TEXT("Sfera"), Dietro, FRotator::ZeroRotator, 0.2f, 1.0f, 0.35f); }
+			F->SetActorLocation(FVector(Dietro.X, Dietro.Y, F->GetActorLocation().Z), false, nullptr, ETeleportType::TeleportPhysics);
+			F->SetActorRotation(FRotator(0, (P->GetActorLocation() - Dietro).Rotation().Yaw, 0)); Wu = 0.45f; } } break;
+	case 3: if (D < 420.f) Wu = 0.9f; break;
+	case 4: if (D < R + 220.f) Wu = 0.7f; break;
+	case 5: if (D < R + 60.f) Wu = 0.5f; break;
+	default: break; }
+	if (Wu < 0.f) return -1.f;
+	GfFirma.Add(F, Fam); GfFirmaCd.Add(F, Ora + 8.f);
+	const bool bParabile = Fam == 2 || Fam == 5;
+	if (F->RingMID) F->RingMID->SetVectorParameterValue("Color", bParabile ? FLinearColor(1.f, 0.5f, 0.05f) : FLinearColor(1.f, 0.02f, 0.02f));
+	if (F->BodyMID) F->BodyMID->SetVectorParameterValue("Color", bParabile ? FLinearColor(1.f, 0.55f, 0.1f) : FLinearColor(1.f, 0.1f, 0.1f));
+	if (F->Ring) F->Ring->SetVisibility(true);
+	if (!(GfFirmaSpiegata & (1u << Fam))) { GfFirmaSpiegata |= 1u << Fam;
+		static const TCHAR* Sp[6] = { TEXT("si raccoglie per un BALZO: scansati di lato"), TEXT("allunga le mani per una PRESA: non si para, rotola via"),
+			TEXT("SPARISCE e riappare alle tue spalle: girati e para"), TEXT("accende un CERCHIO DI FIAMME attorno a sé: allontanati"),
+			TEXT("prepara un COLPO DI CODA: arriva anche dietro di lui"), TEXT("finge di aver finito: il DOPPIO COLPO si para due volte") };
+		if (AGolaGameMode* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(F))) GM->Msg(FString::Printf(TEXT("%s %s"), *F->Def.Name, Sp[Fam])); }
+	return Wu;
+}
+// risolve la mossa firma al momento del colpo; vero se l'ha gestita (il colpo normale non parte)
+static bool GfFirmaColpo(AGolaFoe* F, AGolaCharacter* P, const FGolaAttackDef& A0)
+{
+	int32 Fam = -1; if (!GfFirma.RemoveAndCopyValue(F, Fam) || !P) return false;
+	GfFirmeFatte++;
+	UWorld* W = F->GetWorld(); AGolaGameMode* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(F));
+	const FVector To = (P->GetActorLocation() - F->GetActorLocation()); const float D = To.Size2D(); const FVector Dir = To.GetSafeNormal2D();
+	const float Rc = F->GetSimpleCollisionRadius();
+	FGolaAttackDef A = A0; TWeakObjectPtr<AGolaFoe> Wf = F; TWeakObjectPtr<AGolaCharacter> Wp = P;
+	switch (Fam) {
+	case 0: {   // BALZO: salta, colpisce all'atterraggio se sei ancora lì
+		F->PlayAnim(TEXT("Jump"), false, 0.6f); F->LaunchCharacter(Dir * D * 1.25f + FVector(0, 0, 650.f), true, true);
+		A.Kind = EGolaAtk::Carica; A.Damage *= 1.3f; FTimerHandle Th;
+		W->GetTimerManager().SetTimer(Th, [Wf, Wp, A]() { AGolaFoe* X = Wf.Get(); AGolaCharacter* Y = Wp.Get(); if (!X || !Y || X->bDead) return;
+			if (FVector::Dist2D(X->GetActorLocation(), Y->GetActorLocation()) < X->GetSimpleCollisionRadius() + 150.f) Y->ReceiveHit(X, A, X->GetActorLocation());
+			if (AGolaGameMode* G2 = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(X))) G2->SpawnVFX(TEXT("Onda_Urto"), X->GetActorLocation() - FVector(0, 0, 70), FRotator::ZeroRotator, 0.2f, 1.4f, 0.35f); }, 0.55f, false);
+		return true; }
+	case 1: {   // PRESA
+		F->PlayAnim(TEXT("Attack"), false, 0.6f);
+		if (D <= A.Range + 70.f + Rc * 0.3f) { A.Kind = EGolaAtk::Imparabile; A.Damage *= 1.4f;
+			if (P->ReceiveHit(F, A, F->GetActorLocation())) { P->Vuoto = FMath::Min(100.f, P->Vuoto + 4.f); P->bStaggered = true; P->StaggerT = FMath::Max(P->StaggerT, 0.9f); P->Say(FString::Printf(TEXT("%s ti afferra!"), *F->Def.Name)); } }
+		return true; }
+	case 3: {   // CERCHIO DI FIAMME
+		if (GM) { GM->SpawnVFX(TEXT("Onda_Urto"), F->GetActorLocation() - FVector(0, 0, 80), FRotator::ZeroRotator, 0.4f, 7.6f, 0.5f); GM->SpawnVFX(TEXT("Colonna_Fuoco"), F->GetActorLocation() - FVector(0, 0, 80), FRotator::ZeroRotator, 0.5f, 1.4f, 0.6f); }
+		if (D < 380.f + Rc) { A.Kind = EGolaAtk::Onda; A.Damage *= 1.1f; if (P->ReceiveHit(F, A, F->GetActorLocation())) P->AccumulaStato(1, 30.f); }
+		return true; }
+	case 4: {   // COLPO DI CODA: tutto attorno
+		F->PlayAnim(TEXT("Attack"), false, 0.6f);
+		if (GM) GM->SpawnVFX(TEXT("Scia"), F->GetActorLocation(), FRotator(0, F->GetActorRotation().Yaw + 180.f, 0), 1.2f, 2.0f, 0.4f, 540.f, F);
+		if (D < A.Range + 180.f + Rc * 0.3f) { A.Kind = EGolaAtk::Imparabile; A.Damage *= 1.2f; if (P->ReceiveHit(F, A, F->GetActorLocation())) P->LaunchCharacter(Dir * 900.f + FVector(0, 0, 300.f), true, true); }
+		return true; }
+	case 5: {   // DOPPIO COLPO: il primo subito, il secondo dopo 0,35 s (entrambi parabili)
+		if (D <= A.Range + 60.f) P->ReceiveHit(F, A, F->GetActorLocation());
+		FTimerHandle Th; A.Kind = EGolaAtk::Normale;
+		W->GetTimerManager().SetTimer(Th, [Wf, Wp, A]() { AGolaFoe* X = Wf.Get(); AGolaCharacter* Y = Wp.Get(); if (!X || !Y || X->bDead) return;
+			if (X->RingMID) X->RingMID->SetVectorParameterValue("Color", FLinearColor(1.f, 0.5f, 0.05f));
+			X->PlayAnim(TEXT("Attack"), false, 0.4f);
+			if (FVector::Dist2D(X->GetActorLocation(), Y->GetActorLocation()) <= A.Range + 80.f) Y->ReceiveHit(X, A, X->GetActorLocation()); }, 0.35f, false);
+		return true; }
+	default: return false;   // Spirito: dopo la sparizione il colpo è quello normale (parabile)
+	}
+}
+
+static void GfCaricaTick(AGolaFoe* F, float Dt)
+{
+	AGolaGameMode* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(F));
+	// padroni e minori: mai nel vuoto
+	if ((F->bBoss || F->bMini) && GM && GM->CurrentFloor > 0) {
+		const FVector L = F->GetActorLocation(); const bool bSu = GM->IsWalkableWorld(L);
+		if (bSu && F->GetCharacterMovement() && F->GetCharacterMovement()->IsMovingOnGround()) GfSicuro.FindOrAdd(F) = L;
+		else if (!bSu) if (const FVector* S = GfSicuro.Find(F)) if (FVector::Dist2D(*S, L) > 150.f && F->GetCharacterMovement() && F->GetCharacterMovement()->IsFalling()) {
+			F->SetActorLocation(*S + FVector(0, 0, 30.f), false, nullptr, ETeleportType::TeleportPhysics); F->GetCharacterMovement()->StopMovementImmediately(); }
+	}
+	FGfCarica* C = GfCariche.Find(F); if (!C) return;
+	C->T += Dt; if (F->bDead || C->T > 0.85f) { GfCariche.Remove(F); return; }
+	AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(F, 0));
+	const FVector L = F->GetActorLocation(); const float R = F->GetSimpleCollisionRadius();
+	if (P && !C->bColpito && FVector::Dist2D(P->GetActorLocation(), L) < R + 110.f + C->A.Range * 0.3f && FMath::Abs(P->GetActorLocation().Z - L.Z) < 200.f) { C->bColpito = true; P->ReceiveHit(F, C->A, L - C->Dir * 100.f); }
+	if (C->T < 0.08f) return;   // il primo istante: lo slancio sta partendo
+	FHitResult H; FCollisionQueryParams Q; Q.AddIgnoredActor(F); if (P) Q.AddIgnoredActor(P);
+	const bool bMuro = F->GetWorld()->SweepSingleByChannel(H, L, L + C->Dir * (R + 60.f), FQuat::Identity, ECC_WorldStatic, FCollisionShape::MakeSphere(FMath::Max(30.f, R * 0.6f)), Q)
+		&& H.ImpactNormal.Z < 0.6f;   // un muro, non il pavimento o una rampa
+	if (!bMuro) return;
+	// SCHIANTO
+	GfCariche.Remove(F);
+	const bool bGrosso = F->bBoss || F->bMini;
+	F->GetCharacterMovement()->StopMovementImmediately();
+	F->Stagger(bGrosso ? 1.2f : 1.8f);
+	F->HurtBy(nullptr, F->MaxHP * (bGrosso ? 0.02f : 0.12f));
+	GolaPosturaColpo(F, bGrosso ? 60.f : 45.f, P);
+	if (GM) GM->SpawnVFX(TEXT("Onda_Urto"), H.ImpactPoint, FRotator::ZeroRotator, 0.35f, 1.4f, 0.4f);
+	GolaVfx_Scossa(F->GetWorld(), H.ImpactPoint, 10.f, 1100.f);
+	GolaSfx(F, TEXT("Colpo_Metallo"), H.ImpactPoint, 1.1f, 0.5f);
+	if (P) P->Say(FString::Printf(TEXT("%s si schianta contro l'ostacolo!"), *F->Def.Name));
+}
+
 
 AGolaFoe::AGolaFoe() {
 	PrimaryActorTick.bCanEverTick = true;
@@ -256,7 +401,7 @@ void AGolaFoe::Hurt(float Dmg, AGolaCharacter* By) {
 	else if (Def.Name.Contains(TEXT("Goblin")) && FMath::FRand() < 0.35f) GolaSfx(this, TEXT("Urlo_Goblin"), GetActorLocation(), 0.6f);
 	if (HP <= 0) { bDead = true; if (Def.Leadership > 0) for (AGolaFoe* F : Followers()) F->OnLeaderDied(this); if (auto* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GM->OnFoeDied(this); SetLifeSpan(30.f); GetCharacterMovement()->DisableMovement(); if (!bRigged) SetActorRotation(FRotator(0, GetActorRotation().Yaw, 80)); if (BodyMID) BodyMID->SetVectorParameterValue("Color", Def.Tint * 0.35f); Ring->SetVisibility(false); }
 }
-void AGolaFoe::Stagger(float S) { StaggerT = S; Windup = 0; CurAtk = -1; bFeint = false; FeintGap = 0.f; if (S > 0.3f) { ComboQ.Empty(); bComboActive = false; } Ring->SetVisibility(false); }
+void AGolaFoe::Stagger(float S) { GfFirma.Remove(this); StaggerT = S; Windup = 0; CurAtk = -1; bFeint = false; FeintGap = 0.f; if (S > 0.3f) { ComboQ.Empty(); bComboActive = false; } Ring->SetVisibility(false); }
 void AGolaFoe::Freeze(float S) { FreezeT = S; }
 void AGolaFoe::Voice() { if (Def.Voice.Num() == 0) return; if (auto* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GM->Shout(this, Def.Voice[FMath::RandRange(0, Def.Voice.Num()-1)]); }
 
@@ -272,7 +417,7 @@ void AGolaFoe::StartAttack(AGolaCharacter* P) {
 	for (const FGolaAttackDef& A : Def.Attacks) {
 		float w = 1.f;
 		if (A.Kind == EGolaAtk::Proiettile) w = D > 500.f ? 4.f : 0.4f;
-		else if (A.Kind == EGolaAtk::Carica) w = D > 350.f ? 3.f : 0.3f;
+		else if (A.Kind == EGolaAtk::Carica) w = (P && !GfLineaSicura(this, P->GetActorLocation())) ? 0.f : D > 350.f ? 3.f : 0.3f;   /* (18 nov) mai una carica verso il vuoto */
 		else if (D > A.Range + 120.f) w = 0.15f;
 		if (P && P->bBlocking && (A.Kind == EGolaAtk::Pesante || A.Kind == EGolaAtk::Imparabile)) w *= 2.5f;   // rompe la guardia
 		if (ParriedCount >= 2 && !A.Parryable()) w *= 3.f;                                                   // se lo pari sempre, passa agli imparabili
@@ -282,6 +427,7 @@ void AGolaFoe::StartAttack(AGolaCharacter* P) {
 	float r = FMath::FRand() * Tot; CurAtk = 0; for (int32 i = 0; i < Wts.Num(); i++) { r -= Wts[i]; if (r <= 0) { CurAtk = i; break; } }
 	const FGolaAttackDef& A = Def.Attacks[CurAtk];
 	Windup = A.Windup; AtkTimer = A.Cooldown + A.Windup;
+	{ const float MzWu = GfFirmaPrepara(this, P, D, GfFirmaSempre); if (MzWu > 0.f) { Windup = MzWu; AtkTimer = A.Cooldown + MzWu; bAmbushStrike = false; return; } }   /* (19 nov) mossa firma della famiglia */
 	if (bAmbushStrike) { bAmbushStrike = false; Windup *= 0.35f; AtkTimer = A.Cooldown + Windup; }   // dall'imboscata: colpisce quasi senza preavviso
 	else StyleOnStart(P);
 	// telegraph: orange = parryable, red = unparryable
@@ -293,6 +439,7 @@ void AGolaFoe::Land(AGolaCharacter* P) {
 	Ring->SetVisibility(false); if (BodyMID) BodyMID->SetVectorParameterValue("Color", Def.Tint);
 	if (CurAtk < 0 || !P) return;
 	FGolaAttackDef A = Def.Attacks[CurAtk]; CurAtk = -1;
+	if (GfFirmaColpo(this, P, A)) return;   /* (19 nov) mossa firma */
 	const float Dist = FVector::Dist(P->GetActorLocation(), GetActorLocation());
 	if (Def.Name.StartsWith(TEXT("Camazotz")) || BossName.StartsWith(TEXT("Camazotz"))) { if (P->HP < P->MaxHP * 0.15f && Dist <= A.Range + 60.f) { A.Damage = P->MaxHP * 3.f; A.Kind = EGolaAtk::Imparabile; if (auto* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GM->Msg(TEXT("Camazotz ti trova nel buio. Una sola falciata.")); } }
 	if (Def.Name == TEXT("Qalupalik") && A.Kind == EGolaAtk::Carica && Dist < 600.f) { P->LaunchCharacter((GetActorLocation() - P->GetActorLocation()).GetSafeNormal2D() * 900.f, true, false); if (auto* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GM->Msg(TEXT("Unghie verdi ti afferrano: la Qalupalik ti trascina verso il ghiaccio!")); }
@@ -307,7 +454,7 @@ void AGolaFoe::Land(AGolaCharacter* P) {
 		else { if (Dist <= A.Range * 1.5f) { P->LaunchCharacter(-Dir * FMath::Min(Dist, 500.f) * 2.f + FVector(0, 0, 150.f), true, true); P->AccumulaStato(3, 35.f); } if (GMs) { GMs->Msg(TEXT("Il frustino ti avvolge le gambe e ti tira a sé!")); GMs->SpawnVFX(TEXT("Catene"), P->GetActorLocation(), FRotator::ZeroRotator, 0.5f, 0.8f, 0.6f, 0.f, P); } }
 		if (GMs) GMs->SpawnVFX(TEXT("Scia"), GetActorLocation(), FRotator(0, Dir.Rotation().Yaw + 90.f, 0), 1.f, 1.6f, 0.4f, 0.f, this);
 		if (Dist <= A.Range * 1.5f) P->ReceiveHit(this, A, GetActorLocation()); return; }
-	if (A.Kind == EGolaAtk::Carica) { if (auto* GMv = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GMv->SpawnVFX(TEXT("Scia"), GetActorLocation(), FRotator(0, (P->GetActorLocation() - GetActorLocation()).Rotation().Yaw + 90.f, 0), 1.f, 1.6f, 0.4f, 0.f, this); LaunchCharacter((P->GetActorLocation() - GetActorLocation()).GetSafeNormal2D() * 1400.f, true, false); if (Dist <= A.Range * 1.5f) P->ReceiveHit(this, A, GetActorLocation()); return; }
+	if (A.Kind == EGolaAtk::Carica) { if (auto* GMv = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GMv->SpawnVFX(TEXT("Scia"), GetActorLocation(), FRotator(0, (P->GetActorLocation() - GetActorLocation()).Rotation().Yaw + 90.f, 0), 1.f, 1.6f, 0.4f, 0.f, this); { const FVector MzDir = (P->GetActorLocation() - GetActorLocation()).GetSafeNormal2D(); LaunchCharacter(MzDir * 1400.f, true, false); FGfCarica& MzC = GfCariche.FindOrAdd(this); MzC = FGfCarica(); MzC.Dir = MzDir; MzC.A = A; } return; }   /* (18 nov) slancio: colpisce se ti passa addosso, si schianta sui muri */
 	if (A.Kind == EGolaAtk::Proiettile) { if (auto* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GM->SpawnProjectile(this, A); return; }
 	if (Dist <= A.Range + 60.f) {
 		if (!bBoss && !bMini) { FHitResult H; FCollisionQueryParams Q; Q.AddIgnoredActor(this); Q.AddIgnoredActor(P);   // come il giocatore: niente colpi attraverso i muri (nella partita automatica un goblin uccideva il robot da dietro una parete)
@@ -321,6 +468,7 @@ bool AGolaFoe::TryDodge(AGolaCharacter* P) {
 	static const bool bTest = FParse::Param(FCommandLine::Get(), TEXT("collaudo")); if (bTest) return false;   // nel collaudo i colpi devono andare a segno
 	if (FMath::FRand() > 0.06f * Def.Wits) return false;
 	DodgeCd = 3.5f; const FVector To = (P->GetActorLocation() - GetActorLocation()).GetSafeNormal2D(); const FVector Side = FVector::CrossProduct(To, FVector::UpVector) * (FMath::RandBool() ? 1.f : -1.f);
+	if (!GfLineaSicura(this, GetActorLocation() + Side * 50.f)) return false;   /* (18 nov) niente schivate verso il vuoto */
 	LaunchCharacter(Side * 900.f - To * 250.f + FVector(0, 0, 120.f), true, true); GolaSfx(this, TEXT("Schivata"), GetActorLocation(), 0.5f);
 	return true;
 }
@@ -335,7 +483,9 @@ void AGolaFoe::Poof() {
 }
 void GolaBossRequisitoTick(class AGolaFoe* F, float Dt);   /* GolaBossVita.cpp */
 void GolaBossVelocita(class AGolaFoe* F);   /* GolaBossVita.cpp: il padrone è più veloce di tutti i mostri del suo piano */
-void AGolaFoe::Tick(float Dt) { GOLA_PROF("Mostri");
+
+void GolaBossFirmaTick(AGolaFoe* F, float Dt);   /* GolaBossFirme.cpp */
+void AGolaFoe::Tick(float Dt) { GOLA_PROF("Mostri"); GfCaricaTick(this, Dt); if ((bBoss || bMini) && !bDead) GolaBossFirmaTick(this, Dt);
 	Super::Tick(Dt);
 	if ((bBoss || bMini || Def.Scale > 1.5f) && GetMesh()) if (APlayerController* CPcf = UGameplayStatics::GetPlayerController(this, 0)) if (CPcf->PlayerCameraManager) {   /* (13 nov) la camera dentro un mostro gigante (le ossa di Gashadokuro riempivano lo schermo): il corpo sparisce finché la camera non ne esce */
 		static TSet<TWeakObjectPtr<AGolaFoe>> Nascosti; const FBoxSphereBounds Bc = GetMesh()->Bounds; const FVector Cc = CPcf->PlayerCameraManager->GetCameraLocation();
@@ -465,6 +615,7 @@ void AGolaFoe::Tick(float Dt) { GOLA_PROF("Mostri");
 		GCm->MaxWalkSpeed = FMath::FInterpTo(GCm->MaxWalkSpeed, Def.Speed * Andatura, Dt, 3.f); } }
 	if (FeintGap > 0.f) { FeintGap -= Dt; if (FeintGap <= 0.f && CurAtk >= 0) { Windup = 0.3f; Ring->SetVisibility(true); SetActorRotation(FRotator(0, (P->GetActorLocation() - GetActorLocation()).Rotation().Yaw, 0)); PlayAnim(TEXT("Attack"), false, 0.6f, 0.3f); } return; }   // dopo la finta: colpo vero, rapido
 	if (bFeint && Windup > 0 && Windup <= FeintAt) { bFeint = false; Windup = 0.f; FeintGap = 0.22f; Ring->SetVisibility(false); if (BodyMID) BodyMID->SetVectorParameterValue("Color", Def.Tint); PlayAnim(TEXT("Idle"), true); return; }   // FINTA: il cerchio si spegne... e si riaccende subito
+{ static TMap<TWeakObjectPtr<AGolaFoe>, float> GfWuMax;   /* (19 nov) l'anello di preavviso si stringe fino all'impatto: quando è piccolo, è il momento del parry */	  if (Windup > 0.f && Ring->IsVisible()) { float& Wm = GfWuMax.FindOrAdd(this); if (Windup > Wm) Wm = Windup; const float K = Wm > 0.f ? FMath::Clamp(Windup / Wm, 0.f, 1.f) : 0.f; Ring->SetRelativeScale3D(FVector(3.f * (0.3f + 0.7f * K))); }	  else if (GfWuMax.Remove(this) > 0) Ring->SetRelativeScale3D(FVector(3.f)); }
 	if (Windup > 0) { Windup -= Dt; if (Windup <= 0) { if (Target) { const FGolaAttackDef& A = Def.Attacks[FMath::Max(0, CurAtk)]; CurAtk = -1; Ring->SetVisibility(false); if (BodyMID) BodyMID->SetVectorParameterValue("Color", Def.Tint); if (Dist <= A.Range + 80.f) Target->HurtBy(this, A.Damage * 0.8f); } else { const int32 Was = CurAtk; Land(P);
 		if (ComboQ.Num() > 0) { ApplyComboStep(P); return; }   // combo: la mossa successiva parte subito
 		if (bComboActive) { bComboActive = false; TriggerExhaust(); return; }   // fine combo: esausto, punisci
@@ -815,7 +966,8 @@ bool AGolaFoe::BuildBossCombo() {
 	return ComboQ.Num() > 0;
 }
 void AGolaFoe::ApplyComboStep(AGolaCharacter* P) {
-	if (ComboQ.Num() == 0 || !P) return; const FGolaComboStep St = ComboQ[0]; ComboQ.RemoveAt(0);
+	if (ComboQ.Num() == 0 || !P) return; FGolaComboStep St = ComboQ[0]; ComboQ.RemoveAt(0);
+	if (St.Kind == EGolaAtk::Carica && !GfLineaSicura(this, P->GetActorLocation())) St.Kind = EGolaAtk::Pesante;   /* (18 nov) dirupo sulla linea: niente carica */
 	AGolaGameMode* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this));
 	const FVector To = (P->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
 	// la mossa: l'attacco del boss del tipo richiesto (se non lo ha, il suo colpo più simile)
@@ -824,7 +976,7 @@ void AGolaFoe::ApplyComboStep(AGolaCharacter* P) {
 	if (Idx < 0) Idx = 0;
 	if (St.Act == 1) { const FVector Side = FVector::CrossProduct(To, FVector::UpVector) * (FMath::RandBool() ? 1.f : -1.f); const FVector Dst = P->GetActorLocation() + Side * 220.f - To * 60.f; FHitResult H;   // balzo: riappare al tuo fianco
 		if (!GetWorld()->LineTraceSingleByChannel(H, GetActorLocation(), Dst, ECC_WorldStatic)) { if (GM) GM->SpawnVFX(TEXT("Onda_Urto"), GetActorLocation() - FVector(0, 0, 80), FRotator::ZeroRotator, 0.3f, 1.2f, 0.3f); SetActorLocation(Dst + FVector(0, 0, 10), true); GolaSfx(this, TEXT("Magia"), Dst, 0.6f, 0.8f); } }
-	if (St.Act == 2) LaunchCharacter(-To * 1100.f + FVector(0, 0, 350.f), true, true);   // salto indietro: prende le distanze
+	if (St.Act == 2 && GfLineaSicura(this, GetActorLocation() - To * 50.f)) LaunchCharacter(-To * 1100.f + FVector(0, 0, 350.f), true, true);   // salto indietro (mai verso il vuoto): prende le distanze
 	if (St.Act == 3) SpawnBossAoE(P);                                                     // pioggia di cerchi mentre carica il colpo
 	if (St.Act == 4) { PlayAnim(TEXT("Command"), false, 0.8f); GolaSfx(this, TEXT("Ruggito"), GetActorLocation(), 1.f, 0.75f); if (GM) GM->SpawnVFX(TEXT("Onda_Urto"), GetActorLocation() - FVector(0, 0, 80), FRotator::ZeroRotator, 0.4f, 2.5f, 0.6f); }
 	CurAtk = Idx; const FGolaAttackDef& A = Def.Attacks[Idx];

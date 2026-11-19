@@ -18,14 +18,48 @@
 #include "GolaCharacter.h"
 #include "GolaGameMode.h"
 #include "GolaAudio.h"
+#include "GolaFoe.h"
+#include "EngineUtils.h"
+
+// IL RAMPINO IN COMBATTIMENTO (18 nov) — Brendon: "rendi tutto più divertente con il rampino, come Just Cause ma non troppo op: forte ma non un dio".
+// Guarda un mostro (entro 14 m, vista libera) quando non c'è un anello in mira e premi [Y / rotella]:
+//  - mostro piccolo: STRAPPO, lo tiri verso di te e arriva sbilanciato (se stava caricando un colpo, anche a distanza, lo interrompi);
+//  - mostro grosso, élite, padrone: LANCIO, la corda tira te e lo colpisci con un calcio volante (postura; ai padroni poca e niente barcollo).
+// Limiti: 2 cariche di corda, una torna ogni 5 s; i padroni non si tirano mai (e quindi mai nel vuoto).
+void GolaPosturaColpo(AGolaFoe* F, float Q, AGolaCharacter* P);   // GolaPostura.cpp
 
 namespace {
 struct FGrAncora { FVector Pos, Arrivo; TWeakObjectPtr<AStaticMeshActor> Luce; TWeakObjectPtr<UMaterialInstanceDynamic> Md; };
 TArray<FGrAncora> GrAncore; int32 GrMira = -1; int32 GrTiro = -1; float GrTiroT = 0.f; TWeakObjectPtr<AStaticMeshActor> GrCorda;
 const float GrPortata = 1600.f;
+TWeakObjectPtr<AGolaFoe> GrFoeMira, GrFoeTiro; float GrFoeT = 0.f; float GrCariche = 2.f; const float GrFoePortata = 1400.f;
+bool GrPiccolo(const AGolaFoe* F) { return F && !F->bBoss && !F->bMini && !F->bElite && F->Def.Scale <= 1.35f; }
+void GrCordaVerso(AStaticMeshActor* C, const FVector& Da, const FVector& A)
+{
+	if (!C) return; const FVector Dc = A - Da; C->SetActorHiddenInGame(false);
+	C->SetActorLocationAndRotation(Da + Dc * 0.5f, FRotationMatrix::MakeFromZ(Dc.GetSafeNormal()).Rotator()); C->SetActorScale3D(FVector(0.03f, 0.03f, Dc.Size() / 100.f));
+}
+void GrCreaCorda(UWorld* W, const FVector& Pos)
+{
+	if (GrCorda.IsValid() || !W) return;
+	static UStaticMesh* Cil = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")); if (Cil && !Cil->IsRooted()) Cil->AddToRoot();
+	if (AStaticMeshActor* C = W->SpawnActor<AStaticMeshActor>(Pos, FRotator::ZeroRotator)) { C->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable); C->GetStaticMeshComponent()->SetStaticMesh(Cil);
+		C->GetStaticMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->GetStaticMeshComponent()->SetCastShadow(false); GrCorda = C; }
+}
+// lo strappo vero e proprio (usato anche dal collaudo)
+void GrStrappo(AGolaCharacter* P, AGolaFoe* F)
+{
+	const FVector D = P->GetActorLocation() - F->GetActorLocation(); const float Dist = D.Size2D();
+	const bool bCaricava = F->GetWindup() > 0.f;
+	F->LaunchCharacter(D.GetSafeNormal2D() * FMath::Clamp((Dist - 180.f) * 2.1f, 400.f, 2600.f) + FVector(0, 0, 320.f), true, true);
+	F->Stagger(bCaricava ? 1.6f : 1.1f);
+	GolaPosturaColpo(F, bCaricava ? 40.f : 22.f, P);
+	P->Say(bCaricava ? FString::Printf(TEXT("STRAPPO — %s interrotto e sbilanciato!"), *F->Def.Name) : FString::Printf(TEXT("STRAPPO — %s arriva sbilanciato"), *F->Def.Name));
+}
 }
 
-void GolaRampinoPulisci() { GrAncore.Reset(); GrMira = GrTiro = -1; GrCorda = nullptr; }
+void GolaRampinoPulisci() { GrAncore.Reset(); GrMira = GrTiro = -1; GrCorda = nullptr; GrFoeMira = nullptr; GrFoeTiro = nullptr; GrCariche = 2.f; }
+float GolaRampinoCariche() { return GrCariche; }
 
 void GolaAncoraAggiungi(UWorld* W, TArray<AActor*>& FA, const FVector& Anello, const FVector& Arrivo)
 {
@@ -47,7 +81,8 @@ void GolaAncoraAggiungi(UWorld* W, TArray<AActor*>& FA, const FVector& Anello, c
 
 void GolaRampinoTick(UWorld* W, float Dt)
 {
-	if (!W || GrAncore.Num() == 0) return;
+	if (!W) return;
+	GrCariche = FMath::Min(2.f, GrCariche + Dt / 5.f);
 	AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(W, 0)); APlayerController* PC = W->GetFirstPlayerController();
 	AGolaGameMode* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(W));
 	if (!P || !PC || !PC->PlayerCameraManager || !GM) return;
@@ -60,6 +95,27 @@ void GolaRampinoTick(UWorld* W, float Dt)
 		else { M->SetMovementMode(MOVE_Flying); M->Velocity = D.GetSafeNormal() * FMath::Min(2200.f, 600.f + GrTiroT * 3000.f);
 			if (AStaticMeshActor* C = GrCorda.Get()) { const FVector H = L + FVector(0, 0, 60.f); const FVector Dc = A.Pos - H; C->SetActorHiddenInGame(false);
 				C->SetActorLocationAndRotation(H + Dc * 0.5f, FRotationMatrix::MakeFromZ(Dc.GetSafeNormal()).Rotator()); C->SetActorScale3D(FVector(0.03f, 0.03f, Dc.Size() / 100.f)); } }
+		return;
+	}
+	// LANCIO in corso: la corda ti porta sul mostro grosso, calcio volante all'arrivo
+	if (AGolaFoe* Ft = GrFoeTiro.Get()) {
+		GrFoeT += Dt; const FVector L = P->GetActorLocation(); const FVector Fp = Ft->GetActorLocation(); const FVector D = Fp - L;
+		const float Arrivo = 120.f + Ft->GetSimpleCollisionRadius();
+		if (Ft->bDead || GrFoeT > 1.6f) { GrFoeTiro = nullptr; M->SetMovementMode(MOVE_Falling); if (AStaticMeshActor* C = GrCorda.Get()) C->SetActorHiddenInGame(true); return; }
+		if (D.Size() < Arrivo) {
+			GrFoeTiro = nullptr; M->SetMovementMode(MOVE_Falling); M->Velocity = -D.GetSafeNormal2D() * 650.f + FVector(0, 0, 480.f);   // rimbalzi indietro: niente calci a raffica
+			if (AStaticMeshActor* C = GrCorda.Get()) C->SetActorHiddenInGame(true);
+			const bool bGrosso = Ft->bBoss || Ft->bMini;
+			Ft->Hurt(Ft->MaxHP * (bGrosso ? 0.012f : 0.07f), P);
+			GolaPosturaColpo(Ft, bGrosso ? 22.f : 30.f, P);
+			if (!bGrosso) Ft->Stagger(0.6f);
+			GM->SpawnVFX(TEXT("Onda_Urto"), Fp, FRotator::ZeroRotator, 0.25f, 1.2f, 0.35f);
+			GolaSfx(P, TEXT("Colpo_Metallo"), Fp, 0.9f, 0.8f);
+			P->Say(FString::Printf(TEXT("CALCIO DI CORDA su %s"), *Ft->Def.Name));
+			return;
+		}
+		M->SetMovementMode(MOVE_Flying); M->Velocity = D.GetSafeNormal() * FMath::Min(2600.f, 900.f + GrFoeT * 4000.f);
+		GrCordaVerso(GrCorda.Get(), L + FVector(0, 0, 60.f), Fp + FVector(0, 0, 40.f));
 		return;
 	}
 	static float GrMiraT = 0.f; GrMiraT -= Dt; const bool bMiraOra = GrMiraT <= 0.f; if (bMiraOra) GrMiraT = 0.1f;   /* (15 nov) la mira si ricalcola 10 volte al secondo (raggi di controllo) */
@@ -81,7 +137,35 @@ void GolaRampinoTick(UWorld* W, float Dt)
 			if (AStaticMeshActor* C = W->SpawnActor<AStaticMeshActor>(P->GetActorLocation(), FRotator::ZeroRotator)) { C->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable); C->GetStaticMeshComponent()->SetStaticMesh(Cil);
 				C->GetStaticMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->GetStaticMeshComponent()->SetCastShadow(false); GrCorda = C; } }
 	}
+	// MIRA SUI MOSTRI (solo se nessun anello è in mira): il più centrato davanti alla camera, entro 14 m e con la vista libera
+	static float GrVisT = 0.f; static TWeakObjectPtr<AGolaFoe> GrVisF;
+	if (GrVisT > 0.f) { GrVisT -= Dt; AGolaFoe* Fv = GrVisF.Get();
+		if (GrVisT <= 0.f || !Fv) { if (AStaticMeshActor* C = GrCorda.Get()) C->SetActorHiddenInGame(true); GrVisT = 0.f; }
+		else GrCordaVerso(GrCorda.Get(), P->GetActorLocation() + FVector(0, 0, 60.f), Fv->GetActorLocation() + FVector(0, 0, 40.f)); }
+	if (Best >= 0 || GM->MenuKind != 0 || GM->InDialogue()) { GrFoeMira = nullptr; return; }
+	if (bMiraOra) {
+		AGolaFoe* Bf = nullptr; float Bs = 0.f;
+		for (TActorIterator<AGolaFoe> It(W); It; ++It) { AGolaFoe* F = *It;
+			if (F->bDead || !F->bHostile || F->bGuard) continue;
+			const float Dp = FVector::Dist(F->GetActorLocation(), P->GetActorLocation()); if (Dp > GrFoePortata || Dp < 250.f) continue;
+			const float Dot = FVector::DotProduct((F->GetActorLocation() - Cam).GetSafeNormal(), Fw); if (Dot < 0.93f || Dot <= Bs) continue;
+			FHitResult H; FCollisionQueryParams Qf; Qf.AddIgnoredActor(P); Qf.AddIgnoredActor(F);
+			if (W->LineTraceSingleByChannel(H, P->GetActorLocation() + FVector(0, 0, 60.f), F->GetActorLocation() + FVector(0, 0, 30.f), ECC_WorldStatic, Qf)) continue;
+			Bf = F; Bs = Dot; }
+		if (Bf && Bf != GrFoeMira.Get()) P->Say(GrPiccolo(Bf) ? TEXT("[Y / rotella] Strappo: tiralo a te") : TEXT("[Y / rotella] Lancio: calcio di corda"));
+		GrFoeMira = Bf;
+	}
+	AGolaFoe* Fm = GrFoeMira.Get();
+	if (Fm && !Fm->bDead && (PC->WasInputKeyJustPressed(EKeys::Y) || PC->WasInputKeyJustPressed(EKeys::MiddleMouseButton))) {
+		{ extern bool GolaFameSpendi(float Q); if (GrCariche < 1.f) { if (!GolaFameSpendi(25.f)) { P->Say(TEXT("La corda si sta riavvolgendo... (o 25 di Fame)")); return; } GrCariche += 1.f; P->Say(TEXT("La Fame tende la corda")); } }   /* (19 nov) senza cariche il rampino costa Fame */
+		GrCariche -= 1.f; GrCreaCorda(W, P->GetActorLocation()); GolaSfx(P, TEXT("Colpo_Metallo"), P->GetActorLocation(), 0.5f, 1.5f);
+		if (GrPiccolo(Fm)) { GrStrappo(P, Fm); GrVisT = 0.25f; GrVisF = Fm; }
+		else { GrFoeTiro = Fm; GrFoeT = 0.f; }
+	}
 }
+
+// per il collaudo: strappo sul mostro indicato; ritorna false se non è un mostro piccolo
+bool GolaRampinoStrappoProva(AGolaCharacter* P, AGolaFoe* F) { if (!P || !F || !GrPiccolo(F)) return false; GrStrappo(P, F); return true; }
 
 // per il collaudo: tira il giocatore verso l'anello più vicino (senza mira) e dice dove deve arrivare
 bool GolaRampinoProva(AGolaCharacter* P, FVector& Arrivo)

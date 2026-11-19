@@ -106,7 +106,9 @@ bool AGolaCharacter::ChordGate(int32 Id) {
 
 // ------------------------------------------------------------------ MOSSA SPECIALE
 void AGolaCharacter::MossaSpeciale() {
-	if (BarraMossa < 100.f) { Say(FString::Printf(TEXT("Mossa speciale non pronta (%.0f%%)."), BarraMossa)); return; }
+	if (BarraMossa < 100.f) { extern float GolaFameVal(); extern bool GolaFameSpendi(float Q);   /* (19 nov) la Fame paga la mossa speciale se la barra non è piena */
+		if (bMounted || bRolling || bStaggered || !GolaFameSpendi(60.f)) { Say(FString::Printf(TEXT("Mossa speciale non pronta (%.0f%%) — oppure 60 di Fame (hai %.0f)."), BarraMossa, GolaFameVal())); return; }
+		BarraMossa = 100.f; }
 	if (bMounted || bRolling || bStaggered) return;
 	BarraMossa = 0.f; AGolaGameMode* G = GM_(this);
 	const FGolaArma* A = ArmaInMano(); const FGolaArmaDef* D = A ? FGolaGear::Arma(A->Def) : nullptr; const EGolaArmaTipo T = D ? D->Tipo : EGolaArmaTipo::Spada;

@@ -1,0 +1,96 @@
+// MECCANICHE FIRMA DEI PADRONI (19 nov) — Docs\COMBATTIMENTO.md, punto 7. Ogni padrone dei primi blocchi ha un gesto suo, leggibile, che cambia
+// il modo di combatterlo (non solo "più vita e più danno"):
+//  - ANNIS FACCIA BLU: sotto l'80% della vita si avvolge nel VELO e sparisce per 3 s; restano solo i fuochi fatui dei suoi passi. Se la colpisci, riappare.
+//  - GASHADOKURO: la MANO DELLA FOSSA — un cerchio sotto i tuoi piedi, 1,3 s dopo una mano d'ossa esce dal suolo (non si para: spostati).
+//    Se lo lasci stare 10 s le sue ossa si ricompongono (vita che torna): stare lontani non paga.
+//  - LESHY ANTICO: al 66% e al 33% della vita chiama due Spiritelli dal bosco.
+//  - CHIMERA: le TRE TESTE si alternano ogni 12 s; la testa di leone sputa fuoco (brucia), quella di serpe veleno, quella di capra carica (già sua).
+// Modulo a parte, senza campi negli header.
+#include "CoreMinimal.h"
+#include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "GolaFoe.h"
+#include "GolaCharacter.h"
+#include "GolaGameMode.h"
+#include "GolaAudio.h"
+
+namespace {
+struct FGbfStato { float T = 3.5f, VeloT = 0.f, UltimoHP = -1.f, CalmaT = 0.f, ManoT = 0.f; FVector ManoPos = FVector::ZeroVector; int32 Chiamate = 0, Testa = 0; bool bMano = false; };
+TMap<TWeakObjectPtr<AGolaFoe>, FGbfStato> GbfMappa;
+int32 GbfGesti = 0;
+FString GbfNome(const AGolaFoe* F) { return F->BossName.IsEmpty() ? F->Def.Name : F->BossName; }
+FGolaAttackDef GbfAtk(const AGolaFoe* F, EGolaAtk K, float Mul)
+{
+	FGolaAttackDef A; if (F->Def.Attacks.Num()) A = F->Def.Attacks[0];
+	A.Kind = K; A.Damage *= Mul; return A;
+}
+}
+int32 GolaBossGesti() { return GbfGesti; }
+void GolaBossFirmePulisci() { GbfMappa.Reset(); }
+
+void GolaBossFirmaTick(AGolaFoe* F, float Dt)
+{
+	if (!F || F->bDead || !(F->bBoss || F->bMini)) return;
+	UWorld* W = F->GetWorld(); AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(F, 0)); if (!P) return;
+	AGolaGameMode* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(F)); if (!GM) return;
+	const FString N = GbfNome(F);
+	const int32 Tipo = N.Contains(TEXT("Annis")) ? 0 : N.Contains(TEXT("Gashadokuro")) ? 1 : N.Contains(TEXT("Leshy")) ? 2 : N.Contains(TEXT("Chimera")) ? 3 : -1;
+	if (Tipo < 0) return;
+	FGbfStato& S = GbfMappa.FindOrAdd(F);
+	const bool bColpito = S.UltimoHP >= 0.f && F->HP < S.UltimoHP - 0.5f; S.UltimoHP = F->HP;
+	const float Dp = FVector::Dist2D(F->GetActorLocation(), P->GetActorLocation());
+	if (Dp > 3000.f) return;   // lontano: niente gesti
+	const float Hf = F->MaxHP > 0.f ? F->HP / F->MaxHP : 1.f;
+	S.T -= Dt;
+	switch (Tipo) {
+	case 0: {   // ANNIS: il velo
+		if (S.VeloT > 0.f) { S.VeloT -= Dt;
+			static float Passi = 0.f; Passi -= Dt; if (Passi <= 0.f) { Passi = 0.35f; GM->SpawnVFX(TEXT("Sfera"), F->GetActorLocation() - FVector(0, 0, 70), FRotator::ZeroRotator, 0.1f, 0.3f, 0.9f); }
+			if (S.VeloT <= 0.f || bColpito) { S.VeloT = 0.f; if (F->GetMesh()) F->GetMesh()->SetVisibility(true, true); if (bColpito) P->Say(TEXT("Annis riappare: l'hai presa!")); } }
+		else if (Hf < 0.8f && S.T <= 0.f) { S.T = 18.f; S.VeloT = 3.f; GbfGesti++;
+			if (F->GetMesh()) F->GetMesh()->SetVisibility(false, true);
+			GM->SpawnVFX(TEXT("Onda_Urto"), F->GetActorLocation() - FVector(0, 0, 70), FRotator::ZeroRotator, 0.3f, 1.6f, 0.5f);
+			GM->Msg(TEXT("Annis si avvolge nel VELO e sparisce: segui i fuochi fatui dei suoi passi")); }
+		break; }
+	case 1: {   // GASHADOKURO: la mano della fossa + le ossa che si ricompongono
+		if (bColpito) S.CalmaT = 0.f; else S.CalmaT += Dt;
+		if (S.CalmaT > 10.f && F->HP < F->MaxHP) { F->HP = FMath::Min(F->MaxHP, F->HP + F->MaxHP * 0.005f * Dt); S.UltimoHP = F->HP;
+			static float Avviso = 0.f; Avviso -= Dt; if (Avviso <= 0.f) { Avviso = 12.f; GM->Msg(TEXT("Le ossa di Gashadokuro si ricompongono: non dargli tregua")); } }
+		if (S.bMano) { S.ManoT -= Dt;
+			if (S.ManoT <= 0.f) { S.bMano = false;
+				GM->SpawnVFX(TEXT("Onda_Urto"), S.ManoPos, FRotator::ZeroRotator, 0.2f, 2.4f, 0.45f); GolaSfx(F, TEXT("Colpo_Metallo"), S.ManoPos, 1.f, 0.5f);
+				if (FVector::Dist2D(P->GetActorLocation(), S.ManoPos) < 230.f) { if (P->ReceiveHit(F, GbfAtk(F, EGolaAtk::Imparabile, 1.3f), S.ManoPos)) P->LaunchCharacter(FVector(0, 0, 700.f), true, true); } } }
+		else if (S.T <= 0.f) { S.T = 14.f; S.bMano = true; S.ManoT = 1.3f; GbfGesti++;
+			S.ManoPos = P->GetActorLocation() - FVector(0, 0, P->GetSimpleCollisionCylinderExtent().Z - 5.f);
+			GM->SpawnVFX(TEXT("Cerchio_Runico"), S.ManoPos, FRotator::ZeroRotator, 2.2f, 2.3f, 1.3f, 120.f);
+			if (S.Chiamate == 0) { S.Chiamate = 1; GM->Msg(TEXT("Un cerchio sotto i tuoi piedi: la MANO DELLA FOSSA sta per uscire, spostati!")); } }
+		break; }
+	case 2: {   // LESHY: chiama gli spiritelli
+		const int32 Voluti = Hf < 0.33f ? 2 : Hf < 0.66f ? 1 : 0;
+		if (S.Chiamate < Voluti) { S.Chiamate++; GbfGesti++;
+			const FGolaMobDef* Sd = nullptr; for (const FGolaMobDef& M : GM->Mobs) if (M.Name == TEXT("Spiritello di Leshy")) { Sd = &M; break; }
+			if (Sd) for (int32 i = 0; i < 2; i++) {
+				const FVector At = F->GetActorLocation() + FRotator(0, F->GetActorRotation().Yaw + (i ? 70.f : -70.f), 0).Vector() * 260.f + FVector(0, 0, 60);
+				AGolaFoe* Sp = W->SpawnActorDeferred<AGolaFoe>(AGolaFoe::StaticClass(), FTransform(At), nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+				if (!Sp) continue; Sp->Init(*Sd, FMath::Max(1, GM->CurrentFloor), false); Sp->bHostile = true; Sp->FinishSpawning(FTransform(At));
+				GM->SpawnVFX(TEXT("Anello_Cura"), At - FVector(0, 0, 60), FRotator::ZeroRotator, 0.3f, 1.2f, 0.6f); }
+			GM->Msg(TEXT("Leshy chiama il bosco: due Spiritelli escono dalle radici")); }
+		break; }
+	case 3: {   // CHIMERA: le tre teste
+		if (S.bMano) { S.ManoT -= Dt;
+			if (S.ManoT <= 0.f) { S.bMano = false;
+				const FVector Fw = F->GetActorForwardVector(); const FVector Tp = (P->GetActorLocation() - F->GetActorLocation());
+				GM->SpawnVFX(S.Testa == 0 ? TEXT("Colonna_Fuoco") : TEXT("Anello_Cura"), F->GetActorLocation() + Fw * 300.f - FVector(0, 0, 60), FRotator::ZeroRotator, 0.4f, 2.0f, 0.6f);
+				if (Tp.Size2D() < 750.f && FVector::DotProduct(Fw, Tp.GetSafeNormal2D()) > 0.7f) {
+					if (P->ReceiveHit(F, GbfAtk(F, EGolaAtk::Onda, 0.9f), F->GetActorLocation())) P->AccumulaStato(S.Testa == 0 ? 1 : 0, 35.f); } } }
+		else if (S.T <= 0.f) { S.T = 12.f; S.Testa = (S.Testa + 1) % 3; GbfGesti++;
+			if (S.Testa == 2) { GM->Msg(TEXT("La testa di capra abbassa le corna: preparati alle cariche")); }
+			else { S.bMano = true; S.ManoT = 1.0f; F->SetActorRotation(FRotator(0, (P->GetActorLocation() - F->GetActorLocation()).Rotation().Yaw, 0));
+				if (F->Ring) F->Ring->SetVisibility(true);
+				GM->Msg(S.Testa == 0 ? TEXT("La testa di leone si gonfia: FUOCO davanti a lei, mettiti di lato") : TEXT("La testa di serpe sibila: VELENO davanti a lei, mettiti di lato")); } }
+		break; }
+	default: break; }
+}

@@ -337,7 +337,7 @@ AActor* AGolaGameMode::Prop(UStaticMesh* M, FVector Loc, FVector Scale, FLinearC
 	FloorActors.Add(A); return A;
 }
 
-void AGolaGameMode::ClearFloor() { GolaRilievoImposta(0.f, 0, 0.f); { extern void GolaFunghiPulisci(); GolaFunghiPulisci(); extern void GolaRampinoPulisci(); GolaRampinoPulisci(); extern void GolaTrappolePulisci(); GolaTrappolePulisci(); extern void GolaAcquaPulisci(); GolaAcquaPulisci(); }
+void AGolaGameMode::ClearFloor() { GolaRilievoImposta(0.f, 0, 0.f); { extern void GolaFunghiPulisci(); GolaFunghiPulisci(); extern void GolaRampinoPulisci(); GolaRampinoPulisci(); extern void GolaTrappolePulisci(); GolaTrappolePulisci(); extern void GolaAcquaPulisci(); GolaAcquaPulisci(); extern void GolaPosturaPulisci(); { extern void GolaFamePulisci(); GolaFamePulisci(); extern void GolaBossFirmePulisci(); GolaBossFirmePulisci(); } GolaPosturaPulisci(); }
 	for (AActor* A : FloorActors) if (A) A->Destroy();
 	FloorActors.Empty(); Interactables.Empty(); Coins.Empty(); KeyDrop = nullptr; ActiveBoss = nullptr; BossBarName.Empty();
 	for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) It->Destroy();
@@ -1996,7 +1996,7 @@ void AGolaGameMode::TogglePause() { bPaused = !bPaused; UGameplayStatics::SetGam
 #include "GolaProf.h"
 void GolaSentinellaTick(AGolaGameMode* GM, float Dt);   // GolaSentinella.cpp: prestazioni e stati anomali
 void AGolaGameMode::Tick(float Dt) {
-	{ extern void GolaCieloSegui(UWorld* W); GolaCieloSegui(GetWorld()); extern void GolaAlberiViviTick(UWorld* W, float Dt); if (CurrentFloor > 0) GolaAlberiViviTick(GetWorld(), Dt); extern void GolaCorrentiTick(UWorld* W, float Dt); GolaCorrentiTick(GetWorld(), Dt); extern void GolaRampinoTick(UWorld* W, float Dt); GolaRampinoTick(GetWorld(), Dt); extern void GolaTrappoleTick(UWorld* W, float Dt); GolaTrappoleTick(GetWorld(), Dt); extern void GolaMeteoTick(UWorld* W, float Dt); GolaMeteoTick(GetWorld(), Dt); }   /* (15 nov) la cupola del cielo segue la camera */
+	{ extern void GolaCieloSegui(UWorld* W); GolaCieloSegui(GetWorld()); extern void GolaAlberiViviTick(UWorld* W, float Dt); if (CurrentFloor > 0) GolaAlberiViviTick(GetWorld(), Dt); extern void GolaCorrentiTick(UWorld* W, float Dt); GolaCorrentiTick(GetWorld(), Dt); extern void GolaRampinoTick(UWorld* W, float Dt); GolaRampinoTick(GetWorld(), Dt); extern void GolaTrappoleTick(UWorld* W, float Dt); GolaTrappoleTick(GetWorld(), Dt); extern void GolaMeteoTick(UWorld* W, float Dt); GolaMeteoTick(GetWorld(), Dt); extern void GolaPosturaTick(UWorld* W, float Dt); GolaPosturaTick(GetWorld(), Dt); }   /* (15 nov) la cupola del cielo segue la camera */
 	Super::Tick(Dt); GolaSentinellaTick(this, Dt);
 	{ extern void GolaVoragineTick(float Dt); GolaVoragineTick(Dt); extern void GolaVoragineEsposizione(UWorld* W, bool bCitta, float Dt); GolaVoragineEsposizione(GetWorld(), CurrentFloor <= 0 && !InInterior(), Dt);
 	  if (CurrentFloor <= 0 && !InInterior()) if (APawn* MzPw = UGameplayStatics::GetPlayerPawn(this, 0)) { extern float GolaTerrenoAltezza(float X, float Y); const FVector MzL = MzPw->GetActorLocation(); const float MzH = GolaTerrenoAltezza(MzL.X, MzL.Y);

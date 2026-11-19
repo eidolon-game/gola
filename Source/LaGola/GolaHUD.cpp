@@ -1492,8 +1492,15 @@ void AGolaHUD::DrawPlay(float W, float H) {
 		Bar(X, 72 * S, BW * 0.85f, 9 * S, P->Vuoto / 100.f, FLinearColor(0.45f, 0.15f, 0.6f), TEXT(""));
 		Txt(FString::Printf(TEXT("Vuoto: %s"), *P->VuotoLevelName()), X + BW * 0.85f + 8 * S, 69 * S, FS(), 0.85f, CDim);
 	}
+	// (19 nov) FAME: si riempie attaccando, si spegne se scappi o resti in guardia (GolaFame.cpp)
+	float MzFameY = 0.f;
+	if (GM->CurrentFloor > 0) { extern float GolaFameVal(); extern float GolaFameLampo(); const float Fv = GolaFameVal(); const float Fl = GolaFameLampo();
+		const FLinearColor Fc = Fv >= 75.f ? FLinearColor(0.95f, 0.15f, 0.1f) : FLinearColor(0.75f, 0.3f, 0.12f);
+		Bar(X, 86 * S, BW * 0.85f, 9 * S, Fv / 100.f, Fl > 0.f ? FLinearColor(1.f, 0.85f, 0.4f) : Fc, TEXT(""));
+		Txt(Fv >= 75.f ? TEXT("FAME — divora") : TEXT("Fame"), X + BW * 0.85f + 8 * S, 83 * S, FS(), 0.85f, Fv >= 75.f ? FLinearColor(1.f, 0.4f, 0.3f) : CDim);
+		MzFameY = 14.f; }
 	// STATI ALTERATI: una targhetta colorata per stato, con la barra che si svuota; se luce o buio ti combattono, bordo rosso che pulsa
-	{ float SX = X, SY = (GM->CurrentFloor > 0 ? 86.f : 58.f) * S; const float Tw = 118.f * S, Th = 20.f * S; const float Tm = GetWorld()->GetRealTimeSeconds();
+	{ float SX = X, SY = ((GM->CurrentFloor > 0 ? 86.f : 58.f) + MzFameY) * S; const float Tw = 118.f * S, Th = 20.f * S; const float Tm = GetWorld()->GetRealTimeSeconds();
 	  for (int32 i = 0; i < 6; i++) { const float V = P->Stato[i]; if (V < 1.f) continue; const FLinearColor C = AGolaCharacter::ColoreStato(i);
 		const bool bNem = (i == 4 && P->LuceNemica()) || (i == 5 && P->BuioNemico()); const bool bAmico = (i == 4 && P->KarmaOra() >= 0.f) || (i == 5 && P->KarmaOra() <= 0.f);
 		const float Pul = bNem ? 0.5f + 0.5f * FMath::Sin(Tm * 9.f) : 0.f;
@@ -1521,6 +1528,11 @@ void AGolaHUD::DrawPlay(float W, float H) {
 	if (GM->CurrentFloor > 0) for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) { AGolaFoe* F = *It; if (F->bDead || F->bBoss || F->MaxHP <= 0) continue; const float D = FVector::Dist(F->GetActorLocation(), P->GetActorLocation()); if (D > 1600.f || (F->HP >= F->MaxHP && F->Aware != EGolaAware::Allerta)) continue;
 		const FVector Sc = Canvas->Project(F->GetActorLocation() + FVector(0, 0, 125.f * F->GetActorScale3D().Z)); if (Sc.Z <= 0.f) continue; const float FBW = 70 * S;
 		DrawRect(FLinearColor(0, 0, 0, 0.6f), Sc.X - FBW * 0.5f - 1, Sc.Y - 1, FBW + 2, 7 * S + 2); DrawRect(FLinearColor(0.75f, 0.12f, 0.08f), Sc.X - FBW * 0.5f, Sc.Y, FBW * FMath::Clamp(F->HP / F->MaxHP, 0.f, 1.f), 7 * S);
+		{ extern float GolaPosturaFrazione(AGolaFoe* F); extern bool GolaPosturaRotta(AGolaFoe* F);   /* (18 nov) la POSTURA sotto la vita: dorata, rossa quando sta per rompersi */
+		  const float MzPo = GolaPosturaFrazione(F); const bool MzRo = GolaPosturaRotta(F);
+		  if (MzPo > 0.02f || MzRo) { const float MzW = FBW * (MzRo ? 1.f : MzPo); DrawRect(FLinearColor(0, 0, 0, 0.6f), Sc.X - FBW * 0.5f - 1, Sc.Y + 8 * S, FBW + 2, 4 * S + 2);
+			DrawRect(MzRo ? FLinearColor(1.f, 1.f, 1.f) : FMath::Lerp(FLinearColor(1.f, 0.75f, 0.2f), FLinearColor(1.f, 0.15f, 0.05f), MzPo * MzPo), Sc.X - MzW * 0.5f, Sc.Y + 9 * S, MzW, 4 * S); }
+		  if (MzRo && FMath::Fmod(GetWorld()->GetTimeSeconds(), 0.5f) < 0.33f) Txt(TEXT("ESECUZIONE"), Sc.X, Sc.Y - 34 * S, FM(), 1.f, FLinearColor(1.f, 0.85f, 0.3f), 1); }
 		if (D < 900.f) Txt(F->Def.Name, Sc.X, Sc.Y - 17 * S, FS(), 0.85f, CText, 1); }
 	{ const float Tn = GetWorld()->GetTimeSeconds(); for (int i = P->Pops.Num() - 1; i >= 0; i--) { const AGolaCharacter::FPop& Pp = P->Pops[i]; const float Age = Tn - Pp.T; if (Age > 1.1f || Age < 0.f) { P->Pops.RemoveAt(i); continue; }
 		const FVector Sc = Canvas->Project(Pp.Loc + FVector(0, 0, Age * 90.f)); if (Sc.Z <= 0.f) continue; const float A = FMath::Clamp(1.3f - Age * 1.2f, 0.f, 1.f);
@@ -1528,7 +1540,10 @@ void AGolaHUD::DrawPlay(float W, float H) {
 		FLinearColor Cc = Pp.bOnPlayer ? FLinearColor(1.f, 0.25f, 0.2f) : Pp.Elem >= 0 ? FGolaGear::ElemColore(Pp.Elem) : FLinearColor(1.f, 0.92f, 0.6f); Cc.A = A;   // colore dell'elemento principale
 		Txt(Pp.bCrit ? FString::Printf(TEXT("%.0f!"), Pp.Amount) : FString::Printf(TEXT("%.0f"), Pp.Amount), Sc.X, Sc.Y, Pp.bCrit ? FL() : FM(), Pp.bOnPlayer ? 1.1f : Pp.bCrit ? 0.9f : 1.25f, Cc, 1); } }
 	// barra del boss
-	if (!GM->BossBarName.IsEmpty()) { Txt(GM->BossBarName, W * 0.5f, H - 86 * S, FM(), 1.1f, CText, 1); Bar(W * 0.5f - 280 * S, H - 60 * S, 560 * S, 14 * S, GM->BossBarPct, FLinearColor(0.62f, 0.06f, 0.05f), TEXT("")); }
+	if (!GM->BossBarName.IsEmpty()) { Txt(GM->BossBarName, W * 0.5f, H - 86 * S, FM(), 1.1f, CText, 1); Bar(W * 0.5f - 280 * S, H - 60 * S, 560 * S, 14 * S, GM->BossBarPct, FLinearColor(0.62f, 0.06f, 0.05f), TEXT(""));
+	  if (GM->ActiveBoss) { extern float GolaPosturaFrazione(AGolaFoe* F); extern bool GolaPosturaRotta(AGolaFoe* F); const float MzPo = GolaPosturaRotta(GM->ActiveBoss) ? 1.f : GolaPosturaFrazione(GM->ActiveBoss);   /* (18 nov) la postura del padrone */
+		if (MzPo > 0.01f) { const float MzW = 560 * S * MzPo; DrawRect(FLinearColor(0, 0, 0, 0.6f), W * 0.5f - 280 * S - 1, H - 42 * S - 1, 560 * S + 2, 6 * S + 2); DrawRect(GolaPosturaRotta(GM->ActiveBoss) ? FLinearColor::White : FMath::Lerp(FLinearColor(1.f, 0.75f, 0.2f), FLinearColor(1.f, 0.15f, 0.05f), MzPo * MzPo), W * 0.5f - MzW * 0.5f, H - 42 * S, MzW, 6 * S); }
+		if (GolaPosturaRotta(GM->ActiveBoss)) Txt(TEXT("POSTURA ROTTA — ESECUZIONE"), W * 0.5f, H - 120 * S, FM(), 1.1f, FLinearColor(1.f, 0.85f, 0.3f), 1); } }
 
 	// titolo del luogo
 	if (GM->AreaT > 0.f) { const float A = FMath::Clamp(FMath::Min(GM->AreaT, 5.f - GM->AreaT) * 1.2f, 0.f, 1.f);
