@@ -83,6 +83,8 @@ La prima volta che vedi una famiglia farla compare una riga che spiega come evit
 - **Chimera**: tre teste a turno ogni 12 s (fuoco o veleno davanti a sé dopo 1 s di preavviso, la capra carica).
 - **Bukavac Urlante**: l'Urlo ogni 15 s stordisce entro 9 m (rotola all'ultimo). **Nuckelavee**: sotto metà vita scia di Grigiore (veleno e Vuoto).
 - **Cuore di Ghiaccio**: fermo vicino a lui ti congeli; spuntoni ogni 16 s. **Surtr Capovolto**: pioggia di braci, 5 cerchi e colonne di fuoco.
+- **Kraken Giovane**: 4 tentacoli che escono dal suolo inseguendoti. **Hafgufa**: risucchio di 2,5 s poi ondata. **Pastore Pietrificato**: sveglia due statue al 66% e al 33%.
+- **Madre di Pietra**: lo sguardo — dopo 1,5 s chi la guarda resta pietrificato: girati.
 
 ## Stato
 - 18 nov 22:50 — postura, esecuzione, barre nel HUD e prova n. 100 scritte; da compilare e collaudare.

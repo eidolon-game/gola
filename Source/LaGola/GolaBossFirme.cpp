@@ -20,6 +20,8 @@
 #include "GolaCharacter.h"
 #include "GolaGameMode.h"
 #include "GolaAudio.h"
+#include "GameFramework/PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
 
 namespace {
 struct FGbfStato { float T = 3.5f, VeloT = 0.f, UltimoHP = -1.f, CalmaT = 0.f, ManoT = 0.f; FVector ManoPos = FVector::ZeroVector; int32 Chiamate = 0, Testa = 0; bool bMano = false; TArray<FVector> Segni; float SegniT = 0.f, FermoT = 0.f, ScieT = 0.f; TArray<FVector4> Scie; FVector UltimaPosP = FVector::ZeroVector; };
@@ -41,7 +43,7 @@ void GolaBossFirmaTick(AGolaFoe* F, float Dt)
 	UWorld* W = F->GetWorld(); AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(F, 0)); if (!P) return;
 	AGolaGameMode* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(F)); if (!GM) return;
 	const FString N = GbfNome(F);
-	const int32 Tipo = N.Contains(TEXT("Annis")) ? 0 : N.Contains(TEXT("Gashadokuro")) ? 1 : N.Contains(TEXT("Leshy")) ? 2 : N.Contains(TEXT("Chimera")) ? 3 : N.Contains(TEXT("Bukavac")) ? 4 : N.Contains(TEXT("Nuckelavee")) ? 5 : N.Contains(TEXT("Cuore di Ghiaccio")) ? 6 : N.Contains(TEXT("Surtr")) ? 7 : -1;
+	const int32 Tipo = N.Contains(TEXT("Annis")) ? 0 : N.Contains(TEXT("Gashadokuro")) ? 1 : N.Contains(TEXT("Leshy")) ? 2 : N.Contains(TEXT("Chimera")) ? 3 : N.Contains(TEXT("Bukavac")) ? 4 : N.Contains(TEXT("Nuckelavee")) ? 5 : N.Contains(TEXT("Cuore di Ghiaccio")) ? 6 : N.Contains(TEXT("Surtr")) ? 7 : N.Contains(TEXT("Kraken")) ? 8 : N.Contains(TEXT("Hafgufa")) ? 9 : N.Contains(TEXT("Pastore")) ? 10 : N.Contains(TEXT("Madre di Pietra")) ? 11 : -1;
 	if (Tipo < 0) return;
 	FGbfStato& S = GbfMappa.FindOrAdd(F);
 	const bool bColpito = S.UltimoHP >= 0.f && F->HP < S.UltimoHP - 0.5f; S.UltimoHP = F->HP;
@@ -136,6 +138,50 @@ void GolaBossFirmaTick(AGolaFoe* F, float Dt)
 			for (int32 k = 0; k < 4; k++) S.Segni.Add(Pp + FRotator(0, k * 90.f + FMath::FRandRange(0.f, 45.f), 0).Vector() * FMath::FRandRange(180.f, 420.f));
 			for (const FVector& Sg : S.Segni) GM->SpawnVFX(TEXT("Cerchio_Runico"), Sg, FRotator::ZeroRotator, 1.7f, 1.8f, 1.4f, 140.f);
 			if (S.Chiamate == 0) { S.Chiamate = 1; GM->Msg(TEXT("Surtr fa piovere braci: esci dai cerchi rossi")); } }
+		break; }
+	case 8: {   // KRAKEN GIOVANE: TENTACOLI che escono dal suolo uno dopo l'altro inseguendoti (cerchio, 1 s dopo il colpo)
+		if (S.Segni.Num()) { S.SegniT -= Dt; S.ManoT -= Dt;
+			if (S.ManoT <= 0.f && S.Testa < 4) { S.ManoT = 0.45f; S.Testa++; const FVector Pp = P->GetActorLocation() - FVector(0, 0, P->GetSimpleCollisionCylinderExtent().Z - 5.f);
+				S.Segni.Add(Pp); GM->SpawnVFX(TEXT("Cerchio_Runico"), Pp, FRotator::ZeroRotator, 1.4f, 1.5f, 1.0f, 100.f); }
+			if (S.SegniT <= 0.f) { const FVector Sg = S.Segni[0]; S.Segni.RemoveAt(0); S.SegniT = 0.45f;
+				GM->SpawnVFX(TEXT("Onda_Urto"), Sg, FRotator::ZeroRotator, 0.2f, 1.8f, 0.4f);
+				if (FVector::Dist2D(P->GetActorLocation(), Sg) < 160.f) { if (P->ReceiveHit(F, GbfAtk(F, EGolaAtk::Imparabile, 0.8f), Sg)) P->LaunchCharacter(FVector(0, 0, 650.f), true, true); } } }
+		else if (S.T <= 0.f) { S.T = 14.f; S.SegniT = 1.0f; S.ManoT = 0.45f; S.Testa = 1; GbfGesti++; const FVector Pp = P->GetActorLocation() - FVector(0, 0, P->GetSimpleCollisionCylinderExtent().Z - 5.f);
+			S.Segni.Add(Pp); GM->SpawnVFX(TEXT("Cerchio_Runico"), Pp, FRotator::ZeroRotator, 1.4f, 1.5f, 1.0f, 100.f);
+			if (S.Chiamate == 0) { S.Chiamate = 1; GM->Msg(TEXT("I tentacoli del Kraken ti inseguono dal fondo: non fermarti")); } }
+		break; }
+	case 9: {   // HAFGUFA: RISUCCHIO verso la sua bocca per 2,5 s, poi un'ondata attorno a sé
+		if (S.bMano) { S.ManoT -= Dt;
+			if (Dp < 1600.f && !P->bRolling) P->AddMovementInput((F->GetActorLocation() - P->GetActorLocation()).GetSafeNormal2D(), 0.75f, true);
+			if (S.ManoT <= 0.f) { S.bMano = false; GM->SpawnVFX(TEXT("Onda_Urto"), F->GetActorLocation() - FVector(0, 0, 80), FRotator::ZeroRotator, 0.4f, 9.5f, 0.5f);
+				if (Dp < 480.f + F->GetSimpleCollisionRadius()) P->ReceiveHit(F, GbfAtk(F, EGolaAtk::Onda, 1.2f), F->GetActorLocation()); } }
+		else if (S.T <= 0.f) { S.T = 15.f; S.bMano = true; S.ManoT = 2.5f; GbfGesti++; if (F->Ring) F->Ring->SetVisibility(true);
+			GolaSfx(F, TEXT("Colpo_Metallo"), F->GetActorLocation(), 0.4f, 2.1f);
+			if (S.Chiamate == 0) { S.Chiamate = 1; GM->Msg(TEXT("Hafgufa apre le fauci e ti RISUCCHIA: corri via o rotola, poi arriva l'ondata")); } }
+		break; }
+	case 10: {   // IL PASTORE PIETRIFICATO: al 66% e al 33% della vita sveglia due statue del suo gregge
+		const int32 Voluti = Hf < 0.33f ? 2 : Hf < 0.66f ? 1 : 0;
+		if (S.Chiamate < Voluti) { S.Chiamate++; GbfGesti++;
+			const FGolaMobDef* Sd = nullptr; for (const FGolaMobDef& M : GM->Mobs) if (M.Name == TEXT("Statua che Respira")) { Sd = &M; break; }
+			if (Sd) for (int32 i = 0; i < 2; i++) {
+				const FVector At = F->GetActorLocation() + FRotator(0, F->GetActorRotation().Yaw + (i ? 110.f : -110.f), 0).Vector() * 320.f + FVector(0, 0, 80);
+				AGolaFoe* Sp = W->SpawnActorDeferred<AGolaFoe>(AGolaFoe::StaticClass(), FTransform(At), nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+				if (!Sp) continue; Sp->Init(*Sd, FMath::Max(1, GM->CurrentFloor), false); Sp->bHostile = true; Sp->FinishSpawning(FTransform(At));
+				GM->SpawnVFX(TEXT("Onda_Urto"), At - FVector(0, 0, 70), FRotator::ZeroRotator, 0.3f, 1.6f, 0.5f); }
+			GM->Msg(TEXT("Il Pastore batte il bastone: due statue del gregge si svegliano")); }
+		break; }
+	case 11: {   // MADRE DI PIETRA: lo SGUARDO — 1,5 s di preavviso, poi chi la sta guardando resta pietrificato. Girati!
+		if (S.bMano) { S.ManoT -= Dt;
+			if (S.ManoT <= 0.f) { S.bMano = false; GM->SpawnVFX(TEXT("Sfera"), F->GetActorLocation() + FVector(0, 0, 120.f * F->Def.Scale), FRotator::ZeroRotator, 0.3f, 3.5f, 0.4f);
+				bool bGuarda = false;
+				if (APlayerController* Pc = W->GetFirstPlayerController()) if (Pc->PlayerCameraManager) {
+					const FVector Cf = Pc->PlayerCameraManager->GetCameraRotation().Vector(); const FVector Tb = (F->GetActorLocation() - Pc->PlayerCameraManager->GetCameraLocation()).GetSafeNormal();
+					bGuarda = FVector::DotProduct(Cf, Tb) > 0.55f; }
+				if (bGuarda && Dp < 2600.f) { P->AccumulaStato(3, 70.f); P->bStaggered = true; P->StaggerT = FMath::Max(P->StaggerT, 1.6f); P->Say(TEXT("La guardavi negli occhi: sei di pietra!")); }
+				else if (Dp < 2600.f) P->Say(TEXT("Hai distolto lo sguardo in tempo")); } }
+		else if (S.T <= 0.f) { S.T = 16.f; S.bMano = true; S.ManoT = 1.5f; GbfGesti++;
+			GolaSfx(F, TEXT("Colpo_Metallo"), F->GetActorLocation(), 0.5f, 1.6f);
+			GM->Msg(TEXT("La Madre di Pietra apre gli occhi: GIRATI DALL'ALTRA PARTE")); }
 		break; }
 	default: break; }
 }

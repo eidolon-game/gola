@@ -62,11 +62,12 @@ Dettagli in `Docs/COMBATTIMENTO.md`.
 Collaudo: ultimo giro 137 OK e 1 KO (borseggio, prova capricciosa); in un giro 137 su 137. Le prove nuove passano: postura, rampino, leggero/pesante, mosse firma, gesti dei padroni.
 I pochi KO cambiano da un giro all'altro (cavalcatura, Passo Grigio, capriola in coda): sono prove legate ai tempi, che saltano quando i fotogrammi calano.
 
-## Difetto visibile trovato e NON risolto (va guardato insieme)
-**In piazza, a Soglia, il terreno passa 3-4 m sopra la testa.** Le terrazze della conca arrivano lì a quell'altezza, ma pavimento, falò e folla sono costruiti a quota 0. Dal falò si vede un "soffitto" nero con buchi da cui entra il sole: foto `05_gioco_ovest` e `09_piazza_altezza_occhi`.
-Ho provato ad abbassare il terreno attorno alla piazza, ma sono venuti fuori oggetti vecchi che il terreno teneva nascosti (un grosso cilindro scuro, una colonna di roccia). Ho rimesso il terreno com'era: va sistemato guardando la città con calma (turno grafica).
-
-Già sistemato: il fumo del falò era una macchia scura enorme da vicino. Ora restano fiamme, braci e scintille.
+## Piazza di Soglia: il soffitto nero (risolto il 19 nov, mattina)
+Dal falò si vedeva un "soffitto" nero bucato. Le cause erano tre, tutte trovate con una diagnosi nel gioco (`-diagpiazza`):
+- **la chiesa**: la mesh ha l'origine sul lato del portale e si allunga per 20 m. Era orientata con il corpo sopra la piazza e, con il terreno a conca, il suo pavimento galleggiava a 7 m sopra il falò. Ora è girata: sta a sud della piazza con il portale verso la piazza;
+- **la collisione della chiesa** era specchiata rispetto alla parte visibile: muri invisibili. Ora c'è un blocco che ricalca la chiesa;
+- **il punto di partenza** era a quota fissa, sotto il terreno.
+Piazza e chiesa stanno su un ripiano piatto. Foto 03-09: piazza all'aperto, chiesa sullo sfondo. Restano da curare in grafica le terrazze lontane "a gradini" e le ombre dure.
 
 ## Strumenti nuovi
 - `Tools\compila.ps1`: compila in 2-3 minuti. Il blocco dei compilatori "fermi" era il file precompilato di 2,4 GB letto a pezzi dal disco meccanico.

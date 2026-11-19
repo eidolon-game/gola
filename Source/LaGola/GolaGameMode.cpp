@@ -1,4 +1,5 @@
 #include "GolaGameMode.h"
+float GolaTerrenoAltezza(float X, float Y);   /* GolaTerreno.cpp */
 UStaticMesh* GolaMeshPH(const FString& Id);   // GolaAssetReali.cpp: modello Poly Haven per nome (nullptr se non importato)
 UStaticMesh* GolaEnvMesh(const FString& Nome);   // GolaAssetReali.cpp: modello fotografico Poly Haven se c'è, altrimenti il vecchio kit
 #include "Misc/FileHelper.h"
@@ -386,7 +387,10 @@ void AGolaGameMode::BuildCity() {
 		}
 		if (HM) {   // footprint casa 6x5 m, tempio 10x8, torre r 2.2
 			const FVector Ref = bTemple ? (bChiesaVera ? FVector(8, 5, 0) : FVector(10, 8, 0)) :   /* la chiesa è modellata a misura vera */ bTower ? FVector(4.4f, 4.4f, 0) : FVector(6, 5, 0);
-			const float k = FMath::Max(S.X / Ref.X, S.Y / Ref.Y); if (AActor* MzH = Prop(HM, P, FVector(k), FLinearColor(1,1,1,0))) { FRandomStream MzR(GetTypeHash(FIntPoint((int32)P.X, (int32)P.Y))); MzH->SetActorRotation(FRotator(MzR.FRandRange(-0.6f, 0.6f), MzR.FRandRange(-2.f, 2.f), MzR.FRandRange(-0.6f, 0.6f))); MzH->SetActorScale3D(FVector(k) * FVector(1.f, 1.f, MzR.FRandRange(0.94f, 1.08f))); }   /* (14 nov) imperfezioni */
+			const float k = FMath::Max(S.X / Ref.X, S.Y / Ref.Y); if (AActor* MzH = Prop(HM, P, FVector(k), FLinearColor(1,1,1,0))) { FRandomStream MzR(GetTypeHash(FIntPoint((int32)P.X, (int32)P.Y))); MzH->SetActorRotation(FRotator(MzR.FRandRange(-0.6f, 0.6f), MzR.FRandRange(-2.f, 2.f) + ((bTemple && bChiesaVera) ? 180.f : 0.f), MzR.FRandRange(-0.6f, 0.6f)));   /* (19 nov) la chiesa vera ha l'origine sul lato del portale e si allunga per 20 m: girata, il corpo va a sud fuori dalla piazza e il portale guarda la piazza */ MzH->SetActorScale3D(FVector(k) * FVector(1.f, 1.f, MzR.FRandRange(0.94f, 1.08f)));
+				if (bTemple && bChiesaVera) if (UStaticMeshComponent* MzCc = MzH->FindComponentByClass<UStaticMeshComponent>()) {   /* (19 nov) la collisione della mesh della chiesa è specchiata rispetto alla parte visibile (muri invisibili in piazza): via, e al suo posto un blocco che ricalca la chiesa */
+					MzCc->SetCollisionEnabled(ECollisionEnabled::NoCollision); FVector MzBo, MzBe; MzH->GetActorBounds(false, MzBo, MzBe);
+					if (AActor* MzBl = Prop(CubeMesh, MzBo, MzBe * 2.f / 100.f * FVector(0.96f, 0.96f, 1.f), FLinearColor(1, 1, 1, 0), true)) { MzBl->SetActorHiddenInGame(true); MzBl->SetActorRotation(FRotator(0.f, MzH->GetActorRotation().Yaw - 180.f, 0.f)); } } }   /* (14 nov) imperfezioni */
 		} else {
 			Prop(CubeMesh, P + FVector(0,0,S.Z*50), S, Wall);
 			Prop(CubeMesh, P + FVector(0,0,S.Z*100 + 40), FVector(S.X*1.1f, S.Y*1.1f, 0.8f), Roof);
@@ -498,13 +502,16 @@ void AGolaGameMode::BuildCity() {
 	  GolaTerrenoApplica(GetWorld(), FloorActors, CubeMesh); GolaCittaMateriali(FloorActors, this);
 	  for (TPair<FString, FVector>& Dp : CityDoors) Dp.Value.Z += GolaTerrenoAltezza(Dp.Value.X, Dp.Value.Y);
 	  for (FVector& Hp : CityHomes) Hp.Z += GolaTerrenoAltezza(Hp.X, Hp.Y); }
+if (FParse::Param(FCommandLine::Get(), TEXT("diagpiazza"))) {   /* (19 nov) diagnosi del soffitto sopra la piazza: cosa c'è attorno al falò e a che quota rispetto al terreno */		extern float GolaTerrenoAltezza(float X, float Y); UE_LOG(LogTemp, Warning, TEXT("[PIAZZA] terreno al falò %.0f, al centro %.0f"), GolaTerrenoAltezza(0.f, -400.f), GolaTerrenoAltezza(0.f, 0.f));
+		for (TActorIterator<AStaticMeshActor> Mc(GetWorld()); Mc; ++Mc) { const UStaticMeshComponent* C2 = Mc->GetStaticMeshComponent(); if (!C2 || !C2->GetStaticMesh() || !C2->GetStaticMesh()->GetName().Contains(TEXT("Chiesa"))) continue; FVector O2, E2; Mc->GetActorBounds(false, O2, E2);
+			UE_LOG(LogTemp, Warning, TEXT("[PIAZZA] CHIESA %s pos %s rot %s scala %s, ingombro x %.0f..%.0f y %.0f..%.0f"), *Mc->GetName(), *Mc->GetActorLocation().ToCompactString(), *Mc->GetActorRotation().ToCompactString(), *Mc->GetActorScale3D().ToCompactString(), O2.X - E2.X, O2.X + E2.X, O2.Y - E2.Y, O2.Y + E2.Y); }		for (TActorIterator<AActor> It(GetWorld()); It; ++It) { const FVector L2 = It->GetActorLocation(); if (FVector::Dist2D(L2, FVector(0, -400, 0)) > 1500.f) continue; FVector O, E; It->GetActorBounds(false, O, E); if (E.GetMax() < 20.f) continue;			const UStaticMeshComponent* Sm = It->FindComponentByClass<UStaticMeshComponent>(); UE_LOG(LogTemp, Warning, TEXT("[PIAZZA] %s (%s) a %s, scatola z %.0f..%.0f, terreno %.0f, in FloorActors %d, nascosto %d"), *It->GetName(), Sm && Sm->GetStaticMesh() ? *Sm->GetStaticMesh()->GetName() : TEXT("-"), *L2.ToCompactString(), O.Z - E.Z, O.Z + E.Z, GolaTerrenoAltezza(L2.X, L2.Y), FloorActors.Contains(*It) ? 1 : 0, It->IsHidden() ? 1 : 0); } }		{ const FVector MzO(0.f, -200.f, GolaTerrenoAltezza(0.f, -200.f) + 180.f); for (int32 MzP : { 20, 45, 80 }) for (int32 MzY = 0; MzY < 360; MzY += 45) { FHitResult MzH; const FVector MzD = FRotator((float)MzP, (float)MzY, 0.f).Vector();			if (GetWorld()->LineTraceSingleByChannel(MzH, MzO, MzO + MzD * 6000.f, ECC_Visibility) && MzH.GetActor()) { const UStaticMeshComponent* MzSm = Cast<UStaticMeshComponent>(MzH.GetComponent()); UE_LOG(LogTemp, Warning, TEXT("[PIAZZA] su %d/%d: %s (%s) a %.0f cm, punto %s"), MzP, MzY, *MzH.GetActor()->GetName(), MzSm && MzSm->GetStaticMesh() ? *MzSm->GetStaticMesh()->GetName() : *MzH.GetComponent()->GetClass()->GetName(), MzH.Distance, *MzH.ImpactPoint.ToCompactString()); } } }		for (const float MzYy : { -500.f, -900.f, -1500.f }) for (const ECollisionChannel MzCh : { ECC_Visibility, ECC_Pawn }) { const FVector MzA(0.f, MzYy, GolaTerrenoAltezza(0.f, MzYy) + 3000.f); FHitResult MzH2;			if (GetWorld()->LineTraceSingleByChannel(MzH2, MzA, MzA - FVector(0, 0, 3200.f), MzCh) && MzH2.GetComponent()) UE_LOG(LogTemp, Warning, TEXT("[PIAZZA] giu y=%.0f canale %d: %s.%s z %.0f (terreno %.0f)"), MzYy, (int32)MzCh, *MzH2.GetActor()->GetName(), *MzH2.GetComponent()->GetName(), MzH2.ImpactPoint.Z, GolaTerrenoAltezza(0.f, MzYy)); }
 }
 
 void AGolaGameMode::EnterCity() {
 	bRimescolaVaganti = true;   /* (13 nov) al prossimo ingresso nel dungeon i padroni vaganti cambiano piano */
 	if (InInterior()) ExitInterior();
 	ClearFloor(); CurrentFloor = 0; TimeOnFloor = 0; BuildCity();
-	if (AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) { P->SetActorLocation(FVector(0, -200, 120)); CheckRank(P); }
+	if (AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) { extern float GolaTerrenoAltezza(float X, float Y); P->SetActorLocation(FVector(0, -200, 120.f + GolaTerrenoAltezza(0.f, -200.f))); CheckRank(P); }   /* (19 nov) la piazza sta sulla terrazza (~3,6 m): a quota fissa nascevi sotto il terreno e lo vedevi da sotto come un soffitto nero */
 	ShowArea(TEXT("SOGLIA"), TEXT("la città sull'orlo della Gola")); SettaCitta(); BassifondiCostruisci(); RitiCostruisci();   // tossici di cenere, Lenzo, ospedale e carri medici; l'altare del prete e il pentacolo del Mercato Nero
 	if (RitoVitaSalvata > 0.f) if (AGolaCharacter* Pr = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) { Pr->MaxHP = RitoVitaSalvata; RitoVitaSalvata = 0.f; }
 	StartAmbient(TEXT("Soglia"), nullptr);

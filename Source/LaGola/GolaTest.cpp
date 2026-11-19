@@ -295,7 +295,7 @@ void AGolaCharacter::PhotoTick(float Dt) {
 		if (APlayerController* MzPc = GetWorld()->GetFirstPlayerController()) if (MzPc->PlayerCameraManager) {   /* (19 nov) cosa c'è davanti alla camera: per riconoscere gli oggetti che coprono la foto */
 			const FVector MzC = MzPc->PlayerCameraManager->GetCameraLocation(); for (int32 MzK = 0; MzK < 2; MzK++) { const FVector MzF = (MzPc->PlayerCameraManager->GetCameraRotation() + FRotator(MzK * 14.f, 0.f, 0.f)).Vector(); FHitResult MzH; FCollisionQueryParams MzQ; MzQ.AddIgnoredActor(this);
 			if (GetWorld()->LineTraceSingleByChannel(MzH, MzC, MzC + MzF * 1500.f, ECC_Visibility, MzQ) && MzH.GetActor()) { const UStaticMeshComponent* MzSm = Cast<UStaticMeshComponent>(MzH.GetComponent());
-				UE_LOG(LogTemp, Warning, TEXT("[FOTO] %s: davanti a %.0f cm %s (%s) a %s"), St.N, MzH.Distance, *MzH.GetActor()->GetName(), MzSm && MzSm->GetStaticMesh() ? *MzSm->GetStaticMesh()->GetName() : TEXT("-"), *MzH.ImpactPoint.ToCompactString()); } } } }
+				{ FVector MzO2, MzE2; MzH.GetActor()->GetActorBounds(false, MzO2, MzE2); UE_LOG(LogTemp, Warning, TEXT("[FOTO] %s: davanti a %.0f cm %s.%s (%s) a %s; attore a %s rot %s, ingombro y %.0f..%.0f; camera %s"), St.N, MzH.Distance, *MzH.GetActor()->GetName(), *MzH.GetComponent()->GetName(), MzSm && MzSm->GetStaticMesh() ? *MzSm->GetStaticMesh()->GetName() : TEXT("-"), *MzH.ImpactPoint.ToCompactString(), *MzH.GetActor()->GetActorLocation().ToCompactString(), *MzH.GetActor()->GetActorRotation().ToCompactString(), MzO2.Y - MzE2.Y, MzO2.Y + MzE2.Y, *MzC.ToCompactString()); } } } } }
 	if (PhotoT >= Wt + 0.6f) { if ((St.Kind == 16 || St.Kind == 17 || St.Kind == 20 || St.Kind == 21 || St.Kind == 22) && GM) GM->CloseMenu(); if (St.Kind == 11 && GM) for (int k = 0; k < 12 && GM->InDialogue(); k++) GM->Choose(0); PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
 }
 
@@ -670,7 +670,7 @@ void AGolaCharacter::TestTick(float Dt) {
 			Res(TEXT("Scuderie, Baba, ratti del sale"), bOk, bOk ? FString::Printf(TEXT("%d razze"), FGolaScuderia::Razze().Num()) : Why); Next(); } break;
 	// --- borseggio: il ladro scappa con le monete, prenderlo le restituisce e alza il karma ---
 	case 65: if (Once(0, 0.f) && GM) { GM->EnterCity(); }
-		if (Once(1, 2.0f) && GM) { SetActorLocation(FVector(0, -200, 120)); GM->ThiefAgent = -1; int32 L = -1; for (int32 i = 0; i < GM->Crowd.Num(); i++) if (GM->Crowd[i].Role == TEXT("Ladro") && !GM->Crowd[i].bDead) { L = i; break; }
+		if (Once(1, 2.0f) && GM) { { extern float GolaTerrenoAltezza(float X, float Y); SetActorLocation(FVector(0, -200, 120.f + GolaTerrenoAltezza(0.f, -200.f))); } GM->ThiefAgent = -1; int32 L = -1; for (int32 i = 0; i < GM->Crowd.Num(); i++) if (GM->Crowd[i].Role == TEXT("Ladro") && !GM->Crowd[i].bDead) { L = i; break; }
 			const int32 M0 = Monete; Monete = 1000; bool bStole = false, bBack = false; const float On0 = GM->World.Onore; const int32 Ch0 = GM->CityChaos; GM->CityChaos = 2;   // in piazza si scippa solo dopo la rivolta
 			FVector DavCam(80, 0, 0); if (APlayerCameraManager* Cmz = UGameplayStatics::GetPlayerCameraManager(this, 0)) DavCam = Cmz->GetCameraRotation().Vector().GetSafeNormal2D() * 80.f;   /* il ladro ha un corpo solo se è nell inquadratura */
 			if (L >= 0) { GM->Crowd[L].Pos = GetActorLocation() + DavCam; GM->Crowd[L].bInside = false; GM->Crowd[L].FleeT = 0.f; GM->Crowd[L].Sched.Empty();   /* se era "in casa" non aveva un corpo e non poteva scippare (prova intermittente) */ GM->Crowd[L].Sched.Add({ 0.f, TEXT("strada") }); GM->Crowd[L].Home = GM->Crowd[L].Pos + FVector(0, 400, 0);

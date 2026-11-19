@@ -25,7 +25,7 @@ static float GtFbm(const FVector2D& P, float Scala, int32 Ott)
 
 // (14 nov, riferimenti di Brendon) SOGLIA È UNA CONCA: dall'orlo della Gola il terreno sale a TERRAZZE fino alle mura (+18 m), poi una
 // fascia dolce per campi e fattorie, poi una CORONA DI MONTAGNE che chiude l'orizzonte (fino a ~90 m), e oltre scende verso il mare.
-float GolaTerrenoAltezza(float X, float Y)
+static float GtAltezzaGrezza(float X, float Y)
 {
 	const FVector2D P(X, Y); const float R = FVector2D::Distance(P, GtCentro);
 	if (R > GtROut + 2000.f) return 0.f;                                                     // interni e altri luoghi lontani: piatti
@@ -42,6 +42,19 @@ float GolaTerrenoAltezza(float X, float Y)
 	const float Orlo = 1.f - FMath::SmoothStep(0.f, 1100.f, FMath::Abs(R - (GtRGola + 700.f)));
 	H += Orlo * (22.f + GtFbm(P, 800.f, 2) * 18.f);                                           // l'orlo della Gola un po' rialzato, irregolare
 	return H;
+}
+// (19 nov) RIPIANO DELLA PIAZZA E DELLA CHIESA: la mesh della chiesa (origine a 0,-1900) si allunga di 3-20 m verso nord fin sopra la piazza, con il
+// pavimento in un pezzo solo. Alzata con l'altezza del suo punto d'origine (più a monte delle terrazze) il pavimento galleggiava a 7 m sopra il falò e la
+// folla (3,6 m): da sotto era un soffitto nero bucato. Qui la piazza e l'impronta della chiesa stanno su un ripiano piatto a quota unica: chiesa, falò,
+// lampioni e folla usano questa funzione, quindi stanno tutti alla stessa quota (il pavimento della chiesa resta 17 cm sotto il terreno).
+// Ora la chiesa è girata di 180° (GolaGameMode, House): il corpo sta a sud della piazza; il ripiano copre piazza e chiesa (centro 0,-2000, piatto per 21 m).
+float GolaTerrenoAltezza(float X, float Y)
+{
+	static const FVector2D GtRip(0.f, -2000.f); static const float GtRipH = GtAltezzaGrezza(0.f, -2000.f);
+	const float D = FVector2D::Distance(FVector2D(X, Y), GtRip);
+	const float A = 1.f - FMath::SmoothStep(2150.f, 3500.f, D);
+	const float H = GtAltezzaGrezza(X, Y);
+	return A > 0.f ? FMath::Lerp(H, GtRipH, A) : H;
 }
 
 static FVector GtNormale(float X, float Y)
