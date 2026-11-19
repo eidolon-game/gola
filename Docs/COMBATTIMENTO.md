@@ -86,3 +86,7 @@ La prima volta che vedi una famiglia farla compare una riga che spiega come evit
 - 18 nov 22:50 — postura, esecuzione, barre nel HUD e prova n. 100 scritte; da compilare e collaudare.
 - 19 nov notte — cariche che si schiantano sui muri, padroni che non vanno mai nel vuoto, rampino da combattimento (prova 101),
   leggero/pesante con combo e FAME (prova 102).
+- 19 nov 04:00 — collaudo 135/137 (i KO cambiano da un giro all'altro: cavalcatura, Passo Grigio, regole dei padroni sono prove a tempo
+  che saltano con pochi fotogrammi). Preavvisi: anello che si stringe fino all'impatto, rintocco acuto per i colpi imparabili, lampo d'inizio carica.
+  Animazioni Mixamo riadattate (Blender) per i colpi pesanti, accelerate per stare nel colpo. Strappo che sveglia i mostri "addormentati".
+  Da fare: guardare in gioco le animazioni nuove (direzione dei fendenti, piedi), gesti dei padroni dal piano 21 in poi.

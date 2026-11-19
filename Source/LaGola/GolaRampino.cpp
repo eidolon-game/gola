@@ -49,6 +49,7 @@ void GrCreaCorda(UWorld* W, const FVector& Pos)
 // lo strappo vero e proprio (usato anche dal collaudo)
 void GrStrappo(AGolaCharacter* P, AGolaFoe* F)
 {
+	F->SetActorTickInterval(0.f); if (F->GetCharacterMovement()) F->GetCharacterMovement()->SetComponentTickInterval(0.f);   /* (19 nov) un mostro lontano "dorme" (movimento ogni 0,5 s): lo strappo lo sveglia */
 	const FVector D = P->GetActorLocation() - F->GetActorLocation(); const float Dist = D.Size2D();
 	const bool bCaricava = F->GetWindup() > 0.f;
 	F->LaunchCharacter(D.GetSafeNormal2D() * FMath::Clamp((Dist - 180.f) * 2.1f, 400.f, 2600.f) + FVector(0, 0, 320.f), true, true);

@@ -82,6 +82,7 @@ static float GfFirmaPrepara(AGolaFoe* F, AGolaCharacter* P, float D, bool bForza
 	if (F->RingMID) F->RingMID->SetVectorParameterValue("Color", bParabile ? FLinearColor(1.f, 0.5f, 0.05f) : FLinearColor(1.f, 0.02f, 0.02f));
 	if (F->BodyMID) F->BodyMID->SetVectorParameterValue("Color", bParabile ? FLinearColor(1.f, 0.55f, 0.1f) : FLinearColor(1.f, 0.1f, 0.1f));
 	if (F->Ring) F->Ring->SetVisibility(true);
+	if (!bParabile) GolaSfx(F, TEXT("Colpo_Metallo"), F->GetActorLocation(), 0.4f, 2.1f);
 	if (!(GfFirmaSpiegata & (1u << Fam))) { GfFirmaSpiegata |= 1u << Fam;
 		static const TCHAR* Sp[6] = { TEXT("si raccoglie per un BALZO: scansati di lato"), TEXT("allunga le mani per una PRESA: non si para, rotola via"),
 			TEXT("SPARISCE e riappare alle tue spalle: girati e para"), TEXT("accende un CERCHIO DI FIAMME attorno a sé: allontanati"),
@@ -434,6 +435,8 @@ void AGolaFoe::StartAttack(AGolaCharacter* P) {
 	if (RingMID) RingMID->SetVectorParameterValue("Color", A.Parryable() ? FLinearColor(1.f, 0.5f, 0.05f) : FLinearColor(1.f, 0.02f, 0.02f));
 	Ring->SetVisibility(true);
 	if (BodyMID) BodyMID->SetVectorParameterValue("Color", A.Parryable() ? FLinearColor(1.f, 0.55f, 0.1f) : FLinearColor(1.f, 0.1f, 0.1f));
+	if (P && D < 2000.f) if (AGolaGameMode* GMl = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GMl->SpawnVFX(TEXT("Sfera"), GetActorLocation() + GetActorForwardVector() * GetSimpleCollisionRadius() * 0.9f + FVector(0, 0, 55.f * Def.Scale), FRotator::ZeroRotator, 0.12f, 0.55f, 0.18f);   /* lampo d'inizio carica */
+	if (!A.Parryable() && P && D < 1800.f) GolaSfx(this, TEXT("Colpo_Metallo"), GetActorLocation(), 0.4f, 2.1f);   /* (19 nov) rintocco acuto: questo non si para, schivalo */
 }
 void AGolaFoe::Land(AGolaCharacter* P) {
 	Ring->SetVisibility(false); if (BodyMID) BodyMID->SetVectorParameterValue("Color", Def.Tint);
