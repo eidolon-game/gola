@@ -1474,6 +1474,7 @@ void AGolaHUD::DrawPlay(float W, float H) {
 	// pausa (funziona anche a gioco fermo)
 	if (!bPauseOpen && !GM->InDialogue() && !P->bSkillsOpen && GM->MenuKind == 0 && !bDebugOpen && JP({ EKeys::Escape, EKeys::Gamepad_Special_Right })) { bPauseOpen = true; PauseSel = 0; bOptions = false; if (!GM->bPaused) GM->TogglePause(); return; }
 	if (!bPauseOpen && JP({ EKeys::F1 })) bControls = !bControls;
+	if (JP({ EKeys::F1, EKeys::F2, EKeys::F4, EKeys::F5 })) PC->ConsoleCommand(TEXT("viewmode lit"));   /* (19 nov) nel gioco avviato dall'editor F1-F5 restano i tasti di debug del motore (fil di ferro, senza luci...): la vista torna subito normale */
 	if (bControls && !bPauseOpen && (Back() || JP({ EKeys::Gamepad_Special_Left }))) bControls = false;
 	if (P->bSkillsOpen && Back()) P->SkillsPressed();
 	TickTips(RealDt);
