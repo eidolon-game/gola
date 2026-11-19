@@ -59,7 +59,7 @@ I colpi pesanti usano animazioni vere prese da Mixamo e riadattate al tuo corpo.
 Dettagli in `Docs/COMBATTIMENTO.md`.
 
 ## Prove
-Collaudo: 134-136 su 137 negli ultimi giri. Le prove nuove passano: postura, rampino, leggero/pesante, mosse firma, gesti dei padroni.
+Collaudo: ultimo giro 137 OK e 1 KO (borseggio, prova capricciosa); in un giro 137 su 137. Le prove nuove passano: postura, rampino, leggero/pesante, mosse firma, gesti dei padroni.
 I pochi KO cambiano da un giro all'altro (cavalcatura, Passo Grigio, capriola in coda): sono prove legate ai tempi, che saltano quando i fotogrammi calano.
 
 ## Difetto visibile trovato e NON risolto (va guardato insieme)

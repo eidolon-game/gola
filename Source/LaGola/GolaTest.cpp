@@ -1093,15 +1093,16 @@ void AGolaCharacter::TestTick(float Dt) {
 		if (Once(2, 6.f) && GM) { const float Po1 = Fq.IsValid() ? GolaPosturaFrazione(Fq.Get()) : 1.f;
 			Res(TEXT("Postura ed esecuzione"), GT.Acq == 3 && Po1 < Po0, FString::Printf(TEXT("rotta %d, esecuzione uccide %d, postura che cala %.2f -> %.2f"), GT.Acq & 1, (GT.Acq >> 1) & 1, Po0, Po1));
 			bGodMode = false; GM->EnterCity(); Next(); } } break;
-	case 101: { static TWeakObjectPtr<AGolaFoe> Fs; static float D0 = 0.f;   // (18 nov) rampino in combattimento: lo strappo tira a sé un mostro piccolo
+	case 101: { static TWeakObjectPtr<AGolaFoe> Fs; static float D0 = 0.f, MzMin = 0.f;   // (18 nov) rampino in combattimento: lo strappo tira a sé un mostro piccolo
 		extern bool GolaRampinoStrappoProva(AGolaCharacter* P, AGolaFoe* F);
 		if (Once(0, 0.f) && GM) { bGodMode = true; GM->EnterFloor(2); }
 		if (Once(1, 2.f) && GM) { Fs = nullptr; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead && !It->bPhantom && !It->bBoss && !It->bMini && !It->bElite && It->Def.Scale <= 1.35f) { Fs = *It; break; }
 			if (!Fs.IsValid()) { Res(TEXT("Rampino in combattimento"), false, TEXT("nessun mostro piccolo")); bGodMode = false; GM->EnterCity(); Next(); break; }
 			const FVector Fl = Fs->GetActorLocation(); SetActorLocation(Fl + FreeDir(Fl, 950.f, Fs.Get()) * 900.f + FVector(0, 0, 60.f), false, nullptr, ETeleportType::TeleportPhysics);
-			D0 = FVector::Dist2D(GetActorLocation(), Fl); GT.Acq = GolaRampinoStrappoProva(this, Fs.Get()) ? 1 : 0; }
+			D0 = FVector::Dist2D(GetActorLocation(), Fl); GT.Acq = GolaRampinoStrappoProva(this, Fs.Get()) ? 1 : 0; MzMin = D0; }
+		if (Ph == 2 && Fs.IsValid()) MzMin = FMath::Min(MzMin, FVector::Dist2D(GetActorLocation(), Fs->GetActorLocation()));   /* la distanza più corta raggiunta: dopo lo strappo il mostro può allontanarsi */
 		if (Once(2, 3.2f) && GM) { const float D1 = Fs.IsValid() ? FVector::Dist2D(GetActorLocation(), Fs->GetActorLocation()) : D0;
-			Res(TEXT("Rampino in combattimento"), GT.Acq == 1 && D1 < D0 - 250.f, FString::Printf(TEXT("strappo %d, distanza %.0f -> %.0f cm"), GT.Acq, D0, D1));
+			Res(TEXT("Rampino in combattimento"), GT.Acq == 1 && FMath::Min(D1, MzMin) < D0 - 250.f, FString::Printf(TEXT("strappo %d, distanza %.0f -> minima %.0f, finale %.0f cm"), GT.Acq, D0, MzMin, D1));
 			bGodMode = false; GM->EnterCity(); Next(); } } break;
 	// --- (19 nov) LEGGERO / PESANTE: la sequenza L-L-P fa lo Squarcio, P-P lo Spezzaguardia, i colpi riempiono la Fame ---
 	case 102: { static TWeakObjectPtr<AGolaFoe> Fc; static int32 C1 = -1, C2 = -1; static float Fa = 0.f; static FString MzPassi;
