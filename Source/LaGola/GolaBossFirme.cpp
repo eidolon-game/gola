@@ -5,6 +5,10 @@
 //    Se lo lasci stare 10 s le sue ossa si ricompongono (vita che torna): stare lontani non paga.
 //  - LESHY ANTICO: al 66% e al 33% della vita chiama due Spiritelli dal bosco.
 //  - CHIMERA: le TRE TESTE si alternano ogni 12 s; la testa di leone sputa fuoco (brucia), quella di serpe veleno, quella di capra carica (già sua).
+//  - BUKAVAC URLANTE: l'URLO ogni 15 s (1,1 s di preavviso) stordisce entro 9 m, a meno di rotolare nell'istante giusto.
+//  - NUCKELAVEE: sotto metà vita lascia una scia di Grigiore (veleno e Vuoto) che dura 7 s.
+//  - CUORE DI GHIACCIO: fermo vicino a lui ti congeli; ogni 16 s spuntoni sotto di te e attorno.
+//  - SURTR CAPOVOLTO: PIOGGIA DI BRACI, cinque cerchi (uno dove stai andando), colonne di fuoco 1,4 s dopo; più spesso sotto metà vita.
 // Modulo a parte, senza campi negli header.
 #include "CoreMinimal.h"
 #include "Engine/World.h"
@@ -18,7 +22,7 @@
 #include "GolaAudio.h"
 
 namespace {
-struct FGbfStato { float T = 3.5f, VeloT = 0.f, UltimoHP = -1.f, CalmaT = 0.f, ManoT = 0.f; FVector ManoPos = FVector::ZeroVector; int32 Chiamate = 0, Testa = 0; bool bMano = false; };
+struct FGbfStato { float T = 3.5f, VeloT = 0.f, UltimoHP = -1.f, CalmaT = 0.f, ManoT = 0.f; FVector ManoPos = FVector::ZeroVector; int32 Chiamate = 0, Testa = 0; bool bMano = false; TArray<FVector> Segni; float SegniT = 0.f, FermoT = 0.f, ScieT = 0.f; TArray<FVector4> Scie; FVector UltimaPosP = FVector::ZeroVector; };
 TMap<TWeakObjectPtr<AGolaFoe>, FGbfStato> GbfMappa;
 int32 GbfGesti = 0;
 FString GbfNome(const AGolaFoe* F) { return F->BossName.IsEmpty() ? F->Def.Name : F->BossName; }
@@ -37,7 +41,7 @@ void GolaBossFirmaTick(AGolaFoe* F, float Dt)
 	UWorld* W = F->GetWorld(); AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(F, 0)); if (!P) return;
 	AGolaGameMode* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(F)); if (!GM) return;
 	const FString N = GbfNome(F);
-	const int32 Tipo = N.Contains(TEXT("Annis")) ? 0 : N.Contains(TEXT("Gashadokuro")) ? 1 : N.Contains(TEXT("Leshy")) ? 2 : N.Contains(TEXT("Chimera")) ? 3 : -1;
+	const int32 Tipo = N.Contains(TEXT("Annis")) ? 0 : N.Contains(TEXT("Gashadokuro")) ? 1 : N.Contains(TEXT("Leshy")) ? 2 : N.Contains(TEXT("Chimera")) ? 3 : N.Contains(TEXT("Bukavac")) ? 4 : N.Contains(TEXT("Nuckelavee")) ? 5 : N.Contains(TEXT("Cuore di Ghiaccio")) ? 6 : N.Contains(TEXT("Surtr")) ? 7 : -1;
 	if (Tipo < 0) return;
 	FGbfStato& S = GbfMappa.FindOrAdd(F);
 	const bool bColpito = S.UltimoHP >= 0.f && F->HP < S.UltimoHP - 0.5f; S.UltimoHP = F->HP;
@@ -91,6 +95,47 @@ void GolaBossFirmaTick(AGolaFoe* F, float Dt)
 			else { S.bMano = true; S.ManoT = 1.0f; F->SetActorRotation(FRotator(0, (P->GetActorLocation() - F->GetActorLocation()).Rotation().Yaw, 0));
 				if (F->Ring) F->Ring->SetVisibility(true);
 				GM->Msg(S.Testa == 0 ? TEXT("La testa di leone si gonfia: FUOCO davanti a lei, mettiti di lato") : TEXT("La testa di serpe sibila: VELENO davanti a lei, mettiti di lato")); } }
+		break; }
+	case 4: {   // BUKAVAC URLANTE: l'URLO che stordisce (lo eviti solo rotolando nell'istante giusto o stando lontano)
+		if (S.bMano) { S.ManoT -= Dt;
+			if (S.ManoT <= 0.f) { S.bMano = false;
+				GM->SpawnVFX(TEXT("Onda_Urto"), F->GetActorLocation() - FVector(0, 0, 80), FRotator::ZeroRotator, 0.5f, 18.f, 0.6f); GolaSfx(F, TEXT("Ruggito"), F->GetActorLocation(), 1.4f, 0.6f);
+				if (Dp < 900.f && !P->bRolling && P->IFrames <= 0.f) { P->bStaggered = true; P->StaggerT = FMath::Max(P->StaggerT, 1.1f); P->Say(TEXT("L'urlo del Bukavac ti stordisce!")); }
+				else if (Dp < 900.f) P->Say(TEXT("Hai rotolato nell'urlo: illeso")); } }
+		else if (S.T <= 0.f) { S.T = 15.f; S.bMano = true; S.ManoT = 1.1f; GbfGesti++; if (F->Ring) F->Ring->SetVisibility(true);
+			GolaSfx(F, TEXT("Colpo_Metallo"), F->GetActorLocation(), 0.4f, 2.1f);
+			if (S.Chiamate == 0) { S.Chiamate = 1; GM->Msg(TEXT("Il Bukavac gonfia il petto: l'URLO sta per arrivare, allontanati o rotola all'ultimo")); } }
+		break; }
+	case 5: {   // NUCKELAVEE: sotto metà vita lascia dietro di sé una scia di Grigiore che avvelena
+		if (Hf < 0.5f) { S.ScieT -= Dt;
+			if (S.ScieT <= 0.f) { S.ScieT = 0.45f; const FVector Pz = F->GetActorLocation() - FVector(0, 0, F->GetSimpleCollisionCylinderExtent().Z - 5.f);
+				S.Scie.Add(FVector4(Pz.X, Pz.Y, Pz.Z, W->GetTimeSeconds() + 7.f)); GM->SpawnVFX(TEXT("Cerchio_Runico"), Pz, FRotator::ZeroRotator, 1.1f, 1.2f, 7.f, 20.f);
+				if (S.Chiamate == 0) { S.Chiamate = 1; GbfGesti++; GM->Msg(TEXT("Il Nuckelavee sanguina Grigiore: non calpestare la sua scia")); } } }
+		for (int32 i = S.Scie.Num() - 1; i >= 0; i--) { if (W->GetTimeSeconds() > S.Scie[i].W) { S.Scie.RemoveAt(i); continue; }
+			if (FVector::Dist2D(P->GetActorLocation(), FVector(S.Scie[i].X, S.Scie[i].Y, 0)) < 120.f) { P->AccumulaStato(0, 18.f * Dt); P->Vuoto = FMath::Min(100.f, P->Vuoto + 1.5f * Dt); } }
+		break; }
+	case 6: {   // CUORE DI GHIACCIO: se resti fermo vicino a lui ti congeli; ogni 16 s spuntoni di ghiaccio attorno a te
+		if (FVector::Dist2D(P->GetActorLocation(), S.UltimaPosP) < 60.f * Dt && Dp < 1300.f) S.FermoT += Dt; else S.FermoT = 0.f;
+		S.UltimaPosP = P->GetActorLocation();
+		if (S.FermoT > 1.5f) { P->AccumulaStato(2, 20.f * Dt); if (S.Chiamate == 0) { S.Chiamate = 1; GM->Msg(TEXT("Il gelo ti sale dai piedi: vicino al Cuore di Ghiaccio non restare fermo")); } }
+		if (S.Segni.Num()) { S.SegniT -= Dt;
+			if (S.SegniT <= 0.f) { for (const FVector& Sg : S.Segni) { GM->SpawnVFX(TEXT("Spuntoni_Ghiaccio"), Sg, FRotator::ZeroRotator, 0.6f, 1.1f, 1.4f);
+					if (FVector::Dist2D(P->GetActorLocation(), Sg) < 170.f) { if (P->ReceiveHit(F, GbfAtk(F, EGolaAtk::Imparabile, 0.9f), Sg)) P->AccumulaStato(2, 25.f); } }
+				S.Segni.Reset(); } }
+		else if (S.T <= 0.f) { S.T = 16.f; S.SegniT = 1.2f; GbfGesti++; const FVector Pp = P->GetActorLocation() - FVector(0, 0, P->GetSimpleCollisionCylinderExtent().Z - 5.f);
+			S.Segni.Add(Pp); for (int32 k = 0; k < 3; k++) S.Segni.Add(Pp + FRotator(0, k * 120.f + FMath::FRandRange(0.f, 60.f), 0).Vector() * FMath::FRandRange(220.f, 380.f));
+			for (const FVector& Sg : S.Segni) GM->SpawnVFX(TEXT("Cerchio_Runico"), Sg, FRotator::ZeroRotator, 1.6f, 1.7f, 1.2f, 90.f); }
+		break; }
+	case 7: {   // SURTR CAPOVOLTO: PIOGGIA DI BRACI, cinque cerchi attorno a te e colonne di fuoco 1,4 s dopo
+		if (S.Segni.Num()) { S.SegniT -= Dt;
+			if (S.SegniT <= 0.f) { for (const FVector& Sg : S.Segni) { GM->SpawnVFX(TEXT("Colonna_Fuoco"), Sg, FRotator::ZeroRotator, 0.5f, 1.3f, 0.9f);
+					if (FVector::Dist2D(P->GetActorLocation(), Sg) < 180.f) { if (P->ReceiveHit(F, GbfAtk(F, EGolaAtk::Onda, 0.8f), Sg)) P->AccumulaStato(1, 30.f); } }
+				S.Segni.Reset(); } }
+		else if (S.T <= 0.f) { S.T = Hf < 0.5f ? 9.f : 13.f; S.SegniT = 1.4f; GbfGesti++; const FVector Pp = P->GetActorLocation() - FVector(0, 0, P->GetSimpleCollisionCylinderExtent().Z - 5.f);
+			S.Segni.Add(Pp + P->GetVelocity().GetSafeNormal2D() * 250.f);   // uno dove stai andando
+			for (int32 k = 0; k < 4; k++) S.Segni.Add(Pp + FRotator(0, k * 90.f + FMath::FRandRange(0.f, 45.f), 0).Vector() * FMath::FRandRange(180.f, 420.f));
+			for (const FVector& Sg : S.Segni) GM->SpawnVFX(TEXT("Cerchio_Runico"), Sg, FRotator::ZeroRotator, 1.7f, 1.8f, 1.4f, 140.f);
+			if (S.Chiamate == 0) { S.Chiamate = 1; GM->Msg(TEXT("Surtr fa piovere braci: esci dai cerchi rossi")); } }
 		break; }
 	default: break; }
 }

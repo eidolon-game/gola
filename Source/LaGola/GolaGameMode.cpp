@@ -21,6 +21,7 @@ UStaticMesh* GolaEnvMesh(const FString& Nome);   // GolaAssetReali.cpp: modello 
 #include "Kismet/GameplayStatics.h"
 #include "Particles/ParticleSystem.h"
 #include "Particles/ParticleSystemComponent.h"
+#include "Particles/ParticleEmitter.h"
 #include "GolaSave.h"
 #include "NavigationSystem.h"
 #include "NavigationData.h"
@@ -1053,7 +1054,10 @@ GolaStanzeArreda(this, F, Wall);   /* (13 nov) forzieri, bracieri, altari e stat
 static void GolaFiammeFalo(AActor* Fire) {   /* (13 nov) il braciere vero del kit MedievalDungeon con le sue fiamme (Cascade P_Pit_Fire) */
 	if (!Fire) return; UStaticMeshComponent* C = Fire->FindComponentByClass<UStaticMeshComponent>(); if (!C || !C->GetStaticMesh() || C->GetStaticMesh()->GetName() != TEXT("SM_Fire_Pit")) return;
 	static UParticleSystem* PS = nullptr; if (!PS) { PS = LoadObject<UParticleSystem>(nullptr, TEXT("/Game/MedievalDungeon/Particles/P_Pit_Fire.P_Pit_Fire"), nullptr, LOAD_NoWarn | LOAD_Quiet); if (PS) PS->AddToRoot(); }
-	if (PS) UGameplayStatics::SpawnEmitterAttached(PS, C, NAME_None, FVector(0, 0, 25.f), FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, true);
+	if (PS) if (UParticleSystemComponent* MzPc = UGameplayStatics::SpawnEmitterAttached(PS, C, NAME_None, FVector(0, 0, 25.f), FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, true)) {
+		/* (19 nov) il fumo di P_Pit_Fire da vicino era una macchia scura enorme sopra la piazza (foto 08b, 09): via il fumo, restano le fiamme */
+		static bool MzLog = false; for (UParticleEmitter* MzEm : PS->Emitters) if (MzEm) { const FString MzN = MzEm->EmitterName.ToString(); if (!MzLog) UE_LOG(LogTemp, Warning, TEXT("[FALO] emettitore %s"), *MzN);
+			if (MzN.Contains(TEXT("Smoke"), ESearchCase::IgnoreCase) || MzN.Contains(TEXT("Fumo"), ESearchCase::IgnoreCase)) MzPc->SetEmitterEnable(MzEm->EmitterName, false); } MzLog = true; }
 }
 static float GolaTaglioEsposizione = 0.f;   /* (13 nov) secondi in cui l esposizione si riallinea di colpo dopo un cambio di luogo */
 void AGolaGameMode::EnterFloor(int32 F) {

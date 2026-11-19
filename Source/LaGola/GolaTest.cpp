@@ -291,7 +291,11 @@ void AGolaCharacter::PhotoTick(float Dt) {
 			for (auto& I : GM->Interactables) if (I.Actor && I.Kind == TEXT("door:piacere")) { GM->EnterInterior(TEXT("piacere"), TEXT("La Casa del Peccato"), I.Actor); break; }
 			FreeCam(FVector(200000.f, -900.f, 300.f), FRotator(-12, 90, 0)); }   // gli interni ora stanno a X = 200000
 	}
-	if (PhotoT >= Wt && PhotoT - Dt < Wt) Shot(St.N);
+	if (PhotoT >= Wt && PhotoT - Dt < Wt) { Shot(St.N);
+		if (APlayerController* MzPc = GetWorld()->GetFirstPlayerController()) if (MzPc->PlayerCameraManager) {   /* (19 nov) cosa c'è davanti alla camera: per riconoscere gli oggetti che coprono la foto */
+			const FVector MzC = MzPc->PlayerCameraManager->GetCameraLocation(); for (int32 MzK = 0; MzK < 2; MzK++) { const FVector MzF = (MzPc->PlayerCameraManager->GetCameraRotation() + FRotator(MzK * 14.f, 0.f, 0.f)).Vector(); FHitResult MzH; FCollisionQueryParams MzQ; MzQ.AddIgnoredActor(this);
+			if (GetWorld()->LineTraceSingleByChannel(MzH, MzC, MzC + MzF * 1500.f, ECC_Visibility, MzQ) && MzH.GetActor()) { const UStaticMeshComponent* MzSm = Cast<UStaticMeshComponent>(MzH.GetComponent());
+				UE_LOG(LogTemp, Warning, TEXT("[FOTO] %s: davanti a %.0f cm %s (%s) a %s"), St.N, MzH.Distance, *MzH.GetActor()->GetName(), MzSm && MzSm->GetStaticMesh() ? *MzSm->GetStaticMesh()->GetName() : TEXT("-"), *MzH.ImpactPoint.ToCompactString()); } } } }
 	if (PhotoT >= Wt + 0.6f) { if ((St.Kind == 16 || St.Kind == 17 || St.Kind == 20 || St.Kind == 21 || St.Kind == 22) && GM) GM->CloseMenu(); if (St.Kind == 11 && GM) for (int k = 0; k < 12 && GM->InDialogue(); k++) GM->Choose(0); PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
 }
 
@@ -1094,13 +1098,13 @@ void AGolaCharacter::TestTick(float Dt) {
 		if (Once(0, 0.f) && GM) { bGodMode = true; GM->EnterFloor(2); }
 		if (Once(1, 2.f) && GM) { Fs = nullptr; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead && !It->bBoss && !It->bMini && !It->bElite && It->Def.Scale <= 1.35f) { Fs = *It; break; }
 			if (!Fs.IsValid()) { Res(TEXT("Rampino in combattimento"), false, TEXT("nessun mostro piccolo")); bGodMode = false; GM->EnterCity(); Next(); break; }
-			const FVector Fl = Fs->GetActorLocation(); SetActorLocation(Fl + FVector(900.f, 0, 60.f), false, nullptr, ETeleportType::TeleportPhysics);
+			const FVector Fl = Fs->GetActorLocation(); SetActorLocation(Fl + FreeDir(Fl, 950.f, Fs.Get()) * 900.f + FVector(0, 0, 60.f), false, nullptr, ETeleportType::TeleportPhysics);
 			D0 = FVector::Dist2D(GetActorLocation(), Fl); GT.Acq = GolaRampinoStrappoProva(this, Fs.Get()) ? 1 : 0; }
 		if (Once(2, 3.2f) && GM) { const float D1 = Fs.IsValid() ? FVector::Dist2D(GetActorLocation(), Fs->GetActorLocation()) : D0;
 			Res(TEXT("Rampino in combattimento"), GT.Acq == 1 && D1 < D0 - 250.f, FString::Printf(TEXT("strappo %d, distanza %.0f -> %.0f cm"), GT.Acq, D0, D1));
 			bGodMode = false; GM->EnterCity(); Next(); } } break;
 	// --- (19 nov) LEGGERO / PESANTE: la sequenza L-L-P fa lo Squarcio, P-P lo Spezzaguardia, i colpi riempiono la Fame ---
-	case 102: { static TWeakObjectPtr<AGolaFoe> Fc; static int32 C1 = -1, C2 = -1; static float Fa = 0.f;
+	case 102: { static TWeakObjectPtr<AGolaFoe> Fc; static int32 C1 = -1, C2 = -1; static float Fa = 0.f; static FString MzPassi;
 		extern void GolaPesanteArma(); extern int32 GolaUltimaCombo(); extern float GolaFameVal(); extern void GolaFamePulisci();
 		if (Once(0, 0.f) && GM) { bGodMode = true; SetClass(EGolaClass::Spadaccino); if (bFirstPerson) ToggleView(); GM->EnterFloor(3); }
 		if (Once(1, 2.f) && GM) { Fc = nullptr; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead && !It->bBoss && !It->bMini) { Fc = *It; break; }
@@ -1108,10 +1112,11 @@ void AGolaCharacter::TestTick(float Dt) {
 			Fc->MaxHP = Fc->HP = 1.0e6f;   // non deve morire durante la sequenza
 			const FVector Fl = Fc->GetActorLocation(); const FVector MzLib = FreeDir(Fl, 300.f, Fc.Get()); SetActorLocation(Fl + MzLib * 140.f + FVector(0, 0, 60.f), false, nullptr, ETeleportType::TeleportPhysics); SetActorRotation(FRotator(0, (-MzLib).Rotation().Yaw, 0));
 			GolaFamePulisci(); Stamina = MaxStamina; Combo = 0; LastRollEnd = -10.f; MoveInput = FVector2D::ZeroVector;
-			AttackCd = 0.f; AttackPressed(); AttackCd = 0.f; AttackPressed(); AttackCd = 0.f; GolaPesanteArma(); AttackPressed(); C1 = GolaUltimaCombo();
-			AttackCd = 0.f; GolaPesanteArma(); AttackPressed(); AttackCd = 0.f; GolaPesanteArma(); AttackPressed(); C2 = GolaUltimaCombo();
+			MzPassi.Empty(); auto MzNota = [&]() { MzPassi += FString::Printf(TEXT("%.1f/%.0f "), GolaFameVal(), Fc.IsValid() ? 1.0e6f - Fc->HP : -1.f); };
+			AttackCd = 0.f; AttackPressed(); MzNota(); AttackCd = 0.f; AttackPressed(); MzNota(); AttackCd = 0.f; GolaPesanteArma(); AttackPressed(); MzNota(); C1 = GolaUltimaCombo();
+			AttackCd = 0.f; GolaPesanteArma(); AttackPressed(); MzNota(); AttackCd = 0.f; GolaPesanteArma(); AttackPressed(); MzNota(); C2 = GolaUltimaCombo();
 			Fa = GolaFameVal(); }
-		if (Once(2, 3.f) && GM) { Res(TEXT("Leggero e pesante"), C1 == 2 && C2 == 4 && Fa > 3.f, FString::Printf(TEXT("L-L-P -> %d (2 = Squarcio), P-P -> %d (4 = Spezzaguardia), Fame %.1f"), C1, C2, Fa));
+		if (Once(2, 3.f) && GM) { Res(TEXT("Leggero e pesante"), C1 == 2 && C2 == 4 && Fa > 3.f, FString::Printf(TEXT("L-L-P -> %d (2 = Squarcio), P-P -> %d (4 = Spezzaguardia), Fame %.1f; fame/danno dopo ogni colpo: %s; %s a %.0f cm"), C1, C2, Fa, *MzPassi, Fc.IsValid() ? *Fc->Def.Name : TEXT("?"), Fc.IsValid() ? FVector::Dist2D(Fc->GetActorLocation(), GetActorLocation()) : -1.f));
 			bGodMode = false; GM->EnterCity(); Next(); } } break;
 	// --- (19 nov) GESTI DEI PADRONI: Gashadokuro nella sua tana, lasciato stare, deve fare la Mano della fossa ---
 	case 104: { static int32 Bi = -1, G0 = 0; static FBossBrain Salva;
