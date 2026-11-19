@@ -32,6 +32,9 @@
 #include "GolaAudio.h"
 #include "Engine/SceneCapture2D.h"
 #include "Components/SceneCaptureComponent2D.h"
+#include "Engine/PointLight.h"
+#include "Components/PointLightComponent.h"
+#include "GameFramework/SpringArmComponent.h"
 
 // ---------------------------------------------------------------- palette
 static const FLinearColor CGold(0.96f, 0.78f, 0.42f), CText(0.92f, 0.9f, 0.85f), CDim(0.58f, 0.56f, 0.53f), CPanel(0.03f, 0.03f, 0.04f, 0.82f), CEdge(0.6f, 0.47f, 0.25f, 0.55f);
@@ -276,68 +279,95 @@ void AGolaHUD::DrawCreator(float W, float H) {
 	bool bStart = false;
 	if (Confirm()) { if (Rows[Row] == "__inizia") bStart = true; else Row = Rows.Num() - 1; }
 	if (Back()) { if (P->bCreatorFromMirror) { P->CloseCreator(true); return; } P->EnterCreatorStage(false); P->UIState = 0; P->EnterMenuCamera(0); FadeIn = 0.f; return; }
-	// --- disegno ---
-	const float PX = W * 0.045f, PY = H * 0.07f, PW = FMath::Min(W * 0.42f, 560 * S), PH = H * 0.86f;
-	Box(PX, PY, PW, PH, CPanel, CEdge);
-	Txt(P->bCreatorFromMirror ? TEXT("SPECCHIO") : TEXT("CREA IL TUO PORTATORE"), PX + 22 * S, PY + 16 * S, FM(), 1.25f, CGold);
-	// schede
-	const float TW = (PW - 44 * S) / 4.f;
-	for (int t = 0; t < 4; t++) { const float X = PX + 22 * S + t * TW, Y = PY + 52 * S; const bool bSel = t == P->CreatorTab;
-		if (Click() && In(X, Y, TW, 28 * S)) { P->CreatorTab = t; P->CreatorRow = 0; }
-		DrawRect(bSel ? FLinearColor(0.96f, 0.78f, 0.42f, 0.18f) : FLinearColor(1, 1, 1, 0.04f), X + 2, Y, TW - 4, 28 * S); if (bSel) DrawRect(CGold, X + 2, Y + 26 * S, TW - 4, 2 * S);
-		Txt(TabN[t], X + TW * 0.5f, Y + 6 * S, FS(), 1.05f, bSel ? FLinearColor::White : CDim, 1); }
-	Txt(FString::Printf(TEXT("%s"), *K(TEXT("schede"))), PX + PW - 22 * S, PY + 22 * S, FS(), 0.95f, CDim, 2);
-	// righe
-	const float Top = PY + 96 * S, Bottom = PY + PH - 150 * S; const float RH = FMath::Min(30.f * S, (Bottom - Top) / FMath::Max(1, Rows.Num()));
+	// --- camera (20 nov): corpo intero per IDENTITÀ e CORPO, primo piano sul volto per VOLTO e STILE, con passaggio morbido
+	if (P->Boom) { const bool bPvVolto = P->CreatorTab >= 2;
+		float PvZ = 10.f; if (bPvVolto && P->GetMesh() && P->GetMesh()->DoesSocketExist(TEXT("head"))) PvZ = P->GetMesh()->GetSocketLocation(TEXT("head")).Z - P->GetActorLocation().Z + 8.f;
+		P->Boom->TargetArmLength = FMath::FInterpTo(P->Boom->TargetArmLength, bPvVolto ? 112.f : 300.f, RealDt, 4.5f);
+		P->Boom->SocketOffset = FMath::VInterpTo(P->Boom->SocketOffset, bPvVolto ? FVector(0, -36, PvZ) : FVector(0, -95, 10), RealDt, 4.5f); }
+	// --- disegno (20 nov, alla Cyberpunk): pannello sfumato a sinistra, schede numerate, valori a scatti con le tacche, campioni di colore
+	const FLinearColor CrBrace(0.95f, 0.32f, 0.16f), CrLinea(0.62f, 0.5f, 0.32f, 0.35f);
+	const float PW = FMath::Min(W * 0.4f, 620 * S), Mg = 44 * S;
+	{ const int32 Nb = 64; const float Ext = PW * 1.08f; for (int32 b = 0; b < Nb; b++) { const float Fr = b / (float)Nb; const float A = Fr < 0.72f ? 0.9f : 0.9f * FMath::Square(1.f - (Fr - 0.72f) / 0.28f); const float X0 = FMath::FloorToFloat(Ext * b / Nb), X1 = FMath::FloorToFloat(Ext * (b + 1) / Nb); DrawRect(FLinearColor(0.008f, 0.007f, 0.009f, A), X0, 0, X1 - X0, H); } }   /* strisce intere senza sovrapposizioni: niente righe verticali */
+	auto Angoli = [&](float X, float Y, float Wd, float Ht, FLinearColor C, float L) { const float T = FMath::Max(1.f, 2 * S);
+		DrawRect(C, X, Y, L, T); DrawRect(C, X, Y, T, L); DrawRect(C, X + Wd - L, Y, L, T); DrawRect(C, X + Wd - T, Y, T, L);
+		DrawRect(C, X, Y + Ht - T, L, T); DrawRect(C, X, Y + Ht - L, T, L); DrawRect(C, X + Wd - L, Y + Ht - T, L, T); DrawRect(C, X + Wd - T, Y + Ht - L, T, L); };
+	DrawRect(CrBrace, Mg, 48 * S, 34 * S, 2 * S); Txt(P->bCreatorFromMirror ? TEXT("SPECCHIO") : TEXT("IL PORTATORE"), Mg + 42 * S, 40 * S, FS(), 0.85f, CrBrace, 0, false);
+	Txt(P->bCreatorFromMirror ? TEXT("Cambia il tuo aspetto") : TEXT("Chi scende nella Gola?"), Mg, 58 * S, FM(), 1.55f, FLinearColor::White);
+	// schede numerate
+	{ float TX = Mg; const float TY = 112 * S;
+	  for (int t = 0; t < 4; t++) { const bool bSel = t == P->CreatorTab; const FString Num = FString::Printf(TEXT("0%d"), t + 1); const float Wn = TxtW(Num, FS(), 0.7f), Wt = TxtW(TabN[t], FS(), 0.92f), Tw = Wn + Wt + 30 * S;
+		if (Click() && In(TX, TY - 4 * S, Tw, 32 * S)) { P->CreatorTab = t; P->CreatorRow = 0; }
+		Txt(Num, TX, TY + 2 * S, FS(), 0.7f, bSel ? CrBrace : CDim, 0, false); Txt(TabN[t], TX + Wn + 6 * S, TY, FS(), 0.92f, bSel ? FLinearColor::White : CDim);
+		if (bSel) DrawRect(CrBrace, TX, TY + 24 * S, Wn + Wt + 6 * S, 2 * S);
+		TX += Tw; }
+	  Txt(P->bPad ? TEXT("LB / RB") : TEXT("Q / E"), PW - 10 * S, TY + 2 * S, FS(), 0.72f, CDim, 2, false);
+	  DrawRect(CrLinea, Mg, TY + 34 * S, PW - Mg - 10 * S, 1); }
+	// righe, con lo scorrimento quando non entrano
+	const float Top = 162 * S, Bottom = H - 214 * S, RH = 40 * S; const int32 NRig = Rows.Num() - 1;   /* l'ultima riga è il bottone */
+	const int32 Vis = FMath::Max(1, FMath::FloorToInt((Bottom - Top) / RH)); const int32 Primo = FMath::Clamp(FMath::Min(Row, NRig - 1) - Vis / 2, 0, FMath::Max(0, NRig - Vis));
+	const float VX = Mg + (PW - Mg) * 0.42f, VW = PW - 10 * S - VX;
+	if (Primo > 0) Txt(TEXT("▲"), Mg + (PW - Mg) * 0.5f, Top - 16 * S, FS(), 0.7f, CDim, 1, false);
+	if (Primo + Vis < NRig) Txt(TEXT("▼"), Mg + (PW - Mg) * 0.5f, Top + Vis * RH - 4 * S, FS(), 0.7f, CDim, 1, false);
 	for (int i = 0; i < Rows.Num(); i++) {
-		const FString& Fd = Rows[i]; const float Y = (Fd == "__inizia") ? PY + PH - 62 * S : Top + i * RH; const bool bSel = i == Row;
-		const float RowH = Fd == "__inizia" ? 40 * S : RH;
-		if (bMouseMoved && In(PX + 10 * S, Y, PW - 20 * S, RowH)) Row = i;
-		if (Fd == "__inizia") {
-			DrawRect(bSel ? CGold : FLinearColor(0.96f, 0.78f, 0.42f, 0.25f), PX + 22 * S, Y, PW - 44 * S, 40 * S);
-			Txt(P->bCreatorFromMirror ? TEXT("FATTO") : TEXT("INIZIA IL VIAGGIO"), PX + PW * 0.5f, Y + 9 * S, FM(), 1.15f, bSel ? FLinearColor(0.08f, 0.06f, 0.03f) : CText, 1, false);
-			if (Click() && In(PX + 22 * S, Y, PW - 44 * S, 40 * S)) bStart = true;
-			continue;
-		}
-		if (bSel) { DrawRect(FLinearColor(1, 1, 1, 0.07f), PX + 12 * S, Y, PW - 24 * S, RowH - 2); DrawRect(CGold, PX + 12 * S, Y, 3 * S, RowH - 2); }
-		Txt(Human(Fd), PX + 26 * S, Y + RowH * 0.5f - 8 * S, FS(), 1.1f, bSel ? FLinearColor::White : CText);
-		// valore
-		const float VX = PX + PW * 0.47f, VW = PW * 0.45f; const float v = Fd == "Classe" ? 0.f : FGolaCreator::Get(P->Look, Fd); const int32 Mx = IntMax(Fd);
+		const FString& Fd = Rows[i]; const bool bSel = i == Row;
+		if (Fd == "__inizia") {   // bottone grande in fondo
+			const float BY = H - 96 * S, BW = PW - Mg - 10 * S, BH = 46 * S;
+			if (bMouseMoved && In(Mg, BY, BW, BH)) Row = i;
+			DrawRect(bSel ? CrBrace : FLinearColor(0.95f, 0.32f, 0.16f, 0.1f), Mg, BY, BW, BH); Angoli(Mg - 4 * S, BY - 4 * S, BW + 8 * S, BH + 8 * S, bSel ? CrBrace : CrLinea, 12 * S);
+			Txt(P->bCreatorFromMirror ? TEXT("FATTO") : TEXT("INIZIA IL VIAGGIO"), Mg + BW * 0.5f, BY + 11 * S, FM(), 1.1f, bSel ? FLinearColor(0.06f, 0.03f, 0.02f) : FLinearColor::White, 1, false);
+			if (Click() && In(Mg, BY, BW, BH)) bStart = true;
+			continue; }
+		if (i < Primo || i >= Primo + Vis) continue;
+		const float Y = Top + (i - Primo) * RH;
+		if (bMouseMoved && In(Mg - 8 * S, Y, PW - Mg, RH - 4 * S)) Row = i;
+		if (bSel) { DrawRect(FLinearColor(0.95f, 0.32f, 0.16f, 0.13f), Mg - 8 * S, Y, PW - Mg, RH - 4 * S); DrawRect(CrBrace, Mg - 8 * S, Y, 3 * S, RH - 4 * S); }
+		Txt(FString(Human(Fd)).ToUpper(), Mg + 4 * S, Y + RH * 0.5f - 10 * S, FS(), 0.8f, bSel ? FLinearColor::White : CText, 0, false);
+		const float v = Fd == "Classe" ? 0.f : FGolaCreator::Get(P->Look, Fd); const int32 Mx = IntMax(Fd);
 		FString Val;
 		if (Fd == "Classe") Val = ClassName((int32)P->Cls);
 		else if (Fd == "Specie") Val = FGolaNpcDB::SpecieName((EGolaSpecie)(int32)v);
 		else if (Fd == "Sesso") Val = (int32)v == 0 ? TEXT("femminile") : TEXT("maschile");
 		else if (Fd == "Voce") { static const TCHAR* Vc[] = { TEXT("grave"), TEXT("media"), TEXT("chiara"), TEXT("acuta") }; Val = Vc[FMath::Clamp((int32)v, 0, 3)]; }
-		else if (Fd.StartsWith(TEXT("Colore"))) Val = FString::Printf(TEXT("%d di %d"), (int32)v + 1, Mx + 1);
-		else if (Mx >= 0) Val = (int32)v == 0 && (Fd == "Barba" || Fd == "Cicatrici" || Fd == "Tatuaggi" || Fd == "Trucco" || Fd == "Piercing" || Fd == "Corna") ? FString(TEXT("nessuno")) : FString::Printf(TEXT("%d di %d"), (int32)v + (Fd == "VoltoBase" || Fd == "Capelli" ? 1 : 0), Mx + (Fd == "VoltoBase" || Fd == "Capelli" ? 1 : 0));
-		const bool bSlider = Val.IsEmpty();
-		if (bSlider) {   // slider con clic diretto
-			const float SY = Y + RowH * 0.5f - 4 * S, SW = VW - 50 * S;
-			DrawRect(FLinearColor(0.2f, 0.19f, 0.18f), VX, SY, SW, 8 * S); DrawRect(bSel ? CGold : FLinearColor(0.65f, 0.6f, 0.52f), VX, SY, SW * FMath::Clamp(v, 0.f, 1.f), 8 * S);
-			DrawRect(FLinearColor::White, VX + SW * FMath::Clamp(v, 0.f, 1.f) - 2 * S, SY - 3 * S, 4 * S, 14 * S);
-			Txt(Fd == "Altezza" ? FString::Printf(TEXT("%.0f cm"), P->Look.HeightCm()) : FString::Printf(TEXT("%.0f"), v * 100.f), VX + VW, Y + RowH * 0.5f - 8 * S, FS(), 1.f, CDim, 2);
-			// trascinamento agganciato: il cursore preso col clic resta quello finché tieni premuto, anche se il mouse scivola sulle righe sopra o sotto
+		else if (Fd.StartsWith(TEXT("Colore"))) Val = TEXT("·");
+		else if (Mx >= 0) Val = (int32)v == 0 && (Fd == "Barba" || Fd == "Cicatrici" || Fd == "Tatuaggi" || Fd == "Trucco" || Fd == "Piercing" || Fd == "Corna") ? FString(TEXT("nessuno")) : FString::Printf(TEXT("%d / %d"), (int32)v + (Fd == "VoltoBase" || Fd == "Capelli" ? 1 : 0), Mx + (Fd == "VoltoBase" || Fd == "Capelli" ? 1 : 0));
+		if (Val.IsEmpty()) {   // cursore: filo sottile, rombo, numero
+			const float SY = Y + RH * 0.5f - 3 * S, SW = VW - 52 * S; const float Fv = FMath::Clamp(v, 0.f, 1.f);
+			DrawRect(FLinearColor(1, 1, 1, 0.16f), VX, SY, SW, 2 * S); DrawRect(bSel ? CrBrace : FLinearColor(0.75f, 0.68f, 0.58f), VX, SY, SW * Fv, 2 * S);
+			for (int32 Tk = 0; Tk <= 4; Tk++) DrawRect(FLinearColor(1, 1, 1, 0.22f), VX + SW * Tk / 4.f, SY - 3 * S, 1, 8 * S);
+			Circle(VX + SW * Fv, SY + 1 * S, (bSel ? 7.f : 5.f) * S, bSel ? FLinearColor::White : FLinearColor(0.85f, 0.8f, 0.72f), 4);
+			Txt(Fd == "Altezza" ? FString::Printf(TEXT("%.0f cm"), P->Look.HeightCm()) : FString::Printf(TEXT("%.0f"), v * 100.f), VX + VW, Y + RH * 0.5f - 10 * S, FS(), 0.85f, bSel ? FLinearColor::White : CDim, 2, false);
 			const bool bGiu = PC->IsInputKeyDown(EKeys::LeftMouseButton);
 			if (!bGiu) TrascinaFd.Empty();
-			else if (TrascinaFd.IsEmpty() && Click() && In(VX - 4, Y, SW + 8, RowH)) TrascinaFd = Fd;
+			else if (TrascinaFd.IsEmpty() && Click() && In(VX - 6 * S, Y, SW + 12 * S, RH)) TrascinaFd = Fd;
 			if (bGiu && TrascinaFd == Fd) { FGolaCreator::Set(P->Look, Fd, FMath::Clamp((Mouse.X - VX) / SW, 0.f, 1.f)); P->ApplyLook(); Row = i; }
-		} else {         // scelta con frecce cliccabili
-			Txt(TEXT("<"), VX, Y + RowH * 0.5f - 8 * S, FS(), 1.2f, bSel ? CGold : CDim); Txt(TEXT(">"), VX + VW, Y + RowH * 0.5f - 8 * S, FS(), 1.2f, bSel ? CGold : CDim, 2);
-			Txt(Val, VX + VW * 0.5f, Y + RowH * 0.5f - 8 * S, FS(), 1.1f, bSel ? FLinearColor::White : CText, 1);
-			if (Fd.StartsWith(TEXT("Colore"))) { const FLinearColor Sw = FGolaCreator::Palette(Fd)[FMath::Clamp((int32)v, 0, Mx)]; DrawRect(FLinearColor(0,0,0,0.6f), VX + 22 * S, Y + RowH * 0.5f - 9 * S, 18 * S, 18 * S); DrawRect(Sw, VX + 24 * S, Y + RowH * 0.5f - 7 * S, 14 * S, 14 * S); }
-			if (Click() && In(VX - 6, Y, 30 * S, RowH)) { Row = i; Change(Fd, -1); }
-			if (Click() && In(VX + VW - 24 * S, Y, 30 * S, RowH)) { Row = i; Change(Fd, +1); }
+		} else {               // scelta a scatti: frecce, valore e tacche (o i campioni di colore)
+			{ const FLinearColor Fc = bSel ? CrBrace : CDim; const float Fy = Y + 13 * S, Fs = 5 * S; DrawLine(VX + Fs, Fy - Fs, VX, Fy, Fc, 2.f * S); DrawLine(VX, Fy, VX + Fs, Fy + Fs, Fc, 2.f * S); DrawLine(VX + VW - Fs, Fy - Fs, VX + VW, Fy, Fc, 2.f * S); DrawLine(VX + VW, Fy, VX + VW - Fs, Fy + Fs, Fc, 2.f * S); }   /* frecce disegnate: il font non ha i triangolini */
+			const int32 N = Mx >= 0 ? Mx + 1 : 0; const float PipW = VW - 40 * S, PipX = VX + 20 * S;
+			if (Fd.StartsWith(TEXT("Colore")) && N > 0) { const TArray<FLinearColor>& Pal = FGolaCreator::Palette(Fd); const float Cw = FMath::Min(20 * S, PipW / N);
+				for (int32 c = 0; c < N && c < Pal.Num(); c++) { const float Cx = PipX + (PipW - Cw * N) * 0.5f + c * Cw; const bool bC = c == (int32)v;
+					DrawRect(Pal[c], Cx + 1 * S, Y + 6 * S, Cw - 2 * S, bC ? RH - 14 * S : RH - 18 * S); if (bC) Angoli(Cx - 1 * S, Y + 4 * S, Cw + 2 * S, RH - 10 * S, FLinearColor::White, 4 * S);
+					if (Click() && In(Cx, Y, Cw, RH - 4 * S)) { FGolaCreator::Set(P->Look, Fd, (float)c); P->ApplyLook(); Row = i; } } }
+			else { Txt(Val, VX + VW * 0.5f, Y + 2 * S, FS(), 0.95f, bSel ? FLinearColor::White : CText, 1, false);
+				if (N > 1 && N <= 24) { const float Pw = PipW / N; const int32 Cur = FMath::Clamp((int32)v, 0, N - 1);
+					for (int32 c = 0; c < N; c++) DrawRect(c == Cur ? (bSel ? CrBrace : FLinearColor(0.85f, 0.78f, 0.66f)) : FLinearColor(1, 1, 1, 0.14f), PipX + c * Pw + 1 * S, Y + RH - 13 * S, Pw - 2 * S, c == Cur ? 4 * S : 2 * S); } }
+			if (Click() && In(VX - 6 * S, Y, 22 * S, RH)) { Row = i; Change(Fd, -1); }
+			if (Click() && In(VX + VW - 16 * S, Y, 22 * S, RH)) { Row = i; Change(Fd, +1); }
 		}
 	}
 	// descrizione
-	const float DY = PY + PH - 140 * S;
-	DrawRect(FLinearColor(1, 1, 1, 0.08f), PX + 22 * S, DY - 6 * S, PW - 44 * S, 1);
-	Wrap(P->Look.Describe(), PX + 22 * S, DY, PW - 44 * S, FS(), 1.05f, CText, 18 * S);
-	Wrap(FString::Printf(TEXT("%s: %s"), ClassName((int32)P->Cls), ClassDesc((int32)P->Cls)), PX + 22 * S, DY + 24 * S, PW - 44 * S, FS(), 1.f, CDim, 17 * S);
-	// guida ai comandi
-	Txt(FString::Printf(TEXT("%s scegli   %s cambia   %s casuale   %s ruota   %s %s"), *K(TEXT("scegli")), *K(TEXT("valore")), *K(TEXT("casuale")), P->bPad ? TEXT("[levetta destra]") : TEXT("[Z / C]"), *K(TEXT("conferma")), P->bCreatorFromMirror ? TEXT("fatto") : TEXT("inizia")), W * 0.5f, H - 26 * S, FS(), 1.f, CDim, 1);
+	const float DY = H - 196 * S;
+	DrawRect(CrLinea, Mg, DY - 8 * S, PW - Mg - 10 * S, 1);
+	Wrap(P->Look.Describe(), Mg, DY, PW - Mg - 10 * S, FS(), 0.92f, CText, 18 * S);
+	Wrap(FString::Printf(TEXT("%s: %s"), ClassName((int32)P->Cls), ClassDesc((int32)P->Cls)), Mg, DY + 40 * S, PW - Mg - 10 * S, FS(), 0.84f, CDim, 16 * S);
+	// tasti come etichette, in basso a destra
+	{ struct FCrT { const TCHAR* Kb; const TCHAR* Pad; const TCHAR* Cosa; };
+	  const FCrT Tt[] = { { TEXT("↑ ↓"), TEXT("croce"), TEXT("Scegli") }, { TEXT("← →"), TEXT("croce"), TEXT("Cambia") }, { TEXT("R"), TEXT("Y"), TEXT("Casuale") }, { TEXT("Z / C"), TEXT("Lev. destra"), TEXT("Ruota") }, { TEXT("Invio"), TEXT("A"), P->bCreatorFromMirror ? TEXT("Fatto") : TEXT("Inizia") } };
+	  float X = W - 30 * S; const float Y = H - 40 * S;
+	  for (int32 k = UE_ARRAY_COUNT(Tt) - 1; k >= 0; k--) { const FCrT& T = Tt[k]; const FString Kk = P->bPad ? T.Pad : T.Kb; const float Kw = TxtW(Kk, FS(), 0.72f) + 12 * S, Cw = TxtW(T.Cosa, FS(), 0.78f);
+		X -= Cw; Txt(T.Cosa, X, Y + 1 * S, FS(), 0.78f, CText); X -= Kw + 6 * S;
+		DrawRect(FLinearColor(0.9f, 0.86f, 0.78f, 0.9f), X, Y, Kw, 20 * S); Txt(Kk, X + Kw * 0.5f, Y + 2 * S, FS(), 0.72f, FLinearColor(0.05f, 0.04f, 0.04f), 1, false); X -= 22 * S; } }
 	if (bStart) {
-		P->CloseCreator(true);
+		P->CloseCreator(true); GM->SaveGame(TEXT("nuovo portatore"));   /* (20 nov) prima il personaggio creato non si salvava finché non trovavi un falò */
 		if (!P->bCreatorFromMirror) { FadeIn = 0.f; P->PlayT = 0.f; TipsDone.Empty(); GM->ShowArea(TEXT("SOGLIA"), TEXT("la città sull'orlo della Gola")); }
 	}
 }
@@ -358,6 +388,7 @@ void AGolaHUD::DrawControls(float W, float H) {
 		{ TEXT("Abilità"), TEXT("K"), TEXT("View") }, { TEXT("Mossa speciale (cambia con l'arma)"), TEXT("X"), TEXT("L1 + R1") }, { TEXT("Modalità (Berserk, Furtiva...)"), TEXT("T"), TEXT("L3 + R3") }, { TEXT("Bussola di sangue"), TEXT("B"), TEXT("croce sinistra") },
 		{ TEXT("Prima / terza persona"), TEXT("V"), TEXT("R3") }, { TEXT("Aggancia il nemico"), TEXT("Tab  o  rotellina"), TEXT("—") }, { TEXT("Pausa"), TEXT("Esc"), TEXT("Start") },
 		{ TEXT("Risposte nei dialoghi"), TEXT("frecce + E  (o 1-4)"), TEXT("croce + A") },
+		{ TEXT("Personaggio ed equipaggiamento"), TEXT("C"), TEXT("View") }, { TEXT("Inventario  (Tab: armi, mappa)"), TEXT("I"), TEXT("—") },
 		{ TEXT("Richiama / lascia la cavalcatura"), TEXT("1"), TEXT("—") }, { TEXT("Diario (pagine trovate)"), TEXT("L"), TEXT("—") }, { TEXT("Menu di prova (aree, monete, nemici)"), TEXT("F10"), TEXT("—") } };
 	const float C0 = PX + 40 * S, C1 = PX + PW * 0.42f, C2 = PX + PW * 0.72f;
 	Txt(TEXT("tastiera e mouse"), C1, PY + 62 * S, FS(), 1.05f, P->bPad ? CDim : CGold); Txt(TEXT("controller"), C2, PY + 62 * S, FS(), 1.05f, P->bPad ? CGold : CDim);
@@ -614,13 +645,14 @@ void AGolaHUD::DrawArmi(float W, float H) {
 // ================================================================ MENU STILE DARK CLOUD
 // Pannelli dai bordi spessi e chiari (il negozio arancio, la tua borsa blu), dentro una griglia di caselle scure con le icone;
 // sotto, il riquadro con nome e descrizione dell'oggetto; in basso il contatore "quanti / quanti ne entrano"; il cestino nell'angolo
-void AGolaHUD::PannelloDC(float X, float Y, float W, float H, FLinearColor Base) {
-	const FLinearColor Chiaro = FMath::Lerp(Base, FLinearColor::White, 0.35f), Scuro = Base * 0.55f; const float B = 10 * S;
-	DrawRect(FLinearColor(0, 0, 0, 0.45f), X + 6 * S, Y + 8 * S, W, H);                       // ombra
-	DrawRect(Chiaro, X + B, Y, W - 2 * B, H); DrawRect(Chiaro, X, Y + B, W, H - 2 * B);       // bordo con gli angoli smussati
-	DrawRect(Base, X + B, Y + 4 * S, W - 2 * B, H - 8 * S); DrawRect(Base, X + 4 * S, Y + B, W - 8 * S, H - 2 * B);
-	DrawRect(Scuro, X + 14 * S, Y + 14 * S, W - 28 * S, H - 28 * S);                         // il fondo dove stanno le caselle
-	DrawRect(FLinearColor(1, 1, 1, 0.18f), X + B, Y + 5 * S, W - 2 * B, 4 * S);                // il riflesso sul bordo alto
+void AGolaHUD::PannelloDC(float X, float Y, float W, float H, FLinearColor Base) {   /* 20 nov: stile unico alla Cyberpunk (fondo scuro, filo sottile, angoli in brace); Base resta come tinta leggera */
+	const FLinearColor Tinta(Base.R * 0.07f + 0.012f, Base.G * 0.07f + 0.011f, Base.B * 0.07f + 0.013f, 0.9f);
+	const FLinearColor Filo(FMath::Lerp(Base.R, 0.62f, 0.6f), FMath::Lerp(Base.G, 0.5f, 0.6f), FMath::Lerp(Base.B, 0.32f, 0.6f), 0.45f);
+	const FLinearColor Acceso(0.95f, 0.32f, 0.16f); const float T = FMath::Max(1.f, 2.f * S), L = 16 * S;
+	DrawRect(FLinearColor(0, 0, 0, 0.35f), X + 4 * S, Y + 6 * S, W, H);
+	DrawRect(Tinta, X, Y, W, H); DrawRect(FLinearColor(Base.R, Base.G, Base.B, 0.06f), X + 1, Y + 1, W - 2, H * 0.16f);
+	DrawRect(Filo, X, Y, W, 1); DrawRect(Filo, X, Y + H - 1, W, 1); DrawRect(Filo, X, Y, 1, H); DrawRect(Filo, X + W - 1, Y, 1, H);
+	DrawRect(Acceso, X, Y, L, T); DrawRect(Acceso, X, Y, T, L); DrawRect(Acceso, X + W - L, Y + H - T, L, T); DrawRect(Acceso, X + W - T, Y + H - L, T, L);
 }
 // ICONE VERE degli oggetti (riferimento: il video del negozio mandato da Brendon l'8 nov): una sagoma disegnata per ogni tipo, non più le sigle "FF", "EA".
 // Cx, Cy = centro della casella, R = mezzo lato utile. Ritorna false se non sa disegnare quell'oggetto (allora resta la gemma con la sigla).
@@ -912,8 +944,8 @@ void AGolaHUD::DrawPause(float W, float H) {
 			if (PauseSel == 0) { bPauseOpen = false; GM->TogglePause(); }
 			else if (PauseSel == 1) bControls = true;
 			else if (PauseSel == 2) { bOptions = true; OptSel = 0; }
-			else if (PauseSel == 3) { UGameplayStatics::OpenLevel(this, FName(TEXT("Gola"))); }
-			else UKismetSystemLibrary::QuitGame(this, PC, EQuitPreference::Quit, false);
+			else if (PauseSel == 3) { GM->SaveGame(TEXT("uscita")); UGameplayStatics::OpenLevel(this, FName(TEXT("Gola"))); }
+			else { GM->SaveGame(TEXT("uscita")); UKismetSystemLibrary::QuitGame(this, PC, EQuitPreference::Quit, false); }   /* (20 nov) uscendo si salva */
 		}
 		if (Back() || JP({ EKeys::Gamepad_Special_Right })) { bPauseOpen = false; GM->TogglePause(); }
 	} else if (Back() || Confirm() || Click()) bControls = false;
@@ -1470,6 +1502,32 @@ void AGolaHUD::TickTips(float Dt) {
 }
 
 // ---------------------------------------------------------------- GIOCO
+// ---------------------------------------------------------------- VISTA DEL PERSONAGGIO (20 nov, menu PERSONAGGIO alla Cyberpunk): la camera gira davanti al corpo vero
+// con un passaggio morbido e due luci da studio (calda davanti, fredda dietro); alla chiusura tutto torna com'era.
+static bool GVpAttiva = false; static float GVpYaw = 0.f, GVpMix = 0.f; static FRotator GVpRot0; static TWeakObjectPtr<APointLight> GVpLuci[2];
+static void GolaVistaRuota(float Gradi) { GVpYaw += Gradi; }
+bool GolaVistaAttiva() { return GVpAttiva; }   /* GolaCharacter.cpp: finché è aperta, la Tick non rimette la camera di gioco */
+static void GolaVistaPersonaggio(AGolaCharacter* P, APlayerController* PC, bool bOn, float Dt) {
+	if (!P || !PC || !P->Boom) return;
+	if (P->bFirstPerson) bOn = false;
+	if (bOn && !GVpAttiva) { GVpAttiva = true; GVpRot0 = PC->GetControlRotation(); GVpYaw = 0.f; GVpMix = 0.f;
+		P->Boom->bEnableCameraLag = false; P->Boom->bDoCollisionTest = false;
+		const FVector Pl[2] = { FVector(190.f, -120.f, 70.f), FVector(-130.f, 100.f, 120.f) }; const float Il[2] = { 700.f, 900.f }; const FLinearColor Cl[2] = { FLinearColor(1.f, 0.86f, 0.72f), FLinearColor(0.55f, 0.66f, 1.f) };
+		for (int32 i = 0; i < 2; i++) { FActorSpawnParameters Sp; Sp.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			APointLight* Lt = P->GetWorld()->SpawnActor<APointLight>(P->GetActorLocation() + P->GetActorRotation().RotateVector(Pl[i]), FRotator::ZeroRotator, Sp); if (!Lt) continue;
+			Lt->PointLightComponent->SetMobility(EComponentMobility::Movable); Lt->PointLightComponent->SetIntensity(Il[i]); Lt->PointLightComponent->SetLightColor(Cl[i]);
+			Lt->PointLightComponent->SetAttenuationRadius(450.f); Lt->PointLightComponent->SetCastShadows(false);
+			Lt->AttachToActor(P, FAttachmentTransformRules::KeepWorldTransform); GVpLuci[i] = Lt; } }
+	if (!GVpAttiva) return;
+	if (!bOn) { GVpAttiva = false; for (TWeakObjectPtr<APointLight>& Lw : GVpLuci) { if (Lw.IsValid()) Lw->Destroy(); Lw.Reset(); }
+		P->Boom->TargetArmLength = P->bMounted ? 620.f : 420.f; P->Boom->SocketOffset = FVector(0, 60, 70); P->Boom->bEnableCameraLag = true; P->Boom->bDoCollisionTest = true;
+		PC->SetControlRotation(GVpRot0); return; }
+	GVpMix = FMath::Min(1.f, GVpMix + Dt / 0.4f); const float Al = FMath::InterpEaseInOut(0.f, 1.f, GVpMix, 2.f);
+	P->Boom->TargetArmLength = FMath::Lerp(P->bMounted ? 620.f : 420.f, 250.f, Al); P->Boom->SocketOffset = FMath::Lerp(FVector(0, 60, 70), FVector(0, 0, 0), Al);
+	const FRotator Dest(-4.f, P->GetActorRotation().Yaw + 180.f + GVpYaw, 0.f);
+	PC->SetControlRotation(FMath::Lerp(GVpRot0, Dest, Al));
+}
+
 void AGolaHUD::DrawPlay(float W, float H) {
 	// pausa (funziona anche a gioco fermo)
 	if (!bPauseOpen && !GM->InDialogue() && !P->bSkillsOpen && GM->MenuKind == 0 && !bDebugOpen && JP({ EKeys::Escape, EKeys::Gamepad_Special_Right })) { bPauseOpen = true; PauseSel = 0; bOptions = false; if (!GM->bPaused) GM->TogglePause(); return; }
@@ -1478,6 +1536,7 @@ void AGolaHUD::DrawPlay(float W, float H) {
 	if (bControls && !bPauseOpen && (Back() || JP({ EKeys::Gamepad_Special_Left }))) bControls = false;
 	if (P->bSkillsOpen && Back()) P->SkillsPressed();
 	TickTips(RealDt);
+	if (GM->MenuKind == 15 && !bPauseOpen && !bDebugOpen) { GolaVistaPersonaggio(P, PC, true, RealDt); DrawGuildMenu(W, H); return; }   /* (20 nov) PERSONAGGIO a tutto schermo: barre, obiettivo e suggerimenti sotto si sovrapponevano */
 
 	// vignette del Vuoto
 	if (P->Vuoto >= 25) { const float A = FMath::Clamp((P->Vuoto - 25.f) / 75.f, 0.f, 0.8f); for (int i = 0; i < 8; i++) { const float T = (8 - i) / 8.f * A * 0.35f; const float B = (40 + A * 120) * S * i / 8.f; DrawRect(FLinearColor(0, 0, 0, T), 0, B, W, (40 + A * 120) * S / 8.f); DrawRect(FLinearColor(0, 0, 0, T), 0, H - B - (40 + A * 120) * S / 8.f, W, (40 + A * 120) * S / 8.f); } }
@@ -1590,12 +1649,14 @@ void AGolaHUD::DrawPlay(float W, float H) {
 		Txt(FString::Printf(TEXT("Il Grigiore ti rimette in piedi. Ne porti il segno: %.0f%%"), P->Lacer), W * 0.5f, H * 0.38f + 80 * S, FM(), 1.1f, FLinearColor(CText.R, CText.G, CText.B, A), 1); }
 	if (GM->InDialogue()) DrawDialogue(W, H); else LastDlgLine.Empty();
 	if (P->bSkillsOpen) DrawSkills(W, H);
+	GolaVistaPersonaggio(P, PC, GM->MenuKind == 15 && !bPauseOpen, RealDt);   /* PERSONAGGIO: la camera davanti al corpo */
 	if (GM->MenuKind > 0) DrawGuildMenu(W, H);
 	if (bPauseOpen) { if (!GM->bPaused) bPauseOpen = false; else DrawPause(W, H); }
 	if (bDebugOpen) DrawDebugMenu(W, H);
 	if (!bDebugOpen && !bPauseOpen && !GM->InDialogue() && JP({ EKeys::Tab, EKeys::MiddleMouseButton })) P->ToggleLock();
 	if (!bDebugOpen && !bPauseOpen && !GM->InDialogue() && GM->MenuKind == 0 && JP({ EKeys::L })) GM->OpenMenu(3);   // diario: pagine trovate
-	if (!bDebugOpen && !bPauseOpen && !GM->InDialogue() && GM->MenuKind == 0 && JP({ EKeys::I, EKeys::Gamepad_Special_Left })) { ArmiSel = FMath::Max(0, P->ArmaSel); ArmiCol = 0; GM->OpenMenu(10); }   // menu armi stile Dark Cloud
+	if (!bDebugOpen && !bPauseOpen && !GM->InDialogue() && GM->MenuKind == 0 && JP({ EKeys::I })) { OggSel = 0; GM->OpenMenu(14); }   // I: inventario
+	if (!bDebugOpen && !bPauseOpen && !GM->InDialogue() && GM->MenuKind == 0 && JP({ EKeys::C, EKeys::Gamepad_Special_Left })) { EqSel = 0; EqCol = 0; EqListSel = 0; GM->OpenMenu(15); }   // C: personaggio ed equipaggiamento
 	if (!bDebugOpen && !bPauseOpen && !GM->InDialogue() && GM->MenuKind == 0 && !P->bSkillsOpen) { if (JP({ EKeys::One, EKeys::Gamepad_DPad_Left })) P->UsaOggetto(P->Attivi[0]); if (JP({ EKeys::Two, EKeys::Gamepad_DPad_Up })) P->UsaOggetto(P->Attivi[1]); if (JP({ EKeys::Three, EKeys::Gamepad_DPad_Right })) P->UsaOggetto(P->Attivi[2]);   // ACTIVE ITEM
 		// le tre caselle ACTIVE ITEM in basso a destra, col numero di pezzi e il tasto
 		bool bAlmeno = false; for (const FString& Ai : P->Attivi) if (!Ai.IsEmpty()) bAlmeno = true;
@@ -1727,7 +1788,7 @@ void AGolaHUD::DrawOggetti(float W, float H) {
 //  Un solo menu a schede come negli RPG moderni (Black Myth: Wukong): ARMI · OGGETTI · EQUIPAGGIAMENTO · MAPPA,
 //  L1/R1 (Tab) scorrono le schede. Dentro, lo stile resta quello di Dark Cloud: pannelli a colori, griglie, la manina.
 // ============================================================================================
-namespace { const int32 GSchede[4] = { 10, 14, 15, 16 }; const TCHAR* GSchedeN[4] = { TEXT("ARMI"), TEXT("OGGETTI"), TEXT("EQUIPAGGIAMENTO"), TEXT("MAPPA") };
+namespace { const int32 GSchede[4] = { 15, 10, 14, 16 }; const TCHAR* GSchedeN[4] = { TEXT("PERSONAGGIO"), TEXT("ARMI"), TEXT("INVENTARIO"), TEXT("MAPPA") }; const TCHAR* GSchedeK[4] = { TEXT("C"), TEXT(""), TEXT("I"), TEXT("M") };
 	const float GCittaCX = 0.f, GCittaCY = 10500.f, GCittaW = 42000.f;   // la città vista dall'alto: centro sulla Gola, mura a 195 m
 	const TCHAR* GPostoN[7] = { TEXT("Elmo"), TEXT("Corpo"), TEXT("Guanti"), TEXT("Stivali"), TEXT("Anello"), TEXT("Anello"), TEXT("Amuleto") }; }
 
@@ -1740,71 +1801,172 @@ bool AGolaHUD::SchedaInput(int32 Cur) {
 	if (N == 10) { ArmiSel = FMath::Max(0, P->ArmaSel); ArmiCol = 0; } if (N == 14) OggSel = 0; if (N == 15) { EqSel = 0; EqCol = 0; EqListSel = 0; } if (N == 16) { MappaZoom = 1.f; MappaPan = FVector2D::ZeroVector; }
 	GM->OpenMenu(N); return true;
 }
-void AGolaHUD::BarraSchede(float W, int32 Cur) {
-	const float Tw = 150 * S, X0 = W * 0.5f - 2 * Tw;
+void AGolaHUD::BarraSchede(float W, int32 Cur) {   /* 20 nov: barra alla Cyberpunk, filo sottile, scheda attiva sottolineata in brace, tasto diretto accanto */
+	const float Tw = 150 * S, X0 = W * 0.5f - 2 * Tw; const FLinearColor Br(0.95f, 0.32f, 0.16f);
+	DrawRect(FLinearColor(0.62f, 0.5f, 0.32f, 0.3f), X0 - 50 * S, 44 * S, 4 * Tw + 100 * S, 1);
 	for (int32 k = 0; k < 4; k++) { const bool b = GSchede[k] == Cur; const float X = X0 + k * Tw;
-		DrawRect(b ? FLinearColor(0.95f, 0.6f, 0.2f, 0.95f) : FLinearColor(0.08f, 0.1f, 0.18f, 0.85f), X, 10 * S, Tw - 6 * S, 30 * S);
-		Txt(GSchedeN[k], X + (Tw - 6 * S) * 0.5f, 15 * S, FS(), 0.95f, b ? FLinearColor::White : CDim, 1); }
-	Txt(TEXT("L1"), X0 - 26 * S, 15 * S, FS(), 0.9f, CDim); Txt(TEXT("R1"), X0 + 4 * Tw + 4 * S, 15 * S, FS(), 0.9f, CDim);
+		if (b) { DrawRect(FLinearColor(Br.R, Br.G, Br.B, 0.14f), X, 10 * S, Tw - 6 * S, 34 * S); DrawRect(Br, X, 42 * S, Tw - 6 * S, 3 * S); }
+		Txt(GSchedeN[k], X + (Tw - 6 * S) * 0.5f, 17 * S, FS(), 0.92f, b ? FLinearColor::White : CDim, 1);
+		if (*GSchedeK[k] && P && !P->bPad) Txt(GSchedeK[k], X + Tw - 12 * S, 12 * S, FS(), 0.6f, b ? Br : CDim, 2, false); }
+	const bool bPd = P && P->bPad; Txt(bPd ? TEXT("LB") : TEXT("Tab"), X0 - 40 * S, 17 * S, FS(), 0.8f, CDim, 1, false); Txt(bPd ? TEXT("RB") : TEXT(""), X0 + 4 * Tw + 34 * S, 17 * S, FS(), 0.8f, CDim, 1, false);
 }
 
-// ---------------------------------------------------------------- EQUIPAGGIAMENTO: armature, anelli, amuleto e gemme
+// ---------------------------------------------------------------- PERSONAGGIO (19 nov, alla Cyberpunk): il corpo vero al centro con luci da studio,
+// gli slot ai due lati, il confronto coi pezzi della borsa e le resistenze in basso. Si apre con C (pad: View).
+namespace {
+	const FLinearColor CpBrace(0.95f, 0.32f, 0.16f), CpLinea(0.62f, 0.5f, 0.32f, 0.35f), CpFondo(0.015f, 0.014f, 0.016f, 0.82f);
+	const int32 CpColSx[4] = { 0, 1, 2, 3 }, CpColDx[5] = { 7, 8, 4, 5, 6 };   // 0-6 posti dell'armatura, 7 arma, 8 mano sinistra
+	FLinearColor CpRarita(int32 Prezzo) { return Prezzo <= 250 ? FLinearColor(0.72f, 0.7f, 0.66f) : Prezzo <= 700 ? FLinearColor(0.42f, 0.82f, 0.42f) : Prezzo <= 1500 ? FLinearColor(0.38f, 0.62f, 1.f) : Prezzo <= 3000 ? FLinearColor(0.78f, 0.46f, 1.f) : FLinearColor(1.f, 0.62f, 0.2f); }
+	const TCHAR* CpRaritaN(int32 Prezzo) { return Prezzo <= 250 ? TEXT("comune") : Prezzo <= 700 ? TEXT("non comune") : Prezzo <= 1500 ? TEXT("raro") : Prezzo <= 3000 ? TEXT("epico") : TEXT("leggendario"); }
+}
 void AGolaHUD::DrawEquip(float W, float H) {
 	if (!P) return;
-	DrawRect(FLinearColor(0, 0, 0, 0.66f), 0, 0, W, H); BarraSchede(W, 15);
+	const bool PvEraLista = EqCol == 1; bool PvClickLista = false;
+	// sfumature ai lati: il centro resta libero per il corpo vero (la camera la gira GolaVistaPersonaggio)
+	{ const int32 Nb = 48; const float Ext = W * 0.4f; for (int32 b = 0; b < Nb; b++) { const float Fr = b / (float)Nb, A = 0.93f * FMath::Square(1.f - Fr); const float X0 = FMath::FloorToFloat(Ext * b / Nb), X1 = FMath::FloorToFloat(Ext * (b + 1) / Nb);
+		DrawRect(FLinearColor(0.01f, 0.008f, 0.01f, A), X0, 0, X1 - X0, H); DrawRect(FLinearColor(0.01f, 0.008f, 0.01f, A), W - X1, 0, X1 - X0, H); } }
+	for (int32 b = 0; b < 10; b++) { const float A = 0.55f * (1.f - b / 10.f); DrawRect(FLinearColor(0.01f, 0.008f, 0.01f, A), 0, H - (b + 1) * 16 * S, W, 16 * S); DrawRect(FLinearColor(0.01f, 0.008f, 0.01f, A * 0.8f), 0, b * 9 * S, W, 9 * S); }
+	if (P->bFirstPerson) { /* in prima persona il corpo non si vede: ritratto al centro */ if (UTextureRenderTarget2D* RT = P->Ritratto()) { const float Rs = H * 0.42f; DrawTexture(RT, (W - Rs) * 0.5f, H * 0.22f, Rs, Rs, 0, 0, 1, 1, FLinearColor::White, BLEND_Opaque); } }
+	BarraSchede(W, 15);
 	if (SchedaInput(15)) return;
-	const float CW = 280 * S, CH = 560 * S, CX = FMath::Max(10 * S, W * 0.5f - 600 * S), CY = (H - CH) * 0.5f + 10 * S; SchedaPersonaggioDC(CX, CY, CW, CH);
-	const float PX = CX + CW + 16 * S, PY = CY, PW = FMath::Min(W - PX - 10 * S, 900 * S), PH = CH;
-	PannelloDC(PX, PY, PW, PH, FLinearColor(0.32f, 0.16f, 0.45f));
-	Txt(TEXT("EQUIPAGGIAMENTO"), PX + 22 * S, PY + 14 * S, FM(), 1.3f, CGold);
-	Txt(FString::Printf(TEXT("In mano: %s"), *P->DescMani()), PX + PW - 22 * S, PY + 20 * S, FS(), 0.85f, CText, 2);
-	// colonna dei posti (sinistra) e armature della borsa che ci vanno (destra)
+	auto Angoli = [&](float X, float Y, float Wd, float Ht, FLinearColor C, float L) { const float T = FMath::Max(1.f, 2 * S);
+		DrawRect(C, X, Y, L, T); DrawRect(C, X, Y, T, L); DrawRect(C, X + Wd - L, Y, L, T); DrawRect(C, X + Wd - T, Y, T, L);
+		DrawRect(C, X, Y + Ht - T, L, T); DrawRect(C, X, Y + Ht - L, T, L); DrawRect(C, X + Wd - L, Y + Ht - T, L, T); DrawRect(C, X + Wd - T, Y + Ht - L, T, L); };
 	auto Pezzo = [&](int32 Posto) -> FGolaArmatura* { int32 Vis = 0; for (FGolaArmatura& A : P->Indossa) { const int32 Pa = (int32)A.Posto; const bool bAn = Pa == 4 || Pa == 5;
 			if (Posto == 4 || Posto == 5) { if (bAn) { if (Vis == Posto - 4) return &A; Vis++; } } else if (Pa == Posto) return &A; } return nullptr; };
 	auto Adatta = [&](const FGolaArmatura& A, int32 Posto) { const int32 Pa = (int32)A.Posto; return (Posto == 4 || Posto == 5) ? (Pa == 4 || Pa == 5) : Pa == Posto; };
-	TArray<int32> Lista; for (int32 i = 0; i < P->ArmatureBorsa.Num(); i++) if (Adatta(P->ArmatureBorsa[i], EqSel)) Lista.Add(i);
-	if (EqCol == 0) { if (Down()) EqSel = (EqSel + 1) % 7; if (Up()) EqSel = (EqSel + 6) % 7; if (Right() && Lista.Num()) { EqCol = 1; EqListSel = 0; } }
-	else { if (!Lista.Num() || Left()) EqCol = 0; else { if (Down()) EqListSel = (EqListSel + 1) % Lista.Num(); if (Up()) EqListSel = (EqListSel + Lista.Num() - 1) % Lista.Num(); } }
+	auto ResDi = [&](const FGolaArmatura& A, int32 E) { float R = A.Res[E]; for (const FGolaAccessorio& G : A.Slot) R += G.Res[E]; return R; };
+	// icone a linee dei posti (sostituibili con PNG: se esiste Content_Raw\UI\posto_<n>.png si usa quella)
+	auto IconaPosto = [&](int32 Posto, float Cx, float Cy, float R, FLinearColor C) {
+		static const TCHAR* PvFile[9] = { TEXT("posto_elmo"), TEXT("posto_corpo"), TEXT("posto_guanti"), TEXT("posto_stivali"), TEXT("posto_anello"), TEXT("posto_anello"), TEXT("posto_amuleto"), TEXT("posto_arma"), TEXT("posto_mano") };
+		if (UTexture2D* Tx = TexUI(PvFile[FMath::Clamp(Posto, 0, 8)])) { DrawTexture(Tx, Cx - R, Cy - R, 2 * R, 2 * R, 0, 0, 1, 1, C); return; }
+		const float T = FMath::Max(1.5f, R * 0.12f); auto L = [&](float X0, float Y0, float X1, float Y1) { DrawLine(Cx + X0 * R, Cy + Y0 * R, Cx + X1 * R, Cy + Y1 * R, C, T); };
+		switch (Posto) {
+		case 0: L(-0.6f, 0.3f, -0.6f, -0.2f); L(-0.6f, -0.2f, -0.3f, -0.6f); L(-0.3f, -0.6f, 0.3f, -0.6f); L(0.3f, -0.6f, 0.6f, -0.2f); L(0.6f, -0.2f, 0.6f, 0.3f); L(-0.6f, 0.3f, 0.6f, 0.3f); L(0.f, -0.6f, 0.f, 0.55f); break;   // elmo col nasale
+		case 1: L(-0.55f, -0.55f, 0.55f, -0.55f); L(-0.55f, -0.55f, -0.7f, 0.f); L(0.55f, -0.55f, 0.7f, 0.f); L(-0.45f, -0.3f, -0.4f, 0.65f); L(0.45f, -0.3f, 0.4f, 0.65f); L(-0.4f, 0.65f, 0.4f, 0.65f); L(-0.4f, 0.1f, 0.4f, 0.1f); break;   // corazza
+		case 2: L(-0.4f, 0.6f, -0.4f, -0.1f); L(0.35f, 0.6f, 0.35f, -0.1f); L(-0.4f, 0.6f, 0.35f, 0.6f); for (int32 d = 0; d < 4; d++) { const float X = -0.32f + d * 0.21f; L(X, -0.1f, X, -0.62f + (d == 0 || d == 3 ? 0.15f : 0.f)); } L(0.35f, 0.15f, 0.65f, -0.2f); break;   // guanto
+		case 3: L(-0.25f, -0.65f, -0.25f, 0.35f); L(0.2f, -0.65f, 0.2f, 0.1f); L(0.2f, 0.1f, 0.65f, 0.3f); L(0.65f, 0.3f, 0.65f, 0.6f); L(-0.25f, 0.6f, 0.65f, 0.6f); L(-0.25f, 0.35f, -0.25f, 0.6f); L(-0.25f, -0.65f, 0.2f, -0.65f); break;   // stivale
+		case 4: case 5: Circle(Cx, Cy + R * 0.15f, R * 0.45f, C, 18); Circle(Cx, Cy + R * 0.15f, R * 0.3f, FLinearColor(0.02f, 0.02f, 0.02f, 1.f), 18); L(-0.15f, -0.45f, 0.f, -0.65f); L(0.f, -0.65f, 0.15f, -0.45f); L(-0.15f, -0.45f, 0.15f, -0.45f); break;   // anello
+		case 6: L(-0.5f, -0.7f, 0.f, 0.05f); L(0.5f, -0.7f, 0.f, 0.05f); L(0.f, 0.05f, -0.3f, 0.35f); L(-0.3f, 0.35f, 0.f, 0.7f); L(0.f, 0.7f, 0.3f, 0.35f); L(0.3f, 0.35f, 0.f, 0.05f); break;   // amuleto
+		case 7: L(-0.6f, 0.6f, 0.55f, -0.55f); L(-0.45f, 0.2f, -0.2f, 0.45f); L(-0.7f, 0.7f, -0.55f, 0.55f); L(0.55f, -0.55f, 0.65f, -0.65f); break;   // spada
+		default: L(-0.5f, -0.6f, 0.5f, -0.6f); L(-0.5f, -0.6f, -0.5f, 0.05f); L(0.5f, -0.6f, 0.5f, 0.05f); L(-0.5f, 0.05f, 0.f, 0.7f); L(0.5f, 0.05f, 0.f, 0.7f); break;   // scudo
+		} };
+	// ---- intestazione a sinistra
+	const float LX = 48 * S, LW = 340 * S, RXc = W - 48 * S - LW;
+	DrawRect(CpBrace, LX, 62 * S, 34 * S, 2 * S); Txt(TEXT("PERSONAGGIO"), LX + 42 * S, 54 * S, FS(), 0.85f, CpBrace);
+	Txt(P->Look.Nome.IsEmpty() ? FString(TEXT("Portatore")) : P->Look.Nome, LX, 70 * S, FM(), 1.7f, FLinearColor::White);
+	Txt(FString::Printf(TEXT("LIVELLO %d   ·   RANGO %s   ·   %s"), P->Level, *AGolaGameMode::RankName((int32)P->Rank), *FString(FGolaNpcDB::SpecieName(P->Look.Specie))), LX, 114 * S, FS(), 0.82f, CDim);
+	// ---- input: colonna, slot, lista
+	TArray<int32> Lista; if (EqSel < 7) for (int32 i = 0; i < P->ArmatureBorsa.Num(); i++) if (Adatta(P->ArmatureBorsa[i], EqSel)) Lista.Add(i);
+	auto Riga = [&](int32 Id, bool& bDx) -> int32 { for (int32 k = 0; k < 4; k++) if (CpColSx[k] == Id) { bDx = false; return k; } for (int32 k = 0; k < 5; k++) if (CpColDx[k] == Id) { bDx = true; return k; } bDx = false; return 0; };
+	bool bPvDx = false; const int32 PvRiga = Riga(EqSel, bPvDx);
+	auto ApriSlot = [&]() { if (EqSel >= 7) { ArmiSel = FMath::Max(0, P->ArmaSel); ArmiCol = 0; GM->OpenMenu(10); return true; } if (Lista.Num()) { EqCol = 1; EqListSel = 0; } else GM->Msg(TEXT("Nella borsa non hai altro per questo posto.")); return false; };
+	if (EqCol == 0) {
+		if (Down()) EqSel = bPvDx ? CpColDx[(PvRiga + 1) % 5] : CpColSx[(PvRiga + 1) % 4];
+		if (Up()) EqSel = bPvDx ? CpColDx[(PvRiga + 4) % 5] : CpColSx[(PvRiga + 3) % 4];
+		if (Right() && !bPvDx) EqSel = CpColDx[FMath::Min(PvRiga, 4)]; else if (Left() && bPvDx) EqSel = CpColSx[FMath::Min(PvRiga, 3)];
+		if (Confirm() && ApriSlot()) return;
+	} else {
+		if (!Lista.Num() || (bPvDx ? Right() : Left())) EqCol = 0;
+		else { if (Down()) EqListSel = (EqListSel + 1) % Lista.Num(); if (Up()) EqListSel = (EqListSel + Lista.Num() - 1) % Lista.Num(); }
+	}
 	EqListSel = FMath::Clamp(EqListSel, 0, FMath::Max(0, Lista.Num() - 1));
-	const float LX = PX + 22 * S, LY = PY + 60 * S, LW = 380 * S, RH = 44 * S;   /* 7 righe che non finiscono sotto la descrizione */
-	for (int32 p = 0; p < 7; p++) { const float Y = LY + p * (RH + 3 * S); const bool b = p == EqSel; FGolaArmatura* A = Pezzo(p);
-		if (bMouseMoved && In(LX, Y, LW, RH)) { EqSel = p; EqCol = 0; }
-		Box(LX, Y, LW, RH, b ? FLinearColor(0.95f, 0.7f, 0.3f, EqCol == 0 ? 0.35f : 0.15f) : FLinearColor(0.03f, 0.03f, 0.06f, 0.75f), b ? CGold : CEdge);
-		Txt(GPostoN[p], LX + 10 * S, Y + 6 * S, FS(), 0.8f, CDim);
-		if (A) { Txt(FString::Printf(TEXT("%s%s"), *A->Nome, A->Miglioria > 0 ? *FString::Printf(TEXT(" +%d"), A->Miglioria) : TEXT("")), LX + 10 * S, Y + 22 * S, FM(), 0.9f, CText);
-			FString Gm; for (int32 g = 0; g < A->SlotN; g++) Gm += g < A->Slot.Num() ? TEXT("◆") : TEXT("◇"); Txt(FString::Printf(TEXT("Dif %.0f  %s"), A->DifesaTot(), *Gm), LX + LW - 10 * S, Y + 22 * S, FS(), 0.85f, CGold, 2); }
-		else Txt(TEXT("— vuoto —"), LX + 10 * S, Y + 24 * S, FS(), 0.9f, CDim); }
-	const float RX = LX + LW + 20 * S, RW = PW - (RX - PX) - 22 * S;
-	Txt(Lista.Num() ? TEXT("Nella borsa (destra per scegliere)") : TEXT("Nella borsa non hai altro per questo posto."), RX, LY - 22 * S, FS(), 0.85f, CDim);
-	for (int32 k = 0; k < Lista.Num() && k < 8; k++) { const FGolaArmatura& A = P->ArmatureBorsa[Lista[k]]; const float Y = LY + k * 40 * S; const bool b = EqCol == 1 && k == EqListSel;
-		if (bMouseMoved && In(RX, Y, RW, 36 * S)) { EqCol = 1; EqListSel = k; }
-		Box(RX, Y, RW, 36 * S, b ? FLinearColor(0.95f, 0.7f, 0.3f, 0.35f) : FLinearColor(0.03f, 0.03f, 0.06f, 0.75f), b ? CGold : CEdge);
-		Txt(A.Nome, RX + 10 * S, Y + 8 * S, FS(), 0.95f, CText); Txt(FString::Printf(TEXT("Dif %.0f"), A.DifesaTot()), RX + RW - 10 * S, Y + 8 * S, FS(), 0.9f, CGold, 2); }
-	// descrizione del pezzo scelto: resistenze, debolezze, gemme
-	const FGolaArmatura* Mostra = EqCol == 1 && Lista.IsValidIndex(EqListSel) ? &P->ArmatureBorsa[Lista[EqListSel]] : Pezzo(EqSel);
-	const float DY = PY + PH - 132 * S; Box(PX + 22 * S, DY, PW - 44 * S, 76 * S, FLinearColor(0.02f, 0.03f, 0.08f, 0.85f), FLinearColor(0.7f, 0.5f, 1.f, 0.6f));
-	if (Mostra) { FString Rp, Dp, Gm; for (int32 e = 0; e < GOLA_NELEM; e++) { float R = Mostra->Res[e]; for (const FGolaAccessorio& G : Mostra->Slot) R += G.Res[e]; if (R > 0.05f) Rp += FString::Printf(TEXT("%s "), FGolaGear::ElemNome(e)); else if (R < -0.05f) Dp += FString::Printf(TEXT("%s "), FGolaGear::ElemNome(e)); }
-		for (const FGolaAccessorio& G : Mostra->Slot) Gm += G.Nome + TEXT("  ");
-		Txt(FString::Printf(TEXT("%s  —  %s, difesa %.0f"), *Mostra->Nome, Mostra->bPesante ? TEXT("pesante") : TEXT("leggera"), Mostra->DifesaTot()), PX + 34 * S, DY + 8 * S, FM(), 0.9f, CGold);
-		Txt(FString::Printf(TEXT("Resiste: %s   ·   Debole: %s   ·   Gemme: %s"), Rp.IsEmpty() ? TEXT("—") : *Rp, Dp.IsEmpty() ? TEXT("—") : *Dp, Gm.IsEmpty() ? TEXT("nessuna") : *Gm), PX + 34 * S, DY + 40 * S, FS(), 0.85f, CText); }
-	else Txt(TEXT("Niente in questo posto."), PX + 34 * S, DY + 26 * S, FS(), 0.95f, CDim);
-	Txt(TEXT("Conferma: indossa   ·   △ / R: togli   ·   ◻ / F: incastona una gemma da armatura   ·   L2 / Canc: togli l'ultima gemma   ·   Indietro: chiudi"), PX + PW * 0.5f, PY + PH - 30 * S, FS(), 0.8f, CDim, 1);
-	// azioni
+	// ---- slot: sinistra le armature, destra mani e gioielli
+	const float SH = 58 * S, SG = 8 * S, SY0 = 168 * S;   /* sotto nome e livello, sopra la barra delle resistenze */
+	FGolaArma* PvArma = P->ArmaInMano(); const FGolaArmaDef* PvDef = PvArma ? FGolaGear::Arma(PvArma->Def) : nullptr;
+	auto Slot = [&](int32 Id, float X, float Y) {
+		const bool bSel = Id == EqSel; const FGolaArmatura* A = Id < 7 ? Pezzo(Id) : nullptr;
+		if (bMouseMoved && In(X, Y, LW, SH)) { EqSel = Id; EqCol = 0; }
+		const bool bCliccato = Click() && In(X, Y, LW, SH);
+		DrawRect(bSel ? FLinearColor(0.24f, 0.07f, 0.04f, 0.78f) : CpFondo, X, Y, LW, SH);
+		DrawRect(bSel ? CpBrace : CpLinea, X, Y + SH - 1, LW, 1); if (bSel) { DrawRect(CpBrace, X, Y, 3 * S, SH); Angoli(X - 3 * S, Y - 3 * S, LW + 6 * S, SH + 6 * S, CpBrace, 10 * S); }
+		FString Nome, Sotto, Destra; FLinearColor CR = CDim; int32 Gemme = -1, GemmeN = 0;
+		static const TCHAR* PvPostoN[9] = { TEXT("ELMO"), TEXT("CORPO"), TEXT("GUANTI"), TEXT("STIVALI"), TEXT("ANELLO"), TEXT("ANELLO"), TEXT("AMULETO"), TEXT("MANO DESTRA"), TEXT("MANO SINISTRA") };
+		if (A) { Nome = A->Miglioria > 0 ? FString::Printf(TEXT("%s +%d"), *A->Nome, A->Miglioria) : A->Nome; CR = CpRarita(A->Prezzo); Destra = FString::Printf(TEXT("%.0f"), A->DifesaTot()); Sotto = FString::Printf(TEXT("%s  ·  %s"), A->bPesante ? TEXT("pesante") : TEXT("leggera"), CpRaritaN(A->Prezzo)); Gemme = A->Slot.Num(); GemmeN = A->SlotN; }
+		else if (Id == 7) { if (PvArma) { Nome = PvArma->Livello > 0 ? FString::Printf(TEXT("%s +%d"), *PvArma->Def, PvArma->Livello) : PvArma->Def; CR = CpRarita(PvDef ? PvDef->Prezzo : 300); Destra = FString::Printf(TEXT("%.0f"), PvArma->Totale().Attacco); Sotto = PvDef ? FString::Printf(TEXT("%s  ·  usura %.0f / %.0f"), FGolaGear::NomeTipo(PvDef->Tipo), PvArma->WHP, PvArma->WHPMax) : FString(); } else Nome = TEXT("mani nude"); }
+		else if (Id == 8) { const bool bDue = PvDef && FGolaGear::DueMani(PvDef->Tipo); Nome = P->ManoSx == 3 ? TEXT("magia in due mani") : bDue ? TEXT("— arma a due mani —") : P->ManoSx == 1 ? TEXT("scudo") : P->ManoSx == 2 ? FString::Printf(TEXT("magia di %s"), FGolaGear::ElemNome(P->ElemMagia)) : TEXT("libera");
+			if (P->ManoSx == 2 || P->ManoSx == 3) CR = FGolaGear::ElemColore(P->ElemMagia); Sotto = TEXT("Z: cambia in gioco dal menu armi"); }
+		// icona
+		const float Ic = SH - 14 * S; DrawRect(FLinearColor(0, 0, 0, 0.55f), X + 9 * S, Y + 7 * S, Ic, Ic); DrawRect(FLinearColor(CR.R, CR.G, CR.B, 0.9f), X + 9 * S, Y + 7 * S + Ic - 2 * S, Ic, 2 * S);
+		IconaPosto(Id, X + 9 * S + Ic * 0.5f, Y + 7 * S + Ic * 0.5f, Ic * 0.36f, (A || Id >= 7) ? FLinearColor(CR.R, CR.G, CR.B, 1.f) : FLinearColor(0.35f, 0.33f, 0.3f));
+		const float TX = X + Ic + 22 * S;
+		Txt(PvPostoN[Id], TX, Y + 7 * S, FS(), 0.72f, bSel ? CpBrace : CDim, 0, false);
+		Txt(Nome.IsEmpty() ? FString(TEXT("— vuoto —")) : Nome, TX, Y + 19 * S, FM(), 0.82f, Nome.IsEmpty() ? CDim : (bSel ? FLinearColor::White : CText));
+		if (!Sotto.IsEmpty()) Txt(Sotto, TX, Y + 39 * S, FS(), 0.7f, CDim, 0, false);
+		if (!Destra.IsEmpty()) { Txt(Destra, X + LW - 12 * S, Y + 12 * S, FM(), 1.f, CGold, 2); Txt(Id == 7 ? TEXT("ATT") : TEXT("DIF"), X + LW - 12 * S, Y + 37 * S, FS(), 0.66f, CDim, 2, false); }
+		if (GemmeN > 0) for (int32 g = 0; g < GemmeN; g++) { const float Gx = X + LW - 70 * S - g * 13 * S, Gy = Y + 42 * S; const bool bPiena = g < Gemme; DrawRect(bPiena ? FLinearColor(0.5f, 0.85f, 1.f) : FLinearColor(0.3f, 0.3f, 0.32f), Gx, Gy, 8 * S, 8 * S); if (!bPiena) DrawRect(FLinearColor(0.03f, 0.03f, 0.04f), Gx + 2 * S, Gy + 2 * S, 4 * S, 4 * S); }
+		if (bCliccato) { EqSel = Id; EqCol = 0; return ApriSlot(); }
+		return false; };
+	Txt(TEXT("ARMATURA"), LX, SY0 - 24 * S, FS(), 0.75f, CDim, 0, false); DrawRect(CpLinea, LX + 80 * S, SY0 - 15 * S, LW - 80 * S, 1);
+	Txt(TEXT("MANI E GIOIELLI"), RXc, SY0 - 24 * S, FS(), 0.75f, CDim, 0, false); DrawRect(CpLinea, RXc + 128 * S, SY0 - 15 * S, LW - 128 * S, 1);
+	for (int32 k = 0; k < 4; k++) if (Slot(CpColSx[k], LX, SY0 + k * (SH + SG))) return;
+	for (int32 k = 0; k < 5; k++) if (Slot(CpColDx[k], RXc, SY0 + k * (SH + SG))) return;
+	// ---- lista dei pezzi della borsa, verso il centro, col confronto
+	const FGolaArmatura* Ora = EqSel < 7 ? Pezzo(EqSel) : nullptr; const FGolaArmatura* Prova = nullptr;
+	if (EqCol == 1 && Lista.Num()) {
+		const float BW = 330 * S, BX = bPvDx ? RXc - BW - 18 * S : LX + LW + 18 * S, BY = SY0, RH = 50 * S; const int32 Vis = FMath::Min(Lista.Num(), 8);
+		const int32 Primo = FMath::Clamp(EqListSel - Vis + 1, 0, FMath::Max(0, Lista.Num() - Vis));
+		DrawRect(FLinearColor(0.01f, 0.01f, 0.012f, 0.9f), BX, BY - 30 * S, BW, Vis * (RH + 4 * S) + 34 * S); Angoli(BX, BY - 30 * S, BW, Vis * (RH + 4 * S) + 34 * S, CpLinea, 12 * S);
+		Txt(FString::Printf(TEXT("NELLA BORSA  ·  %d"), Lista.Num()), BX + 12 * S, BY - 24 * S, FS(), 0.75f, CpBrace, 0, false);
+		for (int32 r = 0; r < Vis; r++) { const int32 k = Primo + r; const FGolaArmatura& A = P->ArmatureBorsa[Lista[k]]; const float Y = BY + r * (RH + 4 * S); const bool b = k == EqListSel;
+			if (bMouseMoved && In(BX, Y, BW, RH)) EqListSel = k;
+			DrawRect(b ? FLinearColor(0.24f, 0.07f, 0.04f, 0.85f) : FLinearColor(0.04f, 0.035f, 0.04f, 0.9f), BX + 6 * S, Y, BW - 12 * S, RH); const FLinearColor Cr = CpRarita(A.Prezzo); DrawRect(Cr, BX + 6 * S, Y, 3 * S, RH);
+			Txt(A.Nome, BX + 18 * S, Y + 6 * S, FM(), 0.76f, b ? FLinearColor::White : CText); Txt(CpRaritaN(A.Prezzo), BX + 18 * S, Y + 30 * S, FS(), 0.68f, Cr, 0, false);
+			const float Dd = A.DifesaTot() - (Ora ? Ora->DifesaTot() : 0.f);
+			Txt(FString::Printf(TEXT("%.0f"), A.DifesaTot()), BX + BW - 64 * S, Y + 10 * S, FM(), 0.9f, CGold, 2);
+			if (FMath::Abs(Dd) >= 0.5f) Txt(FString::Printf(TEXT("%s%.0f"), Dd > 0 ? TEXT("+") : TEXT(""), Dd), BX + BW - 16 * S, Y + 13 * S, FS(), 0.85f, Dd > 0 ? FLinearColor(0.45f, 0.95f, 0.45f) : FLinearColor(1.f, 0.38f, 0.32f), 2);
+			if (b) Prova = &A;
+			if (Click() && In(BX, Y, BW, RH)) { EqListSel = k; Prova = &A; PvClickLista = true; } }
+	}
+	// ---- in basso: difesa, vita e le otto resistenze (con l'anteprima del cambio)
+	{ float Res[GOLA_NELEM]; float Dif = 0.f; for (int32 e = 0; e < GOLA_NELEM; e++) Res[e] = 0.f;
+	  for (const FGolaArmatura& A : P->Indossa) { Dif += A.DifesaTot(); for (int32 e = 0; e < GOLA_NELEM; e++) Res[e] += ResDi(A, e); }
+	  float ResP[GOLA_NELEM]; float DifP = Dif; for (int32 e = 0; e < GOLA_NELEM; e++) ResP[e] = Res[e];
+	  if (Prova) { DifP += Prova->DifesaTot() - (Ora ? Ora->DifesaTot() : 0.f); for (int32 e = 0; e < GOLA_NELEM; e++) ResP[e] += ResDi(*Prova, e) - (Ora ? ResDi(*Ora, e) : 0.f); }
+	  const float BW = FMath::Min(W - 2 * LX, 900 * S), BX = (W - BW) * 0.5f, BY = H - 132 * S;
+	  DrawRect(CpLinea, BX, BY - 8 * S, BW, 1);
+	  Txt(TEXT("DIFESA"), BX, BY, FS(), 0.72f, CDim, 0, false); Txt(FString::Printf(TEXT("%.0f"), Dif), BX, BY + 14 * S, FM(), 1.6f, CGold);
+	  if (Prova && FMath::Abs(DifP - Dif) >= 0.5f) Txt(FString::Printf(TEXT("→ %.0f"), DifP), BX + 52 * S, BY + 22 * S, FM(), 0.85f, DifP > Dif ? FLinearColor(0.45f, 0.95f, 0.45f) : FLinearColor(1.f, 0.38f, 0.32f));
+	  Txt(TEXT("VITA"), BX, BY + 52 * S, FS(), 0.72f, CDim, 0, false); Txt(FString::Printf(TEXT("%d / %d"), (int32)P->HP, (int32)P->MaxHP), BX + 40 * S, BY + 49 * S, FS(), 0.9f, CText);
+	  const float EX = BX + 150 * S, EW = (BW - 150 * S) / GOLA_NELEM;
+	  for (int32 e = 0; e < GOLA_NELEM; e++) { const float X = EX + e * EW; const FLinearColor Ce = FGolaGear::ElemColore(e);
+		Txt(FString(FGolaGear::ElemNome(e)).ToUpper(), X + EW * 0.5f, BY, FS(), 0.66f, Ce, 1, false);
+		const float Bh = 44 * S, By = BY + 18 * S, Bx = X + EW * 0.5f - 5 * S; DrawRect(FLinearColor(0.12f, 0.11f, 0.11f, 0.9f), Bx, By, 10 * S, Bh); DrawRect(FLinearColor(1, 1, 1, 0.25f), Bx - 3 * S, By + Bh * 0.5f, 16 * S, 1);
+		auto Riemp = [&](float R, FLinearColor C) { const float Hh = FMath::Clamp(R, -0.5f, 0.75f) / 0.75f * Bh * 0.5f; if (Hh >= 0.f) DrawRect(C, Bx, By + Bh * 0.5f - Hh, 10 * S, Hh); else DrawRect(FLinearColor(0.9f, 0.2f, 0.15f), Bx, By + Bh * 0.5f, 10 * S, -Hh); };
+		Riemp(Res[e], Ce); if (Prova && FMath::Abs(ResP[e] - Res[e]) > 0.01f) { Riemp(ResP[e], FLinearColor(1, 1, 1, 0.35f)); Txt(FString::Printf(TEXT("%+.0f%%"), (ResP[e] - Res[e]) * 100.f), X + EW * 0.5f, By + Bh + 2 * S, FS(), 0.66f, ResP[e] > Res[e] ? FLinearColor(0.45f, 0.95f, 0.45f) : FLinearColor(1.f, 0.38f, 0.32f), 1, false); }
+		else Txt(FString::Printf(TEXT("%.0f%%"), Res[e] * 100.f), X + EW * 0.5f, By + Bh + 2 * S, FS(), 0.66f, FMath::Abs(Res[e]) < 0.01f ? CDim : CText, 1, false); }
+	}
+	// ---- descrizione del pezzo mostrato
+	const FGolaArmatura* Mostra = Prova ? Prova : Ora;
+	if (Mostra) { FString Gm; for (const FGolaAccessorio& G : Mostra->Slot) Gm += G.Nome + TEXT("  ");
+		Txt(FString::Printf(TEXT("%s   ·   gemme: %s"), *Mostra->Nome, Gm.IsEmpty() ? TEXT("nessuna") : *Gm), W * 0.5f, H - 158 * S, FS(), 0.8f, CText, 1); }
+	// ---- tasti, come piccole etichette
+	{ struct FPvT { const TCHAR* Kb; const TCHAR* Pad; const TCHAR* Cosa; };
+	  const FPvT Tt[] = { { TEXT("Invio"), TEXT("A"), EqCol ? TEXT("Indossa") : (EqSel >= 7 ? TEXT("Armi") : TEXT("Scegli")) }, { TEXT("R"), TEXT("Y"), TEXT("Togli") }, { TEXT("F"), TEXT("X"), TEXT("Gemma") }, { TEXT("Canc"), TEXT("LT"), TEXT("Togli gemma") }, { TEXT("Z / C"), TEXT("Lev. destra"), TEXT("Ruota") }, { TEXT("Tab"), TEXT("LB / RB"), TEXT("Schede") }, { TEXT("Esc"), TEXT("B"), EqCol ? TEXT("Indietro") : TEXT("Chiudi") } };
+	  float Tot = 0.f; for (const FPvT& T : Tt) Tot += TxtW(P->bPad ? T.Pad : T.Kb, FS(), 0.72f) + TxtW(T.Cosa, FS(), 0.78f) + 40 * S;
+	  float X = (W - Tot) * 0.5f; const float Y = H - 34 * S;
+	  for (const FPvT& T : Tt) { const FString Kk = P->bPad ? T.Pad : T.Kb; const float Kw = TxtW(Kk, FS(), 0.72f) + 12 * S;
+		DrawRect(FLinearColor(0.9f, 0.86f, 0.78f, 0.9f), X, Y, Kw, 20 * S); Txt(Kk, X + Kw * 0.5f, Y + 2 * S, FS(), 0.72f, FLinearColor(0.05f, 0.04f, 0.04f), 1, false);
+		Txt(T.Cosa, X + Kw + 6 * S, Y + 1 * S, FS(), 0.78f, CText); X += Kw + TxtW(T.Cosa, FS(), 0.78f) + 28 * S; } }
+	// ---- azioni
 	auto Indossa = [&](int32 BorsaIdx) { FGolaArmatura Nuova = P->ArmatureBorsa[BorsaIdx]; P->ArmatureBorsa.RemoveAt(BorsaIdx);
 		if (FGolaArmatura* Vecchia = Pezzo(EqSel)) { P->ArmatureBorsa.Add(*Vecchia); *Vecchia = Nuova; } else P->Indossa.Add(Nuova);
 		GM->Msg(FString::Printf(TEXT("Indossi %s."), *Nuova.Nome)); GolaSfx2D(this, TEXT("Cassa"), 0.5f, 1.2f); EqCol = 0; };
-	if (EqCol == 1 && Lista.IsValidIndex(EqListSel) && (Confirm() || (Click() && In(RX, LY + EqListSel * 40 * S, RW, 36 * S)))) Indossa(Lista[EqListSel]);
-	else if (EqCol == 0 && Confirm() && Lista.Num()) { EqCol = 1; EqListSel = 0; }
-	if (JP({ EKeys::R, EKeys::Gamepad_FaceButton_Top }) && EqCol == 0) if (FGolaArmatura* A = Pezzo(EqSel)) {
+	if (PvEraLista && EqCol == 1 && Lista.IsValidIndex(EqListSel) && Prova && (Confirm() || PvClickLista)) { Indossa(Lista[EqListSel]); return; }
+	if (JP({ EKeys::R, EKeys::Gamepad_FaceButton_Top }) && EqCol == 0 && EqSel < 7) if (FGolaArmatura* A = Pezzo(EqSel)) {
 		if (P->ArmatureBorsa.Num() >= 30) GM->Msg(TEXT("La borsa delle armature è piena."));
 		else { const FString Nm = A->Nome; P->ArmatureBorsa.Add(*A); for (int32 i = 0; i < P->Indossa.Num(); i++) if (&P->Indossa[i] == A) { P->Indossa.RemoveAt(i); break; } GM->Msg(FString::Printf(TEXT("Togli %s."), *Nm)); } }
-	if (JP({ EKeys::F, EKeys::Gamepad_FaceButton_Left }) && EqCol == 0) if (FGolaArmatura* A = Pezzo(EqSel)) {
+	if (JP({ EKeys::F, EKeys::Gamepad_FaceButton_Left }) && EqCol == 0 && EqSel < 7) if (FGolaArmatura* A = Pezzo(EqSel)) {
 		int32 Gi = -1; for (int32 i = 0; i < P->Borsa.Num(); i++) if (P->Borsa[i].bDaArmatura) { Gi = i; break; }
 		if (Gi < 0) GM->Msg(TEXT("Non hai gemme da armatura nella borsa (si comprano dai gioiellieri)."));
 		else if (A->Slot.Num() >= A->SlotN) GM->Msg(FString::Printf(TEXT("%s non ha slot liberi."), *A->Nome));
 		else { A->Slot.Add(P->Borsa[Gi]); GM->Msg(FString::Printf(TEXT("%s incastonata in %s."), *P->Borsa[Gi].Nome, *A->Nome)); P->Borsa.RemoveAt(Gi); GolaSfx2D(this, TEXT("Pozione"), 0.5f, 1.4f); } }
-	if (JP({ EKeys::Delete, EKeys::Gamepad_LeftTrigger }) && EqCol == 0) if (FGolaArmatura* A = Pezzo(EqSel)) if (A->Slot.Num()) { P->Borsa.Add(A->Slot.Last()); GM->Msg(FString::Printf(TEXT("%s torna nella borsa."), *A->Slot.Last().Nome)); A->Slot.Pop(); }
-	if (Back()) GM->CloseMenu();
+	if (JP({ EKeys::Delete, EKeys::Gamepad_LeftTrigger }) && EqCol == 0 && EqSel < 7) if (FGolaArmatura* A = Pezzo(EqSel)) if (A->Slot.Num()) { P->Borsa.Add(A->Slot.Last()); GM->Msg(FString::Printf(TEXT("%s torna nella borsa."), *A->Slot.Last().Nome)); A->Slot.Pop(); }
+	// ruota la vista: Z / C, levetta destra o trascinando col tasto destro
+	{ float Rx = PC->GetInputAnalogKeyState(EKeys::Gamepad_RightX) + (Held({ EKeys::C }) ? 1.f : 0.f) - (Held({ EKeys::Z }) ? 1.f : 0.f);
+	  static float PvUltX = -1.f; if (Held({ EKeys::RightMouseButton })) { if (PvUltX >= 0.f) GolaVistaRuota((Mouse.X - PvUltX) * 0.4f); PvUltX = Mouse.X; } else PvUltX = -1.f;
+	  if (FMath::Abs(Rx) > 0.2f) GolaVistaRuota(Rx * 110.f * RealDt); }
+	if (Back()) { if (EqCol == 1) EqCol = 0; else GM->CloseMenu(); }
 }
 
 // ---------------------------------------------------------------- MAPPA

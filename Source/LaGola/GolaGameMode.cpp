@@ -1068,7 +1068,7 @@ static void GolaFiammeFalo(AActor* Fire) {   /* (13 nov) il braciere vero del ki
 }
 static float GolaTaglioEsposizione = 0.f;   /* (13 nov) secondi in cui l esposizione si riallinea di colpo dopo un cambio di luogo */
 void AGolaGameMode::EnterFloor(int32 F) {
-	GolaTaglioEsposizione = 1.2f;
+	GolaTaglioEsposizione = 1.2f; if (AGolaCharacter* MzPs = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) if (MzPs->UIState == 3 && CurrentFloor == 0) SaveGame(TEXT("automatico"));   /* (20 nov) si salva scendendo nella Gola */
 	if (InInterior()) { for (int32 i = Interactables.Num() - 1; i >= 0; i--) if (InteriorActors.Contains(Interactables[i].Actor)) Interactables.RemoveAt(i); for (AActor* A : InteriorActors) if (IsValid(A)) A->Destroy(); InteriorActors.Empty(); InteriorKind.Empty(); }
 	if (AGolaCharacter* Pr = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) Pr->bUltimoRespiroUsato = false; DaysAwayToday = true;   // l'amuleto si ricarica a ogni piano
 	if (F > DeepestFloor && DeepestFloor > 0) { FamilyDay(); ChaosStep(); }   // la famiglia cambia a ogni passo avanti nella Gola (non coi giorni: quelli servono solo alle routine)

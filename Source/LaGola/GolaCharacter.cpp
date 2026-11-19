@@ -1,4 +1,5 @@
 #include "GolaCharacter.h"
+#include "GolaAnimInstance.h"
 #include "Misc/PackageName.h"
 #include "Animation/AnimSingleNodeInstance.h"
 #include "GolaVfx.h"
@@ -146,16 +147,16 @@ void AGolaCharacter::EnterCreatorStage(bool bEnter) {
 			UMaterialInterface* MB = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/M_Gola.M_Gola"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 			auto Col = [&](AStaticMeshActor* A, FLinearColor C) { if (A && MB) { UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(MB, A); D->SetVectorParameterValue("Color", C); A->GetStaticMeshComponent()->SetMaterial(0, D); } };   // senza materiale si vedeva la scacchiera grigia di Unreal
 			Col(Mk(Cube, Stage + FVector(0, 0, -50), FVector(30, 30, 1)), FLinearColor(0.06f, 0.05f, 0.05f));                 // pavimento scuro
-			Col(Mk(Cyl, Stage + FVector(0, 0, -2), FVector(2.6f, 2.6f, 0.05f)), FLinearColor(0.32f, 0.08f, 0.06f));           // pedana rosso scuro
+			Col(Mk(Cyl, Stage + FVector(0, 0, -2), FVector(2.6f, 2.6f, 0.05f)), FLinearColor(0.07f, 0.062f, 0.058f));         // pedana di pietra scura (20 nov: niente più disco rosa)
 			Col(Mk(Cube, Stage + FVector(-700, 0, 400), FVector(1, 30, 10)), FLinearColor(0.04f, 0.035f, 0.045f));            // fondale dietro
 			auto Lt = [&](FVector L, float I, FLinearColor C) { APointLight* PL = GetWorld()->SpawnActor<APointLight>(L, FRotator::ZeroRotator); PL->PointLightComponent->SetIntensity(I); PL->PointLightComponent->SetLightColor(C); PL->PointLightComponent->SetAttenuationRadius(1500.f); StageActors.Add(PL); };
 			Lt(Stage + FVector(350, -250, 260), 2600.f, FLinearColor(1.f, 0.85f, 0.7f));   // luce principale calda
-			Lt(Stage + FVector(250, 350, 160), 1200.f, FLinearColor(0.6f, 0.7f, 1.f));     // riempimento freddo
-			Lt(Stage + FVector(-300, 0, 300), 1800.f, FLinearColor(1.f, 0.7f, 0.45f));     // controluce
+			Lt(Stage + FVector(250, 350, 160), 700.f, FLinearColor(0.6f, 0.7f, 1.f));      // riempimento freddo, più tenue
+			Lt(Stage + FVector(-300, 0, 300), 3200.f, FLinearColor(1.f, 0.55f, 0.3f));     // controluce di brace: stacca la sagoma dal fondo
 		}
 		{ /* a ogni ingresso (e a ogni cambio d'aspetto) ricontrolla i colori della pedana: nelle foto dopo la prima tornava la scacchiera grigia */
 		  UMaterialInterface* MB2 = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/M_Gola.M_Gola"), nullptr, LOAD_NoWarn | LOAD_Quiet);
-		  static const FLinearColor StCol[3] = { FLinearColor(0.06f, 0.05f, 0.05f), FLinearColor(0.32f, 0.08f, 0.06f), FLinearColor(0.04f, 0.035f, 0.045f) };
+		  static const FLinearColor StCol[3] = { FLinearColor(0.035f, 0.03f, 0.03f), FLinearColor(0.07f, 0.062f, 0.058f), FLinearColor(0.02f, 0.018f, 0.022f) };
 		  int32 Si = 0;
 		  for (AActor* SAc : StageActors) { AStaticMeshActor* Sm = Cast<AStaticMeshActor>(SAc); if (!IsValid(Sm)) continue; if (Si >= 3) break;
 			UStaticMeshComponent* Smc = Sm->GetStaticMeshComponent(); UMaterialInstanceDynamic* Cur = Smc ? Cast<UMaterialInstanceDynamic>(Smc->GetMaterial(0)) : nullptr;
@@ -337,7 +338,7 @@ void AGolaCharacter::AttackPressed() {
 		bAttacking = true; AttackT = 0.f; AttackCd = Tp == 5 ? 0.9f : 0.75f; Combo = 0;   // Combo 0 = colpo pesante per animazione e spinta
 		{ static const TCHAR* MzAn[8] = { TEXT("Attack3"), TEXT("Pesante"), TEXT("Squarcio"), TEXT("Rintocco"), TEXT("Spezzaguardia"), TEXT("Mietitura"), TEXT("AffondoPesante"), TEXT("Spallata") };   /* animazioni Mixamo riadattate (Tools/Blender/mixamo_retarget.py) */
 		  PlayerAnimLock = 0.f; PlayerAnim(GolaAnimOVecchia(MzAn[FMath::Clamp(Tp, 0, 7)]), false, Tp == 5 ? 0.7f : 0.55f); LastCombo = 0;
-		  if (UAnimSingleNodeInstance* MzSi = GetMesh() ? GetMesh()->GetSingleNodeInstance() : nullptr) { const float MzLen = MzSi->GetLength(); const float MzVoluta = Tp == 5 ? 0.95f : 0.8f; if (MzLen > MzVoluta) GetMesh()->SetPlayRate(FMath::Min(MzLen / MzVoluta, 2.8f)); PlayerAnimLock = MzVoluta; } }   /* le animazioni Mixamo sono lunghe: si accelerano per stare nel colpo */
+		  { const float MzLen = GolaAnimLunghezza(GetMesh()); const float MzVoluta = Tp == 5 ? 0.95f : 0.8f; if (MzLen > MzVoluta) GolaAnimRate(GetMesh(), FMath::Min(MzLen / MzVoluta, 2.8f)); PlayerAnimLock = MzVoluta; } }   /* le animazioni Mixamo sono lunghe: si accelerano per stare nel colpo */
 		if (Nome) Say(Nome);
 		DoSwing(); MeleeHoldT = -1.f;
 		return; }
@@ -855,7 +856,7 @@ void AGolaCharacter::Die() {
 	Lacer = FMath::Min(100.f, Lacer + 5.f); ApplyLacerCap(); DeathFx = 4.f;   // schermata "sei caduto" disegnata dal HUD
 	if (auto* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GM->OnPlayerDied(this);
 	HP = MaxHP * 0.6f; Stamina = MaxStamina; Vuoto = FMath::Max(0.f, Vuoto - 30.f);
-	Sete = 100.f; AcquaBenedetta = FMath::Max(AcquaBenedetta, 1); bAttacking = false; bRolling = false; bStaggered = false; PlayerAnimLock = 0.f; PlayerAnimCur.Empty(); if (GetMesh()) GetMesh()->SetPlayRate(1.f);   // risvegliandoti non resti sdraiato con l'animazione di morte (bug segnalato) e non muori subito di nuovo di sete
+	Sete = 100.f; AcquaBenedetta = FMath::Max(AcquaBenedetta, 1); bAttacking = false; bRolling = false; bStaggered = false; PlayerAnimLock = 0.f; PlayerAnimCur.Empty(); if (GetMesh()) GolaAnimRate(GetMesh(), 1.f);   // risvegliandoti non resti sdraiato con l'animazione di morte (bug segnalato) e non muori subito di nuovo di sete
 }
 
 // ---------------- Progression ----------------
@@ -914,7 +915,9 @@ void AGolaCharacter::VuotoTick(float Dt) {
 	if (HP <= 0) Die();
 }
 
-void AGolaCharacter::Tick(float Dt) { GOLA_PROF("Personaggio");
+bool GolaVistaAttiva();   /* GolaHUD.cpp: menu PERSONAGGIO aperto */
+void GolaArmaVfxTick(AGolaCharacter* P, float Dt);   /* GolaArmaVfx.cpp: elemento sulla lama e scia dei fendenti */
+void AGolaCharacter::Tick(float Dt) { GOLA_PROF("Personaggio"); GolaArmaVfxTick(this, Dt);
 	Super::Tick(Dt);
 	UpdatePlayerAnim(Dt); AuraTick(Dt); AdeguaStileAllArma(); StatiTick(Dt); GolaEbbrezzaTick(this);
 	GolaFameTick(this, Dt);   /* (19 nov) la Fame si spegne se non attacchi */
@@ -929,7 +932,7 @@ void AGolaCharacter::Tick(float Dt) { GOLA_PROF("Personaggio");
 	if (HasPerk("arma_viva")) { ArmaVivaT += Dt; if (ArmaVivaT >= 10.f) { ArmaVivaT = 0.f; if (FGolaArma* Av = ArmaInMano()) Av->WHP = FMath::Min(Av->WHPMax, Av->WHP + 1.f); } }   // arma viva: si ricuce da sola
 	if ((AbilArmature() & GolaAbil::Rigenerazione) && HP > 0.f && HP < MaxHP) HP = FMath::Min(MaxHP, HP + 0.6f * Dt);   // rigenerazione da armatura o arma
 	if (LastMsgT > 0.f) { LastMsgT -= Dt; if (LastMsgT <= 0.f) LastMsg.Empty(); }
-	if (UIState == 3) {   // al chiuso la camera sbatteva sul muro dietro e il cappello copriva mezza stanza: si alza e guarda sopra la testa
+	if (UIState == 3 && !GolaVistaAttiva()) {   // al chiuso la camera sbatteva sul muro dietro e il cappello copriva mezza stanza: si alza e guarda sopra la testa
 		bool bChiuso = false; if (const AGolaGameMode* Gi = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) bChiuso = Gi->InInterior();
 		const FVector Base = bChiuso ? FVector(0, 115, 210) : FVector(0, 60, 70); if (!bMounted) Boom->TargetArmLength = FMath::FInterpTo(Boom->TargetArmLength, bChiuso ? 470.f : 420.f, Dt, 4.f);   // al chiuso più di lato e più lontana: il cappello copriva ancora il centro in basso (richiesta 2 di Brendon, 8 nov)
 		if (ShakeT > 0.f) { ShakeT -= Dt; const float K = ShakeAmp * FGolaOpt::Get().Scossa * FMath::Max(0.f, ShakeT / ShakeDur); Boom->SocketOffset = Base + FVector(0, FMath::FRandRange(-K, K), FMath::FRandRange(-K, K)); } else Boom->SocketOffset = Base; }

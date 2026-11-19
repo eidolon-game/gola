@@ -64,6 +64,23 @@ void AGolaCharacter::PhotoTick(float Dt) {
 	auto Mine = [&]() { PC->SetViewTarget(this); };
 	const float Wt = 2.5f;   // attesa prima di ogni scatto (streaming, ombre)
 	// (15 nov) -foto -fotocieli: il giro dei CIELI. Per ogni strato entra in un piano a cielo aperto e scatta verso il sole e verso l'affaccio più vicino.
+	// (20 nov) -foto -fotoarmi: gli otto elementi sull'arma da vicino, ognuno a metà fendente (scia) e uno da fermo. Per regolare GolaArmaVfx guardando davvero.
+	if (FParse::Param(FCommandLine::Get(), TEXT("fotoarmi")) && GM) {
+		static const TCHAR* MzEn[8] = { TEXT("fuoco"), TEXT("gelo"), TEXT("tuono"), TEXT("vento"), TEXT("sacro"), TEXT("vuoto"), TEXT("acqua"), TEXT("erba") };
+		if (PhotoStep >= 11) { Mine(); EnterCreatorStage(false); PC->ConsoleCommand(TEXT("gola.ArmaVfxElem -1")); PhotoStep = -1; UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE")); PC->ConsoleCommand(TEXT("quit")); return; }
+		bGodMode = true;
+		const int32 MzE = PhotoStep >= 1 && PhotoStep <= 8 ? PhotoStep - 1 : 2;   /* 9 e 10: tuono da fermo e senza elemento */
+		if (!bPhotoPrepared) { bPhotoPrepared = true;
+			if (PhotoStep == 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); EnterCreatorStage(true); }   /* il camerino: fondale scuro, niente mostri davanti */
+			PC->ConsoleCommand(*FString::Printf(TEXT("gola.ArmaVfxElem %d"), PhotoStep == 10 ? -1 : MzE));
+			const FVector MzL = GetActorLocation(); const FVector MzC = MzL + GetActorRightVector() * 150.f + GetActorForwardVector() * 130.f + FVector(0, 0, 45.f);
+			if (PhotoStep > 0) FreeCam(MzC, (MzL + GetActorForwardVector() * 40.f + FVector(0, 0, 10.f) - MzC).Rotation()); }
+		const float Attesa = PhotoStep == 0 ? 7.f : 2.2f;
+		if (PhotoStep >= 1 && PhotoStep <= 8 && PhotoT >= Attesa - 0.2f && PhotoT - Dt < Attesa - 0.2f) AttackPressed();   /* lo scatto cade a metà fendente: si vede la scia */
+		if (PhotoStep > 0 && PhotoT >= Attesa && PhotoT - Dt < Attesa) Shot(*FString::Printf(TEXT("armi_%02d_%s%s"), PhotoStep, PhotoStep == 10 ? TEXT("nessuno") : MzEn[MzE], PhotoStep >= 9 ? TEXT("_fermo") : TEXT("")));
+		if (PhotoT >= Attesa + 0.6f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
+		return;
+	}
 	// (15 nov) -foto -fotofunghi: la discesa dei funghi nel Bosco Rovesciato. Foto dall'alto, poi il giocatore sul fungo più profondo (deve restarci) e dentro una corrente (deve salire)
 	if (FParse::Param(FCommandLine::Get(), TEXT("fotofunghi")) && GM) {
 		extern bool GolaCorrentePrima(FVector& Base, float& ZTop);

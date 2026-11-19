@@ -14,6 +14,7 @@
 #include "AnimationRuntime.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Animation/AnimSingleNodeInstance.h"
+#include "GolaAnimInstance.h"
 float GolaRollDurata(); bool GolaStaCorrendo();   /* GolaCharacter.cpp */
 #include "HAL/IConsoleManager.h"
 #include "Rendering/SkeletalMeshRenderData.h"
@@ -44,7 +45,7 @@ void AGolaCharacter::SetupGolaBody() {
 	USkeletalMesh* SK = LoadObject<USkeletalMesh>(nullptr, GolaBodyPath);
 	if (!SK) return;   // non ancora importato: resta il manichino
 	USkeletalMeshComponent* M = GetMesh();
-	M->SetSkeletalMesh(SK); M->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+	M->SetSkeletalMesh(SK); M->SetAnimationMode(EAnimationMode::AnimationBlueprint); M->SetAnimInstanceClass(UGolaAnimInstance::StaticClass());   /* (20 nov) animazioni che si fondono: niente più scatti */
 	M->SetRelativeLocation(FVector(0, 0, -92)); M->SetRelativeRotation(FRotator(0, -90, 0));
 	bGolaBody = true; PlayerAnimCur.Empty();
 	for (UStaticMeshComponent* C : { HairMesh, BeardMesh, HornMesh }) if (C) C->AttachToComponent(M, FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("head"));
@@ -198,7 +199,9 @@ void AGolaCharacter::PlayerAnim(const TCHAR* Act, bool bLoop, float Lock) {
 	if (PlayerAnimLock > 0.f && Lock <= 0.f) return;
 	UAnimSequence* S = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/Gola_Corpo/A_Gola_Corpo_%s.A_Gola_Corpo_%s"), Act, Act));
 	if (!GolaAnimPronta_Body(S)) return;
-	GetMesh()->PlayAnimation(S, bLoop); GetMesh()->SetPlayRate(1.f); PlayerAnimCur = Act; PlayerAnimLock = Lock;
+	const FString MzAk(Act); const bool bMzLoco = MzAk == TEXT("Idle") || MzAk == TEXT("Walk") || MzAk == TEXT("Run");   /* (20 nov) dissolvenze: lente per il passo, rapide per colpi e ferite */
+	const float MzFz = bMzLoco ? (MzAk == TEXT("Idle") ? 0.22f : 0.25f) : MzAk == TEXT("Death") ? 0.2f : MzAk == TEXT("Block") ? 0.12f : MzAk == TEXT("Hurt") ? 0.06f : MzAk == TEXT("Dodge") ? 0.07f : 0.1f;
+	GolaAnimGioca(GetMesh(), S, bLoop, MzFz, bMzLoco && MzAk != TEXT("Idle") && (PlayerAnimCur == TEXT("Walk") || PlayerAnimCur == TEXT("Run"))); GolaAnimRate(GetMesh(), 1.f); PlayerAnimCur = Act; PlayerAnimLock = Lock;
 }
 
 void AGolaCharacter::UpdatePlayerAnim(float Dt) {
@@ -207,7 +210,7 @@ void AGolaCharacter::UpdatePlayerAnim(float Dt) {
 	if (WeaponMesh) { const FRotator WR(GArmaP, GArmaY, GArmaR); if (!WeaponMesh->GetRelativeRotation().Equals(WR, 0.01f)) WeaponMesh->SetRelativeRotation(WR); const FVector WL(GArmaX, 0.f, GArmaZ); if (!WeaponMesh->GetRelativeLocation().Equals(WL, 0.01f)) WeaponMesh->SetRelativeLocation(WL); }
 	if (HP <= 0.f) { if (PlayerAnimCur != TEXT("Death")) PlayerAnim(TEXT("Death"), false, 99.f); return; }
 	if (bRolling) { const float RD = GolaRollDurata(); const TCHAR* RA = RD < 0.f ? TEXT("Walk") : TEXT("Dodge");   /* passo indietro: camminata all'indietro veloce, non una capriola al contrario */
-		if (PlayerAnimCur != RA) { PlayerAnim(RA, RD < 0.f, FMath::Abs(RD)); if (UAnimSingleNodeInstance* SI = GetMesh()->GetSingleNodeInstance()) { const float Len = SI->GetLength(); if (Len > 0.05f) GetMesh()->SetPlayRate(RD < 0.f ? -2.2f : Len / RD); } } if (RD < 0.f) GetMesh()->SetPlayRate(-2.2f); return; }   /* (13 nov) la capriola dura quanto il movimento */
+		if (PlayerAnimCur != RA) { PlayerAnim(RA, RD < 0.f, FMath::Abs(RD)); { const float Len = GolaAnimLunghezza(GetMesh()); if (Len > 0.05f) GolaAnimRate(GetMesh(), RD < 0.f ? -2.2f : Len / RD); } } if (RD < 0.f) GolaAnimRate(GetMesh(), -2.2f); return; }   /* (13 nov) la capriola dura quanto il movimento */
 	if (bStaggered) { if (PlayerAnimCur != TEXT("Hurt")) PlayerAnim(TEXT("Hurt"), false, 0.35f); return; }
 	if (bAttacking && Combo != LastCombo) { LastCombo = Combo; static const TCHAR* A[] = { TEXT("Attack"), TEXT("Attack2"), TEXT("Attack3") }; PlayerAnim(A[FMath::Abs(Combo) % 3], false, 0.45f); return; }
 	if (!bAttacking) LastCombo = -1;
@@ -216,6 +219,10 @@ void AGolaCharacter::UpdatePlayerAnim(float Dt) {
 	const float V = GetVelocity().Size2D();
 	const bool bCorre = GolaStaCorrendo() || V > 650.f;   /* (13 nov) camminata e corsa distinte: prima a 520 partiva già l'animazione di corsa */
 	PlayerAnim(bCorre ? TEXT("Run") : V > 20.f ? TEXT("Walk") : TEXT("Idle"), true);
-	if (PlayerAnimLock <= 0.f && V > 20.f) GetMesh()->SetPlayRate(bCorre ? FMath::Clamp(V / 760.f, 0.8f, 1.35f) : FMath::Clamp(V / 430.f, 0.55f, 1.3f));   /* passo a tempo con la velocità: niente piedi che scivolano */
-	else if (V <= 20.f && PlayerAnimLock <= 0.f) GetMesh()->SetPlayRate(1.f);
+	if (PlayerAnimLock <= 0.f && V > 20.f) GolaAnimRate(GetMesh(), bCorre ? FMath::Clamp(V / 760.f, 0.8f, 1.35f) : FMath::Clamp(V / 430.f, 0.55f, 1.3f));   /* passo a tempo con la velocità: niente piedi che scivolano */
+	else if (V <= 20.f && PlayerAnimLock <= 0.f) GolaAnimRate(GetMesh(), 1.f);
+	{ /* (20 nov) inclinazione in curva: il corpo si piega verso l interno della svolta, proporzionale a velocità e rapidità della svolta */
+	  static float MzYawPrec = 0.f, MzPiega = 0.f; const float MzYaw = GetActorRotation().Yaw; const float MzRate = Dt > 0.f ? FMath::FindDeltaAngleDegrees(MzYawPrec, MzYaw) / Dt : 0.f; MzYawPrec = MzYaw;
+	  const float MzMeta = (GetCharacterMovement() && GetCharacterMovement()->IsMovingOnGround() && !bAttacking) ? FMath::Clamp(MzRate * FMath::Min(V, 800.f) / 520.f * 0.012f, -8.f, 8.f) : 0.f;
+	  MzPiega = FMath::FInterpTo(MzPiega, MzMeta, Dt, 6.f); GetMesh()->SetRelativeRotation(FRotator(0.f, -90.f, 0.f)); GetMesh()->AddLocalRotation(FRotator(MzPiega, 0.f, 0.f)); }   /* il pitch locale della mesh (girata di -90) è il rollio del corpo: positivo = piega a destra */
 }

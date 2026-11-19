@@ -1,0 +1,61 @@
+#include "GolaAnimInstance.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/AnimSingleNodeInstance.h"
+#include "AnimationRuntime.h"
+#include "Components/SkeletalMeshComponent.h"
+
+void UGolaAnimInstance::Gioca(UAnimSequence* S, bool bLoop, float Fusione, bool bAllineaPasso) {
+	if (!S) return;
+	FGolaAnimStrato N; N.Seq = S; N.bLoop = bLoop; N.Fusione = FMath::Max(0.f, Fusione); N.Peso = N.Fusione <= 0.f || Strati.Num() == 0 ? 1.f : 0.f;
+	if (bAllineaPasso && Strati.Num() && Strati.Last().Seq && Strati.Last().bLoop) {   // stessa fase del passo: il piede giusto resta a terra nel cambio
+		const float L0 = Strati.Last().Seq->GetPlayLength(), L1 = S->GetPlayLength(); if (L0 > 0.01f && L1 > 0.01f) N.T = FMath::Fmod(Strati.Last().T / L0, 1.f) * L1; }
+	Strati.Add(N);
+	while (Strati.Num() > 4) Strati.RemoveAt(0);   // più di quattro dissolvenze insieme non servono
+}
+float UGolaAnimInstance::Lunghezza() const { return Strati.Num() && Strati.Last().Seq ? Strati.Last().Seq->GetPlayLength() : 0.f; }
+void UGolaAnimInstance::NativeUpdateAnimation(float Dt) {
+	Super::NativeUpdateAnimation(Dt);
+	for (FGolaAnimStrato& Sx : Strati) {
+		if (!Sx.Seq) continue; const float L = Sx.Seq->GetPlayLength();
+		Sx.T += Dt * Sx.Rate;
+		if (Sx.bLoop && L > 0.01f) { Sx.T = FMath::Fmod(Sx.T, L); if (Sx.T < 0.f) Sx.T += L; } else Sx.T = FMath::Clamp(Sx.T, 0.f, L);
+	}
+	if (Strati.Num()) { FGolaAnimStrato& Ul = Strati.Last(); if (Ul.Peso < 1.f) Ul.Peso = Ul.Fusione > 0.f ? FMath::Min(1.f, Ul.Peso + Dt / Ul.Fusione) : 1.f;
+		if (Ul.Peso >= 1.f && Strati.Num() > 1) Strati.RemoveAt(0, Strati.Num() - 1); }   // a dissolvenza finita restano solo le pose che servono
+	// gli strati intermedi seguono: se il nuovo arriva prima che il vecchio sia entrato del tutto, il vecchio resta col peso che aveva
+}
+
+void FGolaAnimProxy::PreUpdate(UAnimInstance* I, float Dt) {
+	FAnimInstanceProxy::PreUpdate(I, Dt);
+	if (const UGolaAnimInstance* G = Cast<UGolaAnimInstance>(I)) Strati = G->Strati;
+}
+bool FGolaAnimProxy::Evaluate(FPoseContext& Output) {
+	int32 Primo = -1; for (int32 i = 0; i < Strati.Num(); i++) if (Strati[i].Seq) { Primo = i; break; }
+	if (Primo < 0) { Output.ResetToRefPose(); return true; }
+	auto Valuta = [&](const FGolaAnimStrato& Sx, FPoseContext& Dove) { FAnimationPoseData Pd(Dove); Sx.Seq->GetAnimationPose(Pd, FAnimExtractContext((double)Sx.T, false, FDeltaTimeRecord(), Sx.bLoop)); };
+	Valuta(Strati[Primo], Output);
+	for (int32 i = Primo + 1; i < Strati.Num(); i++) { const FGolaAnimStrato& Sx = Strati[i]; if (!Sx.Seq) continue;
+		if (Sx.Peso >= 0.999f) { Valuta(Sx, Output); continue; }
+		if (Sx.Peso <= 0.001f) continue;
+		FPoseContext Nuova(Output); Valuta(Sx, Nuova);
+		FAnimationPoseData A(Output); const FAnimationPoseData B(Nuova);
+		FAnimationRuntime::BlendTwoPosesTogetherInPlace(A, B, 1.f - FMath::SmoothStep(0.f, 1.f, Sx.Peso)); }
+	return true;
+}
+
+void GolaAnimGioca(USkeletalMeshComponent* M, UAnimSequence* S, bool bLoop, float Fusione, bool bAllineaPasso) {
+	if (!M || !S) return;
+	if (UGolaAnimInstance* G = Cast<UGolaAnimInstance>(M->GetAnimInstance())) { G->Gioca(S, bLoop, Fusione, bAllineaPasso); return; }
+	M->PlayAnimation(S, bLoop); M->SetPlayRate(1.f);
+}
+void GolaAnimRate(USkeletalMeshComponent* M, float R) {
+	if (!M) return;
+	if (UGolaAnimInstance* G = Cast<UGolaAnimInstance>(M->GetAnimInstance())) { G->Velocita(R); return; }
+	M->SetPlayRate(R);
+}
+float GolaAnimLunghezza(USkeletalMeshComponent* M) {
+	if (!M) return 0.f;
+	if (UGolaAnimInstance* G = Cast<UGolaAnimInstance>(M->GetAnimInstance())) return G->Lunghezza();
+	if (UAnimSingleNodeInstance* Si = M->GetSingleNodeInstance()) return Si->GetLength();
+	return 0.f;
+}
