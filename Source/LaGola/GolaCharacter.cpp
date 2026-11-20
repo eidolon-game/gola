@@ -1252,7 +1252,7 @@ UTextureRenderTarget2D* AGolaCharacter::Ritratto() {
 	if (!RitrattoCap) { RitrattoCap = NewObject<USceneCaptureComponent2D>(this); RitrattoCap->SetupAttachment(GetRootComponent()); RitrattoCap->RegisterComponent();
 		RitrattoCap->TextureTarget = RitrattoRT; RitrattoCap->bCaptureEveryFrame = false; RitrattoCap->bCaptureOnMovement = false; RitrattoCap->FOVAngle = 26.f;
 		RitrattoCap->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList; RitrattoCap->ShowOnlyActors.Add(this); RitrattoCap->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
-		RitrattoCap->ShowFlags.SetLighting(false); RitrattoCap->ShowFlags.SetFog(false); RitrattoCap->ShowFlags.SetAtmosphere(false); RitrattoCap->ShowFlags.SetPostProcessing(false); RitrattoCap->ShowFlags.SetMotionBlur(false); }
+		RitrattoCap->ShowFlags.SetLighting(true);   /* (20 nov) ritratto con la luce vera: senza era una sagoma piatta rossa e gialla */ RitrattoCap->ShowFlags.SetFog(false); RitrattoCap->ShowFlags.SetAtmosphere(false); RitrattoCap->ShowFlags.SetPostProcessing(false); RitrattoCap->ShowFlags.SetMotionBlur(false); }
 	const double Ora = FPlatformTime::Seconds(); if (Ora - RitrattoUltimo < 0.12) return RitrattoRT; RitrattoUltimo = Ora;   // al massimo 8 riprese al secondo
 	FVector Testa = GetMesh()->DoesSocketExist(TEXT("head")) ? GetMesh()->GetSocketLocation(TEXT("head")) : GetActorLocation() + FVector(0, 0, 70);
 	const FVector Fw = GetActorForwardVector(); const FVector CamPos = Testa + Fw * 150.f + FVector(0, 0, -2.f);   /* più lontano: il cappello a tesa larga riempiva tutto il ritratto */

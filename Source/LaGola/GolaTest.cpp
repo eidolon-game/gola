@@ -251,6 +251,7 @@ void AGolaCharacter::PhotoTick(float Dt) {
 		{20, FVector::ZeroVector, FRotator::ZeroRotator, TEXT("09g_mappa_citta")},
 		{21, FVector::ZeroVector, FRotator::ZeroRotator, TEXT("09h_equipaggiamento")},
 		{22, FVector::ZeroVector, FRotator::ZeroRotator, TEXT("09i_negozio_manina")},
+		{23, FVector::ZeroVector, FRotator::ZeroRotator, TEXT("09j_cielo_talenti")}, {24, FVector::ZeroVector, FRotator::ZeroRotator, TEXT("09k_abilita")}, {25, FVector::ZeroVector, FRotator::ZeroRotator, TEXT("09l_inventario")}, {26, FVector::ZeroVector, FRotator::ZeroRotator, TEXT("09m_armi")},
 		{4, FVector::ZeroVector, FRotator::ZeroRotator, TEXT("10_piano1_arrivo")},
 		{0, FVector::ZeroVector, FRotator(-12, 90, 0), TEXT("11_piano1_nord")},
 		{0, FVector::ZeroVector, FRotator(-12, 270, 0), TEXT("12_piano1_sud")},
@@ -276,6 +277,9 @@ void AGolaCharacter::PhotoTick(float Dt) {
 		{8, FVector::ZeroVector, FRotator(-90, 0, 0), TEXT("23_arma_Pm90")},
 		{9, FVector::ZeroVector, FRotator::ZeroRotator, TEXT("")} };
 	if (PhotoStep >= (int32)UE_ARRAY_COUNT(Steps)) { PhotoStep = -1; return; }
+	{ /* (20 nov) -fotosolo=09j,09k: solo gli scatti che cominciano cosi (il primo passo resta: prepara la partita) */ static FString MzSolo; static bool bMzSoloLetto = false; if (!bMzSoloLetto) { bMzSoloLetto = true; FParse::Value(FCommandLine::Get(), TEXT("fotosolo="), MzSolo); }
+	  if (!MzSolo.IsEmpty() && PhotoStep > 0 && PhotoT <= 0.f) { TArray<FString> MzP; MzSolo.ParseIntoArray(MzP, TEXT(","));
+		while (PhotoStep < (int32)UE_ARRAY_COUNT(Steps) - 1) { bool bOk = false; for (const FString& Pp : MzP) if (FString(Steps[PhotoStep].N).StartsWith(Pp)) bOk = true; if (bOk) break; PhotoStep++; } } }
 	const FStep& St = Steps[PhotoStep];
 	if (PhotoStep == 0 && !bPhotoPrepared) {   // inventario: cosa c'è di grosso in città (per scovare modelli fuori scala)
 		TArray<FString> Inv; for (TActorIterator<AActor> It(GetWorld()); It; ++It) { AActor* A = *It; FVector O, E; A->GetActorBounds(false, O, E); if (E.GetMax() < 300.f || E.GetMax() > 500000.f) continue;
@@ -324,12 +328,13 @@ void AGolaCharacter::PhotoTick(float Dt) {
 			if (Fo) { for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) It->SetActorHiddenInGame(*It != Fo && FVector::Dist(It->GetActorLocation(), Fo->GetActorLocation()) < 700.f);   /* solo lei in foto: le regine stanno vicine e Scarlatta copriva Morrigan */ const FVector L = Fo->GetActorLocation(); FVector Dir = Fo->GetActorForwardVector(); FVector Cp = L + Dir * 260.f + Fo->GetActorRightVector() * 110.f + FVector(0, 0, 40);
 			{ FCollisionQueryParams Qc; Qc.AddIgnoredActor(Fo); Qc.AddIgnoredActor(this); for (int32 a = 0; a < 8; a++) { FHitResult Hc; if (!GetWorld()->LineTraceSingleByChannel(Hc, L + FVector(0, 0, 60), Cp, ECC_Visibility, Qc)) break; Dir = Dir.RotateAngleAxis(45.f, FVector::UpVector); Cp = L + Dir * 260.f + FVector(0, 0, 40); } }   /* la camera finiva dentro un muro del Velluto: gira attorno finché la vede */ FreeCam(Cp, (L + FVector(0, 0, 30) - Cp).Rotation()); Fo->CustomTimeDilation = 0.f; UE_LOG(LogTemp, Warning, TEXT("[FOTO] velluto %s %s modello %s"), *Fo->Def.Name, *Fo->BossName, *Fo->CreatureAsset); }   // camera di tre quarti, verso il viso
 			else UE_LOG(LogTemp, Warning, TEXT("[FOTO] velluto: nessuno trovato (%d)"), Wq); }
-		else if ((St.Kind == 20 || St.Kind == 21 || St.Kind == 22) && GM) {   // le schermate nuove: mappa, equipaggiamento, negozio con la manina
+		else if ((St.Kind >= 20 && St.Kind <= 26 && St.Kind != 19) && GM) {   // le schermate nuove: mappa, equipaggiamento, negozio con la manina
 			Mine(); GM->CloseMenu(); if (St.Kind == 20 && (int32)St.R.Roll == 1) { if (GM->CurrentFloor < 1) GM->EnterFloor(1); for (int32 k = 0; k < GM->Seen.Num(); k++) GM->Seen[k] = 1; }   // la pianta tutta scoperta, per vederla intera
 			else { if (GM->CurrentFloor > 0) GM->EnterCity(); if (GM->InInterior()) GM->ExitInterior(); }
 			if (St.Kind == 20) GM->OpenMenu(16);
 			if (St.Kind == 21) { if (!ArmatureBorsa.Num()) for (const FGolaArmatura& A : FGolaGear::Armature()) if (A.Posto == EGolaPosto::Corpo) { ArmatureBorsa.Add(A); break; } GM->OpenMenu(15); }
-			if (St.Kind == 22) { Monete = FMath::Max(Monete, 500); GM->NegozioApri(TEXT("armaiolo")); } }
+			if (St.Kind == 22) { Monete = FMath::Max(Monete, 500); GM->NegozioApri(TEXT("armaiolo")); }
+			if (St.Kind == 23) GM->OpenMenu(13); if (St.Kind == 24 && !bSkillsOpen) SkillsPressed(); if (St.Kind == 25) GM->OpenMenu(14); if (St.Kind == 26) GM->OpenMenu(10); }
 		else if (St.Kind == 19 && GM) {   // la Casa del Peccato: le file delle trenta cortigiane
 			Mine(); if (GM->CurrentFloor > 0) GM->EnterCity(); if (GM->InInterior()) GM->ExitInterior();
 			for (auto& I : GM->Interactables) if (I.Actor && I.Kind == TEXT("door:piacere")) { GM->EnterInterior(TEXT("piacere"), TEXT("La Casa del Peccato"), I.Actor); break; }
@@ -340,7 +345,7 @@ void AGolaCharacter::PhotoTick(float Dt) {
 			const FVector MzC = MzPc->PlayerCameraManager->GetCameraLocation(); for (int32 MzK = 0; MzK < 2; MzK++) { const FVector MzF = (MzPc->PlayerCameraManager->GetCameraRotation() + FRotator(MzK * 14.f, 0.f, 0.f)).Vector(); FHitResult MzH; FCollisionQueryParams MzQ; MzQ.AddIgnoredActor(this);
 			if (GetWorld()->LineTraceSingleByChannel(MzH, MzC, MzC + MzF * 1500.f, ECC_Visibility, MzQ) && MzH.GetActor()) { const UStaticMeshComponent* MzSm = Cast<UStaticMeshComponent>(MzH.GetComponent());
 				{ FVector MzO2, MzE2; MzH.GetActor()->GetActorBounds(false, MzO2, MzE2); UE_LOG(LogTemp, Warning, TEXT("[FOTO] %s: davanti a %.0f cm %s.%s (%s) a %s; attore a %s rot %s, ingombro y %.0f..%.0f; camera %s"), St.N, MzH.Distance, *MzH.GetActor()->GetName(), *MzH.GetComponent()->GetName(), MzSm && MzSm->GetStaticMesh() ? *MzSm->GetStaticMesh()->GetName() : TEXT("-"), *MzH.ImpactPoint.ToCompactString(), *MzH.GetActor()->GetActorLocation().ToCompactString(), *MzH.GetActor()->GetActorRotation().ToCompactString(), MzO2.Y - MzE2.Y, MzO2.Y + MzE2.Y, *MzC.ToCompactString()); } } } } }
-	if (PhotoT >= Wt + 0.6f) { if ((St.Kind == 16 || St.Kind == 17 || St.Kind == 20 || St.Kind == 21 || St.Kind == 22) && GM) GM->CloseMenu(); if (St.Kind == 11 && GM) for (int k = 0; k < 12 && GM->InDialogue(); k++) GM->Choose(0); PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
+	if (PhotoT >= Wt + 0.6f) { if ((St.Kind == 16 || St.Kind == 17 || (St.Kind >= 20 && St.Kind <= 26)) && GM) { GM->CloseMenu(); if (bSkillsOpen) SkillsPressed(); } if (St.Kind == 11 && GM) for (int k = 0; k < 12 && GM->InDialogue(); k++) GM->Choose(0); PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
 }
 
 void AGolaCharacter::StartSelfTest() { TestStep = 0; TestT = 0.f; TestLog.Empty(); GT = FTestState(); TestLog.Add(TEXT("COLLAUDO LA GOLA — ") + FDateTime::Now().ToString()); }

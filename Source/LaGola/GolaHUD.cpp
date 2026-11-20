@@ -617,7 +617,8 @@ void AGolaHUD::DrawArmi(float W, float H) {
 	for (int32 i = 0; i < A.SlotN; i++) Slot(SX + (i + 1) * (Q + 10 * S), A.Slot.IsValidIndex(i) ? &A.Slot[i] : nullptr, FLinearColor(0.7f, 0.7f, 0.7f), A.SlotX2(i) ? TEXT("x2") : nullptr);
 	// rami di evoluzione
 	if (D && D->Rami.Num()) { float RY = QY + Q + 18 * S; Txt(TEXT("Evoluzioni (alla fucina):"), SX, RY, FS(), 0.95f, CText);
-		for (const FGolaRamo& R : D->Rami) { RY += 22 * S; const float Pr = FGolaGear::ProgressoRamo(A, R); Txt(R.Verso, SX + 10 * S, RY, FS(), 0.95f, Pr >= 0.999f ? CGold : CDim);
+		int32 MzRi = 0; const int32 MzRmax = FMath::Max(2, FMath::FloorToInt((PY + PH - 96 * S - RY) / (22 * S)));   /* (20 nov) l elenco delle evoluzioni non esce piu dal pannello */
+		for (const FGolaRamo& R : D->Rami) { if (++MzRi > MzRmax) { Txt(FString::Printf(TEXT("… e altre %d (alla fucina)"), D->Rami.Num() - MzRmax), SX + 10 * S, RY + 22 * S, FS(), 0.9f, CDim); break; } RY += 22 * S; const float Pr = FGolaGear::ProgressoRamo(A, R); Txt(R.Verso, SX + 10 * S, RY, FS(), 0.95f, Pr >= 0.999f ? CGold : CDim);
 			DrawRect(FLinearColor(1, 1, 1, 0.08f), SX + 200 * S, RY + 5 * S, BW, 10 * S); DrawRect(Pr >= 0.999f ? CGold : FLinearColor(0.6f, 0.6f, 0.6f), SX + 200 * S, RY + 5 * S, BW * Pr, 10 * S); } }
 	// --- borsa accessori (colonna destra)
 	const float GX = PX + PW - 230 * S, GY = PY + 56 * S; PannelloDC(GX - 12 * S, GY - 14 * S, 234 * S, FMath::Clamp(P->Borsa.Num(), 1, 16) * 26 * S + 46 * S, FLinearColor(0.15f, 0.45f, 0.22f)); Txt(TEXT("Borsa"), GX, GY - 4 * S, FS(), 1.05f, CGold);
@@ -877,7 +878,15 @@ void AGolaHUD::DrawBaule(float W, float H) {
 // In alto: livello del personaggio, punti talento, barra d'esperienza. Ogni abilità mostra il suo livello e la barra verso il prossimo.
 void AGolaHUD::DrawCielo(float W, float H) {
 	if (!P) return; P->Pg.Init(); FGolaPersonaggio& G = P->Pg;
-	DrawRect(FLinearColor(0.01f, 0.01f, 0.03f, 0.92f), 0, 0, W, H);
+	{ /* (20 nov) il cielo alla Skyrim: notte profonda, nebulose morbide, stelle che respirano */ const float MzT = GetWorld()->GetRealTimeSeconds();
+	  DrawRect(FLinearColor(0.008f, 0.012f, 0.026f, 1.f), 0, 0, W, H);
+	  static const FLinearColor MzNeb[3] = { FLinearColor(0.35f, 0.1f, 0.18f), FLinearColor(0.08f, 0.22f, 0.4f), FLinearColor(0.1f, 0.32f, 0.26f) };
+	  const int32 MzCi = FGolaPerks::Cielo((EGolaAbilita)CieloAb);
+	  for (int32 Nb = 0; Nb < 7; Nb++) { const float Nx = W * (0.15f + 0.7f * FMath::Frac(Nb * 0.618f + 0.11f)), Ny = H * (0.2f + 0.55f * FMath::Frac(Nb * 0.381f + 0.27f)); const FLinearColor Nc = MzNeb[(Nb + MzCi) % 3];
+		for (int32 Ly = 0; Ly < 6; Ly++) { const float Rr = (90.f + Nb * 23.f) * S * (1.f + Ly * 0.55f); Circle(Nx + FMath::Sin(MzT * 0.05f + Nb) * 12.f * S, Ny, Rr, FLinearColor(Nc.R, Nc.G, Nc.B, 0.05f), 28); } }
+	  for (int32 St = 0; St < 420; St++) { const float Sx = FMath::Frac(St * 0.7548777f) * W, Sy = FMath::Frac(St * 0.5698403f) * H; const float Br = 0.35f + 0.65f * FMath::Frac(St * 0.137f);
+		const float Tw = 0.6f + 0.4f * FMath::Sin(MzT * (0.6f + FMath::Frac(St * 0.31f) * 1.6f) + St); const float Sz = (St % 17 == 0 ? 2.6f : St % 5 == 0 ? 1.7f : 1.1f) * S;
+		DrawRect(FLinearColor(0.85f, 0.9f, 1.f, Br * Tw), Sx, Sy, Sz, Sz); if (St % 17 == 0) Circle(Sx + Sz * 0.5f, Sy + Sz * 0.5f, Sz * 2.5f, FLinearColor(0.7f, 0.8f, 1.f, 0.08f * Tw), 10); } }
 	if (G.LivelliDaScegliere > 0) {   // LIVELLO: come Skyrim, +10 a Vita, Stamina o Magia
 		static const TCHAR* Op[] = { TEXT("VITA"), TEXT("STAMINA"), TEXT("MAGIA") }; static const FLinearColor OC[] = { FLinearColor(0.9f, 0.3f, 0.3f), FLinearColor(0.35f, 0.85f, 0.4f), FLinearColor(0.4f, 0.55f, 1.f) };
 		Txt(FString::Printf(TEXT("LIVELLO %d — scegli cosa cresce (+10)"), G.Livello), W * 0.5f, H * 0.3f, FL(), 1.2f, CGold, 1);
@@ -907,13 +916,17 @@ void AGolaHUD::DrawCielo(float W, float H) {
 	const float CX0 = W * 0.25f, CY0 = 100 * S, CW = W * 0.5f, CH = H - 260 * S;
 	auto Pos = [&](const FGolaTalentoDef* D) { return FVector2D(CX0 + D->X * CW, CY0 + D->Y * CH); };
 	for (const FGolaTalentoDef* D : T) if (D->Prima) if (const FGolaTalentoDef* Pr = FGolaPerks::Talento(D->Prima)) {   // linee tra le stelle
-		const FVector2D A = Pos(Pr), B = Pos(D); const int32 Steps = 24; for (int32 k = 0; k < Steps; k++) { const FVector2D Q = A + (B - A) * (k / (float)Steps); DrawRect(G.Ha(D->Id) ? Col : FLinearColor(1, 1, 1, 0.18f), Q.X - 1 * S, Q.Y - 1 * S, 2 * S, 2 * S); } }
+		const FVector2D A = Pos(Pr), B = Pos(D); if (G.Ha(D->Id)) { DrawLine(A.X, A.Y, B.X, B.Y, FLinearColor(Col.R, Col.G, Col.B, 0.18f), 7.f * S); DrawLine(A.X, A.Y, B.X, B.Y, FLinearColor(0.9f, 0.95f, 1.f, 0.9f), 1.6f * S); } else DrawLine(A.X, A.Y, B.X, B.Y, FLinearColor(0.7f, 0.8f, 1.f, 0.22f), 1.2f * S);   /* linee luminose come in Skyrim */
+		const int32 Steps = 0; for (int32 k = 0; k < Steps; k++) { const FVector2D Q = A + (B - A) * (k / (float)Steps); DrawRect(G.Ha(D->Id) ? Col : FLinearColor(1, 1, 1, 0.18f), Q.X - 1 * S, Q.Y - 1 * S, 2 * S, 2 * S); } }
 	if (T.Num()) { if (Down()) CieloSel = (CieloSel + 1) % T.Num(); if (Up()) CieloSel = (CieloSel + T.Num() - 1) % T.Num(); CieloSel = FMath::Clamp(CieloSel, 0, T.Num() - 1); }
 	int32 Go = -1;
 	for (int32 i = 0; i < T.Num(); i++) { const FVector2D Q = Pos(T[i]); const int32 Gr = G.Grado(T[i]->Id); const bool b = i == CieloSel; const float R = (b ? 11.f : 8.f) * S;
 		if (bMouseMoved && In(Q.X - 16 * S, Q.Y - 16 * S, 32 * S, 32 * S)) CieloSel = i; if (Click() && In(Q.X - 16 * S, Q.Y - 16 * S, 32 * S, 32 * S)) { CieloSel = i; Go = i; }
-		DrawRect(Gr > 0 ? Col : FLinearColor(0.5f, 0.5f, 0.55f, 0.8f), Q.X - R * 0.5f, Q.Y - R * 0.5f, R, R);
-		if (b) DrawRect(FLinearColor(1, 1, 1, 0.25f), Q.X - R, Q.Y - R, R * 2.f, R * 2.f);
+		{ const FLinearColor Sc = Gr > 0 ? FLinearColor(1.f, 0.95f, 0.85f) : FLinearColor(0.55f, 0.62f, 0.75f);   /* stella col bagliore; le prese brillano e hanno i raggi */
+		  for (int32 Gl = 3; Gl >= 1; Gl--) Circle(Q.X, Q.Y, R * (0.6f + Gl * 0.9f), FLinearColor(Gr > 0 ? Col.R : 0.5f, Gr > 0 ? Col.G : 0.6f, Gr > 0 ? Col.B : 0.8f, (Gr > 0 ? 0.16f : 0.06f) / Gl), 18);
+		  Circle(Q.X, Q.Y, R * 0.42f, Sc, 14);
+		  if (Gr > 0 || b) { const float Rl = R * (b ? 2.6f : 1.8f); DrawLine(Q.X - Rl, Q.Y, Q.X + Rl, Q.Y, FLinearColor(1, 1, 1, 0.55f), 1.2f * S); DrawLine(Q.X, Q.Y - Rl, Q.X, Q.Y + Rl, FLinearColor(1, 1, 1, 0.55f), 1.2f * S); }
+		  if (b) Circle(Q.X, Q.Y, R * 1.6f, FLinearColor(1, 1, 1, 0.12f), 20); }
 		Txt(T[i]->Gradi > 1 ? FString::Printf(TEXT("%s %d/%d"), T[i]->Nome, Gr, T[i]->Gradi) : FString(T[i]->Nome), Q.X, Q.Y + 12 * S, FS(), 0.95f, Gr > 0 ? FLinearColor::White : CDim, 1); }
 	if (T.IsValidIndex(CieloSel)) { const FGolaTalentoDef* D = T[CieloSel]; FString Perche; const bool bOk = FGolaPerks::Prendibile(G, D->Id, Perche);
 		Txt(D->Nome, W * 0.5f, H - 190 * S, FM(), 1.15f, Col, 1); Txt(D->Desc, W * 0.5f, H - 160 * S, FS(), 1.05f, CText, 1);
@@ -1465,18 +1478,18 @@ void AGolaHUD::DrawSkills(float W, float H) {
 	if (Sel < 0) {
 		Txt(FGolaSkillDB::AttrNome(T), IX + 16 * S, y, FM(), 1.2f, TC); y += 34 * S;
 		Txt(FString::Printf(TEXT("%d / %d"), AV, FGolaSkillDB::MaxAttr), IX + 16 * S, y, FM(), 1.f, FLinearColor::White); y += 32 * S;
-		y = Wrap(FGolaSkillDB::AttrEffetto(T), IX + 16 * S, y, IW - 32 * S, FS(), 1.05f, CText, 20 * S) + 12 * S;
-		y = Wrap(TEXT("Alzare l'attributo apre le fasce dell'albero: 4, 9, 15 e il perk leggendario a 20."), IX + 16 * S, y, IW - 32 * S, FS(), 0.95f, CDim, 19 * S) + 14 * S;
+		y += Wrap(FGolaSkillDB::AttrEffetto(T), IX + 16 * S, y, IW - 32 * S, FS(), 1.05f, CText, 20 * S) + 12 * S;
+		y += Wrap(TEXT("Alzare l'attributo apre le fasce dell'albero: 4, 9, 15 e il perk leggendario a 20."), IX + 16 * S, y, IW - 32 * S, FS(), 0.95f, CDim, 19 * S) + 14 * S;
 		Txt(P->FreePoints <= 0 ? TEXT("Nessun punto attributo") : AV >= FGolaSkillDB::MaxAttr ? TEXT("Al massimo") : *FString::Printf(TEXT("%s per alzarlo (+)"), *K(TEXT("usa"))), IX + 16 * S, y, FS(), 1.05f, P->FreePoints > 0 && AV < FGolaSkillDB::MaxAttr ? FLinearColor(0.5f, 1.f, 0.6f) : CDim);
 	} else if (L.IsValidIndex(Sel)) {
 		const FGolaPerk& Kp = L[Sel]; FString Why; const bool bOwn = P->HasPerk(Kp.Id); const bool bCan = !bOwn && P->CanBuyPerk(Kp.Id, Why);
 		if (Kp.Tier >= 4) { Txt(TEXT("LEGGENDARIO"), IX + 16 * S, y, FS(), 0.9f, CGold); y += 20 * S; }
-		y = Wrap(Kp.Name, IX + 16 * S, y, IW - 32 * S, FM(), 1.1f, TC, 30 * S) + 6 * S;
+		y += Wrap(Kp.Name, IX + 16 * S, y, IW - 32 * S, FM(), 1.1f, TC, 30 * S) + 6 * S;
 		Txt(FString::Printf(TEXT("Fascia %d  —  %s %d"), Kp.Tier, *FGolaSkillDB::AttrNome(T), FGolaSkillDB::TierReq(Kp.Tier)), IX + 16 * S, y, FS(), 0.95f, AV >= FGolaSkillDB::TierReq(Kp.Tier) ? CText : FLinearColor(1.f, 0.45f, 0.4f)); y += 22 * S;
 		if (const FGolaPerk* Pa = FGolaSkillDB::Find(Kp.Req)) { Txt(FString::Printf(TEXT("Richiede: %s"), *Pa->Name), IX + 16 * S, y, FS(), 0.95f, P->HasPerk(Pa->Id) ? CText : FLinearColor(1.f, 0.45f, 0.4f)); y += 22 * S; }
 		Txt(FString::Printf(TEXT("Costo: %d punt%s abilità"), Kp.Cost, Kp.Cost == 1 ? TEXT("o") : TEXT("i")), IX + 16 * S, y, FS(), 0.95f, CText); y += 30 * S;
 		DrawRect(FLinearColor(TC.R, TC.G, TC.B, 0.3f), IX + 16 * S, y - 8 * S, IW - 32 * S, 1); 
-		y = Wrap(Kp.Desc, IX + 16 * S, y, IW - 32 * S, FS(), 1.1f, FLinearColor::White, 21 * S) + 18 * S;
+		y += Wrap(Kp.Desc, IX + 16 * S, y, IW - 32 * S, FS(), 1.1f, FLinearColor::White, 21 * S) + 18 * S;
 		Txt(bOwn ? TEXT("APPRESO") : bCan ? *FString::Printf(TEXT("%s per apprendere"), *K(TEXT("usa"))) : *FString::Printf(TEXT("Bloccato: %s"), *Why), IX + 16 * S, y, FS(), 1.05f, bOwn ? TC : bCan ? FLinearColor(0.5f, 1.f, 0.6f) : CDim);
 	}
 	Txt(FString::Printf(TEXT("%s muovi    %s cambia attributo    %s apprendi / alza    %s chiudi"), *K(TEXT("scegli")), *K(TEXT("schede")), *K(TEXT("usa")), *K(TEXT("abilita"))), PX + PW * 0.5f, PY + PH - 30 * S, FS(), 1.f, CDim, 1);
@@ -1537,6 +1550,10 @@ void AGolaHUD::DrawPlay(float W, float H) {
 	if (P->bSkillsOpen && Back()) P->SkillsPressed();
 	TickTips(RealDt);
 	if (GM->MenuKind == 15 && !bPauseOpen && !bDebugOpen) { GolaVistaPersonaggio(P, PC, true, RealDt); DrawGuildMenu(W, H); return; }   /* (20 nov) PERSONAGGIO a tutto schermo: barre, obiettivo e suggerimenti sotto si sovrapponevano */
+	{ /* (20 nov) menu a tutto schermo: niente barre, minimappa e suggerimenti sotto; scala che entra nello schermo (a 900 px i pannelli uscivano di sopra e di sotto) */
+	  const bool bPieno = (GM->MenuKind == 10 || GM->MenuKind == 13 || GM->MenuKind == 14 || GM->MenuKind == 16 || P->bSkillsOpen) && !bPauseOpen && !bDebugOpen && !GM->InDialogue();
+	  if (bPieno) { GolaVistaPersonaggio(P, PC, false, RealDt); if (GM->MenuKind != 13) DrawRect(FLinearColor(0.012f, 0.01f, 0.012f, 0.93f), 0, 0, W, H);
+		const float MzS0 = S; S = FMath::Min(S, H / 790.f); if (P->bSkillsOpen) DrawSkills(W, H); else DrawGuildMenu(W, H); S = MzS0; return; } }
 
 	// vignette del Vuoto
 	if (P->Vuoto >= 25) { const float A = FMath::Clamp((P->Vuoto - 25.f) / 75.f, 0.f, 0.8f); for (int i = 0; i < 8; i++) { const float T = (8 - i) / 8.f * A * 0.35f; const float B = (40 + A * 120) * S * i / 8.f; DrawRect(FLinearColor(0, 0, 0, T), 0, B, W, (40 + A * 120) * S / 8.f); DrawRect(FLinearColor(0, 0, 0, T), 0, H - B - (40 + A * 120) * S / 8.f, W, (40 + A * 120) * S / 8.f); } }
