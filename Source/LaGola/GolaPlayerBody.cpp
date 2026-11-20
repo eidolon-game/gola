@@ -21,6 +21,9 @@ float GolaRollDurata(); bool GolaStaCorrendo();   /* GolaCharacter.cpp */
 #include "Rendering/SkeletalMeshLODRenderData.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/Texture2D.h"
+#include "GroomComponent.h"
+#include "GroomAsset.h"
+#include "GroomBindingAsset.h"
 
 // nel gioco lanciato dall'editor le animazioni si comprimono in background: usarne una a metà compressione faceva crashare (8 nov)
 static bool GolaAnimPronta_Body(UAnimSequence* S) {
@@ -54,6 +57,19 @@ static const TCHAR* GolaBodyPath = TEXT("/Game/LaGola/Creatures/Gola_Corpo/SK_Go
 static int32 GolaMHPelleV = 1; static FAutoConsoleVariableRef GolaCvMHPelle(TEXT("gola.MHPelle"), GolaMHPelleV, TEXT("1 = materiali di pelle/occhi/denti MetaHuman sul corpo modello"));
 static int32 GolaMHAbitoV = 0; static FAutoConsoleVariableRef GolaCvMHAbito(TEXT("gola.MHAbito"), GolaMHAbitoV, TEXT("1 = abito di base MetaHuman (maglia e calzoncini moderni, senza materiale: solo prova)"));
 static TWeakObjectPtr<USkeletalMeshComponent> GolaMHAbito;
+// (20 nov) capelli e sopracciglia: groom del plugin legati al volto (binding ufficiale). gola.MHCapelli 0 = rasato.
+static int32 GolaMHCapelliV = 0; static FAutoConsoleVariableRef GolaCvMHCapelli(TEXT("gola.MHCapelli"), GolaMHCapelliV, TEXT("Capelli MetaHuman (prova: sul volto modello i ciuffi escono dietro la nuca): 0 nessuno, 1 corti, 2 a strati, 3 lunghi"));
+static TWeakObjectPtr<UGroomComponent> GolaMHCapelli, GolaMHSopracc;
+static void GolaMHGroom(AActor* Chi, USkeletalMeshComponent* Volto, TWeakObjectPtr<UGroomComponent>& Slot, const TCHAR* Nome, const TCHAR* Cartella, const TCHAR* Asset, const TCHAR* Legame) {
+	UGroomComponent* G = Slot.Get();
+	if (!Asset || !Volto) { if (G) G->SetVisibility(false); return; }
+	UGroomAsset* Ga = LoadObject<UGroomAsset>(nullptr, *FString::Printf(TEXT("/MetaHumanCharacter/Optional/Grooms/GroomAssets/%s/%s/%s.%s"), Cartella, Asset, Asset, Asset));
+	UGroomBindingAsset* Gb = LoadObject<UGroomBindingAsset>(nullptr, *FString::Printf(TEXT("/MetaHumanCharacter/Optional/Grooms/Bindings/%s/%s.%s"), Cartella, Legame, Legame));
+	if (!Ga) { UE_LOG(LogTemp, Warning, TEXT("[MH] groom mancante %s"), Asset); return; }
+	if (!G) { G = NewObject<UGroomComponent>(Chi, Nome); G->SetupAttachment(Volto); G->RegisterComponent(); Slot = G; }
+	G->SetGroomAsset(Ga, Gb); G->SetVisibility(true);
+	UE_LOG(LogTemp, Warning, TEXT("[MH] groom %s legame %s"), *GetNameSafe(Ga), *GetNameSafe(Gb));
+}
 static UTexture2D* GolaMHTinta(FLinearColor C) {
 	static TMap<uint32, TWeakObjectPtr<UTexture2D>> Cache; const FColor Fc = C.ToFColor(true); const uint32 K = Fc.ToPackedARGB();
 	if (TWeakObjectPtr<UTexture2D>* F = Cache.Find(K)) if (F->IsValid()) return F->Get();
@@ -95,6 +111,9 @@ void AGolaCharacter::SetupGolaBody() {
 			if (!F) { F = NewObject<USkeletalMeshComponent>(this, TEXT("VoltoMH")); F->SetupAttachment(M); F->RegisterComponent(); GolaMHVolto = F; }
 			F->SetSkeletalMesh(MhF); F->SetLeaderPoseComponent(M); F->SetCollisionEnabled(ECollisionEnabled::NoCollision); }
 		GolaMHVesti(M, GolaMHVolto.Get());
+		{ const int32 Cp = FMath::Clamp(GolaMHCapelliV, 0, 3); const TCHAR* Ca[] = { nullptr, TEXT("Hair_S_Messy"), TEXT("Hair_M_Layered"), TEXT("Hair_L_MessyClumps") };
+			GolaMHGroom(this, GolaMHVolto.Get(), GolaMHCapelli, TEXT("CapelliMH"), TEXT("Hair"), Ca[Cp], Cp ? *FString::Printf(TEXT("%s_Binding"), Ca[Cp]) : nullptr);
+			GolaMHGroom(this, GolaMHVolto.Get(), GolaMHSopracc, TEXT("SopraccMH"), TEXT("Eyebrows"), Cp ? TEXT("Eyebrows_M_Natural") : nullptr, TEXT("Eyebrows_M_Natural_Binding")); }
 		if (GolaMHAbitoV) if (USkeletalMesh* Ab = LoadObject<USkeletalMesh>(nullptr, TEXT("/MetaHumanCharacter/Optional/Clothing/DefaultGarment/ClothAssets/bodyShapeA/bodyShapeA_CombinedSkelMesh.bodyShapeA_CombinedSkelMesh"))) {   /* abito di base: sempre vestiti */
 			USkeletalMeshComponent* A = GolaMHAbito.Get(); if (!A) { A = NewObject<USkeletalMeshComponent>(this, TEXT("AbitoMH")); A->SetupAttachment(M); A->RegisterComponent(); GolaMHAbito = A; }
 			A->SetSkeletalMesh(Ab); A->SetLeaderPoseComponent(M); A->SetCollisionEnabled(ECollisionEnabled::NoCollision);
