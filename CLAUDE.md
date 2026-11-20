@@ -115,3 +115,31 @@ Parla sempre **italiano**. Brendon fa il tester e dà review; il codice lo scriv
 - Materiali dei pacchetti Fab con flag ISM: `gola_mat_flags_pacchetti.py` (senza: bianco-grigio di riserva).
 - Luci puntiformi oltre (raggio + 35 m) spente dal gestore ombre (Soglia da 42 a 55 fps in DX11).
 - **Launcher Epic non controllabile** in automatico: gli asset Fab li aggiunge Brendon (lista in `Docs\DA_FARE_BRENDON_LAUNCHER.md`). Pipeline AI immagine→3D: `D:\AI\genera.ps1` (ComfyUI_Gola + TRELLIS 2, ~2h20 a modello, solo a PC libero).
+
+## Fatto la notte 19→20 nov (Claude Code) — resoconto in `Docs\RESOCONTO_NOTTE_20_NOV.md`
+- **Istruzioni di Brendon riassunte** in memoria `istruzioni-brendon.md`: rileggerle a ogni ripresa. Riferimenti dei menu (Cyberpunk, Skyrim, Wukong) in `riferimenti-menu.md`.
+- **Menu**:
+  - C = Personaggio alla Cyberpunk (corpo vero, camera `GolaVistaPersonaggio` in GolaHUD.cpp); I = Inventario.
+  - Menu a tutto schermo con la scala limitata a `H/790` (a 900 px uscivano dallo schermo).
+  - Talenti col cielo alla Skyrim; stile unico dei pannelli in `PannelloDC`.
+  - `Wrap()` restituisce l'ALTEZZA, non la Y finale (era la causa dei testi sovrapposti).
+- **Armi**: `GolaArmaVfx.cpp`, elemento sulla lama più scia; prova `-foto -fotoarmi`, forzatura `gola.ArmaVfxElem N`.
+- **Animazioni fuse**: `GolaAnimInstance` (C++, niente AnimBP); `GolaAnimGioca`, `GolaAnimRate`, `GolaAnimLunghezza` al posto di PlayAnimation e SetPlayRate.
+- **Case generate**: `GolaCasaProc.cpp`.
+  - `GolaCasaLotto` crea file di case; gli edifici speciali passano da `House()` in GolaGameMode.
+  - Pezzi in ISM semplici: con HISM sparivano piani interi.
+  - Timpani con `/Game/LaGola/GS/SM_GS_Prisma` (`gola_gs_prisma.py`).
+  - Banco di prova `-foto -fotocase`.
+- **Attenzione, terreno**: il passaggio di GolaTerreno solleva TUTTO ciò che ha Z tra -60 e 600. Le case hanno il tag `GolaNoTerreno` e si appoggiano da sole con `GolaTerrenoAltezza`. Lastre larghe vanno al punto più basso; i muri si allungano fino a coprire il dislivello.
+- **Salvataggi**: dopo la creazione, scendendo e uscendo.
+- **Prestazioni**:
+  - GIOCA.bat è fluido (90 fps, niente -registra); GIOCA_BELLO.bat ha la qualità piena.
+  - `gola.FpsMax` e `gola.Risoluzione`: prima il codice rimetteva 60 fps.
+  - Materiali condivisi in `Prop` e `TexMatFor`.
+  - Le prove automatiche restano a ~48-50 fps qualunque cosa si spenga: probabile limite della finestra in secondo piano.
+- **Foto mirate**: `-foto -fotosolo=09j,09k` (prefissi degli scatti). Scatti nuovi dei menu: 09j-09m.
+- **MetaHuman**:
+  - Creare e costruire da script funziona fino al rig e alle texture, che richiedono il servizio online con login Epic (va confermato in Edge da Brendon).
+  - Il corpo e il volto modello del plugin (`/MetaHumanCharacter/Body/IdentityTemplate/SKM_Body`, `/MetaHumanCharacter/Face/SKM_Face`) si usano senza login. Prova `-corpomh` / `gola.CorpoMH`, spenta.
+  - Le animazioni riadattate dal corpo MakeHuman (`gola_mh_retarget.py`) hanno pose sbagliate: rifarle dai Mixamo originali.
+- **Launcher Epic**: i clic automatici non funzionano (dialogo "associa .uproject" bloccato).

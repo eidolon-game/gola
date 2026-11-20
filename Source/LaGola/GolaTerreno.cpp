@@ -122,19 +122,19 @@ void GolaTerrenoApplica(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cu
 			for (int32 k = 0; k < Nn; k++) { FTransform Tw; if (!C->GetInstanceTransform(k, Tw, true)) continue; const FVector P = Tw.GetLocation();
 				const float Rp = FVector2D::Distance(FVector2D(P), GtCentro); if (Rp < GtRBuco - 50.f || Rp > GtROut + 500.f || P.Z < -60.f || P.Z > 600.f) continue;
 				float MzZ = GolaTerrenoAltezza(P.X, P.Y); const FVector MzSc = Tw.GetScale3D() * 50.f;   /* (20 nov) pezzi larghi (campi, prati, aie) sui pendii: alla quota del punto piu basso, mai sospesi; troppo ripidi = via */
-				if (FMath::Max(MzSc.X, MzSc.Y) > 250.f && MzSc.Z < 60.f) { float MzMin = MzZ, MzMax = MzZ; for (int32 Mc = 0; Mc < 4; Mc++) { const FVector MzO = Tw.GetRotation().RotateVector(FVector((Mc & 1) ? MzSc.X : -MzSc.X, (Mc & 2) ? MzSc.Y : -MzSc.Y, 0.f)); const float Hc = GolaTerrenoAltezza(P.X + MzO.X, P.Y + MzO.Y); MzMin = FMath::Min(MzMin, Hc); MzMax = FMath::Max(MzMax, Hc); }
+				if (FMath::Max(MzSc.X, MzSc.Y) > 250.f && MzSc.Z < 60.f && Rp > GtRMura + 300.f) {   /* solo in campagna: in citta le piattaforme sull orlo della Gola hanno il vuoto sotto un lato (il collaudo ci cadeva) */ float MzMin = MzZ, MzMax = MzZ; for (int32 Mc = 0; Mc < 4; Mc++) { const FVector MzO = Tw.GetRotation().RotateVector(FVector((Mc & 1) ? MzSc.X : -MzSc.X, (Mc & 2) ? MzSc.Y : -MzSc.Y, 0.f)); const float Hc = GolaTerrenoAltezza(P.X + MzO.X, P.Y + MzO.Y); MzMin = FMath::Min(MzMin, Hc); MzMax = FMath::Max(MzMax, Hc); }
 					if (MzMax - MzMin > 450.f) Tw.SetScale3D(FVector(0.001f)); MzZ = MzMin; }
 				Tw.AddToTranslation(FVector(0, 0, MzZ)); C->UpdateInstanceTransform(k, Tw, true, false, true); Istanze++; }
 			C->MarkRenderStateDirty(); }
 		if (bIst) continue;
 		const float R = FVector2D::Distance(FVector2D(L), GtCentro);
 		if (R < GtRBuco - 50.f || R > GtROut + 500.f || L.Z < -60.f || L.Z > 600.f) continue;
-		float MzZa = GolaTerrenoAltezza(L.X, L.Y); { FVector MzOr, MzEx; A->GetActorBounds(false, MzOr, MzEx); if (FMath::Max(MzEx.X, MzEx.Y) > 250.f && MzEx.Z < 60.f) { float MzMn = MzZa, MzMx = MzZa;   /* (20 nov) lastre larghe: al punto piu basso */
+		float MzZa = GolaTerrenoAltezza(L.X, L.Y); { FVector MzOr, MzEx; A->GetActorBounds(false, MzOr, MzEx); if (FMath::Max(MzEx.X, MzEx.Y) > 250.f && MzEx.Z < 60.f && R > GtRMura + 300.f) { float MzMn = MzZa, MzMx = MzZa;   /* (20 nov) lastre larghe: al punto piu basso */
 			for (int32 Mc = 0; Mc < 4; Mc++) { const float Hc = GolaTerrenoAltezza(MzOr.X + ((Mc & 1) ? MzEx.X : -MzEx.X), MzOr.Y + ((Mc & 2) ? MzEx.Y : -MzEx.Y)); MzMn = FMath::Min(MzMn, Hc); MzMx = FMath::Max(MzMx, Hc); }
 			if (MzMx - MzMn > 450.f) A->SetActorHiddenInGame(true); MzZa = MzMn; }
-		  else if (FMath::Max(MzEx.X, MzEx.Y) > 200.f && MzEx.Z >= 60.f && MzEx.Z < 900.f) { float MzMn = MzZa, MzMx = MzZa;   /* (20 nov) muri sui pendii: dal punto piu basso e allungati fino a coprire il dislivello (prima salivano a scalini staccati) */
+		  else if (FMath::Max(MzEx.X, MzEx.Y) > 200.f && MzEx.Z >= 60.f && MzEx.Z < 900.f && R > GtRGola + 4000.f) {   /* lontano dall orlo: vicino alla Gola un angolo vede il fondo del buco */ float MzMn = MzZa, MzMx = MzZa;   /* (20 nov) muri sui pendii: dal punto piu basso e allungati fino a coprire il dislivello (prima salivano a scalini staccati) */
 			for (int32 Mc = 0; Mc < 4; Mc++) { const float Hc = GolaTerrenoAltezza(MzOr.X + ((Mc & 1) ? MzEx.X : -MzEx.X), MzOr.Y + ((Mc & 2) ? MzEx.Y : -MzEx.Y)); MzMn = FMath::Min(MzMn, Hc); MzMx = FMath::Max(MzMx, Hc); }
-			if (MzMx - MzMn > 40.f && MzMx - MzMn < 2500.f) { const float Dh = MzMx - MzMn; FVector Sc3 = A->GetActorScale3D(); const float Fz = (2.f * MzEx.Z + Dh) / (2.f * MzEx.Z); A->SetActorScale3D(FVector(Sc3.X, Sc3.Y, Sc3.Z * Fz)); MzZa = MzMn + Dh * 0.5f; }   /* centro alzato di meta dislivello: base sul punto piu basso, cima sopra il piu alto */
+			if (MzMx - MzMn > 40.f && MzMx - MzMn < 700.f) { const float Dh = MzMx - MzMn; FVector Sc3 = A->GetActorScale3D(); const float Fz = (2.f * MzEx.Z + Dh) / (2.f * MzEx.Z); A->SetActorScale3D(FVector(Sc3.X, Sc3.Y, Sc3.Z * Fz)); MzZa = MzMn + Dh * 0.5f; }   /* centro alzato di meta dislivello: base sul punto piu basso, cima sopra il piu alto */
 			} }
 		A->SetActorLocation(L + FVector(0, 0, MzZa), false, nullptr, ETeleportType::TeleportPhysics); Spostati++;
 	}

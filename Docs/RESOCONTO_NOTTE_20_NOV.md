@@ -50,5 +50,6 @@
 
 ## Cosa resta
 - Il corpo del giocatore resta brutto finché non arriva il MetaHuman. Le chiazze sul corpo sono buchi veri nei vestiti "strappati", non un errore di disegno.
+- **Corpo MetaHuman in prova**: il corpo modello di MetaHuman (anatomia vera, mani vere) funziona già come corpo del giocatore anche senza login, ma le animazioni riadattate dal vecchio corpo lo mettono in pose sbagliate. Prossimo passo: riadattare direttamente dai file Mixamo originali. Per ora è spento (`-corpomh` per provarlo), il gioco usa ancora il corpo vecchio.
 - Mostri ancora stilizzati, "di plastica": servono modelli migliori (Paragon).
 - Prestazioni: nelle prove automatiche Soglia resta sempre a circa 48-50 fps, anche spegnendo a turno oggetti, istanze e personaggi. Il limite non è la scena: con ogni probabilità è il rallentamento di Unreal per le finestre in secondo piano (le prove girano a priorità bassa e senza il fuoco della finestra). Con GIOCA.bat a schermo intero dovrebbe andare meglio: dimmi quanti fps vedi.

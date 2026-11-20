@@ -37,7 +37,8 @@ namespace {
 
 /** Prepara i pezzi (una volta per città). Ritorna false se manca il cubo. */
 bool GolaCasaKit(UWorld* W, TArray<AActor*>& FloorActors, UObject* Outer, UStaticMesh* Cubo, UMaterialInterface* MatBase) {
-	if (GCk.bPronto && GCk.I[CkPietra] && IsValid(GCk.I[CkPietra]) && GCk.I[CkPietra]->GetWorld() == W) return true;   /* gia pronto in questa citta (edifici speciali + borgo) */
+	static TWeakObjectPtr<UInstancedStaticMeshComponent> GCkGuardia;
+	if (GCk.bPronto && GCkGuardia.IsValid() && GCkGuardia->GetWorld() == W) return true;   /* riferimento debole: al ritorno in citta i pezzi vecchi sono gia distrutti (crash del 20 nov) */   /* gia pronto in questa citta (edifici speciali + borgo) */
 	GCk = FCkKit(); if (!W || !Cubo) return false;
 	auto Pbr = [&](const TCHAR* Id, float Sc, FLinearColor T) -> UMaterialInterface* { UMaterialInterface* M = GcmPBR(Outer, Id, Sc, T); return M ? M : MatBase; };
 	auto Tinta = [&](FLinearColor C) -> UMaterialInterface* { if (!MatBase) return nullptr; UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(MatBase, Outer); D->SetVectorParameterValue("Color", C); return D; };
@@ -65,6 +66,7 @@ bool GolaCasaKit(UWorld* W, TArray<AActor*>& FloorActors, UObject* Outer, UStati
 		UStaticMesh* M = GolaMeshPH(Id); UInstancedStaticMeshComponent* I = nullptr;
 		if (M) { I = CkNuovo(W, FloorActors, M, nullptr, FCString::Strstr(Id, TEXT("plant")) == nullptr, 7000.f, false); if (I) I->SetMaterial(0, nullptr); }   // i materiali del modello
 		GCkProp.Add(I); }
+	GCkGuardia = GCk.I[CkPietra];
 	GCk.bPronto = true; return true;
 }
 
