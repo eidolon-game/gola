@@ -312,11 +312,14 @@ UMaterialInterface* AGolaGameMode::TexMatFor(UObject* Outer, FLinearColor Col, c
 			D->SetTextureParameterValue("Tex", (*Set)[0]); D->SetTextureParameterValue("Nor", (*Set)[1]); D->SetTextureParameterValue("Arm", (*Set)[2]); D->SetScalarParameterValue("Scala", Scala * 1.2f);
 			D->SetVectorParameterValue("Color", FLinearColor(FMath::Lerp(0.5f, Col.R, 0.35f), FMath::Lerp(0.5f, Col.G, 0.35f), FMath::Lerp(0.5f, Col.B, 0.35f), 1.f)); return D; } } }
 	UTexture* X = T(N); if (!X) return nullptr;
-	UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(MT, Outer); D->SetTextureParameterValue("Tex", X); D->SetScalarParameterValue("Scala", Scala);
+	static TMap<FString, UMaterialInstanceDynamic*> MzCacheT; const FString MzKt = FString::Printf(TEXT("%s|%.0f|%.2f|%.2f|%.2f"), N, Scala, Col.R, Col.G, Col.B); if (UMaterialInstanceDynamic** MzGt = MzCacheT.Find(MzKt)) return *MzGt;
+	UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(MT, GetTransientPackage()); D->AddToRoot(); MzCacheT.Add(MzKt, D); D->SetTextureParameterValue("Tex", X); D->SetScalarParameterValue("Scala", Scala);
 	D->SetVectorParameterValue("Color", FLinearColor(FMath::Lerp(0.5f, Col.R, 0.45f), FMath::Lerp(0.5f, Col.G, 0.45f), FMath::Lerp(0.5f, Col.B, 0.45f), 1.f));   // la tinta del codice resta, ma leggera
 	return D;
 }
 
+static int32 GolaFpsMax = 90; static FAutoConsoleVariableRef GolaCvFpsMax(TEXT("gola.FpsMax"), GolaFpsMax, TEXT("Limite di fotogrammi in gioco (20 nov: 90, prima 60)"));
+static int32 GolaRisoluzione = 85; static FAutoConsoleVariableRef GolaCvRis(TEXT("gola.Risoluzione"), GolaRisoluzione, TEXT("Risoluzione interna in gioco, percento (fluido 70)"));
 AActor* AGolaGameMode::Prop(UStaticMesh* M, FVector Loc, FVector Scale, FLinearColor Col, bool bCollide, bool bPhysics, const FString& Tag) {
 	AStaticMeshActor* A = GetWorld()->SpawnActor<AStaticMeshActor>(Loc, FRotator::ZeroRotator);
 	A->SetMobility(EComponentMobility::Movable);
@@ -327,7 +330,8 @@ AActor* AGolaGameMode::Prop(UStaticMesh* M, FVector Loc, FVector Scale, FLinearC
 		if (Rg < 120.f) { C->SetCullDistance(6000.f); C->bCastDynamicShadow = Rg > 40.f; } else if (Rg < 500.f) C->SetCullDistance(15000.f); }
 	if (BaseMat && Col.A > 0.f) { /* alpha 0 = tieni i materiali importati da Blender */
 		UMaterialInterface* Tm = (M == CubeMesh || M == CylMesh || M == PlaneMesh) ? TexMatFor(A, Col, Scale) : nullptr;
-		if (Tm) C->SetMaterial(0, Tm); else { UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(BaseMat, A); MID->SetVectorParameterValue("Color", Col); C->SetMaterial(0, MID); } }
+		if (Tm) C->SetMaterial(0, Tm); else { static TMap<FString, UMaterialInstanceDynamic*> MzCacheC; const FString MzKc = FString::Printf(TEXT("%.3f|%.3f|%.3f|%.2f"), Col.R, Col.G, Col.B, Col.A); UMaterialInstanceDynamic** MzGc = MzCacheC.Find(MzKc);   /* (20 nov) un materiale per colore, non uno per oggetto */
+			UMaterialInstanceDynamic* MID = MzGc ? *MzGc : UMaterialInstanceDynamic::Create(BaseMat, GetTransientPackage()); if (!MzGc) { MID->AddToRoot(); MID->SetVectorParameterValue("Color", Col); MzCacheC.Add(MzKc, MID); } C->SetMaterial(0, MID); } }
 	if (Col.A <= 0.f && BaseMat && M) for (int32 i = 0; i < C->GetNumMaterials(); i++) { const FString Mn = C->GetMaterial(i) ? C->GetMaterial(i)->GetName().ToLower() : FString();   // le fiamme dei modelli: l'emissivo di Blender in Unreal diventava bianco accecante (i "coni bianchi" del falò)
 		if (Mn.Contains(TEXT("fuoco")) || Mn.Contains(TEXT("fiamm")) || Mn.Contains(TEXT("flame"))) { UMaterialInstanceDynamic* F = UMaterialInstanceDynamic::Create(BaseMat, A); F->SetVectorParameterValue("Color", FLinearColor(1.f, 0.36f, 0.05f)); C->SetMaterial(i, F); C->SetRenderCustomDepth(true); C->SetCustomDepthStencilValue(1); } }
 	if (Col.A > 0.f && Col.R > 0.35f && Col.G < 0.15f && Col.B < 0.15f) { C->SetRenderCustomDepth(true); C->SetCustomDepthStencilValue(1); }   // il sangue (e il rosso vivo) resta a colori anche nella Soglia grigia
@@ -2038,8 +2042,8 @@ void AGolaGameMode::Tick(float Dt) {
 	{ // MENU PRINCIPALE leggero: dietro il titolo la città è solo uno sfondo. Niente folla, metà risoluzione, 30 fotogrammi; tutto torna come prima appena si gioca
 	  const bool bMenu = P->UIState != 3;
 	  if (bMenu != bMenuLeggero) { bMenuLeggero = bMenu;
-		if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"))) V->Set(bMenu ? 30.f : 60.f, ECVF_SetByCode);
-		if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"))) V->Set(bMenu ? 50.f : 85.f, ECVF_SetByCode);
+		if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"))) V->Set(bMenu ? 30.f : (float)GolaFpsMax, ECVF_SetByCode);
+		if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"))) V->Set(bMenu ? 50.f : (float)GolaRisoluzione, ECVF_SetByCode);
 		if (bMenu) { for (FGolaCrowdBody& B : CrowdPool) { if (AActor* X = B.A.Get()) X->SetActorHiddenInGame(true); if (B.Agent >= 0 && Crowd.IsValidIndex(B.Agent)) Crowd[B.Agent].Body = -1; B.Agent = -1; }
 			if (UHierarchicalInstancedStaticMeshComponent* I = CrowdImpostors.Get()) I->SetVisibility(false); }
 		else if (UHierarchicalInstancedStaticMeshComponent* I = CrowdImpostors.Get()) I->SetVisibility(true); } }
