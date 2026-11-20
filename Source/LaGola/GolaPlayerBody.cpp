@@ -55,7 +55,7 @@ static const TCHAR* GolaBodyPath = TEXT("/Game/LaGola/Creatures/Gola_Corpo/SK_Go
 // (20 nov) pelle, occhi, denti e ciglia MetaHuman: materiali ufficiali del plugin, senza login. Il corpo ha la sua texture di pelle;
 // il volto modello no (arriverebbe dal servizio Epic): gli si dà un colore di pelle uniforme, pori e SSS li fa il materiale.
 static int32 GolaMHPelleV = 1; static FAutoConsoleVariableRef GolaCvMHPelle(TEXT("gola.MHPelle"), GolaMHPelleV, TEXT("1 = materiali di pelle/occhi/denti MetaHuman sul corpo modello"));
-static int32 GolaMHAbitoV = 0; static FAutoConsoleVariableRef GolaCvMHAbito(TEXT("gola.MHAbito"), GolaMHAbitoV, TEXT("1 = abito di base MetaHuman (maglia e calzoncini moderni, senza materiale: solo prova)"));
+static int32 GolaMHAbitoV = 1; static FAutoConsoleVariableRef GolaCvMHAbito(TEXT("gola.MHAbito"), GolaMHAbitoV, TEXT("1 = abiti medievali sul corpo MetaHuman (tunica a maglia, pantaloni, stivali: mh_abiti_adatta.py + gola_mh_abiti_import.py)"));
 static TWeakObjectPtr<USkeletalMeshComponent> GolaMHAbito;
 // (20 nov) capelli e sopracciglia: groom del plugin legati al volto (binding ufficiale). gola.MHCapelli 0 = rasato.
 static int32 GolaMHCapelliV = 0; static FAutoConsoleVariableRef GolaCvMHCapelli(TEXT("gola.MHCapelli"), GolaMHCapelliV, TEXT("Capelli MetaHuman (prova: sul volto modello i ciuffi escono dietro la nuca): 0 nessuno, 1 corti, 2 a strati, 3 lunghi"));
@@ -114,7 +114,7 @@ void AGolaCharacter::SetupGolaBody() {
 		{ const int32 Cp = FMath::Clamp(GolaMHCapelliV, 0, 3); const TCHAR* Ca[] = { nullptr, TEXT("Hair_S_Messy"), TEXT("Hair_M_Layered"), TEXT("Hair_L_MessyClumps") };
 			GolaMHGroom(this, GolaMHVolto.Get(), GolaMHCapelli, TEXT("CapelliMH"), TEXT("Hair"), Ca[Cp], Cp ? *FString::Printf(TEXT("%s_Binding"), Ca[Cp]) : nullptr);
 			GolaMHGroom(this, GolaMHVolto.Get(), GolaMHSopracc, TEXT("SopraccMH"), TEXT("Eyebrows"), Cp ? TEXT("Eyebrows_M_Natural") : nullptr, TEXT("Eyebrows_M_Natural_Binding")); }
-		if (GolaMHAbitoV) if (USkeletalMesh* Ab = LoadObject<USkeletalMesh>(nullptr, TEXT("/MetaHumanCharacter/Optional/Clothing/DefaultGarment/ClothAssets/bodyShapeA/bodyShapeA_CombinedSkelMesh.bodyShapeA_CombinedSkelMesh"))) {   /* abito di base: sempre vestiti */
+		if (GolaMHAbitoV) if (USkeletalMesh* Ab = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/LaGola/MetaHuman/Abiti/SKM_MH_Abiti_Vichingo.SKM_MH_Abiti_Vichingo"))) {   /* abiti medievali adattati al corpo MetaHuman: sempre vestiti */
 			USkeletalMeshComponent* A = GolaMHAbito.Get(); if (!A) { A = NewObject<USkeletalMeshComponent>(this, TEXT("AbitoMH")); A->SetupAttachment(M); A->RegisterComponent(); GolaMHAbito = A; }
 			A->SetSkeletalMesh(Ab); A->SetLeaderPoseComponent(M); A->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			UE_LOG(LogTemp, Warning, TEXT("[MH] abito: %d materiali, %s, ingombro %s"), Ab->GetMaterials().Num(), Ab->GetMaterials().Num() ? *GetNameSafe(Ab->GetMaterials()[0].MaterialInterface) : TEXT("-"), *Ab->GetBounds().GetBox().ToString()); }
