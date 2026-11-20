@@ -121,12 +121,18 @@ void GolaTerrenoApplica(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cu
 		for (UInstancedStaticMeshComponent* C : Ism) { const int32 Nn = C->GetInstanceCount(); if (Nn == 0) continue; bIst = true;
 			for (int32 k = 0; k < Nn; k++) { FTransform Tw; if (!C->GetInstanceTransform(k, Tw, true)) continue; const FVector P = Tw.GetLocation();
 				const float Rp = FVector2D::Distance(FVector2D(P), GtCentro); if (Rp < GtRBuco - 50.f || Rp > GtROut + 500.f || P.Z < -60.f || P.Z > 600.f) continue;
-				Tw.AddToTranslation(FVector(0, 0, GolaTerrenoAltezza(P.X, P.Y))); C->UpdateInstanceTransform(k, Tw, true, false, true); Istanze++; }
+				float MzZ = GolaTerrenoAltezza(P.X, P.Y); const FVector MzSc = Tw.GetScale3D() * 50.f;   /* (20 nov) pezzi larghi (campi, prati, aie) sui pendii: alla quota del punto piu basso, mai sospesi; troppo ripidi = via */
+				if (FMath::Max(MzSc.X, MzSc.Y) > 250.f && MzSc.Z < 60.f) { float MzMin = MzZ, MzMax = MzZ; for (int32 Mc = 0; Mc < 4; Mc++) { const FVector MzO = Tw.GetRotation().RotateVector(FVector((Mc & 1) ? MzSc.X : -MzSc.X, (Mc & 2) ? MzSc.Y : -MzSc.Y, 0.f)); const float Hc = GolaTerrenoAltezza(P.X + MzO.X, P.Y + MzO.Y); MzMin = FMath::Min(MzMin, Hc); MzMax = FMath::Max(MzMax, Hc); }
+					if (MzMax - MzMin > 450.f) Tw.SetScale3D(FVector(0.001f)); MzZ = MzMin; }
+				Tw.AddToTranslation(FVector(0, 0, MzZ)); C->UpdateInstanceTransform(k, Tw, true, false, true); Istanze++; }
 			C->MarkRenderStateDirty(); }
 		if (bIst) continue;
 		const float R = FVector2D::Distance(FVector2D(L), GtCentro);
 		if (R < GtRBuco - 50.f || R > GtROut + 500.f || L.Z < -60.f || L.Z > 600.f) continue;
-		A->SetActorLocation(L + FVector(0, 0, GolaTerrenoAltezza(L.X, L.Y)), false, nullptr, ETeleportType::TeleportPhysics); Spostati++;
+		float MzZa = GolaTerrenoAltezza(L.X, L.Y); { FVector MzOr, MzEx; A->GetActorBounds(false, MzOr, MzEx); if (FMath::Max(MzEx.X, MzEx.Y) > 250.f && MzEx.Z < 60.f) { float MzMn = MzZa, MzMx = MzZa;   /* (20 nov) lastre larghe: al punto piu basso */
+			for (int32 Mc = 0; Mc < 4; Mc++) { const float Hc = GolaTerrenoAltezza(MzOr.X + ((Mc & 1) ? MzEx.X : -MzEx.X), MzOr.Y + ((Mc & 2) ? MzEx.Y : -MzEx.Y)); MzMn = FMath::Min(MzMn, Hc); MzMx = FMath::Max(MzMx, Hc); }
+			if (MzMx - MzMn > 450.f) A->SetActorHiddenInGame(true); MzZa = MzMn; } }
+		A->SetActorLocation(L + FVector(0, 0, MzZa), false, nullptr, ETeleportType::TeleportPhysics); Spostati++;
 	}
 	FloorActors.Add(TA);
 	UE_LOG(LogTemp, Log, TEXT("[Gola] terreno naturale: %d cubi piatti tolti, %d oggetti e %d istanze appoggiati sul terreno"), Suolo.Num(), Spostati, Istanze);

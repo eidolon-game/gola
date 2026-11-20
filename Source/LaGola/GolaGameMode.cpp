@@ -389,13 +389,21 @@ void AGolaGameMode::BuildCity() {
 				: K == TEXT("stable") ? TEXT("Soglia_Stalla") : K.StartsWith(TEXT("casa_")) ? TEXT("Soglia_Baracca") : nullptr;
 			if (Sp) if (UStaticMesh* SM = Env(Sp)) HM = SM;
 		}
-		if (HM) {   // footprint casa 6x5 m, tempio 10x8, torre r 2.2
+		bool bMzProcFatto = false;
+		{ /* (20 nov) gli edifici speciali con le case generate: Gilda ricca a tre piani, locanda e botteghe con tettoia, case private del popolo */
+		  extern bool GolaCasaKit(UWorld* W, TArray<AActor*>& FloorActors, UObject* Outer, UStaticMesh* Cubo, UMaterialInterface* MatBase); extern void GolaCasaProc(const FVector& P, float Yaw, float Larg, float Prof, int32 Piani, int32 Stile, uint32 Seme); extern float GolaTerrenoAltezza(float X, float Y);
+		  const FString Kp = Kind ? FString(Kind) : FString(); static IConsoleVariable* MzCvP = IConsoleManager::Get().FindConsoleVariable(TEXT("gola.CaseProc"));
+		  const bool bProcSp = !bTemple && !bTower && Kp != TEXT("stable") && Kp != TEXT("castello") && (!MzCvP || MzCvP->GetInt() != 0) && GolaCasaKit(GetWorld(), FloorActors, this, CubeMesh, BaseMat);
+		  if (bProcSp) { const int32 MzSt = Kp == TEXT("guild") || Kp == TEXT("castello") ? 3 : (Kp == TEXT("inn") || Kp == TEXT("shop") || Kp == TEXT("smith") || Kp.Contains(TEXT("negozio"))) ? 2 : 0;
+			const int32 MzPi = Kp == TEXT("guild") || Kp == TEXT("inn") || Kp == TEXT("castello") ? 3 : 2;
+			GolaCasaProc(FVector(P.X, P.Y, GolaTerrenoAltezza(P.X, P.Y) - 8.f), 0.f, FMath::Max(500.f, S.X * 100.f), FMath::Max(500.f, S.Y * 100.f), MzPi, MzSt, GetTypeHash(Kp) ^ GetTypeHash(FIntPoint((int32)P.X, (int32)P.Y))); bMzProcFatto = true; } }
+		if (HM && !bMzProcFatto) {   // footprint casa 6x5 m, tempio 10x8, torre r 2.2
 			const FVector Ref = bTemple ? (bChiesaVera ? FVector(8, 5, 0) : FVector(10, 8, 0)) :   /* la chiesa è modellata a misura vera */ bTower ? FVector(4.4f, 4.4f, 0) : FVector(6, 5, 0);
 			const float k = FMath::Max(S.X / Ref.X, S.Y / Ref.Y); if (AActor* MzH = Prop(HM, P, FVector(k), FLinearColor(1,1,1,0))) { FRandomStream MzR(GetTypeHash(FIntPoint((int32)P.X, (int32)P.Y))); MzH->SetActorRotation(FRotator(MzR.FRandRange(-0.6f, 0.6f), MzR.FRandRange(-2.f, 2.f) + ((bTemple && bChiesaVera) ? 180.f : 0.f), MzR.FRandRange(-0.6f, 0.6f)));   /* (19 nov) la chiesa vera ha l'origine sul lato del portale e si allunga per 20 m: girata, il corpo va a sud fuori dalla piazza e il portale guarda la piazza */ MzH->SetActorScale3D(FVector(k) * FVector(1.f, 1.f, MzR.FRandRange(0.94f, 1.08f)));
 				if (bTemple && bChiesaVera) if (UStaticMeshComponent* MzCc = MzH->FindComponentByClass<UStaticMeshComponent>()) {   /* (19 nov) la collisione della mesh della chiesa è specchiata rispetto alla parte visibile (muri invisibili in piazza): via, e al suo posto un blocco che ricalca la chiesa */
 					MzCc->SetCollisionEnabled(ECollisionEnabled::NoCollision); FVector MzBo, MzBe; MzH->GetActorBounds(false, MzBo, MzBe);
 					if (AActor* MzBl = Prop(CubeMesh, MzBo, MzBe * 2.f / 100.f * FVector(0.96f, 0.96f, 1.f), FLinearColor(1, 1, 1, 0), true)) { MzBl->SetActorHiddenInGame(true); MzBl->SetActorRotation(FRotator(0.f, MzH->GetActorRotation().Yaw - 180.f, 0.f)); } } }   /* (14 nov) imperfezioni */
-		} else {
+		} else if (!bMzProcFatto) {
 			Prop(CubeMesh, P + FVector(0,0,S.Z*50), S, Wall);
 			Prop(CubeMesh, P + FVector(0,0,S.Z*100 + 40), FVector(S.X*1.1f, S.Y*1.1f, 0.8f), Roof);
 		}

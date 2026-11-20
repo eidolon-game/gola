@@ -17,11 +17,13 @@
 #include "Materials/MaterialInstanceDynamic.h"
 
 UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta);   // GolaCittaMateriali.cpp
+UStaticMesh* GolaMeshPH(const FString& Id);   // GolaAssetReali.cpp
 
 namespace {
-	enum ECkPezzo : int32 { CkPietra, CkPietraScura, CkIntonaco, CkIntonacoGiallo, CkIntonacoScuro, CkLegno, CkCoppi, CkArdesia, CkPaglia, CkVetro, CkScuri, CkPorta, CkPrisma, CkPrismaGiallo, CkPrismaScuro, CkPrismaPietra, CkN };
+	enum ECkPezzo : int32 { CkPietra, CkPietraScura, CkIntonaco, CkIntonacoGiallo, CkIntonacoScuro, CkLegno, CkCoppi, CkArdesia, CkPaglia, CkVetro, CkScuri, CkPorta, CkPrisma, CkPrismaGiallo, CkPrismaScuro, CkPrismaPietra, CkSelciato, CkFango, CkN };
 	struct FCkKit { UInstancedStaticMeshComponent* I[CkN] = {}; bool bPronto = false; };
 	FCkKit GCk;
+	TArray<UInstancedStaticMeshComponent*> GCkProp;
 	UInstancedStaticMeshComponent* CkNuovo(UWorld* W, TArray<AActor*>& FA, UStaticMesh* Cubo, UMaterialInterface* M, bool bColl, float Cull, bool bOmbra) {
 		AActor* H = W->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator); if (!H) return nullptr;
 		H->Tags.Add(TEXT("GolaNoTerreno"));   /* le case si appoggiano da sole (GolaCasaLotto): il passaggio del terreno non le deve sollevare a pezzi */
@@ -35,6 +37,7 @@ namespace {
 
 /** Prepara i pezzi (una volta per città). Ritorna false se manca il cubo. */
 bool GolaCasaKit(UWorld* W, TArray<AActor*>& FloorActors, UObject* Outer, UStaticMesh* Cubo, UMaterialInterface* MatBase) {
+	if (GCk.bPronto && GCk.I[CkPietra] && IsValid(GCk.I[CkPietra]) && GCk.I[CkPietra]->GetWorld() == W) return true;   /* gia pronto in questa citta (edifici speciali + borgo) */
 	GCk = FCkKit(); if (!W || !Cubo) return false;
 	auto Pbr = [&](const TCHAR* Id, float Sc, FLinearColor T) -> UMaterialInterface* { UMaterialInterface* M = GcmPBR(Outer, Id, Sc, T); return M ? M : MatBase; };
 	auto Tinta = [&](FLinearColor C) -> UMaterialInterface* { if (!MatBase) return nullptr; UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(MatBase, Outer); D->SetVectorParameterValue("Color", C); return D; };
@@ -50,9 +53,18 @@ bool GolaCasaKit(UWorld* W, TArray<AActor*>& FloorActors, UObject* Outer, UStati
 	GCk.I[CkVetro]         = CkNuovo(W, FloorActors, Cubo, Tinta(FLinearColor(0.012f, 0.013f, 0.016f)), false, 12000.f, false);   /* sotto 0.03: resta nero (TexMatFor non lo veste) */
 	GCk.I[CkScuri]         = CkNuovo(W, FloorActors, Cubo, Pbr(TEXT("wood_shutter"), 120.f, FLinearColor(0.7f, 0.65f, 0.6f)), false, 9000.f, false);
 	GCk.I[CkPorta]         = CkNuovo(W, FloorActors, Cubo, Pbr(TEXT("wooden_gate"), 160.f, FLinearColor(0.75f, 0.68f, 0.6f)), true, 12000.f, false);
+	GCk.I[CkSelciato]      = CkNuovo(W, FloorActors, Cubo, Pbr(TEXT("cobblestone_floor_08"), 220.f, FLinearColor(0.85f, 0.82f, 0.78f)), true, 20000.f, false);
+	GCk.I[CkFango]         = CkNuovo(W, FloorActors, Cubo, Pbr(TEXT("muddy_tracks"), 300.f, FLinearColor(0.6f, 0.55f, 0.5f)), true, 20000.f, false);
 	{ UStaticMesh* Pm = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LaGola/GS/SM_GS_Prisma.SM_GS_Prisma"), nullptr, LOAD_NoWarn | LOAD_Quiet);   /* timpani: prisma triangolare (gola_gs_prisma.py) */
 	  for (int32 Mz = 0; Mz < 4; Mz++) { const int32 Src = Mz == 0 ? CkIntonaco : Mz == 1 ? CkIntonacoGiallo : Mz == 2 ? CkIntonacoScuro : CkPietra;
 		GCk.I[CkPrisma + Mz] = Pm && GCk.I[Src] ? CkNuovo(W, FloorActors, Pm, GCk.I[Src]->GetMaterial(0), true, 32000.f, true) : nullptr; } }
+	// oggetti della vita di strada (modelli fotografici Poly Haven, uno per tipo, istanziati)
+	GCkProp.Reset();
+	for (const TCHAR* Id : { TEXT("Barrel_01"), TEXT("wine_barrel_01"), TEXT("wooden_crate_01"), TEXT("wooden_crate_02"), TEXT("old_military_crate"), TEXT("wooden_bucket_01"), TEXT("wicker_basket_01"),
+			TEXT("wooden_broom"), TEXT("wooden_lantern_01"), TEXT("wooden_ladder"), TEXT("weed_plant_02"), TEXT("nettle_plant"), TEXT("wooden_barrels_01"), TEXT("wicker_basket_02") }) {
+		UStaticMesh* M = GolaMeshPH(Id); UInstancedStaticMeshComponent* I = nullptr;
+		if (M) { I = CkNuovo(W, FloorActors, M, nullptr, FCString::Strstr(Id, TEXT("plant")) == nullptr, 7000.f, false); if (I) I->SetMaterial(0, nullptr); }   // i materiali del modello
+		GCkProp.Add(I); }
 	GCk.bPronto = true; return true;
 }
 
@@ -104,6 +116,25 @@ void GolaCasaProc(const FVector& P, float Yaw, float Larg, float Prof, int32 Pia
 				if (!bBassi || R.FRand() < 0.5f) for (int32 s = 0; s < 2; s++) Box(CkScuri, FVector(Xw + (s ? 1.f : -1.f) * (Ww * 0.5f + Ww * 0.27f), Yw + Sgn * 3.f, Zw), FVector(Ww * 0.5f, 4.f, Hw + 4.f), FRotator(0.f, (s ? 1.f : -1.f) * Sgn * R.FRandRange(0.f, 25.f), 0.f)); } }
 		Zb += Hu;
 	}
+	// --- vita di strada davanti alla casa: barili, casse, secchi, scope, lanterne, scale; erbacce ai piedi dei muri dei bassifondi
+	if (GCkProp.Num() >= 14) {
+		auto Pr = [&](int32 K, const FVector& C, float Yw, float Sc = 1.f) { if (UInstancedStaticMeshComponent* I = GCkProp[K]) I->AddInstance(FTransform(FRotator(0.f, Yaw + Yw, 0.f), P + Ry.RotateVector(C), FVector(Sc))); };
+		const float Yf = -(Prof * 0.5f) - 45.f; const float Xd = bBott ? -Larg * 0.28f : 0.f;
+		const int32 Nc = bBassi ? R.RandRange(1, 4) : (bBott ? R.RandRange(2, 4) : R.RandRange(0, 2));
+		for (int32 k = 0; k < Nc; k++) { float Xo = R.FRandRange(-Larg * 0.45f, Larg * 0.45f); if (FMath::Abs(Xo - Xd) < 90.f) Xo += Xo > Xd ? 110.f : -110.f;
+			static const int32 Mix[] = { 0, 1, 2, 3, 4, 5, 6, 12, 13 }; Pr(Mix[R.RandRange(0, UE_ARRAY_COUNT(Mix) - 1)], FVector(Xo, Yf + R.FRandRange(-15.f, 25.f), 0.f), R.FRandRange(0.f, 360.f), R.FRandRange(0.85f, 1.1f)); }
+		if (R.FRand() < 0.25f) Pr(7, FVector(Xd + R.FRandRange(70.f, 110.f), Yf + 25.f, 0.f), 20.f);                                    // scopa appoggiata
+		if (!bBassi && R.FRand() < 0.55f) Pr(8, FVector(Xd + 85.f, -(Prof * 0.5f) - 18.f, 225.f), 0.f, 0.9f);                           // lanterna accanto alla porta
+		if (R.FRand() < 0.12f) Pr(9, FVector(R.FRandRange(-Larg * 0.4f, Larg * 0.4f), Yf + 10.f, 0.f), 0.f);                            // scala a pioli
+		if (bBassi) for (int32 k = 0; k < 3; k++) Pr(R.FRand() < 0.5f ? 10 : 11, FVector(R.FRandRange(-Larg * 0.5f, Larg * 0.5f), -(Prof * 0.5f) - 15.f, 0.f), R.FRandRange(0.f, 360.f), R.FRandRange(0.6f, 1.f));
+		if (bBott) { const float Xb = Larg * 0.18f; Pr(6, FVector(Xb - 40.f, -(Prof * 0.5f) - 30.f, 101.f), 0.f, 0.8f); Pr(13, FVector(Xb + 50.f, -(Prof * 0.5f) - 30.f, 101.f), 30.f, 0.8f); }   // merce sul banco
+	}
+	// --- insegna appesa delle botteghe: mensola di legno e tavola
+	if (bBott) { const float Xs = -Larg * 0.28f + 120.f, Ys = -(Prof * 0.5f) - 55.f;
+		Box(CkLegno, FVector(Xs, Ys + 20.f, 300.f), FVector(8.f, 90.f, 8.f)); Box(CkScuri, FVector(Xs, Ys - 15.f, 255.f), FVector(70.f, 5.f, 50.f)); }
+	// --- panni stesi nei bassifondi: una corda tra la casa e il vicolo, tre panni scoloriti
+	if (bBassi && R.FRand() < 0.45f) { const float Zc = Hg + 40.f; Box(CkLegno, FVector(0.f, -(Prof * 0.5f) - 170.f, Zc), FVector(Larg * 0.9f, 2.f, 2.f));
+		for (int32 k = 0; k < 3; k++) Box(k == 1 ? CkIntonacoGiallo : CkIntonacoScuro, FVector(-Larg * 0.3f + k * Larg * 0.3f, -(Prof * 0.5f) - 170.f, Zc - 35.f), FVector(R.FRandRange(45.f, 70.f), 2.f, R.FRandRange(50.f, 80.f))); }
 	// --- piano terra: porta (o bottega) sul fronte, finestrelle
 	{ const float Yf = -(Prof * 0.5f + 1.f); const float Xp = bBott ? -Larg * 0.28f : R.FRandRange(-Larg * 0.25f, Larg * 0.25f);
 	  Box(CkPorta, FVector(Xp, Yf, 105.f), FVector(bRicca ? 130.f : 105.f, 8.f, 210.f));
@@ -150,6 +181,9 @@ void GolaCasaLotto(int32 Tipo, const FVector& P, float Yaw, uint32 Seme) {
 	const FRotator Ry(0.f, Yaw, 0.f); const FVector Ax = Ry.RotateVector(FVector(1, 0, 0));
 	auto Fila = [&](int32 N, float LMin, float LMax, int32 PMin, int32 PMax, int32 Stile, float ProfMin, float ProfMax) {
 		TArray<float> W; float Tot = 0.f; for (int32 i = 0; i < N; i++) { W.Add(R.FRandRange(LMin, LMax)); Tot += W.Last(); }
+		{ /* selciato davanti alla fila (fango nei bassifondi), a pezzi da 3 m che seguono il terreno */ const int32 Ns = FMath::Max(1, FMath::CeilToInt((Tot + 300.f) / 300.f)); const float Ls = (Tot + 300.f) / Ns;
+		  for (int32 s = 0; s < Ns; s++) { const FVector Ps = P + Ax * (-(Tot + 300.f) * 0.5f + (s + 0.5f) * Ls) + Ry.RotateVector(FVector(0, -ProfMin * 0.5f - 230.f, 0)); const float Zs = GolaTerrenoAltezza(Ps.X, Ps.Y);
+			if (UInstancedStaticMeshComponent* Is = GCk.I[Stile == 1 ? CkFango : CkSelciato]) Is->AddInstance(FTransform(FRotator(0.f, Yaw, 0.f), FVector(Ps.X, Ps.Y, Zs - 3.f), FVector((Ls + 6.f) / 100.f, 4.6f, 0.08f))); } }
 		float X = -Tot * 0.5f;
 		for (int32 i = 0; i < N; i++) { const float Xc = X + W[i] * 0.5f; X += W[i];
 			const float Pr = R.FRandRange(ProfMin, ProfMax); const float Ys = R.FRandRange(-40.f, 40.f);   // facciate non allineate al millimetro
