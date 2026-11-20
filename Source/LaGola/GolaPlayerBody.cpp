@@ -20,6 +20,7 @@ float GolaRollDurata(); bool GolaStaCorrendo();   /* GolaCharacter.cpp */
 #include "Rendering/SkeletalMeshRenderData.h"
 #include "Rendering/SkeletalMeshLODRenderData.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Engine/Texture2D.h"
 
 // nel gioco lanciato dall'editor le animazioni si comprimono in background: usarne una a metà compressione faceva crashare (8 nov)
 static bool GolaAnimPronta_Body(UAnimSequence* S) {
@@ -48,6 +49,42 @@ bool GolaCorpoMH() { return GolaMHAttivo; }
 static int32 GolaMHAnimV = 1; static FAutoConsoleVariableRef GolaCvMHAnim(TEXT("gola.MHAnim"), GolaMHAnimV, TEXT("Prova: 0 = corpo MetaHuman in posa di riposo, senza animazioni"));
 static const TCHAR* GolaBodyPath = TEXT("/Game/LaGola/Creatures/Gola_Corpo/SK_Gola_Corpo.SK_Gola_Corpo");
 
+// (20 nov) pelle, occhi, denti e ciglia MetaHuman: materiali ufficiali del plugin, senza login. Il corpo ha la sua texture di pelle;
+// il volto modello no (arriverebbe dal servizio Epic): gli si dà un colore di pelle uniforme, pori e SSS li fa il materiale.
+static int32 GolaMHPelleV = 1; static FAutoConsoleVariableRef GolaCvMHPelle(TEXT("gola.MHPelle"), GolaMHPelleV, TEXT("1 = materiali di pelle/occhi/denti MetaHuman sul corpo modello"));
+static int32 GolaMHAbitoV = 0; static FAutoConsoleVariableRef GolaCvMHAbito(TEXT("gola.MHAbito"), GolaMHAbitoV, TEXT("1 = abito di base MetaHuman (maglia e calzoncini moderni, senza materiale: solo prova)"));
+static TWeakObjectPtr<USkeletalMeshComponent> GolaMHAbito;
+static UTexture2D* GolaMHTinta(FLinearColor C) {
+	static TMap<uint32, TWeakObjectPtr<UTexture2D>> Cache; const FColor Fc = C.ToFColor(true); const uint32 K = Fc.ToPackedARGB();
+	if (TWeakObjectPtr<UTexture2D>* F = Cache.Find(K)) if (F->IsValid()) return F->Get();
+	UTexture2D* T = UTexture2D::CreateTransient(4, 4, PF_B8G8R8A8); if (!T) return nullptr;
+	FColor* Px = static_cast<FColor*>(T->GetPlatformData()->Mips[0].BulkData.Lock(LOCK_READ_WRITE)); for (int32 i = 0; i < 16; i++) Px[i] = Fc;
+	T->GetPlatformData()->Mips[0].BulkData.Unlock(); T->SRGB = true; T->UpdateResource(); T->AddToRoot(); Cache.Add(K, T); return T;
+}
+static UMaterialInterface* GolaMHMat(const TCHAR* P) { UMaterialInterface* Mi = LoadObject<UMaterialInterface>(nullptr, P, nullptr, LOAD_NoWarn | LOAD_Quiet); if (!Mi) UE_LOG(LogTemp, Warning, TEXT("[MH] materiale mancante %s"), P); return Mi; }
+static void GolaMHVesti(USkeletalMeshComponent* Corpo, USkeletalMeshComponent* Volto) {
+	if (!GolaMHPelleV) return;
+	if (Corpo) if (UMaterialInterface* B = GolaMHMat(TEXT("/MetaHumanCharacter/Materials/MI_Skin_Body_MHC.MI_Skin_Body_MHC"))) {
+		UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(B, Corpo);
+		if (UTexture* T = LoadObject<UTexture>(nullptr, TEXT("/Game/LaGola/MetaHuman/T_MH_Corpo_BC.T_MH_Corpo_BC"))) D->SetTextureParameterValue("Basecolor", T); /* pelle e biancheria di lino (gola_mh_tex_importa.py, dalla maschera della biancheria del plugin): mai nudi, finché non arrivano gli abiti medievali */
+		Corpo->SetMaterial(0, D); }
+	if (!Volto || !Volto->GetSkeletalMeshAsset()) return;
+	const TArray<FSkeletalMaterial>& Sl = Volto->GetSkeletalMeshAsset()->GetMaterials();
+	for (int32 i = 0; i < Sl.Num(); i++) { const FString N = Sl[i].MaterialSlotName.ToString().ToLower(); UMaterialInterface* Mi = nullptr; bool bPelle = false;
+		if (N.StartsWith(TEXT("head"))) { bPelle = true; const TCHAR* Lod = N.Contains(TEXT("lod1")) ? TEXT("LOD1") : N.Contains(TEXT("lod2")) ? TEXT("LOD2") : N.Contains(TEXT("lod3")) ? TEXT("LOD3") : N.Contains(TEXT("lod4")) ? TEXT("LOD4") : N.Contains(TEXT("lod57")) ? TEXT("LOD57") : TEXT("LOD0");
+			Mi = GolaMHMat(*FString::Printf(TEXT("/MetaHumanCharacter/Materials/MI_Skin_Head_UI_%s.MI_Skin_Head_UI_%s"), Lod, Lod)); }
+		else if (N.StartsWith(TEXT("teeth"))) Mi = GolaMHMat(TEXT("/MetaHumanCharacter/Lookdev_UHM/Teeth/Materials/MI_teeth_unified_MH_preset.MI_teeth_unified_MH_preset"));
+		else if (N.StartsWith(TEXT("eyeleft"))) Mi = GolaMHMat(TEXT("/MetaHumanCharacter/Lookdev_UHM/Eye/Materials/MI_eye_eyeball_unified_MH_preset_left.MI_eye_eyeball_unified_MH_preset_left"));
+		else if (N.StartsWith(TEXT("eyeright"))) Mi = GolaMHMat(TEXT("/MetaHumanCharacter/Lookdev_UHM/Eye/Materials/MI_eye_eyeball_unified_MH_preset.MI_eye_eyeball_unified_MH_preset"));
+		else if (N.StartsWith(TEXT("eyelashes_hilod"))) Mi = GolaMHMat(TEXT("/MetaHumanCharacter/Materials/MI_Eyelashes_HigherLODs.MI_Eyelashes_HigherLODs"));
+		else if (N.StartsWith(TEXT("eyelashes"))) Mi = GolaMHMat(TEXT("/MetaHumanCharacter/Materials/MI_Eyelashes_LowerLODs.MI_Eyelashes_LowerLODs"));
+		else if (N.StartsWith(TEXT("eyeshell"))) Mi = GolaMHMat(TEXT("/MetaHumanCharacter/Lookdev_UHM/Eye/Materials/MI_eye_occlusion_unified.MI_eye_occlusion_unified"));
+		else if (N.StartsWith(TEXT("eyeedge"))) Mi = GolaMHMat(TEXT("/MetaHumanCharacter/Lookdev_UHM/Eye/Materials/MI_eye_lacrimal_fluid_unified.MI_eye_lacrimal_fluid_unified"));
+		if (!Mi) continue;
+		if (bPelle) { UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(Mi, Volto); if (UTexture2D* T = GolaMHTinta(FLinearColor(0.62f, 0.43f, 0.33f))) D->SetTextureParameterValue("Basecolor", T); Volto->SetMaterial(i, D); }
+		else Volto->SetMaterial(i, Mi); }
+}
+
 void AGolaCharacter::SetupGolaBody() {
 	GolaMHAttivo = false;
 	if (FParse::Param(FCommandLine::Get(), TEXT("corpomh"))) GolaCorpoMHv = 1;   /* -corpomh sulla riga di comando: le ExecCmds arrivano dopo BeginPlay */
@@ -57,6 +94,11 @@ void AGolaCharacter::SetupGolaBody() {
 		if (USkeletalMesh* MhF = LoadObject<USkeletalMesh>(nullptr, TEXT("/MetaHumanCharacter/Face/SKM_Face.SKM_Face"))) { USkeletalMeshComponent* F = GolaMHVolto.Get();
 			if (!F) { F = NewObject<USkeletalMeshComponent>(this, TEXT("VoltoMH")); F->SetupAttachment(M); F->RegisterComponent(); GolaMHVolto = F; }
 			F->SetSkeletalMesh(MhF); F->SetLeaderPoseComponent(M); F->SetCollisionEnabled(ECollisionEnabled::NoCollision); }
+		GolaMHVesti(M, GolaMHVolto.Get());
+		if (GolaMHAbitoV) if (USkeletalMesh* Ab = LoadObject<USkeletalMesh>(nullptr, TEXT("/MetaHumanCharacter/Optional/Clothing/DefaultGarment/ClothAssets/bodyShapeA/bodyShapeA_CombinedSkelMesh.bodyShapeA_CombinedSkelMesh"))) {   /* abito di base: sempre vestiti */
+			USkeletalMeshComponent* A = GolaMHAbito.Get(); if (!A) { A = NewObject<USkeletalMeshComponent>(this, TEXT("AbitoMH")); A->SetupAttachment(M); A->RegisterComponent(); GolaMHAbito = A; }
+			A->SetSkeletalMesh(Ab); A->SetLeaderPoseComponent(M); A->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			UE_LOG(LogTemp, Warning, TEXT("[MH] abito: %d materiali, %s, ingombro %s"), Ab->GetMaterials().Num(), Ab->GetMaterials().Num() ? *GetNameSafe(Ab->GetMaterials()[0].MaterialInterface) : TEXT("-"), *Ab->GetBounds().GetBox().ToString()); }
 		for (UPrimitiveComponent* Pc : TArray<UPrimitiveComponent*>{ GearMesh, HairMesh, BeardMesh, HornMesh }) if (Pc) Pc->SetVisibility(false);
 		for (UStaticMeshComponent* Pc : IrisParts) if (Pc) Pc->SetVisibility(false);
 		M->UpdateBounds(); UE_LOG(LogTemp, Warning, TEXT("[MH] corpo montato: pos %s visibile %d nascosto %d ingombro %s scala %s"), *M->GetComponentLocation().ToString(), M->IsVisible() ? 1 : 0, M->bHiddenInGame ? 1 : 0, *M->Bounds.GetBox().ToString(), *M->GetComponentScale().ToString());
