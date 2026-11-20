@@ -1,15 +1,14 @@
-"""(20 nov) Sonda: opzioni dello skeletal mesh nuovo e ID materiale. Log [MHS]."""
+"""(21 nov) Sonda: pose delle ossa nelle animazioni riadattate dei cittadini (e confronto MetaHuman). Log [MHS]."""
 import unreal
 def log(s): unreal.log_warning("[MHS] " + str(s))
-o = unreal.GeometryScriptCreateNewSkeletalMeshAssetOptions()
-log("opzioni: %s" % [p for p in dir(o) if not p.startswith("_") and p not in ("call_method","cast","get_editor_property","set_editor_property","set_editor_properties","static_struct","to_tuple","export_text","import_text","copy","assign","reset_editor_property","is_editor_property_overridden")])
-sm = unreal.load_asset("/Game/LaGola/MetaHuman/Abiti/SM_MH_Abiti_Vichingo")
-dm = unreal.DynamicMesh(); unreal.GeometryScript_AssetUtils.copy_mesh_from_static_mesh(sm, dm, unreal.GeometryScriptCopyMeshFromAssetOptions(), unreal.GeometryScriptMeshReadLOD())
-MF = unreal.GeometryScript_MeshMaterialFunctions
-log("materiale max id %s, ha id %s" % (MF.get_max_material_id(dm), MF.get_has_material_ids(dm) if hasattr(MF, "get_has_material_ids") else "?"))
-sk = unreal.load_asset("/Game/LaGola/MetaHuman/Abiti/SKM_MH_Abiti_Vichingo")
-try:
-    lod = sk.get_editor_property("lod_info"); log("lod info %d" % len(lod))
-    for i, l in enumerate(lod): log(" lod %d map %s" % (i, list(l.get_editor_property("lod_material_map"))))
-except Exception as e: log("lod? %s" % e)
+AL = unreal.AnimationLibrary
+for p, ossa in [("/Game/LaGola/NPC/Umani/Anim2/A_Umano_CivIdle", ["Root", "pelvis", "spine_01", "thigh_l", "head"]), ("/Game/LaGola/MetaHuman/Anim/A_MH_Idle", ["root", "pelvis", "spine_01", "head"])]:
+    a = unreal.load_asset(p)
+    if not a: log("manca " + p); continue
+    log("%s lunghezza %.2f skel %s" % (p.split('/')[-1], a.get_editor_property("sequence_length") if hasattr(a, "get_editor_property") else -1, a.get_editor_property("skeleton").get_path_name() if a.get_editor_property("skeleton") else None))
+    for o in ossa:
+        try:
+            t = AL.get_bone_pose_for_frame(a, o, 0, False)
+            log("  %s: pos %s rot %s scala %s" % (o, t.translation, t.rotation.rotator(), t.scale3d))
+        except Exception as e: log("  %s: err %s" % (o, e))
 log("FINE")

@@ -27,7 +27,7 @@ void UGolaAnimInstance::NativeUpdateAnimation(float Dt) {
 
 void FGolaAnimProxy::PreUpdate(UAnimInstance* I, float Dt) {
 	FAnimInstanceProxy::PreUpdate(I, Dt);
-	if (const UGolaAnimInstance* G = Cast<UGolaAnimInstance>(I)) { Strati = G->Strati; bFissaBacino = G->bFissaBacino; if (const USkeletalMeshComponent* Sm = G->GetSkelMeshComponent()) if (Sm->GetSkinnedAsset() && Sm->GetSkinnedAsset()->GetName().StartsWith(TEXT("SKM_Body"))) bFissaBacino = true; }   /* il corpo MetaHuman anche se l istanza viene ricreata */
+	if (const UGolaAnimInstance* G = Cast<UGolaAnimInstance>(I)) { Strati = G->Strati; bFissaBacino = G->bFissaBacino; if (const USkeletalMeshComponent* Sm = G->GetSkelMeshComponent()) if (Sm->GetSkinnedAsset() && (Sm->GetSkinnedAsset()->GetName().StartsWith(TEXT("SKM_Body")) || Sm->GetSkinnedAsset()->GetName().StartsWith(TEXT("SK_Umano_")))) bFissaBacino = true; }   /* (21 nov) anche i cittadini MakeHuman con le animazioni Mixamo riadattate */   /* il corpo MetaHuman anche se l istanza viene ricreata */
 }
 bool FGolaAnimProxy::Evaluate(FPoseContext& Output) {
 	int32 Primo = -1; for (int32 i = 0; i < Strati.Num(); i++) if (Strati[i].Seq) { Primo = i; break; }
@@ -40,7 +40,7 @@ bool FGolaAnimProxy::Evaluate(FPoseContext& Output) {
 		FPoseContext Nuova(Output); Valuta(Sx, Nuova);
 		FAnimationPoseData A(Output); const FAnimationPoseData B(Nuova);
 		FAnimationRuntime::BlendTwoPosesTogetherInPlace(A, B, 1.f - FMath::SmoothStep(0.f, 1.f, Sx.Peso)); }
-	if (bFissaBacino) for (int32 Bi = 0; Bi < FMath::Min(2, Output.Pose.GetNumBones()); Bi++) { const FCompactPoseBoneIndex Ci(Bi); FTransform Tb = Output.Pose[Ci]; Tb.SetTranslation(Output.Pose.GetRefPose(Ci).GetTranslation()); Output.Pose[Ci] = Tb; }
+	if (bFissaBacino) for (int32 Bi = 0; Bi < FMath::Min(2, Output.Pose.GetNumBones()); Bi++) { const FCompactPoseBoneIndex Ci(Bi); FTransform Tb = Output.Pose[Ci]; Tb.SetTranslation(Output.Pose.GetRefPose(Ci).GetTranslation()); Tb.SetScale3D(Output.Pose.GetRefPose(Ci).GetScale3D()); Output.Pose[Ci] = Tb; }   /* (21 nov) anche la scala: i MakeHuman hanno la radice x100 (FBX in metri), le animazioni riadattate la riportavano a 1 = omino di 1,5 cm, invisibile */
 	return true;
 }
 

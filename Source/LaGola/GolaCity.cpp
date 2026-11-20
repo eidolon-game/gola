@@ -7,6 +7,7 @@
 //  - Si possono colpire e uccidere: un testimone chiama la Vigilanza (AddCrime), le guardie ti attaccano.
 // ============================================================================
 #include "GolaGameMode.h"
+#include "GolaAnimInstance.h"
 #include "GolaCharacter.h"
 #include "GolaAudio.h"
 #include "GolaFoe.h"
@@ -19,6 +20,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Animation/SkeletalMeshActor.h"
 #include "Animation/AnimSequence.h"
+#include "Animation/Skeleton.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -444,15 +446,25 @@ void AGolaGameMode::BuildCrowd() {
 	// corpi animati riciclati (livelli 0 e 1), assegnati a chi si vede di più
 	const int32 CorpiUsati = FMath::Min(CrowdPoolN, 52);   /* (13 nov) 52: col raggio adattivo servono un po piu corpi perche le piazze non sembrino vuote ai bordi */   // (12 nov) 70 corpi animati erano troppi: folla fitta e pochi fotogrammi
 	for (int32 k = 0; k < CorpiUsati; k++) {
-		const FString As = FString::Printf(TEXT("Cittadino_%d"), 1 + k % 6);
-		USkeletalMesh* SK = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/SK_%s.SK_%s"), *As, *As, *As)); if (!SK) break;
+		/* (21 nov) Brendon: "tutti grigi, senza occhi, senza pupille". I vecchi Cittadino_1..6 erano modelli fatti a mano (pelle grigia, facce vuote).
+		   Ora la folla usa i personaggi MakeHuman (pelle vera, occhi, abiti medievali: Tools/Blender/npc_genera.bat) con le animazioni Mixamo riadattate
+		   (gola_civ_mixamo_imp.py + gola_civ_mixamo_rt.py -> /Game/LaGola/NPC/Umani/Anim2). gola.FollaUmani 0 = vecchi cittadini. */
+		static const TCHAR* MzUmani[] = { TEXT("Umano_02_DonnaAdulta"), TEXT("Umano_03_UomoAnziano"), TEXT("Umano_04_DonnaAnziana"), TEXT("Umano_05_Ragazzo"), TEXT("Umano_06_Ragazza") };
+		static IConsoleVariable* MzCvUm = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.FollaUmani"), 1, TEXT("1 = folla di personaggi MakeHuman (pelle e occhi veri), 0 = vecchi cittadini"), ECVF_Default);
+		const bool bUmano = MzCvUm->GetInt() != 0 && FPackageName::DoesPackageExist(TEXT("/Game/LaGola/NPC/Umani/Anim2/A_Umano_CivWalk"));
+		const FString As = bUmano ? FString(MzUmani[k % UE_ARRAY_COUNT(MzUmani)]) : FString::Printf(TEXT("Cittadino_%d"), 1 + k % 6);
+		USkeletalMesh* SK = bUmano ? LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/NPC/Umani/SK_%s.SK_%s"), *As, *As)) : LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/SK_%s.SK_%s"), *As, *As, *As)); if (!SK) break;
+		if (bUmano) if (USkeleton* MzSk = SK->GetSkeleton()) { static TSet<TWeakObjectPtr<USkeleton>> MzFatti; if (!MzFatti.Contains(MzSk)) { MzFatti.Add(MzSk);
+			/* le animazioni riadattate da Mixamo portano le traslazioni delle ossa di un altro corpo (col MetaHuman il bacino finiva decine di metri sotto terra):
+			   lo scheletro prende le lunghezze delle ossa dal modello e dalle animazioni solo le rotazioni */
+			for (int32 Bi = 0; Bi < MzSk->GetReferenceSkeleton().GetNum(); Bi++) MzSk->SetBoneTranslationRetargetingMode(Bi, EBoneTranslationRetargetingMode::Skeleton); } }
 		ASkeletalMeshActor* SA = GetWorld()->SpawnActor<ASkeletalMeshActor>(FVector(0, 0, -5000), FRotator::ZeroRotator); if (!SA) continue;
-		USkeletalMeshComponent* SMC = SA->GetSkeletalMeshComponent(); SMC->SetSkeletalMesh(SK); SMC->SetAnimationMode(EAnimationMode::AnimationSingleNode); SMC->SetCollisionEnabled(ECollisionEnabled::NoCollision); SMC->SetCanEverAffectNavigation(false);
+		USkeletalMeshComponent* SMC = SA->GetSkeletalMeshComponent(); SMC->SetSkeletalMesh(SK); if (bUmano) { SMC->SetAnimationMode(EAnimationMode::AnimationBlueprint); SMC->SetAnimInstanceClass(UGolaAnimInstance::StaticClass()); } else SMC->SetAnimationMode(EAnimationMode::AnimationSingleNode);   /* MakeHuman: animazioni che si fondono e bacino fermo */ SMC->SetCollisionEnabled(ECollisionEnabled::NoCollision); SMC->SetCanEverAffectNavigation(false);
 		SMC->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;   // fuori schermo niente calcolo delle ossa
 		SA->SetActorHiddenInGame(true); GolaGroundRig(SA, 0.f); FloorActors.Add(SA);
 		{ // pelle, capelli, vestiti con le trame vere (prima i corpi della folla restavano col materiale grezzo dell'import: omini grigi)
 		  static const FLinearColor Panni[] = { FLinearColor(0.35f, 0.22f, 0.12f), FLinearColor(0.18f, 0.25f, 0.33f), FLinearColor(0.4f, 0.12f, 0.1f), FLinearColor(0.25f, 0.3f, 0.16f), FLinearColor(0.45f, 0.38f, 0.26f), FLinearColor(0.28f, 0.2f, 0.3f), FLinearColor(0.15f, 0.15f, 0.17f) };
-		  TintByName(SMC, BaseMat, 9173u + k * 131u, Panni[k % UE_ARRAY_COUNT(Panni)]); }
+		  if (!bUmano) TintByName(SMC, BaseMat, 9173u + k * 131u, Panni[k % UE_ARRAY_COUNT(Panni)]); }   /* i MakeHuman tengono i loro materiali veri */
 		FGolaCrowdBody B; B.A = SA; B.Asset = As; CrowdPool.Add(B);
 		Interactables.Add({SA, FString::Printf(TEXT("folla:%d"), k), TEXT("Parla")});
 	}
@@ -608,15 +620,17 @@ void AGolaGameMode::CrowdTick(float Dt, AGolaCharacter* P) {
 				Sw->SetActorLocation(K->GetSocketLocation(Osso) + K->GetSocketRotation(Osso).RotateVector(FVector(0, 0, 38.f))); B.Spada = Sw; } }
 		else if (!bDuello && B.Spada.IsValid()) { B.Spada->Destroy(); B.Spada = nullptr; }
 		const TCHAR* Act = A.FleeT > 0.f ? TEXT("Run") : A.bMoving ? TEXT("Walk") : bDuello ? ((b + (int32)(GetWorld()->GetTimeSeconds() / 2.5f)) % 2 ? TEXT("Attack") : TEXT("Attack2")) : bTiro ? TEXT("Attack2") : TEXT("Idle");
-		static TSet<FString> MzAnimMancanti; const FString MzAk = FString::Printf(TEXT("/Game/LaGola/Creatures/%s/A_%s_%s"), *B.Asset, *B.Asset, Act);   /* (20 nov) animazione mancante: si cercava a ogni fotogramma (caricamento sincrono = scatto) */
+		static TSet<FString> MzAnimMancanti; const bool bMzUm = B.Asset.StartsWith(TEXT("Umano_"));
+		const FString MzAct = !bMzUm ? FString(Act) : FCString::Strcmp(Act, TEXT("Idle")) == 0 ? FString::Printf(TEXT("CivIdle%s"), (b % 4) == 0 ? TEXT("") : *FString::FromInt(1 + b % 4)) : FCString::Strcmp(Act, TEXT("Walk")) == 0 ? FString(TEXT("CivWalk")) : FCString::Strcmp(Act, TEXT("Run")) == 0 ? FString(TEXT("CivRun")) : FString(Act);
+		const FString MzAk = bMzUm ? FString::Printf(TEXT("/Game/LaGola/NPC/Umani/Anim2/A_Umano_%s"), *MzAct) : FString::Printf(TEXT("/Game/LaGola/Creatures/%s/A_%s_%s"), *B.Asset, *B.Asset, Act);   /* (20 nov) animazione mancante: si cercava a ogni fotogramma (caricamento sincrono = scatto) */
 		if (B.Anim != Act && MzAnimMancanti.Contains(MzAk)) B.Anim = Act;
 		if (B.Anim != Act) { if (!FPackageName::DoesPackageExist(MzAk)) MzAnimMancanti.Add(MzAk); }
-		if (B.Anim != Act && !MzAnimMancanti.Contains(MzAk)) if (UAnimSequence* S = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/A_%s_%s.A_%s_%s"), *B.Asset, *B.Asset, Act, *B.Asset, Act))) {
+		if (B.Anim != Act && !MzAnimMancanti.Contains(MzAk)) if (UAnimSequence* S = LoadObject<UAnimSequence>(nullptr, *(MzAk + TEXT(".") + FPackageName::GetShortName(MzAk)))) {
 #if WITH_EDITOR
 			S->WaitOnExistingCompression(true); if (!S->IsCompressedDataValid()) continue;   // animazione ancora in compressione (gioco lanciato dall'editor): crash come per i mostri
 #endif
 			S->AddToRoot();   // mai liberata dal garbage collector mentre la folla la usa
-			SA->GetSkeletalMeshComponent()->PlayAnimation(S, true); B.Anim = Act; }
+			if (bMzUm) GolaAnimGioca(SA->GetSkeletalMeshComponent(), S, true, 0.25f, true); else SA->GetSkeletalMeshComponent()->PlayAnimation(S, true); B.Anim = Act; }
 		if (bAssegnato) for (FInteractable& I : Interactables) if (I.Actor == SA) { I.Label = B.Agent == ThiefAgent ? FString::Printf(TEXT("AFFERRA IL LADRO — %s"), *A.Name) : FString::Printf(TEXT("Parla — %s (%s)"), *A.Name, *A.Role); break; }   // le etichette 4 volte al secondo, non a ogni fotogramma
 		// colpito: il giocatore sta attaccando e l'abitante è davanti a lui, vicino
 		if (P->bAttacking && A.HitCd <= 0.f) { const FVector D = A.Pos - PL; if (D.Size2D() < 230.f && FVector::DotProduct(D.GetSafeNormal2D(), P->GetActorForwardVector()) > 0.4f) CrowdHurt(B.Agent, 22.f, P); }

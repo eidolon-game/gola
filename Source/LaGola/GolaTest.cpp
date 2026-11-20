@@ -12,6 +12,9 @@
 // =====================================================================================
 #include "GolaCharacter.h"
 #include "GolaGameMode.h"
+#include "GolaAnimInstance.h"
+#include "Animation/SkeletalMeshActor.h"
+#include "Animation/AnimSingleNodeInstance.h"
 #include "GolaFoe.h"
 #include "GolaChest.h"
 #include "EnhancedInputSubsystems.h"
@@ -119,6 +122,33 @@ void AGolaCharacter::PhotoTick(float Dt) {
 			const FVector MzCm = C + FRotator(0.f, Ang, 0.f).RotateVector(FVector(330.f, 0.f, 10.f)); if (PhotoStep > 0) FreeCam(MzCm, (C - MzCm).Rotation()); }
 		const float Attesa = PhotoStep == 0 ? 6.f : 2.5f;
 		if (PhotoStep > 0 && PhotoT >= Attesa && PhotoT - Dt < Attesa) Shot(*FString::Printf(TEXT("mh_%d"), PhotoStep));
+		if (PhotoT >= Attesa + 0.6f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
+		return;
+	}
+	// (20 nov) -foto -fotofolla: otto cittadini della folla da vicino (2,5 m, altezza del viso). Brendon: "tutti grigi, senza occhi, oggetti incastrati nel corpo,
+	// alcuni senza texture, un cilindro immobile che era un cittadino". Il registro scrive mesh, materiali e scala di ognuno ([FOLLA]).
+	if (FParse::Param(FCommandLine::Get(), TEXT("fotofolla")) && GM) {
+		static TArray<TWeakObjectPtr<AActor>> MzFila; static const FVector MzSt(-52000.f, -52000.f, 0.f);
+		if (PhotoStep >= 3 + MzFila.Num() && PhotoStep > 3) { PhotoStep = -1; UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE")); PC->ConsoleCommand(TEXT("quit")); return; }
+		bGodMode = true;
+		if (!bPhotoPrepared) { bPhotoPrepared = true;
+			if (PhotoStep == 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); if (GM->CurrentFloor > 0) GM->EnterCity(); }
+			else if (PhotoStep == 1) {   /* il camerino: una copia ferma di ogni tipo di cittadino, con le sue mesh e i suoi materiali */
+				EnterCreatorStage(true); TSet<FString> MzVisti;
+				for (const FGolaCrowdBody& B : GM->CrowdPool) { AActor* Src = B.A.Get(); if (!Src) continue; USkeletalMeshComponent* K = Src->FindComponentByClass<USkeletalMeshComponent>(); if (!K || !K->GetSkeletalMeshAsset()) continue;
+					const FString Nm = K->GetSkeletalMeshAsset()->GetName(); if (MzVisti.Contains(Nm) || MzVisti.Num() >= 6) continue; MzVisti.Add(Nm);
+					const FVector L = MzSt + FVector(-400.f + MzFila.Num() * 160.f, 450.f, 0.f);
+					if (ASkeletalMeshActor* C = GetWorld()->SpawnActor<ASkeletalMeshActor>(L, FRotator(0.f, 180.f, 0.f))) { USkeletalMeshComponent* Kc = C->GetSkeletalMeshComponent(); Kc->SetSkeletalMesh(K->GetSkeletalMeshAsset());
+						for (int32 m = 0; m < K->GetNumMaterials(); m++) Kc->SetMaterial(m, K->GetMaterial(m)); const bool bMzU = Nm.StartsWith(TEXT("SK_Umano_")); if (bMzU) { Kc->SetAnimationMode(EAnimationMode::AnimationBlueprint); Kc->SetAnimInstanceClass(UGolaAnimInstance::StaticClass()); } else Kc->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+						if (bMzU) { if (UAnimSequence* MzAn = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/LaGola/NPC/Umani/Anim2/A_Umano_CivIdle.A_Umano_CivIdle"))) GolaAnimGioca(Kc, MzAn, true, 0.f); } else if (UAnimSingleNodeInstance* Si = K->GetSingleNodeInstance()) if (UAnimationAsset* An = Si->GetAnimationAsset()) { Kc->PlayAnimation(An, true); Kc->SetPosition(0.4f); Kc->bPauseAnims = true; }
+						FString Mats; for (int32 m = 0; m < K->GetNumMaterials(); m++) Mats += FString::Printf(TEXT(" [%d]%s/%s"), m, K->GetMaterialSlotNames().IsValidIndex(m) ? *K->GetMaterialSlotNames()[m].ToString() : TEXT("?"), *GetNameSafe(K->GetMaterial(m)));
+						C->GetSkeletalMeshComponent()->UpdateBounds(); UE_LOG(LogTemp, Warning, TEXT("[FOLLA] %d: %s ingombro %s scala src %s —%s"), MzFila.Num(), *Nm, *C->GetSkeletalMeshComponent()->Bounds.GetBox().ToString(), *Src->GetActorScale3D().ToString(), *Mats); MzFila.Add(C); } }
+				const FVector Cl = MzSt + FVector(0.f, -380.f, 150.f); FreeCam(Cl, (MzSt + FVector(0.f, 450.f, 100.f) - Cl).Rotation()); }
+			else if (PhotoStep == 2) { for (auto& F : MzFila) if (F.IsValid()) F->SetActorRotation(FRotator(0.f, 90.f, 0.f)); const FVector Cl = MzSt + FVector(0.f, -380.f, 150.f); FreeCam(Cl, (MzSt + FVector(0.f, 450.f, 100.f) - Cl).Rotation()); }
+			else { const int32 I = PhotoStep - 3; if (MzFila.IsValidIndex(I) && MzFila[I].IsValid()) { AActor* F = MzFila[I].Get(); F->SetActorRotation(FRotator(0.f, 180.f, 0.f));
+				FVector Mn, Ext; F->GetActorBounds(false, Mn, Ext); const FVector Hd(F->GetActorLocation().X, F->GetActorLocation().Y, Mn.Z + Ext.Z * 0.8f); const FVector Cl = Hd + FVector(0.f, -110.f, 5.f); FreeCam(Cl, (Hd - Cl).Rotation()); } } }
+		const float Attesa = PhotoStep == 0 ? 10.f : PhotoStep == 1 ? 6.f : 2.5f;
+		if (PhotoStep > 0 && PhotoT >= Attesa && PhotoT - Dt < Attesa) Shot(*FString::Printf(TEXT("folla_%02d"), PhotoStep));
 		if (PhotoT >= Attesa + 0.6f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
 		return;
 	}
@@ -1308,7 +1338,8 @@ void AGolaCharacter::PartitaTick(float Dt) {
 		if (FVector::Dist2D(CLast, GetActorLocation()) < 12.f && CDetT <= 0.f) { if ((CStuckT += Dt) > 1.2f) { CStuckT = 0.f; CDetN++; CDetSide = (CDetN % 2) ? 1 : -1; CDetT = 1.2f + 0.6f * FMath::Min(CDetN, 6);   /* ostacolo: aggiro, alternando i lati e allargando */
 			if (CDetN >= 6) { CBlocchi++; CNote(FString::Printf(TEXT("BLOCCATO DAVVERO verso %s a (%.0f,%.0f,%.0f): %d tentativi di aggirare"), *Tappe[Leg].Nome, GetActorLocation().X, GetActorLocation().Y, GetActorLocation().Z, CDetN));
 				if (FVector::Dist2D(CFotoPos, GetActorLocation()) > 300.f) { CFotoPos = GetActorLocation(); Foto(TEXT("bloccato")); } CDetN = 0; }
-			else if (CDetN == 1) CNote(FString::Printf(TEXT("ostacolo verso %s a (%.0f,%.0f): lo aggiro"), *Tappe[Leg].Nome, GetActorLocation().X, GetActorLocation().Y)); } }
+			else if (CDetN == 1) { FString MzCosa = TEXT("?"); { FHitResult MzH; FCollisionQueryParams MzQ; MzQ.AddIgnoredActor(this); const FVector MzS = GetActorLocation(); const FVector MzE = MzS + (CWp - MzS).GetSafeNormal2D() * 250.f; if (GetWorld()->LineTraceSingleByChannel(MzH, MzS, MzE, ECC_Pawn, MzQ) && MzH.GetComponent()) { const UStaticMeshComponent* MzSm = Cast<UStaticMeshComponent>(MzH.GetComponent()); MzCosa = FString::Printf(TEXT("%s / %s / %s a %.0f cm"), *GetNameSafe(MzH.GetActor()), *MzH.GetComponent()->GetName(), MzSm && MzSm->GetStaticMesh() ? *MzSm->GetStaticMesh()->GetName() : TEXT("-"), MzH.Distance); } }   /* (20 nov) cosa blocca il passo */
+				CNote(FString::Printf(TEXT("ostacolo verso %s a (%.0f,%.0f): lo aggiro — davanti: %s"), *Tappe[Leg].Nome, GetActorLocation().X, GetActorLocation().Y, *MzCosa)); } } }
 		else if (FVector::Dist2D(CLast, GetActorLocation()) >= 12.f) { CStuckT = 0.f; if (CDetT <= 0.f && FVector::Dist2D(CFotoPos, GetActorLocation()) > 600.f) CDetN = FMath::Max(0, CDetN - 1); }
 		CLast = GetActorLocation(); return; }
 	// -partitasec=1200 -partitapiani=30: partite lunghe per stanare i crash (8 nov: tre crash trovati così)
