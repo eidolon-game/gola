@@ -56,7 +56,8 @@ static const TCHAR* GolaBodyPath = TEXT("/Game/LaGola/Creatures/Gola_Corpo/SK_Go
 // il volto modello no (arriverebbe dal servizio Epic): gli si dà un colore di pelle uniforme, pori e SSS li fa il materiale.
 static int32 GolaMHPelleV = 1; static FAutoConsoleVariableRef GolaCvMHPelle(TEXT("gola.MHPelle"), GolaMHPelleV, TEXT("1 = materiali di pelle/occhi/denti MetaHuman sul corpo modello"));
 static int32 GolaMHAbitoV = 1; static FAutoConsoleVariableRef GolaCvMHAbito(TEXT("gola.MHAbito"), GolaMHAbitoV, TEXT("1 = abiti medievali sul corpo MetaHuman (tunica a maglia, pantaloni, stivali: mh_abiti_adatta.py + gola_mh_abiti_import.py)"));
-static TWeakObjectPtr<USkeletalMeshComponent> GolaMHAbito;
+static TWeakObjectPtr<USkeletalMeshComponent> GolaMHAbito, GolaMHTreccia;
+static int32 GolaMHTrecciaV = 1; static FAutoConsoleVariableRef GolaCvMHTreccia(TEXT("gola.MHTreccia"), GolaMHTrecciaV, TEXT("1 = capelli a treccia (mesh MakeHuman adattata) sul corpo MetaHuman"));
 // (20 nov) capelli e sopracciglia: groom del plugin legati al volto (binding ufficiale). gola.MHCapelli 0 = rasato.
 static int32 GolaMHCapelliV = 0; static FAutoConsoleVariableRef GolaCvMHCapelli(TEXT("gola.MHCapelli"), GolaMHCapelliV, TEXT("Capelli MetaHuman (prova: sul volto modello i ciuffi escono dietro la nuca): 0 nessuno, 1 corti, 2 a strati, 3 lunghi"));
 static TWeakObjectPtr<UGroomComponent> GolaMHCapelli, GolaMHSopracc;
@@ -97,7 +98,7 @@ static void GolaMHVesti(USkeletalMeshComponent* Corpo, USkeletalMeshComponent* V
 		else if (N.StartsWith(TEXT("eyeshell"))) Mi = GolaMHMat(TEXT("/MetaHumanCharacter/Lookdev_UHM/Eye/Materials/MI_eye_occlusion_unified.MI_eye_occlusion_unified"));
 		else if (N.StartsWith(TEXT("eyeedge"))) Mi = GolaMHMat(TEXT("/MetaHumanCharacter/Lookdev_UHM/Eye/Materials/MI_eye_lacrimal_fluid_unified.MI_eye_lacrimal_fluid_unified"));
 		if (!Mi) continue;
-		if (bPelle) { UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(Mi, Volto); if (UTexture2D* T = GolaMHTinta(FLinearColor(0.62f, 0.43f, 0.33f))) D->SetTextureParameterValue("Basecolor", T); Volto->SetMaterial(i, D); }
+		if (bPelle) { UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(Mi, Volto); if (UTexture2D* T = GolaMHTinta(FLinearColor(0.45f, 0.29f, 0.21f))) D->SetTextureParameterValue("Basecolor", T); Volto->SetMaterial(i, D); }
 		else Volto->SetMaterial(i, Mi); }
 }
 
@@ -118,6 +119,9 @@ void AGolaCharacter::SetupGolaBody() {
 			USkeletalMeshComponent* A = GolaMHAbito.Get(); if (!A) { A = NewObject<USkeletalMeshComponent>(this, TEXT("AbitoMH")); A->SetupAttachment(M); A->RegisterComponent(); GolaMHAbito = A; }
 			A->SetSkeletalMesh(Ab); A->SetLeaderPoseComponent(M); A->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			UE_LOG(LogTemp, Warning, TEXT("[MH] abito: %d materiali, %s, ingombro %s"), Ab->GetMaterials().Num(), Ab->GetMaterials().Num() ? *GetNameSafe(Ab->GetMaterials()[0].MaterialInterface) : TEXT("-"), *Ab->GetBounds().GetBox().ToString()); }
+		if (GolaMHTrecciaV) if (USkeletalMesh* Ct = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/LaGola/MetaHuman/Capelli/SKM_MH_Capelli_Treccia.SKM_MH_Capelli_Treccia"))) {   /* capelli MakeHuman adattati alla testa (mh_capelli_adatta.py + gola_mh_capelli_import.py), legati all osso della testa */
+			USkeletalMeshComponent* C = GolaMHTreccia.Get(); if (!C) { C = NewObject<USkeletalMeshComponent>(this, TEXT("TrecciaMH")); C->SetupAttachment(M); C->RegisterComponent(); GolaMHTreccia = C; }
+			C->SetSkeletalMesh(Ct); C->SetLeaderPoseComponent(M); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); }
 		for (UPrimitiveComponent* Pc : TArray<UPrimitiveComponent*>{ GearMesh, HairMesh, BeardMesh, HornMesh }) if (Pc) Pc->SetVisibility(false);
 		for (UStaticMeshComponent* Pc : IrisParts) if (Pc) Pc->SetVisibility(false);
 		M->UpdateBounds(); UE_LOG(LogTemp, Warning, TEXT("[MH] corpo montato: pos %s visibile %d nascosto %d ingombro %s scala %s"), *M->GetComponentLocation().ToString(), M->IsVisible() ? 1 : 0, M->bHiddenInGame ? 1 : 0, *M->Bounds.GetBox().ToString(), *M->GetComponentScale().ToString());
