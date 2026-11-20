@@ -64,6 +64,33 @@ void AGolaCharacter::PhotoTick(float Dt) {
 	auto Mine = [&]() { PC->SetViewTarget(this); };
 	const float Wt = 2.5f;   // attesa prima di ogni scatto (streaming, ombre)
 	// (15 nov) -foto -fotocieli: il giro dei CIELI. Per ogni strato entra in un piano a cielo aperto e scatta verso il sole e verso l'affaccio più vicino.
+	// (20 nov) -foto -fotocase: le case generate (GolaCasaProc) viste da vicino. Case scelte per distanza dalla Gola: bassifondi, popolo, verso le mura.
+	if (FParse::Param(FCommandLine::Get(), TEXT("fotocase")) && GM) {
+		static TArray<FVector> MzCase;
+		if (PhotoStep >= 11) { Mine(); PhotoStep = -1; UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE")); PC->ConsoleCommand(TEXT("quit")); return; }
+		bGodMode = true;
+		if (!bPhotoPrepared) { bPhotoPrepared = true;
+			if (PhotoStep == 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); if (GM->CurrentFloor > 0) GM->EnterCity();
+				MzCase = GM->CityHomes; const FVector Gc = GM->GolaVoragine; MzCase.Sort([&](const FVector& A, const FVector& B) { return FVector::DistSquared2D(A, Gc) < FVector::DistSquared2D(B, Gc); }); }
+			else if (PhotoStep >= 9) { extern void GolaCasaProc(const FVector& P, float Yaw, float Larg, float Prof, int32 Piani, int32 Stile, uint32 Seme);   /* banco di prova: le quattro case tipo nel camerino */
+				const FVector Sb(-52000.f, -48000.f, 0.f); if (PhotoStep == 9) for (int32 Mz = 0; Mz < 4; Mz++) GolaCasaProc(Sb + FVector(Mz * 1600.f, 0.f, 0.f), Mz == 0 ? -154.f : Mz == 1 ? -163.f : Mz == 2 ? 160.f : 200.f, 700.f, 960.f, 2, 0, 1234 + Mz);   /* le ultime due larghe: falde verso la strada */
+				const FVector Cb = Sb + FVector(2400.f, PhotoStep == 9 ? -2600.f : 2600.f, 900.f); FreeCam(Cb, (Sb + FVector(2400.f, 0.f, 500.f) - Cb).Rotation()); }
+			else if (MzCase.Num()) { extern float GolaTerrenoAltezza(float X, float Y);
+				const int32 Idx = FMath::Clamp((int32)((PhotoStep - 1) / 8.f * (MzCase.Num() - 1)), 0, MzCase.Num() - 1); const FVector H = MzCase[Idx]; const FVector Gc = GM->GolaVoragine;
+				const FVector Dir = (H - Gc).GetSafeNormal2D(); const FVector Lat(-Dir.Y, Dir.X, 0.f);   // la porta guarda la Gola: la camera sta dalla parte della Gola, un po' di lato
+				const bool bAlto = PhotoStep % 3 == 0; const float Zt = GolaTerrenoAltezza(H.X, H.Y);
+				const FVector C = H - Dir * (bAlto ? 2600.f : 1300.f) + Lat * (bAlto ? 900.f : 500.f) + FVector(0, 0, Zt + (bAlto ? 1500.f : 170.f));
+				FreeCam(C, (FVector(H.X, H.Y, Zt + (bAlto ? 200.f : 450.f)) + Dir * 500.f - C).Rotation());
+				UE_LOG(LogTemp, Warning, TEXT("[CASE] foto %d: casa %d di %d a %.0f m dalla Gola, porta (%.0f %.0f)"), PhotoStep, Idx, MzCase.Num(), FVector::Dist2D(H, Gc) / 100.f, H.X, H.Y); } }
+		const float Attesa = PhotoStep == 0 ? 8.f : 3.f;
+		if (PhotoStep > 0 && PhotoT >= Attesa && PhotoT - Dt < Attesa) if (PC->PlayerCameraManager) { const FVector MzC = PC->PlayerCameraManager->GetCameraLocation(); FHitResult MzH;   /* cosa c e al centro della foto */
+			for (int32 Mk = -1; Mk <= 1; Mk++) { const FVector MzF = (PC->PlayerCameraManager->GetCameraRotation() + FRotator(0.f, Mk * 12.f, 0.f)).Vector();
+				if (GetWorld()->LineTraceSingleByChannel(MzH, MzC, MzC + MzF * 6000.f, ECC_Visibility) && MzH.GetComponent()) { const UStaticMeshComponent* MzS = Cast<UStaticMeshComponent>(MzH.GetComponent());
+					UE_LOG(LogTemp, Warning, TEXT("[CASE] foto %d dir %d: %s / %s / %s"), PhotoStep, Mk, *GetNameSafe(MzH.GetActor()), *MzH.GetComponent()->GetClass()->GetName(), MzS && MzS->GetStaticMesh() ? *MzS->GetStaticMesh()->GetName() : TEXT("-")); } } }
+		if (PhotoStep > 0 && PhotoT >= Attesa && PhotoT - Dt < Attesa) Shot(*FString::Printf(TEXT("case_%02d"), PhotoStep));
+		if (PhotoT >= Attesa + 0.6f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
+		return;
+	}
 	// (20 nov) -foto -fotoarmi: gli otto elementi sull'arma da vicino, ognuno a metà fendente (scia) e uno da fermo. Per regolare GolaArmaVfx guardando davvero.
 	if (FParse::Param(FCommandLine::Get(), TEXT("fotoarmi")) && GM) {
 		static const TCHAR* MzEn[8] = { TEXT("fuoco"), TEXT("gelo"), TEXT("tuono"), TEXT("vento"), TEXT("sacro"), TEXT("vuoto"), TEXT("acqua"), TEXT("erba") };

@@ -115,7 +115,7 @@ void GolaTerrenoApplica(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cu
 	// 3) tutto ciò che stava appoggiato a terra segue il terreno
 	int32 Spostati = 0, Istanze = 0;
 	for (AActor* A : FloorActors) {
-		if (!A || Suolo.Contains(A)) continue; const FVector L = A->GetActorLocation();
+		if (!A || Suolo.Contains(A) || A->Tags.Contains(TEXT("GolaNoTerreno"))) continue; const FVector L = A->GetActorLocation();
 		TArray<UInstancedStaticMeshComponent*> Ism; A->GetComponents(Ism);
 		bool bIst = false;
 		for (UInstancedStaticMeshComponent* C : Ism) { const int32 Nn = C->GetInstanceCount(); if (Nn == 0) continue; bIst = true;

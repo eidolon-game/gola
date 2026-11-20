@@ -22,6 +22,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/Texture.h"
 #include "Components/StaticMeshComponent.h"
+#include "HAL/IConsoleManager.h"
 UStaticMesh* GolaMeshPH(const FString& Id);   // GolaAssetReali.cpp
 UStaticMesh* GolaEnvMesh(const FString& Nome);   // GolaAssetReali.cpp: modello fotografico Poly Haven se c'è, altrimenti il vecchio kit
 
@@ -118,7 +119,13 @@ void AGolaGameMode::BuildBorgo(TSet<FIntPoint>& Used, TFunctionRef<void(FVector,
 		Add(bFrutto ? IChioma2 : IChioma, P + FVector(60, -40, 470 * Sc), FVector(2.0f, 2.0f, 1.8f) * Sc); };
 	auto Bush = [&](const FVector& P, float Sc) { if (NatCespugli.Num()) { Add(NatCespugli[(NatI++) % NatCespugli.Num()], P, FVector(Sc * 0.8f), (NatI * 71) % 360); return; } Add(ICespuglio, P + FVector(0, 0, 40 * Sc), FVector(1.2f, 1.2f, 0.9f) * Sc); };
 	auto Grass = [&](const FVector& P, float Sc) { if (NatErba.Num()) { for (int32 g = 0; g < 4; g++) Add(NatErba[(NatI++) % NatErba.Num()], P + FVector((g % 2) * 120.f * Sc - 60.f, (g / 2) * 120.f * Sc - 60.f, -45), FVector(0.45f), (NatI * 97) % 360); return; } Add(IErba, P + FVector(0, 0, -46), FVector(3.f * Sc, 3.f * Sc, 0.04f)); };
+	/* (20 nov) le case vere: generate pezzo per pezzo (GolaCasaProc.cpp) al posto dei modelli del vecchio kit; gola.CaseProc 0 = vecchio kit */
+	extern bool GolaCasaKit(UWorld* W, TArray<AActor*>& FloorActors, UObject* Outer, UStaticMesh* Cubo, UMaterialInterface* MatBase); extern void GolaCasaLotto(int32 Tipo, const FVector& P, float Yaw, uint32 Seme);
+	static IConsoleVariable* MzCvCase = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.CaseProc"), 1, TEXT("Case di Soglia generate (1) o vecchio kit (0)"), ECVF_Default);
+	const bool bCaseProc = MzCvCase && MzCvCase->GetInt() != 0 && GolaCasaKit(GetWorld(), FloorActors, this, CubeMesh, BaseMat);
 	auto HouseInst = [&](UHierarchicalInstancedStaticMeshComponent* I, UStaticMesh* M, const FVector& P, const FVector& S, float Yaw) {
+		if (bCaseProc) { const int32 MzT = I == ISchiera ? 0 : I == IBifam ? 1 : I == IBottega ? 2 : I == IPalazz ? 3 : I == ICasetta ? 4 : I == IContad ? 5 : I == IBar ? 6 : I == ICasa ? 7 : -1;
+			if (MzT >= 0) { GolaCasaLotto(MzT, P, Yaw, GetTypeHash(FIntPoint((int32)P.X, (int32)P.Y))); return; } }
 		if (M && I) { const uint32 Hh = GetTypeHash(FIntPoint((int32)P.X, (int32)P.Y)); auto Rn = [&](int32 k) { return ((Hh >> (k * 5)) & 31) / 31.f - 0.5f; };   /* (14 nov) case un po fuori squadra e di misure diverse: niente borgo stampato */
 			I->AddInstance(FTransform(FRotator(Rn(0) * 1.6f, Yaw + Rn(1) * 5.f, Rn(2) * 1.4f), P + FVector(0, 0, -6.f), S * FVector(1.f + Rn(3) * 0.12f, 1.f + Rn(4) * 0.1f, 1.f + Rn(5) * 0.16f))); } else if (M) Add(I, P, S, Yaw); else Add(I, P + FVector(0, 0, 140.f * S.Z), FVector(5.5f * S.X, 4.5f * S.Y, 2.8f * S.Z), Yaw); };
 	auto Orto = [&](const FVector& C, float W, float L) {   // orto: terra scura + file di verdura
@@ -260,6 +267,12 @@ void AGolaGameMode::BuildBorgo(TSet<FIntPoint>& Used, TFunctionRef<void(FVector,
 			else { HouseInst(ISchiera, MSchiera, P, FVector(1), Yaw); Home(P + Dc * 420.f); Tree(P - Dc * 600.f, 1.f, false); Grass(P - Dc * 900.f, 2.f); }
 		}
 	}
+	// ---- 6a) (20 nov) I VICOLI tra un anello di case e l'altro: davanti alle porte un acciottolato largo 4,6 m (fango nei bassifondi). Prima era terra nuda.
+	if (bCaseProc) for (float r = RG + 1500.f; r < RMura - 1100.f; r += 1450.f) {
+		const float Rv = r - 725.f; const int32 N = FMath::CeilToInt(2.f * PI * Rv / 800.f);
+		for (int32 k = 0; k < N; k++) { const float A = k * 360.f / N; const FVector Pv = BPol(Rv, A);
+			bool bDentro = false; for (const auto& O : Occ) if (FVector::DistSquared2D(O.Key, Pv) < FMath::Square(O.Value - 200.f)) { bDentro = true; break; } if (bDentro) continue;
+			Add(r < AnelloA ? ITerra : IStrada, Pv + FVector(0, 0, -47), FVector(8.6f, 4.6f, 0.05f), A + 90.f); } }   /* la quota la mette il passaggio del terreno */
 	// ---- 6b) DENTRO LA CORTE, oltre il vecchio margine della città: palazzi dei nobili con i giardini, viali alberati, fontane
 	{ int32 Nob = 0;
 	  for (float rr = 2600.f; rr < RCorte - 1300.f; rr += 1900.f) { const int32 N = FMath::Max(6, FMath::FloorToInt(2.f * PI * rr / 2300.f));
