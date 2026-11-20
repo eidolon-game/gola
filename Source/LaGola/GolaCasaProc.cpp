@@ -24,6 +24,22 @@ namespace {
 	struct FCkKit { UInstancedStaticMeshComponent* I[CkN] = {}; bool bPronto = false; };
 	FCkKit GCk;
 	TArray<UInstancedStaticMeshComponent*> GCkProp;
+	/* (20 nov) impronte delle case gia costruite: rettangoli ruotati in pianta. Le file del borgo arrivano da lotti vicini con angoli diversi
+	   e si compenetravano agli angoli (foto case_06): una casa che toccherebbe un'altra viene saltata. */
+	struct FCkImpronta { FVector2D C, Ax, Ay; float Hx, Hy; };
+	TArray<FCkImpronta> GCkImpronte;
+	FCkImpronta CkImpronta(const FVector& P, float Yaw, float Larg, float Prof, float Margine) {
+		const float Rd = FMath::DegreesToRadians(Yaw); FCkImpronta I; I.C = FVector2D(P.X, P.Y); I.Ax = FVector2D(FMath::Cos(Rd), FMath::Sin(Rd)); I.Ay = FVector2D(-I.Ax.Y, I.Ax.X);
+		I.Hx = Larg * 0.5f + Margine; I.Hy = Prof * 0.5f + Margine; return I; }
+	bool CkToccano(const FCkImpronta& A, const FCkImpronta& B) {   /* assi separatori dei due rettangoli */
+		const FVector2D D = B.C - A.C;
+		for (const FVector2D& L : { A.Ax, A.Ay, B.Ax, B.Ay }) {
+			const float Ra = A.Hx * FMath::Abs(FVector2D::DotProduct(A.Ax, L)) + A.Hy * FMath::Abs(FVector2D::DotProduct(A.Ay, L));
+			const float Rb = B.Hx * FMath::Abs(FVector2D::DotProduct(B.Ax, L)) + B.Hy * FMath::Abs(FVector2D::DotProduct(B.Ay, L));
+			if (FMath::Abs(FVector2D::DotProduct(D, L)) > Ra + Rb) return false; }
+		return true; }
+	int32 GCkSaltate = 0;
+	bool CkLibero(const FCkImpronta& N, int32 Fino) { for (int32 i = 0; i < FMath::Min(Fino, GCkImpronte.Num()); i++) if (CkToccano(N, GCkImpronte[i])) return false; return true; }   /* solo le case delle file precedenti: quelle della stessa fila sono attaccate apposta */
 	UInstancedStaticMeshComponent* CkNuovo(UWorld* W, TArray<AActor*>& FA, UStaticMesh* Cubo, UMaterialInterface* M, bool bColl, float Cull, bool bOmbra) {
 		AActor* H = W->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator); if (!H) return nullptr;
 		H->Tags.Add(TEXT("GolaNoTerreno"));   /* le case si appoggiano da sole (GolaCasaLotto): il passaggio del terreno non le deve sollevare a pezzi */
@@ -39,7 +55,7 @@ namespace {
 bool GolaCasaKit(UWorld* W, TArray<AActor*>& FloorActors, UObject* Outer, UStaticMesh* Cubo, UMaterialInterface* MatBase) {
 	static TWeakObjectPtr<UInstancedStaticMeshComponent> GCkGuardia;
 	if (GCk.bPronto && GCkGuardia.IsValid() && GCkGuardia->GetWorld() == W) return true;   /* riferimento debole: al ritorno in citta i pezzi vecchi sono gia distrutti (crash del 20 nov) */   /* gia pronto in questa citta (edifici speciali + borgo) */
-	GCk = FCkKit(); if (!W || !Cubo) return false;
+	GCk = FCkKit(); GCkImpronte.Reset(); if (!W || !Cubo) return false;
 	auto Pbr = [&](const TCHAR* Id, float Sc, FLinearColor T) -> UMaterialInterface* { UMaterialInterface* M = GcmPBR(Outer, Id, Sc, T); return M ? M : MatBase; };
 	auto Tinta = [&](FLinearColor C) -> UMaterialInterface* { if (!MatBase) return nullptr; UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(MatBase, Outer); D->SetVectorParameterValue("Color", C); return D; };
 	GCk.I[CkPietra]        = CkNuovo(W, FloorActors, Cubo, Pbr(TEXT("old_stone_wall"), 240.f, FLinearColor(0.95f, 0.92f, 0.88f)), true, 32000.f, true);
@@ -77,6 +93,8 @@ bool GolaCasaKit(UWorld* W, TArray<AActor*>& FloorActors, UObject* Outer, UStati
 float GolaTerrenoAltezza(float X, float Y);   // GolaTerreno.cpp
 void GolaCasaProc(const FVector& P, float Yaw, float Larg, float Prof, int32 Piani, int32 Stile, uint32 Seme) {
 	if (!GCk.bPronto) return;
+	if (FParse::Param(FCommandLine::Get(), TEXT("fotocase"))) UE_LOG(LogTemp, Warning, TEXT("[CASE] n%d %.0f %.0f yaw %.0f %.0fx%.0f"), GCkImpronte.Num(), P.X, P.Y, Yaw, Larg, Prof);
+	GCkImpronte.Add(CkImpronta(P, Yaw, Larg, Prof, 0.f));   /* ogni casa costruita (anche gli edifici speciali) occupa il suo rettangolo */
 	FRandomStream R((int32)Seme);
 	const FRotator Ry(0.f, Yaw, 0.f);
 	const bool bBassi = Stile == 1, bRicca = Stile == 3, bBott = Stile == 2;
@@ -182,7 +200,7 @@ void GolaCasaLotto(int32 Tipo, const FVector& P, float Yaw, uint32 Seme) {
 	FRandomStream R((int32)Seme);
 	const FRotator Ry(0.f, Yaw, 0.f); const FVector Ax = Ry.RotateVector(FVector(1, 0, 0));
 	auto Fila = [&](int32 N, float LMin, float LMax, int32 PMin, int32 PMax, int32 Stile, float ProfMin, float ProfMax) {
-		TArray<float> W; float Tot = 0.f; for (int32 i = 0; i < N; i++) { W.Add(R.FRandRange(LMin, LMax)); Tot += W.Last(); }
+		const int32 BaseFila = GCkImpronte.Num(); TArray<float> W; float Tot = 0.f; for (int32 i = 0; i < N; i++) { W.Add(R.FRandRange(LMin, LMax)); Tot += W.Last(); }
 		{ /* selciato davanti alla fila (fango nei bassifondi), a pezzi da 3 m che seguono il terreno */ const int32 Ns = FMath::Max(1, FMath::CeilToInt((Tot + 300.f) / 300.f)); const float Ls = (Tot + 300.f) / Ns;
 		  for (int32 s = 0; s < Ns; s++) { const FVector Ps = P + Ax * (-(Tot + 300.f) * 0.5f + (s + 0.5f) * Ls) + Ry.RotateVector(FVector(0, -ProfMin * 0.5f - 230.f, 0)); const float Zs = GolaTerrenoAltezza(Ps.X, Ps.Y);
 			if (UInstancedStaticMeshComponent* Is = GCk.I[Stile == 1 ? CkFango : CkSelciato]) Is->AddInstance(FTransform(FRotator(0.f, Yaw, 0.f), FVector(Ps.X, Ps.Y, Zs - 3.f), FVector((Ls + 6.f) / 100.f, 4.6f, 0.08f))); } }
@@ -190,7 +208,9 @@ void GolaCasaLotto(int32 Tipo, const FVector& P, float Yaw, uint32 Seme) {
 		for (int32 i = 0; i < N; i++) { const float Xc = X + W[i] * 0.5f; X += W[i];
 			const float Pr = R.FRandRange(ProfMin, ProfMax); const float Ys = R.FRandRange(-40.f, 40.f);   // facciate non allineate al millimetro
 			{ FVector Pc = P + Ax * Xc + Ry.RotateVector(FVector(0, Ys + (Pr - ProfMin) * 0.5f, 0)); const FVector Fr = Pc + Ry.RotateVector(FVector(0, -Pr * 0.5f, 0)); Pc.Z = FMath::Min(GolaTerrenoAltezza(Pc.X, Pc.Y), GolaTerrenoAltezza(Fr.X, Fr.Y)) - 8.f;   /* (20 nov) sul terreno vero, alla quota piu bassa tra centro e porta */
-			GolaCasaProc(Pc, Yaw + R.FRandRange(-1.5f, 1.5f), W[i] - 4.f, Pr, R.RandRange(PMin, PMax), (Stile == 2 && i != N / 2) ? 0 : Stile, R.GetUnsignedInt()); } } };
+			const float YawC = Yaw + R.FRandRange(-1.5f, 1.5f); const int32 PianiC = R.RandRange(PMin, PMax); const uint32 SemeC = R.GetUnsignedInt();
+			if (!CkLibero(CkImpronta(Pc, YawC, W[i] - 4.f, Pr, 150.f), BaseFila)) { if (++GCkSaltate % 10 == 1) UE_LOG(LogTemp, Warning, TEXT("[CASE] case saltate perche toccavano un altro lotto: %d"), GCkSaltate); continue; }   /* toccherebbe una casa di un altro lotto: meglio un vicolo */
+			GolaCasaProc(Pc, YawC, W[i] - 4.f, Pr, PianiC, (Stile == 2 && i != N / 2) ? 0 : Stile, SemeC); } } };
 	switch (Tipo) {
 	case 0: Fila(3, 420.f, 600.f, 2, 4, 0, 800.f, 1050.f); break;              // schiera
 	case 1: Fila(2, 560.f, 720.f, 2, 3, 0, 800.f, 1000.f); break;              // bifamiliare
@@ -202,3 +222,5 @@ void GolaCasaLotto(int32 Tipo, const FVector& P, float Yaw, uint32 Seme) {
 	default: Fila(1, 700.f, 900.f, 2, 3, 0, 800.f, 1000.f); break;
 	}
 }
+/* (20 nov) gli edifici speciali fatti con un modello (chiesa, torre, stalla): occupano il loro rettangolo, le file del borgo li evitano */
+void GolaCasaOccupa(const FVector& P, float Yaw, float Larg, float Prof) { if (GCk.bPronto) GCkImpronte.Add(CkImpronta(P, Yaw, Larg, Prof, 0.f)); }

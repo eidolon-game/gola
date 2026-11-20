@@ -64,7 +64,8 @@ static FVector GtNormale(float X, float Y)
 }
 
 // una griglia di terreno: celle Passo, triangoli tenuti se Tieni(centro) ; i vertici dentro il buco della Gola vengono spinti sull'orlo
-static void GtGriglia(UProceduralMeshComponent* PM, int32 Sez, float Passo, float Mezzo, TFunctionRef<bool(float)> Tieni, UMaterialInterface* Mat)
+// (20 nov) anello [RMin, RMax): i vertici fuori vengono spinti sui due cerchi, cosi le sezioni (citta, campagna, monti) si cuciono senza scalini ne fessure
+static void GtGriglia(UProceduralMeshComponent* PM, int32 Sez, float Passo, float Mezzo, float RMin, float RMax, UMaterialInterface* Mat)
 {
 	const int32 N = FMath::CeilToInt(2.f * Mezzo / Passo) + 1;
 	TArray<FVector> V; TArray<int32> T; TArray<FVector> Nr; TArray<FVector2D> UV; TArray<FLinearColor> Col; TArray<FProcMeshTangent> Tg;
@@ -73,16 +74,14 @@ static void GtGriglia(UProceduralMeshComponent* PM, int32 Sez, float Passo, floa
 		int32& Id = Idx[j * N + i]; if (Id >= 0) return Id;
 		float X = GtCentro.X - Mezzo + i * Passo, Y = GtCentro.Y - Mezzo + j * Passo;
 		const FVector2D D(X - GtCentro.X, Y - GtCentro.Y); const float R = D.Size();
-		if (R < GtRBuco) { const FVector2D Dn = R > 1.f ? D / R : FVector2D(1.f, 0.f); X = GtCentro.X + Dn.X * GtRBuco; Y = GtCentro.Y + Dn.Y * GtRBuco; }   // orlo pulito, non a scalini
+		const float Rmn = FMath::Max(RMin, GtRBuco); const float Rc = FMath::Clamp(R, Rmn, RMax); if (Rc != R) { const FVector2D Dn = R > 1.f ? D / R : FVector2D(1.f, 0.f); X = GtCentro.X + Dn.X * Rc; Y = GtCentro.Y + Dn.Y * Rc; }   // orli puliti (Gola, mura, monti), non a scalini
 		Id = V.Add(FVector(X, Y, GolaTerrenoAltezza(X, Y) - 2.f)); Nr.Add(GtNormale(X, Y)); UV.Add(FVector2D(X, Y) / 400.f); Col.Add(FLinearColor::White); Tg.Add(FProcMeshTangent(1.f, 0.f, 0.f));
 		return Id; };
 	for (int32 j = 0; j + 1 < N; j++) for (int32 i = 0; i + 1 < N; i++) {
 		const float Cx = GtCentro.X - Mezzo + (i + 0.5f) * Passo, Cy = GtCentro.Y - Mezzo + (j + 0.5f) * Passo;
-		const float Rc = FVector2D::Distance(FVector2D(Cx, Cy), GtCentro);
-		if (!Tieni(Rc)) continue;
-		// cella tutta dentro il buco: niente
-		bool bTuttoDentro = true; for (int32 k = 0; k < 4; k++) { const float Xk = GtCentro.X - Mezzo + (i + (k & 1)) * Passo, Yk = GtCentro.Y - Mezzo + (j + (k >> 1)) * Passo; if (FVector2D::Distance(FVector2D(Xk, Yk), GtCentro) >= GtRBuco) { bTuttoDentro = false; break; } }
-		if (bTuttoDentro) continue;
+		(void)Cx; (void)Cy; float RkMin = 1e9f, RkMax = 0.f;
+		for (int32 k = 0; k < 4; k++) { const float Xk = GtCentro.X - Mezzo + (i + (k & 1)) * Passo, Yk = GtCentro.Y - Mezzo + (j + (k >> 1)) * Passo; const float Rk = FVector2D::Distance(FVector2D(Xk, Yk), GtCentro); RkMin = FMath::Min(RkMin, Rk); RkMax = FMath::Max(RkMax, Rk); }
+		if (RkMax < FMath::Max(RMin, GtRBuco) || RkMin >= RMax) continue;   // cella fuori dall anello (o tutta nel buco della Gola)
 		const int32 A = Vert(i, j), B = Vert(i + 1, j), C = Vert(i, j + 1), Dd = Vert(i + 1, j + 1);
 		T.Append({ A, C, B, B, C, Dd });
 	}
@@ -105,11 +104,11 @@ void GolaTerrenoApplica(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cu
 	AActor* TA = W->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator); if (!TA) return;
 	UProceduralMeshComponent* PM = NewObject<UProceduralMeshComponent>(TA, TEXT("Terreno")); TA->SetRootComponent(PM); PM->bUseAsyncCooking = false; PM->SetCastShadow(true);   /* registrato DOPO le sezioni: prima il navmesh lo ignorava ("Empty bounds") */
 	PM->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics); PM->SetCollisionObjectType(ECC_WorldStatic); PM->SetCollisionResponseToAllChannels(ECR_Block);
-	GtGriglia(PM, 0, 200.f, GtRMura + 400.f, [](float R) { return R < GtRMura; }, MatDentro);
-	{ extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta); if (UMaterialInterface* MzCamp = GcmPBR(W, TEXT("forest_floor"), 450.f, FLinearColor(0.85f, 0.85f, 0.8f))) MatFuori = MzCamp; }   /* (14 nov) campagna: sottobosco fotografico, non prato verde piatto */
-	GtGriglia(PM, 1, 700.f, GtROut, [](float R) { return R >= GtRMura && R < GtRMura + 7000.f; }, MatFuori ? MatFuori : MatDentro);
+	GtGriglia(PM, 0, 200.f, GtRMura + 400.f, 0.f, GtRMura, MatDentro);
+	{ extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta); if (UMaterialInterface* MzCamp = GcmPBR(W, TEXT("aerial_grass_rock"), 380.f, FLinearColor(0.8f, 0.86f, 0.74f))) MatFuori = MzCamp; }   /* (20 nov) campagna: prato fotografico con sassi (Poly Haven aerial_grass_rock); il sottobosco forest_floor al sole sembrava sabbia beige */
+	GtGriglia(PM, 1, 700.f, GtROut, GtRMura, GtRMura + 7000.f, MatFuori ? MatFuori : MatDentro);
 	{ extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta); UMaterialInterface* MzRoccia = GcmPBR(W, TEXT("rock_wall_10"), 1400.f, FLinearColor(0.62f, 0.6f, 0.56f));   /* (14 nov) la corona di montagne: roccia a grande scala, non terra chiara */
-	  GtGriglia(PM, 2, 700.f, GtROut, [](float R) { return R >= GtRMura + 7000.f; }, MzRoccia ? MzRoccia : MatFuori); }
+	  GtGriglia(PM, 2, 700.f, GtROut, GtRMura + 7000.f, 1e9f, MzRoccia ? MzRoccia : MatFuori); }
 	PM->RegisterComponent(); FNavigationSystem::UpdateComponentData(*PM);
 	for (AActor* A : Suolo) { A->SetActorHiddenInGame(true); A->SetActorEnableCollision(false); }
 	// 3) tutto ciò che stava appoggiato a terra segue il terreno
