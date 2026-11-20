@@ -209,7 +209,9 @@ void AGolaGameMode::BuildBorgo(TSet<FIntPoint>& Used, TFunctionRef<void(FVector,
 	  for (int32 k = 0; k < N; k++) { const float A = k * 360.f / N; float Dd = FMath::Abs(FMath::FindDeltaAngleDegrees(A, AP)); if (Dd * PI / 180.f * RCorte < 750.f) continue;   // il varco della porta
 		if (SuStrada(Corte + FVector(FMath::Cos(FMath::DegreesToRadians(A)), FMath::Sin(FMath::DegreesToRadians(A)), 0) * RCorte, 250.f)) continue;   // dove passa una strada, un varco con le guardie
 		const FVector Wp = Corte + FVector(FMath::Cos(FMath::DegreesToRadians(A)), FMath::Sin(FMath::DegreesToRadians(A)), 0) * RCorte;
-		if (AActor* W = Prop(CubeMesh, Wp + FVector(0, 0, 450), FVector(12.6f, 2.f, 9.f), FLinearColor(0.5f, 0.47f, 0.42f))) W->SetActorRotation(FRotator(0, A + 90.f, 0));
+		if (AActor* W = Prop(CubeMesh, Wp + FVector(0, 0, 450), FVector(12.6f, 2.f, 9.f), FLinearColor(0.5f, 0.47f, 0.42f))) { W->SetActorRotation(FRotator(0, A + 90.f, 0));
+			{ extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta); static UMaterialInterface* MzMura = nullptr; if (!MzMura) { MzMura = GcmPBR(GetTransientPackage(), TEXT("castle_wall_slates"), 260.f, FLinearColor(0.62f, 0.6f, 0.56f)); if (MzMura) MzMura->AddToRoot(); }   /* (20 nov) mura di pietra vecchia, non bianche */
+			  if (MzMura) if (UStaticMeshComponent* Wc = W->FindComponentByClass<UStaticMeshComponent>()) Wc->SetMaterial(0, MzMura); } }
 		if (k % 6 == 0) Prop(CylMesh, Wp + FVector(0, 0, 650), FVector(3.6f, 3.6f, 13.f), FLinearColor(0.46f, 0.43f, 0.38f)); }   // le torri
 	  const FVector Pt = Corte + Dg * RCorte; const FVector Lt(-Dg.Y, Dg.X, 0);
 	  for (int32 t = -1; t <= 1; t += 2) { Prop(CylMesh, Pt + Lt * (t * 820.f) + FVector(0, 0, 750), FVector(4.5f, 4.5f, 15.f), FLinearColor(0.46f, 0.43f, 0.38f));   // i torrioni della porta

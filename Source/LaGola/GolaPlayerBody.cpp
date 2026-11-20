@@ -39,9 +39,28 @@ static FAutoConsoleVariableRef CVarArmaR(TEXT("gola.ArmaR"), GArmaR, TEXT("Roll 
 static FAutoConsoleVariableRef CVarArmaX(TEXT("gola.ArmaX"), GArmaX, TEXT("Spostamento X (cm) dell'arma nella mano"));
 static FAutoConsoleVariableRef CVarArmaZ(TEXT("gola.ArmaZ"), GArmaZ, TEXT("Spostamento Z (cm) dell'arma nella mano"));
 
+// (20 nov) CORPO METAHUMAN (prova): con gola.CorpoMH 1 il giocatore usa il corpo e il volto modello di MetaHuman (plugin MetaHumanCharacter),
+// anatomia e mani vere, con le 34 animazioni riadattate da gola_mh_retarget.py (/Game/LaGola/MetaHuman/Anim/A_MH_*). I vestiti strappati,
+// capelli e morph del vecchio corpo MakeHuman non valgono per questo scheletro: restano spenti finché non arrivano abiti e capelli MetaHuman.
+static int32 GolaCorpoMHv = 0; static FAutoConsoleVariableRef GolaCvCorpoMH(TEXT("gola.CorpoMH"), GolaCorpoMHv, TEXT("1 = corpo MetaHuman (prova), 0 = corpo MakeHuman"));
+static bool GolaMHAttivo = false; static TWeakObjectPtr<USkeletalMeshComponent> GolaMHVolto;
+bool GolaCorpoMH() { return GolaMHAttivo; }
+static int32 GolaMHAnimV = 1; static FAutoConsoleVariableRef GolaCvMHAnim(TEXT("gola.MHAnim"), GolaMHAnimV, TEXT("Prova: 0 = corpo MetaHuman in posa di riposo, senza animazioni"));
 static const TCHAR* GolaBodyPath = TEXT("/Game/LaGola/Creatures/Gola_Corpo/SK_Gola_Corpo.SK_Gola_Corpo");
 
 void AGolaCharacter::SetupGolaBody() {
+	GolaMHAttivo = false;
+	if (FParse::Param(FCommandLine::Get(), TEXT("corpomh"))) GolaCorpoMHv = 1;   /* -corpomh sulla riga di comando: le ExecCmds arrivano dopo BeginPlay */
+	if (GolaCorpoMHv) if (USkeletalMesh* MhB = LoadObject<USkeletalMesh>(nullptr, TEXT("/MetaHumanCharacter/Body/IdentityTemplate/SKM_Body.SKM_Body"))) {
+		USkeletalMeshComponent* M = GetMesh(); M->SetSkeletalMesh(MhB); M->SetAnimationMode(EAnimationMode::AnimationBlueprint); M->SetAnimInstanceClass(UGolaAnimInstance::StaticClass()); if (UGolaAnimInstance* Gi = Cast<UGolaAnimInstance>(M->GetAnimInstance())) Gi->bFissaBacino = true;   /* bacino fermo: il retarget lo spostava sotto terra */
+		M->SetRelativeLocation(FVector(0, 0, -92)); M->SetRelativeRotation(FRotator(0, -90, 0)); bGolaBody = true; GolaMHAttivo = true; PlayerAnimCur.Empty();
+		if (USkeletalMesh* MhF = LoadObject<USkeletalMesh>(nullptr, TEXT("/MetaHumanCharacter/Face/SKM_Face.SKM_Face"))) { USkeletalMeshComponent* F = GolaMHVolto.Get();
+			if (!F) { F = NewObject<USkeletalMeshComponent>(this, TEXT("VoltoMH")); F->SetupAttachment(M); F->RegisterComponent(); GolaMHVolto = F; }
+			F->SetSkeletalMesh(MhF); F->SetLeaderPoseComponent(M); F->SetCollisionEnabled(ECollisionEnabled::NoCollision); }
+		for (UPrimitiveComponent* Pc : TArray<UPrimitiveComponent*>{ GearMesh, HairMesh, BeardMesh, HornMesh }) if (Pc) Pc->SetVisibility(false);
+		for (UStaticMeshComponent* Pc : IrisParts) if (Pc) Pc->SetVisibility(false);
+		M->UpdateBounds(); UE_LOG(LogTemp, Warning, TEXT("[MH] corpo montato: pos %s visibile %d nascosto %d ingombro %s scala %s"), *M->GetComponentLocation().ToString(), M->IsVisible() ? 1 : 0, M->bHiddenInGame ? 1 : 0, *M->Bounds.GetBox().ToString(), *M->GetComponentScale().ToString());
+		PlayerAnim(TEXT("Idle"), true); SetupMountRig(); return; }
 	USkeletalMesh* SK = LoadObject<USkeletalMesh>(nullptr, GolaBodyPath);
 	if (!SK) return;   // non ancora importato: resta il manichino
 	USkeletalMeshComponent* M = GetMesh();
@@ -86,7 +105,7 @@ void AGolaCharacter::UpdateMountAnim() {
 	MountAnimCur = Act;
 }
 void AGolaCharacter::ApplyClassGear() {
-	if (!bGolaBody || !GearMesh) return;
+	if (!bGolaBody || !GearMesh) return; if (GolaMHAttivo) { GearMesh->SetVisibility(false); return; }
 	const TCHAR* Set = Cls == EGolaClass::Scudiero ? TEXT("Scudiero") : Cls == EGolaClass::Arciere ? TEXT("Arciere") : Cls == EGolaClass::Pistolero ? TEXT("Pistolero") : TEXT("Spadaccino");
 	USkeletalMesh* SK = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/Gola_Set_%s/SK_Gola_Set_%s.SK_Gola_Set_%s"), Set, Set, Set));
 	GearMesh->SetSkeletalMesh(SK); GearMesh->SetVisibility(SK != nullptr); GearMesh->SetLeaderPoseComponent(GetMesh()); ApplyMorphs();
@@ -101,7 +120,7 @@ void AGolaCharacter::ApplyClassGear() {
 static float Sgn(float V, float K = 2.f) { return (V - 0.5f) * K; }
 
 void AGolaCharacter::ApplyMorphs() {
-	USkeletalMeshComponent* M = GetMesh(); if (!M || !bGolaBody) return;
+	USkeletalMeshComponent* M = GetMesh(); if (!M || !bGolaBody) return; if (GolaMHAttivo) return;
 	M->ClearMorphTargets(); USkeletalMeshComponent* G = (GearMesh && GearMesh->GetSkinnedAsset()) ? GearMesh : nullptr; if (G) G->ClearMorphTargets();
 	auto Set = [M, G](const TCHAR* N, float W) { if (FMath::Abs(W) > 0.001f) { M->SetMorphTarget(FName(N), W); if (G) G->SetMorphTarget(FName(N), W); } };   // i vestiti hanno le stesse morph del corpo
 	auto Pair = [&Set](const TCHAR* Up, const TCHAR* Down, float V, float K = 2.f) { const float W = Sgn(V, K); if (W >= 0.f) Set(Up, W); else Set(Down, -W); };
@@ -134,6 +153,7 @@ void AGolaCharacter::ApplyMorphs() {
 }
 
 void AGolaCharacter::ApplyHeadParts() {
+	if (GolaMHAttivo) return;
 	USkeletalMeshComponent* M = GetMesh(); if (!M || !M->GetSkinnedAsset()) return;
 	// i pezzi di Blender hanno l'origine sull'osso della testa ma sono orientati come il modello: annulla la rotazione di riposo dell'osso
 	const FReferenceSkeleton& RS = M->GetSkinnedAsset()->GetRefSkeleton(); const int32 HI = RS.FindBoneIndex(TEXT("head"));
@@ -197,7 +217,8 @@ void AGolaCharacter::PlayerAnim(const TCHAR* Act, bool bLoop, float Lock) {
 	if (!bGolaBody) return;
 	if (PlayerAnimCur == Act && bLoop) return;
 	if (PlayerAnimLock > 0.f && Lock <= 0.f) return;
-	UAnimSequence* S = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/Gola_Corpo/A_Gola_Corpo_%s.A_Gola_Corpo_%s"), Act, Act));
+	if (GolaMHAttivo && !GolaMHAnimV) return;
+	UAnimSequence* S = GolaMHAttivo ? LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/LaGola/MetaHuman/Anim/A_MH_%s.A_MH_%s"), Act, Act)) : LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/Gola_Corpo/A_Gola_Corpo_%s.A_Gola_Corpo_%s"), Act, Act));   /* corpo MetaHuman: animazioni riadattate */
 	if (!GolaAnimPronta_Body(S)) return;
 	const FString MzAk(Act); const bool bMzLoco = MzAk == TEXT("Idle") || MzAk == TEXT("Walk") || MzAk == TEXT("Run");   /* (20 nov) dissolvenze: lente per il passo, rapide per colpi e ferite */
 	const float MzFz = bMzLoco ? (MzAk == TEXT("Idle") ? 0.22f : 0.25f) : MzAk == TEXT("Death") ? 0.2f : MzAk == TEXT("Block") ? 0.12f : MzAk == TEXT("Hurt") ? 0.06f : MzAk == TEXT("Dodge") ? 0.07f : 0.1f;
@@ -205,6 +226,8 @@ void AGolaCharacter::PlayerAnim(const TCHAR* Act, bool bLoop, float Lock) {
 }
 
 void AGolaCharacter::UpdatePlayerAnim(float Dt) {
+	if (GolaMHAttivo) { static double MzUlt = 0.0; const double MzOra = FPlatformTime::Seconds(); if (MzOra - MzUlt > 4.0) { MzUlt = MzOra; USkeletalMeshComponent* Mm = GetMesh(); Mm->UpdateBounds();
+		UE_LOG(LogTemp, Warning, TEXT("[MH] controllo: mesh %s visibile %d nascosto %d attore nascosto %d pos %s ingombro %s anim %s corpo-nascosto %d"), *GetNameSafe(Mm->GetSkinnedAsset()), Mm->IsVisible() ? 1 : 0, Mm->bHiddenInGame ? 1 : 0, IsHidden() ? 1 : 0, *Mm->GetComponentLocation().ToString(), *Mm->Bounds.GetBox().ToString(), *PlayerAnimCur, bBodyHidden ? 1 : 0); } }
 	if (!bGolaBody) return;
 	PlayerAnimLock = FMath::Max(0.f, PlayerAnimLock - Dt);
 	if (WeaponMesh) { const FRotator WR(GArmaP, GArmaY, GArmaR); if (!WeaponMesh->GetRelativeRotation().Equals(WR, 0.01f)) WeaponMesh->SetRelativeRotation(WR); const FVector WL(GArmaX, 0.f, GArmaZ); if (!WeaponMesh->GetRelativeLocation().Equals(WL, 0.01f)) WeaponMesh->SetRelativeLocation(WL); }

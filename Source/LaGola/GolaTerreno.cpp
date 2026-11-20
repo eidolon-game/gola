@@ -131,7 +131,11 @@ void GolaTerrenoApplica(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cu
 		if (R < GtRBuco - 50.f || R > GtROut + 500.f || L.Z < -60.f || L.Z > 600.f) continue;
 		float MzZa = GolaTerrenoAltezza(L.X, L.Y); { FVector MzOr, MzEx; A->GetActorBounds(false, MzOr, MzEx); if (FMath::Max(MzEx.X, MzEx.Y) > 250.f && MzEx.Z < 60.f) { float MzMn = MzZa, MzMx = MzZa;   /* (20 nov) lastre larghe: al punto piu basso */
 			for (int32 Mc = 0; Mc < 4; Mc++) { const float Hc = GolaTerrenoAltezza(MzOr.X + ((Mc & 1) ? MzEx.X : -MzEx.X), MzOr.Y + ((Mc & 2) ? MzEx.Y : -MzEx.Y)); MzMn = FMath::Min(MzMn, Hc); MzMx = FMath::Max(MzMx, Hc); }
-			if (MzMx - MzMn > 450.f) A->SetActorHiddenInGame(true); MzZa = MzMn; } }
+			if (MzMx - MzMn > 450.f) A->SetActorHiddenInGame(true); MzZa = MzMn; }
+		  else if (FMath::Max(MzEx.X, MzEx.Y) > 200.f && MzEx.Z >= 60.f && MzEx.Z < 900.f) { float MzMn = MzZa, MzMx = MzZa;   /* (20 nov) muri sui pendii: dal punto piu basso e allungati fino a coprire il dislivello (prima salivano a scalini staccati) */
+			for (int32 Mc = 0; Mc < 4; Mc++) { const float Hc = GolaTerrenoAltezza(MzOr.X + ((Mc & 1) ? MzEx.X : -MzEx.X), MzOr.Y + ((Mc & 2) ? MzEx.Y : -MzEx.Y)); MzMn = FMath::Min(MzMn, Hc); MzMx = FMath::Max(MzMx, Hc); }
+			if (MzMx - MzMn > 40.f && MzMx - MzMn < 2500.f) { const float Dh = MzMx - MzMn; FVector Sc3 = A->GetActorScale3D(); const float Fz = (2.f * MzEx.Z + Dh) / (2.f * MzEx.Z); A->SetActorScale3D(FVector(Sc3.X, Sc3.Y, Sc3.Z * Fz)); MzZa = MzMn + Dh * 0.5f; }   /* centro alzato di meta dislivello: base sul punto piu basso, cima sopra il piu alto */
+			} }
 		A->SetActorLocation(L + FVector(0, 0, MzZa), false, nullptr, ETeleportType::TeleportPhysics); Spostati++;
 	}
 	FloorActors.Add(TA);

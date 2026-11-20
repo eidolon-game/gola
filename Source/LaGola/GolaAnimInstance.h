@@ -24,6 +24,7 @@ struct FGolaAnimProxy : public FAnimInstanceProxy {
 	FGolaAnimProxy() {}
 	FGolaAnimProxy(UAnimInstance* I) : FAnimInstanceProxy(I) {}
 	TArray<FGolaAnimStrato> Strati;   // copia per la valutazione (anche su un altro thread)
+	bool bFissaBacino = false;
 	virtual void PreUpdate(UAnimInstance* I, float Dt) override;
 	virtual bool Evaluate(FPoseContext& Output) override;
 };
@@ -36,6 +37,8 @@ public:
 	void Gioca(UAnimSequence* S, bool bLoop, float Fusione, bool bAllineaPasso = false);
 	void Velocita(float R) { if (Strati.Num()) Strati.Last().Rate = R; }
 	float Lunghezza() const;
+	/** (20 nov) corpo MetaHuman: radice e bacino restano nella posa di riposo (le animazioni riadattate li spostavano di decine di metri) */
+	bool bFissaBacino = false;
 	TArray<FGolaAnimStrato> Strati;   // dal più vecchio al più nuovo
 	virtual void NativeUpdateAnimation(float Dt) override;
 protected:

@@ -64,6 +64,27 @@ void AGolaCharacter::PhotoTick(float Dt) {
 	auto Mine = [&]() { PC->SetViewTarget(this); };
 	const float Wt = 2.5f;   // attesa prima di ogni scatto (streaming, ombre)
 	// (15 nov) -foto -fotocieli: il giro dei CIELI. Per ogni strato entra in un piano a cielo aperto e scatta verso il sole e verso l'affaccio più vicino.
+	// (20 nov) -foto -fotomh: il corpo e il volto modello di MetaHuman (dal plugin) nel camerino, accanto al corpo attuale. Fronte, lato, dietro.
+	if (FParse::Param(FCommandLine::Get(), TEXT("fotomh")) && GM) {
+		static TWeakObjectPtr<AActor> MzMh;
+		if (PhotoStep >= 4) { Mine(); EnterCreatorStage(false); PhotoStep = -1; UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE")); PC->ConsoleCommand(TEXT("quit")); return; }
+		bGodMode = true;
+		if (!bPhotoPrepared) { bPhotoPrepared = true;
+			if (PhotoStep == 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); EnterCreatorStage(true);
+				USkeletalMesh* Bd = LoadObject<USkeletalMesh>(nullptr, TEXT("/MetaHumanCharacter/Body/IdentityTemplate/SKM_Body.SKM_Body"));
+				USkeletalMesh* Fc = LoadObject<USkeletalMesh>(nullptr, TEXT("/MetaHumanCharacter/Face/SKM_Face.SKM_Face"));
+				UE_LOG(LogTemp, Warning, TEXT("[MH] corpo %s volto %s"), *GetNameSafe(Bd), *GetNameSafe(Fc));
+				if (Bd) { AActor* A = GetWorld()->SpawnActor<AActor>(GetActorLocation() + FVector(0.f, 150.f, -92.f), FRotator::ZeroRotator);
+					USkeletalMeshComponent* B = NewObject<USkeletalMeshComponent>(A, TEXT("Corpo")); A->SetRootComponent(B); B->SetSkeletalMesh(Bd); B->RegisterComponent(); A->SetActorLocation(GetActorLocation() + FVector(0.f, 150.f, -92.f));
+					if (Fc) { USkeletalMeshComponent* F = NewObject<USkeletalMeshComponent>(A, TEXT("Volto")); F->SetSkeletalMesh(Fc); F->SetupAttachment(B); F->RegisterComponent(); F->SetLeaderPoseComponent(B); }
+					FBox Bx = A->GetComponentsBoundingBox(true); UE_LOG(LogTemp, Warning, TEXT("[MH] ingombro %s"), *Bx.ToString()); MzMh = A; } }
+			const FVector C = GetActorLocation() + FVector(0.f, 75.f, 0.f); const float Ang = PhotoStep == 1 ? 0.f : PhotoStep == 2 ? 90.f : 180.f;
+			const FVector MzCm = C + FRotator(0.f, Ang, 0.f).RotateVector(FVector(330.f, 0.f, 10.f)); if (PhotoStep > 0) FreeCam(MzCm, (C - MzCm).Rotation()); }
+		const float Attesa = PhotoStep == 0 ? 6.f : 2.5f;
+		if (PhotoStep > 0 && PhotoT >= Attesa && PhotoT - Dt < Attesa) Shot(*FString::Printf(TEXT("mh_%d"), PhotoStep));
+		if (PhotoT >= Attesa + 0.6f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
+		return;
+	}
 	// (20 nov) -foto -fotocase: le case generate (GolaCasaProc) viste da vicino. Case scelte per distanza dalla Gola: bassifondi, popolo, verso le mura.
 	if (FParse::Param(FCommandLine::Get(), TEXT("fotocase")) && GM) {
 		static TArray<FVector> MzCase;
