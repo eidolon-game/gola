@@ -2330,7 +2330,7 @@ void AGolaGameMode::VoiceLine(const FString& Speaker, const FString& Text, bool 
 	else if (Has({ TEXT("tam") })) Pitch = 1.12f; else if (Has({ TEXT("nerys") })) Pitch = 1.14f; else if (Has({ TEXT("sela") })) Pitch = 1.07f; else if (Has({ TEXT("irma") })) Pitch = 0.92f; else if (Has({ TEXT("orwen") })) Pitch = 0.95f; else if (Has({ TEXT("???"), TEXT("gola"), TEXT("bocca") })) Pitch = 0.72f;
 	else if (Has({ TEXT("oste"), TEXT("garin") })) Pitch = 0.96f; else if (Has({ TEXT("diario") })) Pitch = 0.93f; else if (!Sp.IsEmpty()) Pitch = 0.94f + (GetTypeHash(Sp) % 13) * 0.01f;
 	const FString Nm = FString::Printf(TEXT("V_%08x_%s"), VoiceHash(Seg), bF ? TEXT("F") : TEXT("M"));
-	USoundBase* Snd = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Audio/Voci/%s.%s"), *Nm, *Nm));
+	USoundBase* Snd = GolaSoundPath(TEXT("/Game/LaGola/Audio/Voci/") + Nm);   /* (20 nov) con memoria: le voci mancanti non si cercano piu (ogni tentativo era uno scatto) */
 	if (!Snd) { static int32 Miss = 0; if (Miss++ < 20) UE_LOG(LogTemp, Log, TEXT("[Gola] voce mancante %s per \"%s\""), *Nm, *Seg.Left(50)); return; }
 	if (VoiceAC) VoiceAC->Stop();
 	VoiceAC = UGameplayStatics::SpawnSound2D(this, Snd, FGolaOpt::Get().Voci, Pitch, 0.f, nullptr, false, false);

@@ -88,7 +88,8 @@ void GolaVoragineCostruisci(UWorld* W, FVector GC, float RG, TArray<AActor*>& Fl
 			const float A = q / 40.f * 360.f + R.FRandRange(-2.f, 2.f); const float Ar = FMath::DegreesToRadians(A); const FVector D(FMath::Cos(Ar), FMath::Sin(Ar), 0.f);
 			UStaticMesh* M = Massi[R.RandRange(0, Massi.Num() - 1)]; const FVector E = M->GetBoundingBox().GetExtent();
 			const float S = R.FRandRange(500.f, 1100.f) / (2.f * FMath::Max3(1.f, (float)E.X, (float)E.Y));
-			const float Rr = RG + R.FRandRange(-450.f, 50.f), Z = R.FRandRange(-500.f, -80.f);
+			const float MzRag = S * FMath::Max3((float)E.X, (float)E.Y, (float)E.Z);   /* (20 nov) Brendon: "attorno alla Gola ci sono tutte le pietre, non si capisce che e una gola": i massi spuntavano sopra l orlo e facevano muro. Ora stanno tutti DENTRO il pozzo, con la cima almeno 1,5 m sotto il bordo: dall alto si vede l orlo e il vuoto */
+			const float Rr = RG - 150.f - MzRag * 0.6f + R.FRandRange(-200.f, 0.f), Z = -150.f - MzRag - R.FRandRange(0.f, 600.f);
 			Inst(M, FTransform(FRotator(R.FRandRange(15.f, 45.f), A + 180.f, R.FRandRange(-30.f, 30.f)), GC + D * Rr + FVector(0, 0, Z), FVector(S)), 9000.f); }
 	// 3) CATENE che pendono nel buio da sotto l'orlo, a grappoli: qualcuno, un tempo, ci calava qualcosa
 	if (Catena) {
@@ -98,7 +99,7 @@ void GolaVoragineCostruisci(UWorld* W, FVector GC, float RG, TArray<AActor*>& Fl
 				const float L = R.FRandRange(900.f, 2600.f); const float Sz = L / Hc;
 				Inst(Catena, FTransform(FRotator(0, A, 0), GC + D * (RG - 380.f) + FVector(0, 0, -300.f - L * 0.5f), FVector(1.f, 1.f, Sz)), 14000.f); } } }
 	// 4) LA NEBBIA nel pozzo: riempie dal basso, color cenere con un velo rosso; dall'orlo si vede sparire tutto nel latte
-	if (ALocalFogVolume* F = W->SpawnActor<ALocalFogVolume>(GC + FVector(0, 0, -3300.f), FRotator::ZeroRotator)) {
+	if (ALocalFogVolume* F = W->SpawnActor<ALocalFogVolume>(GC + FVector(0, 0, -6200.f), FRotator::ZeroRotator)) {   /* (20 nov) prima la cima era a -3 m: dall orlo il pozzo sembrava un lago piatto e scuro. Ora parte a ~-32 m: si vedono le pareti scendere */
 		const float Sc = (RG * 0.95f) / ULocalFogVolumeComponent::GetBaseVolumeSize();   /* la base (500) e il raggio: il volume resta dentro il pozzo */
 		F->SetActorScale3D(FVector(Sc, Sc, 3000.f / ULocalFogVolumeComponent::GetBaseVolumeSize()));   /* cima a -3 m */   /* cima a ~ -6 m: niente nebbia sopra la città */
 		if (ULocalFogVolumeComponent* C = F->GetComponent()) {

@@ -153,3 +153,17 @@ void GolaSentinellaTick(AGolaGameMode* GM, float Dt)
 		P->SetActorLocation(Salva + FVector(0, 0, 20.f), false, nullptr, ETeleportType::TeleportPhysics); GS.FermoT = 0.f;
 	}
 }
+
+// (20 nov) cache dei suoni (vedi GolaSoundPath in GolaAudio.h): il pacchetto mancante si verifica sul disco una volta sola, senza caricare nulla
+#include "Misc/PackageName.h"
+#include "Sound/SoundBase.h"
+USoundBase* GolaSoundPath(const FString& Package) {
+	static TMap<FString, TWeakObjectPtr<USoundBase>> Trovati; static TSet<FString> Mancanti;
+	if (Mancanti.Contains(Package)) return nullptr;
+	if (TWeakObjectPtr<USoundBase>* F = Trovati.Find(Package)) if (F->IsValid()) return F->Get();
+	if (!FPackageName::DoesPackageExist(Package)) { Mancanti.Add(Package); return nullptr; }
+	const FString Nome = FPackageName::GetShortName(Package);
+	USoundBase* S = LoadObject<USoundBase>(nullptr, *(Package + TEXT(".") + Nome), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!S) { Mancanti.Add(Package); return nullptr; }
+	S->AddToRoot(); Trovati.Add(Package, S); return S;
+}

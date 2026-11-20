@@ -23,6 +23,7 @@
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/PackageName.h"
 UStaticMesh* GolaEnvMesh(const FString& Nome);   // GolaAssetReali.cpp: modello fotografico Poly Haven se c'è, altrimenti il vecchio kit
 
 void GolaGroundRig(ASkeletalMeshActor* SA, float GroundZ);
@@ -530,14 +531,28 @@ void AGolaGameMode::CrowdTick(float Dt, AGolaCharacter* P) {
 		// (13 nov, Brendon: "gli npc compaiono e scompaiono") Prima i 28 più vicini prendevano il corpo a ogni giro: nelle piazze affollate
 		// il 28° e il 29° si scambiavano di continuo e la gente lampeggiava a 15-25 m. Ora: RAGGIO ADATTIVO (dove c'è folla si accorcia, così
 		// dentro ci stanno solo quelli che hanno un corpo), chi ha il corpo LO TIENE, e un nuovo arrivato lo prende solo se è molto più vicino del più lontano.
-		static float RaggioC2 = 0.f; { float Rv2 = CrowdMid * CrowdMid; const int32 Np = CrowdPool.Num(); if (Np > 4 && Vis.Num() > Np - 4) Rv2 = FMath::Min(Rv2, Vis[Np - 5].Key);
-		  RaggioC2 = RaggioC2 <= 0.f ? Rv2 : FMath::Lerp(RaggioC2, Rv2, 0.15f); }
-		TMap<int32, float> DistA; for (const auto& V : Vis) DistA.Add(V.Value, V.Key);
-		for (const auto& V : Vis) if (Crowd[V.Value].Body >= 0 && V.Key < RaggioC2 * 1.5f && Want.Num() < CrowdPool.Num()) Want.Add(V.Value);   // chi ce l'ha lo tiene (con margine)
-		for (const auto& V : Vis) { if (Want.Contains(V.Value)) continue; if (V.Key > RaggioC2) break;
-			if (Want.Num() < CrowdPool.Num()) { Want.Add(V.Value); continue; }
-			int32 Lontano = -1; float Ld = -1.f; for (int32 Wi : Want) { const float Dw = DistA.FindRef(Wi); if (Dw > Ld) { Ld = Dw; Lontano = Wi; } }
-			if (Lontano >= 0 && V.Key < Ld * 0.36f) { Want.Remove(Lontano); Want.Add(V.Value); } else break; }   // ruba solo se è a meno di 0,6 volte la distanza del più lontano
+		// (20 nov) Brendon: "gli omini spariscono, ricompaiono". L'osservatore li ha contati: decine al minuto, anche a 8-12 m, con salti di 20-37 m
+		// (un corpo passato a un altro abitante davanti alla camera). Regola degli open world: CHI SI VEDE NON CAMBIA MAI.
+		// - un corpo si toglie solo se l'abitante non e inquadrato (alle spalle o di lato) o e oltre 45 m;
+		// - un corpo nuovo si da solo a chi non e inquadrato o e lontano (oltre 35 m, nella foschia): non si "accende" nessuno davanti agli occhi;
+		// - i corpi si preparano anche per chi ti sta alle spalle: girandoti la gente c'e gia.
+		(void)Vis;
+		auto InVista = [&](const FVector& Pp) { const FVector D = Pp - CamL; const float L = D.Size2D(); return L < 250.f || FVector::DotProduct(D / FMath::Max(L, 1.f), Fw) > 0.2f; };
+		const float RLasc2 = (CrowdFar + 500.f) * (CrowdFar + 500.f), RNasce2 = 3500.f * 3500.f;
+		for (const FGolaCrowdBody& B : CrowdPool) if (B.Agent >= 0) { const FGolaCrowdAgent& A = Crowd[B.Agent]; if (A.bDead) continue;
+			const float D2 = FVector::DistSquared2D(A.Pos, CamL); const bool bVisto = InVista(A.Pos) && D2 < RLasc2;
+			if (bVisto || (!A.bInside && D2 < RLasc2)) Want.Add(B.Agent); }   // chi e entrato in casa resta finche non ti giri
+		TArray<TPair<float, int32>> Cand;
+		for (int32 i = 0; i < Crowd.Num(); i++) { const FGolaCrowdAgent& A = Crowd[i]; if (A.bDead || A.bInside || A.Body >= 0) continue;
+			const float D2 = FVector::DistSquared2D(A.Pos, CamL); if (D2 > CrowdFar * CrowdFar) continue;
+			if (InVista(A.Pos) && D2 < RNasce2 && !A.bOccluded) continue;   // comparirebbe davanti agli occhi: aspetta che ti giri o che si allontani
+			Cand.Add({ D2, i }); }
+		Cand.Sort([](const TPair<float, int32>& X, const TPair<float, int32>& Y) { return X.Key < Y.Key; });
+		for (const auto& C : Cand) {
+			if (Want.Num() < CrowdPool.Num()) { Want.Add(C.Value); continue; }
+			int32 Lontano = -1; float Ld = -1.f;   // pool pieno: si libera il corpo piu lontano tra quelli NON inquadrati, se e molto piu lontano
+			for (int32 Wi : Want) { const FGolaCrowdAgent& Aw = Crowd[Wi]; if (InVista(Aw.Pos)) continue; const float Dw = FVector::DistSquared2D(Aw.Pos, CamL); if (Dw > Ld) { Ld = Dw; Lontano = Wi; } }
+			if (Lontano >= 0 && C.Key < Ld * 0.5f) { Want.Remove(Lontano); Want.Add(C.Value); } else break; }
 		(void)Imp;   // (12 nov) niente più sagome a cilindro: lampeggiavano
 		for (FGolaCrowdBody& B : CrowdPool) if (B.Agent >= 0 && !Want.Contains(B.Agent)) { Crowd[B.Agent].Body = -1; B.Agent = -1; if (B.Spada.IsValid()) { B.Spada->Destroy(); B.Spada = nullptr; } if (AActor* X = B.A.Get()) X->SetActorHiddenInGame(true); }
 		for (int32 Ai : Want) { if (Crowd[Ai].Body >= 0) continue; for (int32 b = 0; b < CrowdPool.Num(); b++) if (CrowdPool[b].Agent < 0) { CrowdPool[b].Agent = Ai; Crowd[Ai].Body = b; if (AActor* X = CrowdPool[b].A.Get()) { X->SetActorLocation(FVector(Crowd[Ai].Pos.X, Crowd[Ai].Pos.Y, X->GetActorLocation().Z)); X->SetActorHiddenInGame(false); } break; } }
@@ -593,7 +608,10 @@ void AGolaGameMode::CrowdTick(float Dt, AGolaCharacter* P) {
 				Sw->SetActorLocation(K->GetSocketLocation(Osso) + K->GetSocketRotation(Osso).RotateVector(FVector(0, 0, 38.f))); B.Spada = Sw; } }
 		else if (!bDuello && B.Spada.IsValid()) { B.Spada->Destroy(); B.Spada = nullptr; }
 		const TCHAR* Act = A.FleeT > 0.f ? TEXT("Run") : A.bMoving ? TEXT("Walk") : bDuello ? ((b + (int32)(GetWorld()->GetTimeSeconds() / 2.5f)) % 2 ? TEXT("Attack") : TEXT("Attack2")) : bTiro ? TEXT("Attack2") : TEXT("Idle");
-		if (B.Anim != Act) if (UAnimSequence* S = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/A_%s_%s.A_%s_%s"), *B.Asset, *B.Asset, Act, *B.Asset, Act))) {
+		static TSet<FString> MzAnimMancanti; const FString MzAk = FString::Printf(TEXT("/Game/LaGola/Creatures/%s/A_%s_%s"), *B.Asset, *B.Asset, Act);   /* (20 nov) animazione mancante: si cercava a ogni fotogramma (caricamento sincrono = scatto) */
+		if (B.Anim != Act && MzAnimMancanti.Contains(MzAk)) B.Anim = Act;
+		if (B.Anim != Act) { if (!FPackageName::DoesPackageExist(MzAk)) MzAnimMancanti.Add(MzAk); }
+		if (B.Anim != Act && !MzAnimMancanti.Contains(MzAk)) if (UAnimSequence* S = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/A_%s_%s.A_%s_%s"), *B.Asset, *B.Asset, Act, *B.Asset, Act))) {
 #if WITH_EDITOR
 			S->WaitOnExistingCompression(true); if (!S->IsCompressedDataValid()) continue;   // animazione ancora in compressione (gioco lanciato dall'editor): crash come per i mostri
 #endif

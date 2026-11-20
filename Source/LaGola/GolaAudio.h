@@ -31,9 +31,10 @@ struct FGolaOpt {
 		L.Add(FString::Printf(TEXT("scossa=%.2f"), Scossa)); L.Add(FString::Printf(TEXT("interfaccia=%.2f"), Interfaccia)); L.Add(FString::Printf(TEXT("doppiaggio=%d"), bVoci ? 1 : 0));
 		if (!FParse::Param(FCommandLine::Get(), TEXT("collaudo"))) FFileHelper::SaveStringArrayToFile(L, *Path()); }
 };
-inline USoundBase* GolaSound(const FString& Name) {
-	return LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Audio/S_%s.S_%s"), *Name, *Name));
-}
+/** (20 nov) suono per percorso, con memoria: chi c'e resta caricato, chi manca non si cerca piu. Prima ogni suono mancante (voci non doppiate,
+ *  la campana) rifaceva LoadObject a vuoto, e ogni tentativo bloccava il gioco con un caricamento sincrono: 313 scatti in mezz'ora di partita di Brendon. */
+LAGOLA_API USoundBase* GolaSoundPath(const FString& Package);
+inline USoundBase* GolaSound(const FString& Name) { return GolaSoundPath(FString::Printf(TEXT("/Game/LaGola/Audio/S_%s"), *Name)); }
 // attenuazione condivisa: pieno volume entro 6 m, sfuma fino a 30 m (i WAV non hanno attenuazione propria)
 inline USoundAttenuation* GolaAttenuation() {
 	static TWeakObjectPtr<USoundAttenuation> Cached;

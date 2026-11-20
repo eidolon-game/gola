@@ -41,6 +41,43 @@
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/Material.h"
+// (20 nov) OSSERVATORE — Brendon: "i tuoi test fanno schifo, gioca come un umano: lagga di brutto, i personaggi spariscono e ricompaiono".
+// Gira in ogni partita (anche quella giocata a mano: gola.Osserva 1, acceso con -camminata/-osserva) e annota in Saved\osservatore.txt:
+// - gli SCATTI: fotogrammi oltre 50 ms (tempo vero, non rallentato), con il posto; ogni 10 s fps medi, fotogramma peggiore e 99° percentile;
+// - il POPPING: personaggi (mesh scheletriche) davanti alla camera entro 30 m che appaiono, spariscono o saltano di oltre 3 m in un fotogramma.
+static int32 GOssV = 0; static FAutoConsoleVariableRef GOssCv(TEXT("gola.Osserva"), GOssV, TEXT("1 = annota scatti e personaggi che appaiono/spariscono in Saved/osservatore.txt"));
+int32 GOssFotoFrame = -100;   // fotogramma in cui si e chiesta una foto: lo scatto che segue e colpa della foto, non del gioco
+static void GolaOsservatore(UWorld* W, APlayerController* PC, float Tgioco) {
+	if (!W || !PC || !PC->PlayerCameraManager) return;
+	static TArray<FString> OLog; static float AccT = 0.f, Peggio = 0.f; static int32 Frames = 0, Scatti = 0, ScattiTot = 0, Pop = 0; static TArray<float> Tempi;
+	auto ONote = [&](const FString& L) { OLog.Add(FString::Printf(TEXT("[%6.1fs] %s"), Tgioco, *L)); UE_LOG(LogTemp, Warning, TEXT("[OSSERVA] %s"), *L);
+		if (OLog.Num() % 10 == 1 || L.StartsWith(TEXT("==="))) FFileHelper::SaveStringArrayToFile(OLog, *(FPaths::ProjectSavedDir() / TEXT("osservatore.txt")), FFileHelper::EEncodingOptions::ForceUTF8); };
+	if (OLog.Num() == 0) ONote(TEXT("=== OSSERVATORE — ") + FDateTime::Now().ToString());
+	const float Dv = (float)FApp::GetDeltaTime(); const FVector Cam = PC->PlayerCameraManager->GetCameraLocation(); const FVector Fw = PC->PlayerCameraManager->GetCameraRotation().Vector();
+	const bool bColpaFoto = GFrameCounter - (uint64)FMath::Max(0, GOssFotoFrame) <= 1;
+	if (Tgioco > 5.f && !bColpaFoto) { Frames++; AccT += Dv; Tempi.Add(Dv); Peggio = FMath::Max(Peggio, Dv);
+		if (Dv > 0.05f) { Scatti++; ScattiTot++; if (Scatti <= 12) ONote(FString::Printf(TEXT("SCATTO %.0f ms a (%.0f,%.0f,%.0f)"), Dv * 1000.f, Cam.X, Cam.Y, Cam.Z)); } }
+	if (AccT >= 10.f && Frames > 0) { Tempi.Sort(); const float P99 = Tempi[FMath::Clamp((int32)(Tempi.Num() * 0.99f), 0, Tempi.Num() - 1)];
+		ONote(FString::Printf(TEXT("=== 10 s: %.0f fps medi, 99%% sotto %.0f ms, peggiore %.0f ms, scatti >50 ms: %d (totale %d), popping totale %d"), Frames / AccT, P99 * 1000.f, Peggio * 1000.f, Scatti, ScattiTot, Pop));
+		AccT = 0.f; Frames = 0; Scatti = 0; Peggio = 0.f; Tempi.Reset(); }
+	struct FOssS { FVector Pos; bool bVis; uint64 Fr; };
+	static TMap<TWeakObjectPtr<USkeletalMeshComponent>, FOssS> Visti; static uint64 UltimoFr = 0; static int32 PopLog = 0;
+	auto Davanti = [&](const FVector& P) { const FVector D = P - Cam; const float L = D.Size(); return L < 3000.f && L > 150.f && FVector::DotProduct(D / L, Fw) > 0.55f; };
+	APawn* Me = PC->GetPawn();
+	for (TObjectIterator<USkeletalMeshComponent> It; It; ++It) { USkeletalMeshComponent* C = *It;
+		if (!C || C->GetWorld() != W || !C->IsRegistered() || !C->GetOwner() || C->GetOwner() == Me || (Me && C->GetOwner()->GetOwner() == Me) || C->GetAttachmentRootActor() == Me) continue;
+		const FVector P = C->GetComponentLocation(); const bool bVis = C->IsVisible() && !C->GetOwner()->IsHidden() && !C->bHiddenInGame;
+		FOssS* S = Visti.Find(C);
+		if (!S) { if (UltimoFr > 0 && bVis && Davanti(P) && Tgioco > 8.f) { Pop++; if (PopLog++ < 60) ONote(FString::Printf(TEXT("APPARE davanti a %.0f m: %s (%s)"), FVector::Dist(P, Cam) / 100.f, *GetNameSafe(C->GetOwner()), *GetNameSafe(C->GetSkeletalMeshAsset()))); }
+			Visti.Add(C, { P, bVis, GFrameCounter }); continue; }
+		if (Tgioco > 8.f && (Davanti(P) || Davanti(S->Pos))) {
+			if (S->bVis != bVis) { Pop++; if (PopLog++ < 60) ONote(FString::Printf(TEXT("%s davanti a %.0f m: %s (%s)"), bVis ? TEXT("RICOMPARE") : TEXT("SPARISCE"), FVector::Dist(P, Cam) / 100.f, *GetNameSafe(C->GetOwner()), *GetNameSafe(C->GetSkeletalMeshAsset()))); }
+			else if (bVis && FVector::Dist(P, S->Pos) > 300.f) { Pop++; if (PopLog++ < 60) ONote(FString::Printf(TEXT("SALTA di %.0f m davanti: %s (%s)"), FVector::Dist(P, S->Pos) / 100.f, *GetNameSafe(C->GetOwner()), *GetNameSafe(C->GetSkeletalMeshAsset()))); } }
+		S->Pos = P; S->bVis = bVis; S->Fr = GFrameCounter; }
+	for (auto It = Visti.CreateIterator(); It; ++It) if (!It.Key().IsValid()) { if (Tgioco > 8.f && It.Value().bVis && Davanti(It.Value().Pos)) { Pop++; if (PopLog++ < 60) ONote(FString::Printf(TEXT("SPARISCE (distrutto) davanti a %.0f m"), FVector::Dist(It.Value().Pos, Cam) / 100.f)); } It.RemoveCurrent(); }
+	UltimoFr = GFrameCounter;
+}
+void GolaOsservatoreTick(UWorld* W, APlayerController* PC, float T) { static const bool bCmd = FParse::Param(FCommandLine::Get(), TEXT("camminata")) || FParse::Param(FCommandLine::Get(), TEXT("osserva")); if (GOssV || bCmd) GolaOsservatore(W, PC, T); }
 
 static FAutoConsoleCommandWithWorld GolaCollaudoCmd(TEXT("gola.Collaudo"), TEXT("Prova automatica di tutti i comandi e sistemi"),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W) { if (AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(W, 0))) { if (P->UIState != 3) P->StartPlay(); P->StartSelfTest(); } }));
@@ -1250,7 +1287,7 @@ void AGolaCharacter::PartitaTick(float Dt) {
 			Leg = 0; CNote(FString::Printf(TEXT("%d tappe, parto da (%.0f,%.0f)"), Tappe.Num(), GetActorLocation().X, GetActorLocation().Y)); }
 		if (GM->InDialogue()) { GM->Choose(0); return; }
 		if (Leg >= Tappe.Num() || PartitaT > 1000.f) { CNote(FString::Printf(TEXT("FINE: tappe raggiunte fino alla %d su %d, blocchi %d"), FMath::Min(Leg, Tappe.Num()), Tappe.Num(), CBlocchi)); PartitaT = -1.f; PC->ConsoleCommand(TEXT("quit")); return; }
-{ static float CVidT = 0.f; static int32 CVidN = 0; static const bool bNoVid = FParse::Param(FCommandLine::Get(), TEXT("novideo")); if (!bNoVid && (CVidT -= Dt) <= 0.f && CVidN < 20000) {   /* -novideo: misura degli fps pulita */ CVidT = 0.1f; FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Video") / TEXT("camminata") / FString::Printf(TEXT("f%05d_tappa%d.png"), CVidN++, Leg), true, false); } }   /* video della camminata: un fotogramma al secondo */
+{ static float CVidT = 0.f; static int32 CVidN = 0; static const bool bNoVid = FParse::Param(FCommandLine::Get(), TEXT("novideo")); if (!bNoVid && (CVidT -= Dt) <= 0.f && CVidN < 20000) {   /* -novideo: misura degli fps pulita */ CVidT = 1.0f; { extern int32 GOssFotoFrame; GOssFotoFrame = (int32)GFrameCounter; } FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Video") / TEXT("camminata") / FString::Printf(TEXT("f%05d_tappa%d.png"), CVidN++, Leg), true, false); } }   /* video della camminata: un fotogramma al secondo */
 		const FVector CGoal = Tappe[Leg].Dove; const float CDist = FVector::Dist2D(CGoal, GetActorLocation()); LegT += Dt;
 		auto Foto = [&](const FString& Pre) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Foto") / FString::Printf(TEXT("camminata_%02d_%s.png"), CShot++, *Pre), true, false); };
 		if (CDist < 280.f) { CNote(FString::Printf(TEXT("ARRIVATO a %s in %.0f s"), *Tappe[Leg].Nome, LegT)); Foto(TEXT("arrivo")); Leg++; LegT = 0.f; CPathT = 0.f; return; }
@@ -1260,7 +1297,12 @@ void AGolaCharacter::PartitaTick(float Dt) {
 		if (CPathT <= 0.f || FVector::Dist2D(CWp, GetActorLocation()) < 90.f) { CPathT = 0.5f; CWp = CGoal;
 			if (UNavigationSystemV1* CNav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld())) if (UNavigationPath* CPth = CNav->FindPathToLocationSynchronously(GetWorld(), GetActorLocation(), CGoal)) if (CPth->PathPoints.Num() > 1) {
 				CWp = CPth->PathPoints[1]; static int32 AvvisoParz = -1; if (CPth->IsPartial() && AvvisoParz != Leg) { AvvisoParz = Leg; CNote(FString::Printf(TEXT("percorso PARZIALE verso %s (il navmesh non ci arriva)"), *Tappe[Leg].Nome)); } } }
-		const FVector CSteer = CWp - GetActorLocation(); PC->SetControlRotation(FRotator(-12.f, CSteer.Rotation().Yaw, 0.f));
+		{ /* (20 nov) come un umano: ogni ~9 s si ferma e si guarda intorno (le sparizioni si vedono girando la camera); arrivando alla Gola la guarda ad altezza d occhi */
+		  static float CGuardaT = 6.f, CGiroT = 0.f; static float CGiroYaw = 0.f; static bool bFotoGola = false;
+		  if (CGiroT > 0.f) { CGiroT -= Dt; const float Fz = 1.f - CGiroT / 2.6f; PC->SetControlRotation(FRotator(-6.f, CGiroYaw + FMath::Sin(Fz * 2.f * PI) * 80.f, 0.f)); CLast = GetActorLocation(); CStuckT = 0.f; return; }
+		  if ((CGuardaT -= Dt) <= 0.f) { CGuardaT = FMath::FRandRange(7.f, 11.f); CGiroT = 2.6f; CGiroYaw = (CWp - GetActorLocation()).Rotation().Yaw; return; }
+		  if (!bFotoGola && Tappe[Leg].Nome.StartsWith(TEXT("orlo della Gola")) && CDist < 3200.f) { bFotoGola = true; PC->SetControlRotation(FRotator(-4.f, (GM->GolaVoragine - GetActorLocation()).Rotation().Yaw, 0.f)); { extern int32 GOssFotoFrame; GOssFotoFrame = (int32)GFrameCounter; } Foto(TEXT("verso_la_gola")); CNote(TEXT("foto: la Gola vista arrivando a piedi")); return; } }
+		const FVector CSteer = CWp - GetActorLocation(); PC->SetControlRotation(FRotator(-6.f, CSteer.Rotation().Yaw, 0.f));
 		static float CDetT = 0.f; static int32 CDetSide = 1, CDetN = 0; static FVector CFotoPos = FVector(1e9f);   /* aggira gli ostacoli come farebbe un umano: di lato, poi avanti */
 		if (CDetT > 0.f) { CDetT -= Dt; Inj(IA_Move, FVector((float)CDetSide, 0.25f, 0)); } else Inj(IA_Move, FVector(0, 1, 0));
 		if (FVector::Dist2D(CLast, GetActorLocation()) < 12.f && CDetT <= 0.f) { if ((CStuckT += Dt) > 1.2f) { CStuckT = 0.f; CDetN++; CDetSide = (CDetN % 2) ? 1 : -1; CDetT = 1.2f + 0.6f * FMath::Min(CDetN, 6);   /* ostacolo: aggiro, alternando i lati e allargando */

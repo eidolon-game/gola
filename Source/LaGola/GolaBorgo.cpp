@@ -180,9 +180,10 @@ void AGolaGameMode::BuildBorgo(TSet<FIntPoint>& Used, TFunctionRef<void(FVector,
 			if (UMaterialInterface* Mw = TexMatFor(PozzoW, Cw, Scw, 21)) if (UStaticMeshComponent* Pc = PozzoW->FindComponentByClass<UStaticMeshComponent>()) Pc->SetMaterial(0, Mw); } }
 	  const int32 NR = 96;
 	  for (int32 k = 0; k < NR; k++) { const float A = k / (float)NR * 360.f; const FVector D = (BPol(1.f, A) - BGola).GetSafeNormal2D();
-		const FVector Rp = GC + D * RG;
-		if (NatRocce.Num()) Add(NatRocce[k % NatRocce.Num()], Rp + FVector(0, 0, 40), FVector(1.6f + (k % 3) * 0.5f), A + k * 37.f);   // il parapetto di roccia sull'orlo (blocca il passo)
-		else Add(IPietra, Rp + FVector(0, 0, 120 + (k % 4) * 40), FVector(4.5f, 2.5f, 2.4f + (k % 4) * 0.8f), A + 90.f);
+		const FVector Rp = GC + D * RG; (void)Rp;
+		/* (20 nov) Brendon: "attorno alla Gola ci sono tutte le pietre: arrivando non capisci che e una gola, vedi un muro di sassi". Il parapetto era di 96 massi
+		   alti 2-3 m. Ora: una staccionata bassa di legno sull'orlo (qui sotto, dopo il giro) e solo qualche sasso piccolo, fuori dal bordo: si vedono l'orlo e il vuoto. */
+		if (NatRocce.Num() && k % 4 == 1) Add(NatRocce[k % NatRocce.Num()], GC + D * (RG + 260.f + (k % 3) * 90.f) + FVector(0, 0, 10), FVector(0.45f + (k % 3) * 0.15f), A + k * 37.f);
 		if (k % 12 == 6) {   // PIATTAFORMA di legno a sbalzo sul vuoto, con la ringhiera e una lanterna: da qui si guarda giù
 			const FVector Pf = GC + D * (RG - 250.f);
 			Add(ILegno, Pf + FVector(0, 0, 10), FVector(5.f, 3.f, 0.25f), A + 90.f);
@@ -190,6 +191,14 @@ void AGolaGameMode::BuildBorgo(TSet<FIntPoint>& Used, TFunctionRef<void(FVector,
 			Add(ILegno, Pf - D * 140.f + FVector(0, 0, 90), FVector(5.f, 0.12f, 0.12f), A + 90.f);
 			if (Lampione) Prop(Lampione, Pf + D * 200.f, FVector(1), FLinearColor(1, 1, 1, 0)); }
 		if (k % 24 == 18 && Carro) Prop(Carro, GC + D * (RG + 700.f), FVector(1), FLinearColor(1, 1, 1, 0)); }
+	  { /* la staccionata dell'orlo: tratti da 3 m tangenti al bordo, aperta davanti alle piattaforme (hanno la loro ringhiera) */
+		const float Rf = RG - 40.f; const int32 NF = FMath::CeilToInt(2.f * PI * Rf / 300.f);
+		for (int32 f = 0; f < NF; f++) { const float MzAf = (f + 0.5f) / NF * 360.f; bool bVarco = false;
+			for (int32 Mzk = 6; Mzk < NR; Mzk += 12) { const float MzAp = Mzk / (float)NR * 360.f; if (FMath::Abs(FMath::FindDeltaAngleDegrees(MzAf, MzAp)) < 2.6f) bVarco = true; }
+			if (bVarco) continue;
+			const FVector MzDf = (BPol(1.f, MzAf) - BGola).GetSafeNormal2D(); const FVector MzPf = GC + MzDf * Rf;
+			if (IFence) Add(IFence, MzPf + FVector(0, 0, -45), FVector(1.f, 1.f, 1.f), MzDf.Rotation().Yaw + 90.f);
+			else Add(ILegno, MzPf + FVector(0, 0, 40), FVector(3.f, 0.1f, 1.f), MzDf.Rotation().Yaw + 90.f); } }
 	  // gli argani dei Discensori sull'orlo (quello vero, con la gru, è a sud, sulla Piazza del Pozzo)
 	  if (UStaticMesh* Gru = Env(TEXT("Argano_Marcio"))) for (float A : { 30.f, 150.f, 210.f, 330.f }) { AActor* X = Prop(Gru, GC + (BPol(1.f, A) - BGola).GetSafeNormal2D() * (RG + 350.f), FVector(1), FLinearColor(1, 1, 1, 0)); if (X) X->SetActorRotation(FRotator(0, A + 180.f, 0)); }
 	  Cartello(GC + FVector(RG + 900.f, 0, 0), TEXT("luogo:servizio"), TEXT("L'orlo della Gola — Nessuno ne ha mai visto il fondo. Il Concilio dice che è una miniera. Il vento che sale dice altro.")); }

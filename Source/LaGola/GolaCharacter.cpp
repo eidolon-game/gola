@@ -917,7 +917,7 @@ void AGolaCharacter::VuotoTick(float Dt) {
 
 bool GolaVistaAttiva();   /* GolaHUD.cpp: menu PERSONAGGIO aperto */
 void GolaArmaVfxTick(AGolaCharacter* P, float Dt);   /* GolaArmaVfx.cpp: elemento sulla lama e scia dei fendenti */
-void AGolaCharacter::Tick(float Dt) { GOLA_PROF("Personaggio"); GolaArmaVfxTick(this, Dt);
+void AGolaCharacter::Tick(float Dt) { GOLA_PROF("Personaggio"); GolaArmaVfxTick(this, Dt); { extern void GolaOsservatoreTick(UWorld*, APlayerController*, float); static float MzOssT = 0.f; MzOssT += Dt; GolaOsservatoreTick(GetWorld(), Cast<APlayerController>(GetController()), MzOssT); }   /* (20 nov) scatti e popping: Saved/osservatore.txt */
 	Super::Tick(Dt);
 	UpdatePlayerAnim(Dt); AuraTick(Dt); AdeguaStileAllArma(); StatiTick(Dt); GolaEbbrezzaTick(this);
 	GolaFameTick(this, Dt);   /* (19 nov) la Fame si spegne se non attacchi */
