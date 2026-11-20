@@ -143,3 +143,23 @@ Parla sempre **italiano**. Brendon fa il tester e dà review; il codice lo scriv
   - Il corpo e il volto modello del plugin (`/MetaHumanCharacter/Body/IdentityTemplate/SKM_Body`, `/MetaHumanCharacter/Face/SKM_Face`) si usano senza login. Prova `-corpomh` / `gola.CorpoMH`, spenta.
   - Le animazioni riadattate dal corpo MakeHuman (`gola_mh_retarget.py`) hanno pose sbagliate: rifarle dai Mixamo originali.
 - **Launcher Epic**: i clic automatici non funzionano (dialogo "associa .uproject" bloccato).
+
+## Fatto la mattina del 20 nov (Claude Code)
+- **Corpo MetaHuman completo** (`-corpomh`, `GIOCA_PROVA_METAHUMAN.bat`):
+  - Pelle, occhi, denti e ciglia dal plugin (`GolaMHVesti` in GolaPlayerBody.cpp).
+  - Texture del corpo con la biancheria di lino: `Tools\Blender\mh_corpo_bc.py` → `gola_mh_tex_importa.py`.
+  - Abiti medievali MakeHuman adattati al corpo, pipeline in tre passi:
+    1. `gola_mh_esporta_corpo.py` esporta corpo e volto in **glTF**; l'FBX va in crash con `MeshObject` assert.
+    2. `Tools\Blender\mh_abiti_adatta.py`: scheletro MakeHuman nelle proporzioni MetaHuman, shrinkwrap a 12 mm, esportazione di una **mesh statica**.
+    3. `gola_mh_abiti_import.py`: con Geometry Script trasferisce i pesi dal corpo e crea lo skeletal mesh sullo scheletro MetaHuman vero. Così l'orientamento delle ossa resta giusto per il leader pose.
+  - Capelli con lo stesso metodo: `mh_capelli_adatta.py` + `gola_mh_capelli_import.py`, tutti i pesi sull'osso `head`.
+- **Trappole**:
+  - I materiali vanno passati nelle opzioni di `create_new_skeletal_mesh_asset_from_mesh`: impostati dopo, tutte le sezioni prendono il primo.
+  - Prima di unire gli oggetti in Blender, dai lo stesso nome alle UV.
+  - Il volto glTF ha un'origine 11 cm più in alto della giuntura `head` del corpo.
+  - Il primo scatto dopo l'avvio mostra la pelle bianca: lo shader MetaHuman è ancora in compilazione.
+- **Groom MetaHuman** (`gola.MHCapelli`): spenti, sul volto modello i ciuffi escono dietro la nuca.
+- **Soglia**:
+  - Impronte delle case (`GCkImpronte`, `CkLibero`, margine 150 cm, `GolaCasaOccupa` per chiesa, torre e stalla): le file non si compenetrano più.
+  - `GtGriglia` lavora per anelli [RMin, RMax) con i vertici spinti sui cerchi: niente bordo a scalini tra città, campagna e monti.
+  - Campagna a prato con `aerial_grass_rock` (Poly Haven, `gola_pbr_solo_tex.py`).

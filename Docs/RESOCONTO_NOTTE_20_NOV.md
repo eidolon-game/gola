@@ -50,6 +50,11 @@
 
 ## Cosa resta
 - Il corpo del giocatore resta brutto finché non arriva il MetaHuman. Le chiazze sul corpo sono buchi veri nei vestiti "strappati", non un errore di disegno.
-- **Corpo MetaHuman in prova: `GIOCA_PROVA_METAHUMAN.bat`**. È il corpo e il volto modello di MetaHuman, con anatomia vera e mani vere, e funziona anche senza login. Le animazioni vengono dai file Mixamo originali (pacchetto Spada e Scudo) e le ha riadattate lo strumento di Unreal: guardia, passo, corsa e attacchi ora sono naturali. Ha già la pelle vera di MetaHuman (con la luce che passa sotto la pelle), occhi, denti e ciglia, e una biancheria di lino dipinta sulla texture: mai nudo. Mancano gli abiti medievali e i capelli: i capelli del plugin sono pronti, ma sul volto modello escono dietro la nuca, quindi restano spenti. Il volto è quello standard: quello personalizzato arriverà con il login MetaHuman. `GIOCA.bat` usa ancora il corpo vecchio.
+- **Corpo MetaHuman in prova: `GIOCA_PROVA_METAHUMAN.bat`**. È il corpo e il volto modello di MetaHuman, con anatomia vera e mani vere, e funziona anche senza login. Le animazioni vengono dai file Mixamo originali (pacchetto Spada e Scudo) e le ha riadattate lo strumento di Unreal: guardia, passo, corsa e attacchi ora sono naturali. Ha la pelle vera di MetaHuman (con la luce che passa sotto la pelle), occhi, denti e ciglia, e **è vestito**: tunica a maglia di ferro con maniche di cuoio, gonna di cuoio, pantaloni e stivali, presi dai personaggi medievali MakeHuman e adattati al corpo MetaHuman. Ha anche i capelli a treccia. Abiti e capelli seguono tutte le animazioni. Il volto è quello standard: quello personalizzato arriverà con il login MetaHuman.
+
+### Soglia, mattina del 20
+- Le file di case non si compenetrano più agli angoli: le case che toccherebbero un altro edificio vengono saltate e lasciano un vicolo.
+- Il confine tra il fango della città e la campagna era a gradini, con fessure chiare: ora è una curva pulita.
+- La campagna è un prato con sassi (texture fotografica Poly Haven) invece della sabbia beige. `GIOCA.bat` usa ancora il corpo vecchio.
 - Mostri ancora stilizzati, "di plastica": servono modelli migliori (Paragon).
 - Prestazioni: nelle prove automatiche Soglia resta sempre a circa 48-50 fps, anche spegnendo a turno oggetti, istanze e personaggi. Il limite non è la scena: con ogni probabilità è il rallentamento di Unreal per le finestre in secondo piano (le prove girano a priorità bassa e senza il fuoco della finestra). Con GIOCA.bat a schermo intero dovrebbe andare meglio: dimmi quanti fps vedi.
