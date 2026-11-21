@@ -57,7 +57,7 @@ static void GolaOsservatore(UWorld* W, APlayerController* PC, float Tgioco) {
 		if (OLog.Num() % 10 == 1 || L.StartsWith(TEXT("==="))) FFileHelper::SaveStringArrayToFile(OLog, *(FPaths::ProjectSavedDir() / TEXT("osservatore.txt")), FFileHelper::EEncodingOptions::ForceUTF8); };
 	if (OLog.Num() == 0) ONote(TEXT("=== OSSERVATORE — ") + FDateTime::Now().ToString());
 	{ static bool bMzProf = false; if (!bMzProf && Tgioco > 40.f && GEngine) { bMzProf = true; GEngine->Exec(W, TEXT("profilegpu")); ONote(TEXT("ProfileGPU lanciato (risultato nel registro del gioco)")); } }
-	{ static int32 MzSt = 0; if (GEngine && MzSt == 0 && Tgioco > 55.f) { MzSt = 1; GEngine->Exec(W, TEXT("stat game")); } else if (GEngine && MzSt == 1 && Tgioco > 60.f) { MzSt = 2; GEngine->Exec(W, TEXT("stat dumpave -num=120 -ms=0.25")); ONote(TEXT("statistiche del thread di gioco nel registro (stat dumpave)")); } }
+	{ static int32 MzSt = 0; if (GEngine && MzSt == 0 && Tgioco > 55.f) { MzSt = 1; GEngine->Exec(W, TEXT("stat game")); } else if (GEngine && MzSt == 1 && Tgioco > 60.f) { MzSt = 2; GEngine->Exec(W, TEXT("stat dumpave -num=120 -ms=0.25")); ONote(TEXT("statistiche del thread di gioco nel registro (stat dumpave)")); } else if (GEngine && MzSt == 2 && Tgioco > 72.f) { MzSt = 3; GEngine->Exec(W, TEXT("stat none")); } }   /* (21 nov) la tabella di stat game restava sullo schermo e copriva tutte le foto */
 	const float Dv = (float)FApp::GetDeltaTime(); const FVector Cam = PC->PlayerCameraManager->GetCameraLocation(); const FVector Fw = PC->PlayerCameraManager->GetCameraRotation().Vector();
 	const bool bColpaFoto = GFrameCounter - (uint64)FMath::Max(0, GOssFotoFrame) <= 1;
 	if (Tgioco > 5.f && !bColpaFoto) { Frames++; AccT += Dv; Tempi.Add(Dv); Peggio = FMath::Max(Peggio, Dv);
@@ -512,9 +512,11 @@ void AGolaCharacter::TestTick(float Dt) {
 		static const TCHAR* Nm[] = { TEXT("Avanti (W)"), TEXT("Indietro (S)"), TEXT("Destra (D)"), TEXT("Sinistra (A)") };
 		static const float Ya[] = { 0.f, 180.f, 90.f, -90.f };
 		const int32 i = TestStep - 1;
-		if (Once(0, 0.f)) GT.Pos = GetActorLocation();
-		if (TestT < 1.2f) Inj(IA_Move, Dv[i]);
-		else if (TestT > 1.4f) { const FVector D = Flat(GetActorLocation() - GT.Pos); const float Al = FVector::DotProduct(D.GetSafeNormal(), FRotator(0, Yaw + Ya[i], 0).Vector());
+		const float T0 = i == 0 ? 3.f : 0.f;   /* (21 nov) il primo passo aspetta 3 s: all'avvio il gioco carica ancora e il personaggio fa 72 cm invece di 150 */
+		if (TestT < T0) break;
+		if (Once(0, T0)) GT.Pos = GetActorLocation();
+		if (TestT < T0 + 1.2f) Inj(IA_Move, Dv[i]);
+		else if (TestT > T0 + 1.4f) { const FVector D = Flat(GetActorLocation() - GT.Pos); const float Al = FVector::DotProduct(D.GetSafeNormal(), FRotator(0, Yaw + Ya[i], 0).Vector());
 			Res(Nm[i], D.Size() > 150.f && Al > 0.7f, FString::Printf(TEXT("%.0f cm, allineamento %.2f"), D.Size(), Al)); Next(); } } break;
 	case 5: if (Once(0, 0.f)) GT.Yaw = Yaw; if (TestT < 0.5f) Inj(IA_Look, FVector(4, 0, 0)); else if (TestT > 0.7f) { const float DY = FMath::Abs(FMath::FindDeltaAngleDegrees(GT.Yaw, Yaw)); Res(TEXT("Girare la camera (mouse)"), DY > 5.f, FString::Printf(TEXT("%.0f gradi"), DY)); Next(); } break;
 	case 6: if (Once(0, 0.2f)) Press(IA_Attack); if (Ph == 1 && (bAttacking || AttackCd > 0.f)) { Res(TEXT("Attacco (clic sinistro)"), true, FString::Printf(TEXT("animazione %s"), *PlayerAnimCur)); Ph = 9; } if (TestT > 1.2f) { if (Ph != 9) Res(TEXT("Attacco (clic sinistro)"), false, TEXT("nessun fendente")); Next(); } break;
@@ -666,6 +668,7 @@ void AGolaCharacter::TestTick(float Dt) {
 			if (!bF) { Res(Names[i], false, FString::Printf(TEXT("nessun '%s' qui (piano %d)"), Kinds[i], GM->CurrentFloor)); Next(); break; } }
 		if (Once(2, (i == 3 ? 2.5f : 0.6f) + 0.6f) && GM) { GM->WorldMsgT = 0.f; FInteractable* Fi = GM->FocusInteractable(this); GT.Npc += FString::Printf(TEXT(" | a fuoco: %s"), Fi ? *Fi->Label : TEXT("niente")); Press(IA_Interact); }
 		if (Once(3, (i == 3 ? 2.5f : 0.6f) + 2.6f) && GM && i == 2 && GM->bPortaAperta && GM->CurrentFloor == 1) Press(IA_Interact);   // (8 nov) la porta si apre e poi si sceglie: di nuovo Interagisci per scendere
+		if (i == 3 && Ph == 4 && GM && GM->CurrentFloor != 0 && TestT < 14.f) { if (FMath::Fmod(TestT, 1.5f) < FMath::Fmod(TestT - Dt, 1.5f)) { GM->WorldMsgT = 0.f; Press(IA_Interact); } break; }   /* (21 nov) la Pietra: si ripreme come farebbe un giocatore finché il piano non cambia (con la città più pesante il primo tocco arrivava durante il caricamento) */
 		if (Once(4, (i == 3 ? 2.5f : 0.6f) + 3.8f) && GM) {
 			bool bOk = false; FString Det;
 			if (i == 0) { bOk = GM->Flags.Contains("obj_gilda"); Det = GM->InDialogue() ? GM->CurDlg.Nodes[GM->DlgNode].Speaker : GM->WorldMsg; for (int k = 0; k < 12 && GM->InDialogue(); k++) GM->Choose(0); }

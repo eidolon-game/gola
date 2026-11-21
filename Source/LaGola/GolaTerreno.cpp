@@ -34,8 +34,8 @@ static float GtAltezzaGrezza(float X, float Y)
 	if (R > GtROut + 2000.f) return 0.f;                                                     // interni e altri luoghi lontani: piatti
 	float H = GtFbm(P, 2600.f, 3) * 26.f;                                                     // ondulazione minuta ovunque
 	// terrazze dentro le mura: 5 ripiani larghi, raccordati da rampe dolci (~18 gradi)
-	{ const float t = FMath::Clamp((R - (GtRGola + 900.f)) / (GtRMura - GtRGola - 900.f), 0.f, 1.f) * 5.f; const float Fr = FMath::Frac(t);
-	  const float Rip = FMath::FloorToFloat(t) + FMath::SmoothStep(0.58f, 1.f, Fr); H += Rip / 5.f * 1800.f; }
+	{ const float Rn = R + GtFbm(P + FVector2D(-3100.f, 777.f), 3400.f, 2) * 900.f; /* (21 nov) terrazze non più cerchi perfetti (da sopra sembravano gradinate di uno stadio) */ const float t = FMath::Clamp((Rn - (GtRGola + 900.f)) / (GtRMura - GtRGola - 900.f), 0.f, 1.f) * 5.f; const float Fr = FMath::Frac(t);
+	  const float Rip = FMath::FloorToFloat(t) + FMath::Lerp(FMath::SmoothStep(0.58f, 1.f, Fr), Fr, 0.45f); H += Rip / 5.f * 1800.f; }   /* (21 nov) ripiani meno netti: metà terrazza, metà pendio dolce */
 	// fuori le mura: campi in lieve salita, poi le montagne
 	const float Fu = R - GtRMura;
 	if (Fu > 0.f) {
@@ -97,7 +97,7 @@ static void GtGriglia(UProceduralMeshComponent* PM, int32 Sez, float Passo, floa
 // Le distanze si scrivono nei dati di rendering: LOD1 sotto il 35% dello schermo, LOD2 sotto il 12%.
 void GolaAbeteLOD(UStaticMesh* M)
 {
-	if (!M || !M->GetRenderData()) return; FStaticMeshRenderData* Rd = M->GetRenderData(); static const float Sz[] = { 1.f, 0.35f, 0.12f, 0.04f };
+	if (!M || !M->GetRenderData()) return; FStaticMeshRenderData* Rd = M->GetRenderData(); static const float Sz[] = { 1.f, 0.22f, 0.08f, 0.03f };   /* (21 nov) passaggi più tardi: a media distanza gli abeti sembravano spogli (LOD1 toglie molte card) */
 	for (int32 i = 0; i < MAX_STATIC_MESH_LODS; i++) Rd->ScreenSize[i].Default = i < UE_ARRAY_COUNT(Sz) ? Sz[i] : 0.f;
 	M->bAutoComputeLODScreenSize = false;
 	UE_LOG(LogTemp, Log, TEXT("[Gola] abete: %d LOD, distanze 1 / 0.35 / 0.12"), Rd->LODResources.Num());
@@ -116,11 +116,13 @@ void GolaTerrenoApplica(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cu
 	AActor* TA = W->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator); if (!TA) return;
 	UProceduralMeshComponent* PM = NewObject<UProceduralMeshComponent>(TA, TEXT("Terreno")); TA->SetRootComponent(PM); PM->bUseAsyncCooking = false; PM->SetCastShadow(true);   /* registrato DOPO le sezioni: prima il navmesh lo ignorava ("Empty bounds") */
 	PM->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics); PM->SetCollisionObjectType(ECC_WorldStatic); PM->SetCollisionResponseToAllChannels(ECR_Block);
+	{ extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta); static IConsoleVariable* MzCvPc = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.PratoCitta"), 1, TEXT("1 = suolo della città a prato calpestato (0 = terra battuta)"), ECVF_Default);
+	  if (MzCvPc->GetInt() != 0) if (UMaterialInterface* MzPc = GcmPBR(W, TEXT("aerial_grass_rock"), 340.f, FLinearColor(0.76f, 0.84f, 0.6f))) MatDentro = MzPc; }   /* (21 nov) dentro le mura era tutta terra battuta marrone: ora prato calpestato, le strade (pezzi a parte) restano lastricate */
 	GtGriglia(PM, 0, 200.f, GtRMura + 400.f, 0.f, GtRMura, MatDentro);
-	{ extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta); if (UMaterialInterface* MzCamp = GcmPBR(W, TEXT("aerial_grass_rock"), 380.f, FLinearColor(0.8f, 0.86f, 0.74f))) MatFuori = MzCamp; }   /* (20 nov) campagna: prato fotografico con sassi (Poly Haven aerial_grass_rock); il sottobosco forest_floor al sole sembrava sabbia beige */
-	GtGriglia(PM, 1, 700.f, GtROut, GtRMura, GtRMura + 7000.f, MatFuori ? MatFuori : MatDentro);
+	{ extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta); if (UMaterialInterface* MzCamp = GcmPBR(W, TEXT("aerial_grass_rock"), 380.f, FLinearColor(0.72f, 0.9f, 0.58f))) MatFuori = MzCamp; }   /* (20 nov) campagna: prato fotografico con sassi (Poly Haven aerial_grass_rock); il sottobosco forest_floor al sole sembrava sabbia beige */
+	GtGriglia(PM, 1, 400.f, GtROut, GtRMura, GtRMura + 7000.f, MatFuori ? MatFuori : MatDentro);   /* (21 nov) celle da 4 m (erano 7: facce piatte e ombre a spigolo, "piramidi") */
 	{ extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta); UMaterialInterface* MzRoccia = GcmPBR(W, TEXT("rock_wall_10"), 1400.f, FLinearColor(0.62f, 0.6f, 0.56f));   /* (14 nov) la corona di montagne: roccia a grande scala, non terra chiara */
-	  GtGriglia(PM, 2, 700.f, GtROut, GtRMura + 7000.f, 1e9f, MzRoccia ? MzRoccia : MatFuori); }
+	  GtGriglia(PM, 2, 450.f, GtROut, GtRMura + 7000.f, 1e9f, MzRoccia ? MzRoccia : MatFuori); }
 	PM->RegisterComponent(); FNavigationSystem::UpdateComponentData(*PM);
 	for (AActor* A : Suolo) { A->SetActorHiddenInGame(true); A->SetActorEnableCollision(false); }
 	// 3) tutto ciò che stava appoggiato a terra segue il terreno

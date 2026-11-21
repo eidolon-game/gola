@@ -19,6 +19,8 @@
 #include "Components/ExponentialHeightFogComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Components/VolumetricCloudComponent.h"
+#include "HAL/IConsoleManager.h"
 
 namespace {
 struct FGcStrato { const TCHAR* Tex; float Tipo; FLinearColor Tinta, Accento; float SoleEl, SoleAz, Luce; };
@@ -49,6 +51,24 @@ void GolaCieloStrato(UWorld* W, int32 F, bool bAperto)
 {
 	if (!W) return;
 	const bool bOn = F > 0 && bAperto;
+	{ /* (21 nov) NUVOLE VOLUMETRICHE su Soglia: il cielo della città era un gradiente azzurro vuoto. Materiale semplice del motore, campioni ridotti per la 1660 Ti
+	     (scheda in città a ~12 ms: c'è margine). Si accendono solo in città (F <= 0); i piani hanno la cupola fotografica. gola.Nuvole 0 le spegne. */
+	  static TAutoConsoleVariable<int32> CVNuvole(TEXT("gola.Nuvole"), 1, TEXT("Nuvole volumetriche sopra Soglia (0 spente)"));
+	  static TWeakObjectPtr<AActor> GcNuvole;
+	  const bool bNuv = F <= 0 && CVNuvole.GetValueOnGameThread() != 0;
+	  if (bNuv && !GcNuvole.IsValid()) {
+		if (UMaterialInterface* MzCl = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineSky/VolumetricClouds/m_SimpleVolumetricCloud_Inst.m_SimpleVolumetricCloud_Inst"))) {
+			FActorSpawnParameters Sp; Sp.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			if (AActor* A = W->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, Sp)) {
+				UVolumetricCloudComponent* C = NewObject<UVolumetricCloudComponent>(A, TEXT("Nuvole")); A->SetRootComponent(C);
+				C->SetMaterial(MzCl); C->SetLayerBottomAltitude(2.2f); C->SetLayerHeight(4.5f);   /* km: base a 2,2 km, sopra i monti attorno alla conca */
+				C->SetViewSampleCountScale(0.5f); C->SetReflectionViewSampleCountScale(0.25f); C->SetShadowViewSampleCountScale(0.5f); C->SetShadowTracingDistance(8.f);
+				C->RegisterComponent(); GcNuvole = A; UE_LOG(LogTemp, Log, TEXT("[Gola] nuvole volumetriche accese"));
+			} }
+		else UE_LOG(LogTemp, Warning, TEXT("[Gola] nuvole: manca m_SimpleVolumetricCloud_Inst"));
+	  }
+	  if (GcNuvole.IsValid()) { GcNuvole->SetActorHiddenInGame(!bNuv); if (USceneComponent* R = GcNuvole->GetRootComponent()) R->SetVisibility(bNuv); }
+	}
 	for (TActorIterator<ASkyAtmosphere> It(W); It; ++It) if (USkyAtmosphereComponent* C = It->GetComponent()) C->SetVisibility(!bOn);
 	for (TActorIterator<AExponentialHeightFog> It(W); It; ++It) if (UExponentialHeightFogComponent* C = It->GetComponent()) C->SetFogCutoffDistance(bOn ? 420000.f : 0.f);   /* la nebbia non copre la cupola */
 	if (!bOn) { if (GcCupola.IsValid()) GcCupola->SetActorHiddenInGame(true); return; }

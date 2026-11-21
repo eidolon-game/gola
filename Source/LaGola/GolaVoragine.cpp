@@ -67,13 +67,13 @@ void GolaVoragineCostruisci(UWorld* W, FVector GC, float RG, TArray<AActor*>& Fl
 				const float Rr = (j == NZ) ? 60.f : GvRaggio(RG, A, Zj) + 420.f + FMath::PerlinNoise2D(FVector2D(A / 9.f, Zj / 700.f)) * 260.f;
 				V.Add(FVector(FMath::Cos(Ar) * Rr, FMath::Sin(Ar) * Rr, Zj)); N.Add(FVector(-FMath::Cos(Ar), -FMath::Sin(Ar), 0.f)); UV.Add(FVector2D(A / 20.f, Zj / 600.f)); Cl.Add(FLinearColor::White); Tg.Add(FProcMeshTangent(-FMath::Sin(Ar), FMath::Cos(Ar), 0.f)); } }
 		/* (21 nov) tre fasce: roccia nei primi 12 m, sempre piu scura fino a ~26 m, poi nero. Uniforme, il fondo illuminato a 75 m sembrava un pavimento piatto ("uno stagno") */
-		TArray<int32> T1, T2; auto Fascia = [&](int32 j) -> TArray<int32>& { return j < 4 ? T : (j < 9 ? T1 : T2); };
+		TArray<int32> T1, T2, T3, T4; auto Fascia = [&](int32 j) -> TArray<int32>& { return j < 5 ? T : j < 9 ? T1 : j < 13 ? T2 : j < 17 ? T3 : T4; };   /* (21 nov, 2) cinque fasce che scuriscono piano: le pareti si vedono scendere fino a ~50 m e in fondo prendono il rosso */
 		for (int32 j = 0; j < NZ; j++) for (int32 i = 0; i < NA; i++) { const int32 a = j * (NA + 1) + i, b = a + 1, c = a + NA + 1, d = c + 1; Fascia(j).Append({ a, b, c, b, d, c, a, c, b, b, c, d }); }   /* entrambe le facce: si vede da dentro comunque sia girata */
 		extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta);
-		UMaterialInterface* MzScura = GcmPBR(Host, TEXT("rock_wall_13"), 700.f, FLinearColor(0.1f, 0.09f, 0.085f)); UMaterialInterface* MzNera = GcmPBR(Host, TEXT("rock_wall_13"), 700.f, FLinearColor(0.012f, 0.011f, 0.011f));
+		UMaterialInterface* MzF[4]; { static const float MzT[4] = { 0.55f, 0.32f, 0.18f, 0.08f }; for (int32 q = 0; q < 4; q++) MzF[q] = GcmPBR(Host, TEXT("rock_wall_13"), 700.f, FLinearColor(MzT[q], MzT[q] * 0.92f, MzT[q] * 0.88f)); }
 		Tb->CreateMeshSection_LinearColor(0, V, T, N, UV, Cl, Tg, false); Tb->SetMaterial(0, MatRoccia);
-		Tb->CreateMeshSection_LinearColor(1, V, T1, N, UV, Cl, Tg, false); Tb->SetMaterial(1, MzScura ? MzScura : MatRoccia);
-		Tb->CreateMeshSection_LinearColor(2, V, T2, N, UV, Cl, Tg, false); Tb->SetMaterial(2, MzNera ? MzNera : MatRoccia); Tb->RegisterComponent(); }
+		{ TArray<int32>* MzS[4] = { &T1, &T2, &T3, &T4 }; for (int32 q = 0; q < 4; q++) { Tb->CreateMeshSection_LinearColor(q + 1, V, *MzS[q], N, UV, Cl, Tg, false); Tb->SetMaterial(q + 1, MzF[q] ? MzF[q] : MatRoccia); } }
+		Tb->RegisterComponent(); }
 	// 1) LE PARETI: anelli sfalsati di pareti di caverna fotografiche, rivolte verso il centro, a raggio irregolare
 	int32 NP = 0;
 	if (Pareti.Num())
@@ -109,14 +109,14 @@ void GolaVoragineCostruisci(UWorld* W, FVector GC, float RG, TArray<AActor*>& Fl
 		const float Sc = (RG * 0.95f) / ULocalFogVolumeComponent::GetBaseVolumeSize();   /* la base (500) e il raggio: il volume resta dentro il pozzo */
 		F->SetActorScale3D(FVector(Sc, Sc, 3000.f / ULocalFogVolumeComponent::GetBaseVolumeSize()));   /* cima a -3 m */   /* cima a ~ -6 m: niente nebbia sopra la città */
 		if (ULocalFogVolumeComponent* C = F->GetComponent()) {
-			C->SetRadialFogExtinction(0.35f); C->SetHeightFogExtinction(3.f); C->SetHeightFogFalloff(900.f); C->SetHeightFogOffset(-0.1f);   /* (14 nov) con Lumen le pareti prendevano luce dal cielo: buio piu vicino all orlo */   /* (14 nov) piu rada: dall alto era un disco pieno */
-			C->SetFogAlbedo(FLinearColor(0.004f, 0.0035f, 0.0035f)); C->SetFogEmissive(FLinearColor(0.006f, 0.0006f, 0.0004f)); C->SetFogPhaseG(0.2f);   /* (14 nov) nebbia scura che assorbe: prima chiara e illuminata dal cielo = latte bianco */ }
+			C->SetRadialFogExtinction(0.06f); C->SetHeightFogExtinction(1.4f); C->SetHeightFogFalloff(450.f); C->SetHeightFogOffset(-0.55f);   /* (21 nov, 3) dall orlo era un disco nero piatto: ora le pareti si vedono scendere per decine di metri e la nebbia si addensa solo in fondo */   /* (14 nov) con Lumen le pareti prendevano luce dal cielo: buio piu vicino all orlo */   /* (14 nov) piu rada: dall alto era un disco pieno */
+			C->SetFogAlbedo(FLinearColor(0.035f, 0.03f, 0.03f)); C->SetFogEmissive(FLinearColor(0.012f, 0.0016f, 0.0008f)); C->SetFogPhaseG(0.2f);   /* (14 nov) nebbia scura che assorbe: prima chiara e illuminata dal cielo = latte bianco */ }
 		FloorActors.Add(F); }
 	// 5) LE LUCI: un rosso sul fondo che respira, e uno più debole a metà che illumina la nebbia da dentro
 	if (APointLight* L = W->SpawnActor<APointLight>(GC + FVector(0, 0, -5200.f), FRotator::ZeroRotator)) { UPointLightComponent* C = L->PointLightComponent;
 		C->SetIntensity(90000.f); C->SetLightColor(FLinearColor(0.75f, 0.06f, 0.03f)); C->SetAttenuationRadius(6500.f); C->SetCastShadows(false); GvLuceFondo = C; FloorActors.Add(L); }
 	if (APointLight* L = W->SpawnActor<APointLight>(GC + FVector(0, 0, -2200.f), FRotator::ZeroRotator)) { UPointLightComponent* C = L->PointLightComponent;
-		C->SetIntensity(12000.f); C->SetLightColor(FLinearColor(0.55f, 0.12f, 0.08f)); C->SetAttenuationRadius(4200.f); C->SetCastShadows(false); GvLuceMedia = C; FloorActors.Add(L); }
+		C->SetIntensity(30000.f); C->SetLightColor(FLinearColor(0.55f, 0.12f, 0.08f)); C->SetAttenuationRadius(4200.f); C->SetCastShadows(false); GvLuceMedia = C; FloorActors.Add(L); }
 	UE_LOG(LogTemp, Log, TEXT("[Gola] voragine: %d pareti, %d massi sull'orlo, catene %s, nebbia e respiro rosso"), NP, Massi.Num() ? 70 : 0, Catena ? TEXT("si") : TEXT("no"));
 }
 
@@ -126,7 +126,7 @@ void GolaVoragineTick(float Dt)
 	// respiro lento e irregolare (~7 s), come qualcosa di vivo laggiù
 	const float B = 0.55f + 0.45f * FMath::Pow(0.5f + 0.5f * FMath::Sin(GvT * 0.9f + FMath::Sin(GvT * 0.23f) * 1.7f), 2.2f);
 	if (UPointLightComponent* C = GvLuceFondo.Get()) C->SetIntensity(90000.f * B);
-	if (UPointLightComponent* C = GvLuceMedia.Get()) C->SetIntensity(12000.f * (0.7f + 0.3f * B));
+	if (UPointLightComponent* C = GvLuceMedia.Get()) C->SetIntensity(30000.f * (0.7f + 0.3f * B));
 }
 
 // (14 nov) GUARDARE NELL'ABISSO: con l'esposizione automatica, guardando giù nel pozzo l'occhio "si adattava" e schiariva tutto (pareti grigie).
