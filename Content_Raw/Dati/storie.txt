@@ -1601,3 +1601,53 @@ dialogo ilwen_n
   - (Resti con lei fino all'alba.) -> fine {fine ilwen_salva rep Elfi +3 voce "Ilwen degli esuli ha cominciato a lavorare alla bottega di Maud. Dice che le erbe vivono poco, e che le piace."}
 3. Ilwen degli esuli: Le mura sono l'unico posto da cui la Gola sembra piccola. (Non scende. Ma non si sporge.) Va' via. Non stanotte. Non per te.
   - (Te ne vai.) -> fine {fine ilwen_incerta dopo 10 ilwen_ritorno}
+
+# =====================================================================================================================
+# POSTA DEL RIFUGIO, lettere successive (21 nov): dopo la prima consegna, ogni tanto Nonna Cinghia risale con una lettera. Ognuna è diversa.
+
+@storia posta_2 | Una lettera per il fabbro
+avvio flag stoesito:posta=posta_consegnata giorno>=30 !flag posta_2_fine
+@fase 1 | Nonna Cinghia ti consegna una lettera per Brannock, sigillata con cera nera.
+quando inizio {materiale "Lettera per Brannock" +1 messaggio "All argano, Nonna Cinghia: «Per il nano della fucina. Me l ha data un nano del rifugio dei Fonditori. Ha detto: non leggerla. Io non so leggere, quindi è facile.»"}
+dialogo brannoc
+1. Brannock: Cera nera. Il sigillo di Vorrmund. (La apre, legge, la rilegge.) Mio padre è morto. Tre mesi fa. Me lo scrivono adesso, e da un rifugio a metà Gola, perché a Vorrmund il mio nome non si scrive più.
+  - Mi dispiace. -> 2
+  - Vuoi tornare per il funerale? -> 3
+2. Brannock: Non devi. Era un nano duro. Mi ha cacciato per Ysolde. (Pausa.) Mi ha insegnato a tenere il martello. Le due cose stanno insieme, nella stessa testa. Bella fregatura, i padri.
+  - (...) -> fine {materiale "Lettera per Brannock" -1 fine posta_2_lutto affinita brannoc +10}
+3. Brannock: Il funerale è stato tre mesi fa. Ma al rifugio dei Fonditori, al quaranta e mezzo, c'è la sua incudine: l'hanno portata giù i suoi apprendisti. Se ci arrivi, battila una volta per me.
+  - Lo farò. -> fine {materiale "Lettera per Brannock" -1 fine posta_2_incudine flag incudine_padre affinita brannoc +15}
+
+@storia posta_3 | Una lettera senza nome
+avvio flag stoesito:posta=posta_consegnata giorno>=40 !flag posta_3_fine
+@fase 1 | Una lettera indirizzata "A chi vive nella casa con la porta verde". Casa tua ha la porta verde.
+quando inizio {materiale "Lettera senza nome" +1 messaggio "«Non c è nome. C è solo scritto: a chi vive nella casa con la porta verde, vicino al pozzo.» La porta di casa tua è verde."}
+dialogo maud
+1. Maud: Una lettera per casa tua, dal rifugio? Fammi vedere la calligrafia. (La guarda a lungo.) Questa è scrittura di un Discensore vecchio stampo: le g con la coda lunga, come un amo. Non la vedevo da vent'anni.
+  - Di chi è? -> 2
+2. Maud: Di nessuno che sia vivo, credo. Aprila a casa, non qui. E se dentro c'è qualcosa che ti fa paura, non bruciarla: portala a Ysolde.
+  - (...) -> fine {fase 2}
+@fase 2 | Apri la lettera senza nome a casa tua.
+quando luogo casa_tua {messaggio "Dentro c è un solo foglio, vecchio di decenni: «Ho lasciato qualcosa nel muro di questa casa, dietro il camino. Non per te. Per chi verrà. Perdonami. E.»" fase 3 flag lettera_e}
+@fase 3 | Porta la lettera a Ysolde.
+dialogo ysolde
+1. Ysolde: (Legge. Le mani le si fermano.) È lui. Elia. "Dietro il camino." (Ti guarda.) Casa tua è quella dove dormì l'ultima notte prima di scendere. Lo sapevi?
+  - No. -> 2
+2. Ysolde: Allora adesso lo sai. Non guardare dietro il camino. Non ancora. Promettimelo.
+  - Te lo prometto. -> fine {materiale "Lettera senza nome" -1 fine posta_3_promessa flag camino_e affinita ysolde +15}
+  - Guarderò. -> fine {materiale "Lettera senza nome" -1 fine posta_3_guardero flag camino_e}
+# camino_e: prepara TRAMA T2 (il Lanternaio ha venduto casa tua). Dietro il camino (da aprire dopo il 70): una pagina strappata del diario.
+
+@storia posta_4 | La lettera del disertore
+avvio flag stoesito:posta=posta_consegnata flag posta_dorn giorno>=50 !flag posta_4_fine
+@fase 1 | Un'altra lettera per Dorn, dallo stesso uomo del rifugio.
+quando inizio {materiale "Lettera per Dorn" +1}
+dialogo dorn
+1. Capitano Dorn: Ancora lui. (Legge. Si irrigidisce.) Scrive che al piano cinquantadue ha visto una famiglia di pietra seduta a un tavolo. Che respirano. Che la madre ha detto "Tempio". Vuole sapere se deve tornare a dirlo a qualcuno, o se è meglio che resti laggiù a dimenticarlo.
+  - [flag calati_di_notte] L'ho vista anch'io. È vero. -> 2
+  - Digli di restare. -> 3
+2. Capitano Dorn: (Si siede.) Allora non è pazzo. (Lunga pausa.) Mia figlia è al Tempio. In custodia. (Ti guarda come se ti vedesse per la prima volta.) Rispondigli tu. Digli di tornare. Lo voglio sentire da lui.
+  - Glielo scrivo. -> fine {materiale "Lettera per Dorn" -1 fine posta_4_torna flag disertore_torna affinita dorn +10}
+3. Capitano Dorn: Sì. Che resti. Qui sopra non serve a niente sapere certe cose. (Brucia la lettera. Si brucia le dita, e non se ne accorge.)
+  - (...) -> fine {materiale "Lettera per Dorn" -1 fine posta_4_resta}
+# disertore_torna: dopo 10 giorni l'uomo risale, racconta a Dorn, e Dorn comincia a chiedere al Tempio di vedere Bianca (prepara TRAMA cap. 7).

@@ -35,7 +35,7 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 - [x] Storie in corso nell interfaccia, sotto l OBIETTIVO (21 nov, da verificare in foto).
 - [ ] Pagina del diario con le storie concluse e il loro esito (menu del personaggio).
 - [ ] Dungeon a sezioni (dopo Soglia), in testo: standard delle porte e prime 14 sezioni delle Cripte (`Docs\DUNGEON_SEZIONI.md`).
-- [ ] Lettere della posta del rifugio ogni 10 giorni, ognuna scritta.
+- [x] Lettere della posta del rifugio: tre lettere successive (21 nov).
 - [x] Seguiti: il seme d oro, il nome della diga, Pippo è sceso, Ilwen sulle mura (21 nov).
 
 ## Fatto
