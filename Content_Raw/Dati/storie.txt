@@ -1765,3 +1765,102 @@ dialogo insonne
   - (...) -> fine {fine insonne_resta}
 4. Tito della Porta Nord: (Diventa bianco.) Allora è vero. Allora sta per svegliarsi. (Si siede sui merli, finalmente tranquillo, come chi ha avuto ragione.) Grazie. Adesso forse dormo.
   - (...) -> fine {fine insonne_dorme flag tito_sa}
+
+# =====================================================================================================================
+# I LUOGHI DELLA CITTÀ (21 nov): castello, banco, scuola, biblioteca, tribunale. Ognuno con una storia sua.
+
+@storia principessa | La principessa alla finestra
+# Idea: dalla torre del castello, ogni sera, una ragazza guarda la città e lascia cadere un nastro. Si scopre che è la principessa Aelis, grigia, nascosta dal re.
+# Non si svela perché il re la nasconde (TRAMA): si sceglie se tenere il segreto.
+avvio piano>=10 giorno>=8 !flag principessa_fine
+comparsa scudiero_castello | Lorenzo, scudiero del re | Umano_05_Ragazzo | castello | 8-20
+@fase 1 | Al tramonto, dalla torre del castello, cade un nastro grigio.
+quando inizio {messaggio "Al tramonto, dalla finestra più alta del castello, scende volteggiando un nastro grigio. Atterra ai tuoi piedi. Lassù una mano pallida si ritira." oggetto "Nastro grigio"}
+dialogo scudiero_castello
+1. Lorenzo, scudiero del re: Quel nastro. Dove l'hai preso? (Si guarda intorno.) Ridammelo. Ti prego. Se lo trova la guardia, mi frustano.
+  - Di chi è? -> 2
+  - (Glielo ridai.) -> fine {materiale "Nastro grigio" -1 fine principessa_restituito affinita dorn +3}
+2. Lorenzo, scudiero del re: Della principessa. Aelis. Tutti dicono che è malata e non riceve. Non è malata: è grigia, da due anni. Il re non l'ha mai affidata al Tempio. La tiene in cima alla torre e le porta i fiori da solo. Lei butta i nastri dalla finestra: dice che così almeno qualcosa di suo esce.
+  - Il segreto è al sicuro con me. -> fine {materiale "Nastro grigio" -1 fine principessa_segreto flag aelis_sa affinita padre_aldo +3}
+  - Il Tempio dovrebbe saperlo. -> 3
+3. Lorenzo, scudiero del re: (Impallidisce.) Il Tempio la brucerebbe. È questo che vuoi? Ha diciassette anni. Disegna gatti.
+  - ...No. Tieni il nastro. -> fine {materiale "Nastro grigio" -1 fine principessa_segreto flag aelis_sa}
+  - Lo dirò. -> fine {fine principessa_denunciata flag aelis_denunciata onore -10 rep Umani -2 voce "Al castello hanno chiuso le porte. Il re non riceve nessuno. Si dice che il Tempio abbia mandato un carro, e che il re l'abbia rimandato indietro con le spade."}
+# aelis_sa: in TRAMA, il re Ardovan III cerca i neonati di nove lune e "ha ragione": con aelis_sa il giocatore capisce prima che il re sa qualcosa sul Tempio.
+
+@storia cambiavalute | Il cambiavalute e la moneta che non esiste
+# Idea: al Banco dei Cambiavalute arriva una moneta d'argento con il volto di un re che non è mai esistito. Il banchiere la vuole a ogni costo.
+avvio piano>=12 !flag cambiavalute_fine
+comparsa banchiere | Messer Tobia Scrigno | Umano_03_UomoAnziano | banca | 9-18
+@fase 1 | Il banchiere del Banco cerca un Discensore. Paga bene.
+dialogo banchiere
+1. Messer Tobia Scrigno: Discensore! Sì, tu. Guarda. (Una moneta d'argento con un volto di bambino coronato.) Re Abele I. Non è mai esistito un Re Abele. Me l'ha portata un Discensore tornato dal piano dodici. Ne voglio altre. Pago dieci volte il peso.
+  - Perché tanto interesse? -> 2
+  - Dove le trovo? -> 3
+2. Messer Tobia Scrigno: Perché una moneta di un re che non c'è è la prova che la Gola conia il futuro. O un passato che non c'è stato. In entrambi i casi vale più di questo palazzo.
+  - Dove le trovo? -> 3
+3. Messer Tobia Scrigno: Il Discensore l'ha trovata in una culla di pietra, al dodici. Ce n'erano altre. Non le ha prese: dice che piangevano.
+  - (Accetti.) -> fine {fase 2 nascondi_piano 12 monete_abele}
+@fase 2 | Al piano 12, in una culla di pietra, ci sono monete con il volto di un re bambino.
+quando trovato monete_abele {messaggio "Una culla di pietra, vuota. Sul fondo, sette monete d'argento con un bambino coronato. Quando le tocchi, sono tiepide." oggetto "Monete di Re Abele" fase 3}
+@fase 3 | Porta le monete al banchiere, oppure no.
+dialogo banchiere
+1. Messer Tobia Scrigno: Sette! (Le pesa, le morde, le guarda con la lente.) Re Abele I, il Dormiente. C'è scritto sotto, in piccolo: "Il Dormiente". Settecento monete, come promesso.
+  - Prendile. -> fine {monete +700 materiale "Monete di Re Abele" -1 fine cambiavalute_venduto voce "Al Banco dei Cambiavalute c è una teca nuova con sette monete. Il banchiere non dorme più: dice che di notte tintinnano."}
+  - No. Le tengo io. -> fine {fine cambiavalute_tenute flag monete_abele_tue}
+# Le monete del Dormiente: un nome, Abele, e un re bambino. Indizio su Abel (TRAMA T6) che si capisce solo dopo. monete_abele_tue: Mira, se le vede, non vuole che stiano in casa.
+
+@storia scuola | La lezione del vecchio maestro
+# Idea: alla Scuola dei Discensori un istruttore cieco da un occhio insegna a cadere. Non a combattere: a cadere. Ha una ragione.
+avvio piano>=3 !flag scuola_fine
+comparsa maestro_cadere | Mastro Ugo Mezzocchio | Umano_03_UomoAnziano | scuola | 8-18
+@fase 1 | Alla Scuola dei Discensori un vecchio istruttore insegna una cosa strana.
+dialogo maestro_cadere
+1. Mastro Ugo Mezzocchio: Tutti vogliono imparare a colpire. Io insegno a cadere. Nella Gola il novanta per cento dei Discensori non muore per un mostro: muore cadendo. Da un ponte, da una corda, in un crepaccio al buio. Vuoi imparare?
+  - Insegnami. -> 2
+  - Preferisco colpire. -> fine {fine scuola_rifiutata}
+2. Mastro Ugo Mezzocchio: Prima regola: quando cadi, non guardare giù. Guarda la parete: la parete ti salva, il vuoto no. Seconda regola: le mani vanno avanti prima del corpo. Terza: se senti cantare mentre cadi, chiudi le orecchie e conta. Lassù non lo dice nessuno, la terza regola.
+  - Perché cantano? -> 3
+  - Grazie, maestro. -> fine {fine scuola_imparato flag sa_cadere monete -10}
+3. Mastro Ugo Mezzocchio: (Si tocca l'occhio bendato.) Sono caduto al quattordici. Trenta metri. Mentre cadevo ho sentito una ninna nanna. Ho guardato giù per vedere chi cantava. Ho perso l'occhio sbattendo, ma ho perso anche la voglia di sapere. Conta, quando cadi. Conta.
+  - (...) -> fine {fine scuola_imparato flag sa_cadere flag ninna_caduta}
+# sa_cadere: idea per il gioco (da scrivere): la prima caduta mortale in un baratro dei piani si trasforma in un aggrappo alla parete (una volta per piano).
+
+@storia biblioteca | Il libro che si scrive da solo
+# Idea: alla Biblioteca Arcana c'è un libro che ogni notte aggiunge una pagina. Le pagine raccontano cosa farai domani. Quasi sempre giuste.
+avvio piano>=20 giorno>=10 !flag biblioteca_fine
+comparsa bibliotecaria | Sorella Ines | Umano_04_DonnaAnziana | biblioteca | 9-19
+@fase 1 | La bibliotecaria della Biblioteca Arcana ti chiede di leggere una pagina.
+dialogo bibliotecaria
+1. Sorella Ines: Shh. Vieni. (Ti porta davanti a un leggio. Un libro aperto, inchiostro fresco.) Ogni notte scrive una pagina. Le pagine parlano di un Discensore. Di te, credo. L'ultima dice: "Domani entrerà, leggerà questa riga, e chiuderà il libro." Lo farai?
+  - (Chiudi il libro.) -> 2
+  - (Non lo chiudi. Leggi la pagina dopo.) -> 3
+2. Sorella Ines: (Sospira.) Lo sapevo. Lo fanno tutti. Nessuno ha mai letto la pagina dopo.
+  - (...) -> fine {fine biblioteca_chiuso}
+3. Sorella Ines: (Trattiene il fiato.) La pagina dopo è bianca. ...No, aspetta. Si sta scrivendo adesso. (Le lettere compaiono una per una: "Ha scelto. Per la prima volta il libro non sa cosa viene dopo.")
+  - (Il libro si chiude da solo.) -> fine {fine biblioteca_libero gola -3 flag libro_libero voce "Sorella Ines dice che il libro della Biblioteca Arcana ha smesso di scrivere. Per la prima volta in cento anni. Sembra sollevata."}
+# libro_libero: il libro, se lo riapri dopo il piano 70, ha una sola pagina nuova: la ninna nanna intera, con un verso mancante (TRAMA 8.3).
+
+@storia tribunale | Il processo al cane
+# Idea: al Palazzo di Giustizia si processa un cane per aver morso un nobile. È una farsa, e tutti lo sanno. Il giudice cerca qualcuno che difenda il cane.
+avvio giorno>=7 !flag tribunale_fine
+comparsa giudice | Giudice Ottone Stadera | Umano_03_UomoAnziano | tribunale | 9-14
+@fase 1 | Al Palazzo di Giustizia cercano un difensore. Per un cane.
+dialogo giudice
+1. Giudice Ottone Stadera: Un Discensore! Perfetto. La legge vuole un difensore per ogni accusato. L'accusato è un cane. Ha morso il polpaccio di Messer Ottavio dei Lanzi. Nessun avvocato vuole difendere un cane contro i Lanzi. Lei?
+  - Lo difendo io. -> 2
+  - È ridicolo. -> 3
+2. Giudice Ottone Stadera: Splendido. Prove a discarico?
+  - Il cane ha morso solo dopo che Messer Ottavio l'ha preso a calci. -> 4
+  - [esito diga=diga_pubblico] Messer Ottavio ha letto duecento nomi in piazza. Forse il cane l'ha morso per la stessa ragione. -> 5
+  - [spirito>=10] Il cane non sa leggere la legge. Non si processa chi non può difendersi da sé. -> 6
+3. Giudice Ottone Stadera: Certo che lo è. La giustizia lo è quasi sempre. Ma il cane verrà abbattuto stasera, se nessuno parla.
+  - ...Lo difendo io. -> 2
+  - (Te ne vai.) -> fine {fine tribunale_abbattuto voce "Hanno abbattuto un cane per aver morso un Lanzi. Il proprietario, un ragazzino, ha pianto davanti al tribunale tutto il giorno."}
+4. Giudice Ottone Stadera: (Guarda il nobile, che arrossisce.) Il testimone conferma? ...Il testimone tossisce. Il cane è assolto. Messer Ottavio pagherà le spese. Avanti il prossimo.
+  - (Esci col cane al guinzaglio, che scodinzola.) -> fine {fine tribunale_assolto rep Umani +2 voce "Un cane assolto in tribunale. Il ragazzino padrone lo porta in giro per la città come un eroe."}
+5. Giudice Ottone Stadera: (Ride, poi si ricompone.) Una mozione poetica. Accolta. Il cane è assolto per... meriti morali. Messer Ottavio, si sieda.
+  - (...) -> fine {fine tribunale_assolto rep Umani +3}
+6. Giudice Ottone Stadera: (Si toglie il berretto.) È il miglior argomento giuridico che sento da vent'anni. Lo scriverò nel codice. Assolto. E, Discensore: se mai le servisse un avvocato, venga da me.
+  - (...) -> fine {fine tribunale_assolto flag giudice_amico}
+# giudice_amico: con un reato in corso, il giudice può dimezzare la taglia una volta (da collegare ai reati).
