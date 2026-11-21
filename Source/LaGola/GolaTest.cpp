@@ -56,6 +56,7 @@ static void GolaOsservatore(UWorld* W, APlayerController* PC, float Tgioco) {
 	auto ONote = [&](const FString& L) { OLog.Add(FString::Printf(TEXT("[%6.1fs] %s"), Tgioco, *L)); UE_LOG(LogTemp, Warning, TEXT("[OSSERVA] %s"), *L);
 		if (OLog.Num() % 10 == 1 || L.StartsWith(TEXT("==="))) FFileHelper::SaveStringArrayToFile(OLog, *(FPaths::ProjectSavedDir() / TEXT("osservatore.txt")), FFileHelper::EEncodingOptions::ForceUTF8); };
 	if (OLog.Num() == 0) ONote(TEXT("=== OSSERVATORE — ") + FDateTime::Now().ToString());
+	{ static bool bMzProf = false; if (!bMzProf && Tgioco > 40.f && GEngine) { bMzProf = true; GEngine->Exec(W, TEXT("profilegpu")); ONote(TEXT("ProfileGPU lanciato (risultato nel registro del gioco)")); } }
 	const float Dv = (float)FApp::GetDeltaTime(); const FVector Cam = PC->PlayerCameraManager->GetCameraLocation(); const FVector Fw = PC->PlayerCameraManager->GetCameraRotation().Vector();
 	const bool bColpaFoto = GFrameCounter - (uint64)FMath::Max(0, GOssFotoFrame) <= 1;
 	if (Tgioco > 5.f && !bColpaFoto) { Frames++; AccT += Dv; Tempi.Add(Dv); Peggio = FMath::Max(Peggio, Dv);

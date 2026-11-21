@@ -7,9 +7,11 @@
 #include "ProceduralMeshComponent.h"
 #include "Engine/World.h"
 #include "Engine/StaticMesh.h"
+#include "StaticMeshResources.h"
 #include "Engine/StaticMeshActor.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Materials/MaterialInterface.h"
 #include "AI/NavigationSystemBase.h"
 #include "HAL/IConsoleManager.h"
@@ -91,6 +93,15 @@ static void GtGriglia(UProceduralMeshComponent* PM, int32 Sez, float Passo, floa
 	UE_LOG(LogTemp, Log, TEXT("[Gola] terreno sezione %d: %d vertici, %d triangoli"), Sez, V.Num(), T.Num() / 3);
 }
 
+// (21 nov) l'abete con LOD montato da Geometry Script non ha distanze di cambio: restava sempre al LOD0 da 505 mila triangoli (7 fps).
+// Le distanze si scrivono nei dati di rendering: LOD1 sotto il 35% dello schermo, LOD2 sotto il 12%.
+void GolaAbeteLOD(UStaticMesh* M)
+{
+	if (!M || !M->GetRenderData()) return; FStaticMeshRenderData* Rd = M->GetRenderData(); static const float Sz[] = { 1.f, 0.35f, 0.12f, 0.04f };
+	for (int32 i = 0; i < MAX_STATIC_MESH_LODS; i++) Rd->ScreenSize[i].Default = i < UE_ARRAY_COUNT(Sz) ? Sz[i] : 0.f;
+	M->bAutoComputeLODScreenSize = false;
+	UE_LOG(LogTemp, Log, TEXT("[Gola] abete: %d LOD, distanze 1 / 0.35 / 0.12"), Rd->LODResources.Num());
+}
 void GolaTerrenoApplica(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cubo)
 {
 	if (!W) return;
@@ -141,14 +152,22 @@ void GolaTerrenoApplica(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cu
 	{ /* (21 nov) IL BOSCO. Brendon: "rendi il paesaggio realistico, con sassi, foreste: pensa a un open world". Oltre le mura c'era una piana bruna e vuota.
 	     Abeti fotogrammetrici Poly Haven con Nanite (gola_natura_import.py): macchie fitte dove il rumore e alto, alberi radi altrove, mai sui pendii troppo ripidi;
 	     da 26 m oltre le mura fino ai fianchi delle montagne. gola.Bosco 0 = spento, N = numero di alberi. */
-	  static IConsoleVariable* MzCvB = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.Bosco"), 1800, TEXT("Alberi del bosco attorno a Soglia (0 = niente)"), ECVF_Default);
+	  static IConsoleVariable* MzCvB = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.Bosco"), 1400, TEXT("Alberi del bosco attorno a Soglia (0 = niente)"), ECVF_Default);
 	  const int32 MzNB = MzCvB->GetInt();
 	  UStaticMesh* MzAbete = MzNB > 0 ? LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LaGola/Natura/SM_Abete_C_LOD.SM_Abete_C_LOD"), nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
 	  if (MzAbete) { AActor* BA = W->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
 		USceneComponent* BR = NewObject<USceneComponent>(BA, TEXT("Root")); BA->SetRootComponent(BR); BR->RegisterComponent(); BA->Tags.Add(TEXT("GolaNoTerreno"));
-		UInstancedStaticMeshComponent* BI = NewObject<UInstancedStaticMeshComponent>(BA, TEXT("Bosco")); BI->SetupAttachment(BR); BI->SetStaticMesh(MzAbete);
-		BI->SetCollisionEnabled(ECollisionEnabled::NoCollision); BI->SetCanEverAffectNavigation(false); BI->SetCastShadow(true); BI->bCastDynamicShadow = true;
-		FRandomStream MzR(4217); int32 Messi = 0, Tentativi = 0;
+		UHierarchicalInstancedStaticMeshComponent* BI = NewObject<UHierarchicalInstancedStaticMeshComponent>(BA, TEXT("Bosco"));   /* HISM: LOD e visibilita per gruppi di alberi (con un ISM semplice tutto il bosco usava il LOD0 e si disegnava sempre: 10 fps) */ BI->SetupAttachment(BR); BI->SetStaticMesh(MzAbete);
+		GolaAbeteLOD(MzAbete); { static IConsoleVariable* MzCvBl = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.BoscoLOD"), 0, TEXT("0 = LOD automatico, N = forza il LOD N-1 per tutto il bosco (prove)"), ECVF_Default); if (MzCvBl->GetInt() > 0) BI->SetForcedLodModel(MzCvBl->GetInt()); }
+		BI->SetCollisionEnabled(ECollisionEnabled::NoCollision); BI->SetCanEverAffectNavigation(false); BI->SetCastShadow(false); BI->SetCullDistances(0, 60000.f);   /* il bosco lontano senza ombre: 1800 alberi nelle cascate costavano troppo */
+		/* (21 nov) gli alberi lontani (pendici dei monti) sono IMPOSTORI: tre piani incrociati con la foto dell'abete (Tools/Blender/albero_impostore.py).
+		   Il fogliame vero costava 45 ms di scheda su 54: veri restano solo gli alberi della fascia dei campi, dove si cammina. */
+		UHierarchicalInstancedStaticMeshComponent* BImp = nullptr;
+		if (UStaticMesh* MzImp = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LaGola/Natura/SM_Abete_Impostore/SM_Abete_Impostore/StaticMeshes/SM_Abete_Impostore.SM_Abete_Impostore"), nullptr, LOAD_NoWarn | LOAD_Quiet)) {
+			BImp = NewObject<UHierarchicalInstancedStaticMeshComponent>(BA, TEXT("BoscoLontano")); BImp->SetupAttachment(BR); BImp->SetStaticMesh(MzImp);
+			BImp->SetCollisionEnabled(ECollisionEnabled::NoCollision); BImp->SetCanEverAffectNavigation(false); BImp->SetCastShadow(false); BImp->SetCullDistances(0, 90000.f); }
+		BI->SetCullDistances(0, 25000.f);
+		FRandomStream MzR(4217); int32 Messi = 0, Tentativi = 0, Lontani = 0;
 		while (Messi < MzNB && Tentativi < MzNB * 12) { Tentativi++;
 			const float Ang = MzR.FRandRange(0.f, 2.f * PI), Rr = FMath::Sqrt(MzR.FRandRange(FMath::Square(GtRMura + 2600.f), FMath::Square(GtROut - 4000.f)));
 			const FVector2D P = GtCentro + FVector2D(FMath::Cos(Ang), FMath::Sin(Ang)) * Rr;
@@ -157,10 +176,11 @@ void GolaTerrenoApplica(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cu
 			if (Macchia < Soglia && MzR.FRand() > 0.06f) continue;
 			const FVector Nr = GtNormale(P.X, P.Y); if (Nr.Z < 0.78f) continue;      /* niente alberi sulle pareti ripide */
 			const float Sc = MzR.FRandRange(0.65f, 1.35f) * (Rr > GtRMura + 9000.f ? 1.1f : 0.9f);
-			BI->AddInstance(FTransform(FRotator(MzR.FRandRange(-3.f, 3.f), MzR.FRandRange(0.f, 360.f), MzR.FRandRange(-3.f, 3.f)), FVector(P.X, P.Y, GolaTerrenoAltezza(P.X, P.Y) - 30.f), FVector(Sc)));
+			const FTransform MzT(FRotator(MzR.FRandRange(-3.f, 3.f), MzR.FRandRange(0.f, 360.f), MzR.FRandRange(-3.f, 3.f)), FVector(P.X, P.Y, GolaTerrenoAltezza(P.X, P.Y) - 30.f), FVector(Sc));
+			if (BImp && Rr > GtRMura + 3600.f) { BImp->AddInstance(MzT); Lontani++; } else BI->AddInstance(MzT);
 			Messi++; }
-		BI->RegisterComponent(); FloorActors.Add(BA);
-		UE_LOG(LogTemp, Log, TEXT("[Gola] bosco: %d abeti (Nanite %d)"), Messi, MzAbete->IsNaniteEnabled() ? 1 : 0); } }
+		BI->RegisterComponent(); if (BImp) BImp->RegisterComponent(); FloorActors.Add(BA);
+		UE_LOG(LogTemp, Log, TEXT("[Gola] bosco: %d abeti, di cui %d impostori lontani"), Messi, Lontani); } }
 	FloorActors.Add(TA);
 	UE_LOG(LogTemp, Log, TEXT("[Gola] terreno naturale: %d cubi piatti tolti, %d oggetti e %d istanze appoggiati sul terreno"), Suolo.Num(), Spostati, Istanze);
 }

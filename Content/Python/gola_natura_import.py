@@ -16,7 +16,7 @@ try:
         for p in EAL.list_assets(dest, recursive=True):
             a = EAL.load_asset(p)
             if isinstance(a, unreal.StaticMesh):
-                ns = a.get_editor_property("nanite_settings"); ns.set_editor_property("enabled", True); a.set_editor_property("nanite_settings", ns)
+                ns = a.get_editor_property("nanite_settings"); ns.set_editor_property("enabled", False); a.set_editor_property("nanite_settings", ns)   # (21 nov) progetto in SM5: niente Nanite
                 EAL.save_loaded_asset(a); bb = a.get_bounding_box()
                 log("  mesh %s nanite, ingombro %s .. %s, materiali %d" % (a.get_name(), bb.min, bb.max, len(a.get_editor_property("static_materials"))))
             elif isinstance(a, unreal.MaterialInstanceConstant):

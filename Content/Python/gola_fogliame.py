@@ -54,7 +54,7 @@ try:
         for i, s in enumerate(mats):
             mi = s.get_editor_property("material_interface"); nm = str(s.get_editor_property("material_slot_name"))
             if not mi or mi.get_path_name().startswith(P + "/Mat/"): continue
-            tx = textures_di(mi); foglie = any(w in nm.lower() for w in ("twig", "leaf", "leaves", "needle", "foliage"))
+            tx = textures_di(mi); foglie = any(w in nm.lower() for w in ("twig", "leaf", "leaves", "needle", "foliage", "impostore"))
             nuovo = crea("M_" + sm.get_name() + "_" + nm, tx, foglie); sm.set_material(i, nuovo)
             log("%s slot %d %s: %s, texture %s" % (sm.get_name(), i, nm, "fogliame" if foglie else "opaco", {k: v.get_name() for k, v in tx.items()}))
         EAL.save_loaded_asset(sm)
