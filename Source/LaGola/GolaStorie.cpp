@@ -254,6 +254,26 @@ bool GsPedinaInizia(AGolaGameMode* GM, FGsStoria& S, const FString& Chi, const F
 	return false;
 }
 
+// (21 nov) "furtivo <luogo> <guardie>": N guardie girano in tondo attorno al luogo; l'obiettivo è un punto al centro (segnato da una lanterna a terra).
+// Se arrivi al centro senza farti vedere: "furtivo riuscito". Se una guardia ti ha davanti (cono di 70 gradi) entro 7 m per 0,8 s: "furtivo scoperto".
+// Di notte si vede meno (5 m); accovacciato/al buio non c'è ancora: per ora conta solo stare alle spalle delle guardie.
+struct FGsGuardia { TWeakObjectPtr<ASkeletalMeshActor> A; float Ang = 0.f, R = 600.f, Vel = 0.35f; };
+struct FGsFurtivo { FString Storia; FVector Centro = FVector::ZeroVector; TArray<FGsGuardia> G; float Visto = 0.f; TWeakObjectPtr<AActor> Lanterna; };
+TArray<FGsFurtivo> GsFurtivi;
+bool GsFurtivoInizia(AGolaGameMode* GM, FGsStoria& S, const FString& Luogo, int32 N)
+{
+	UWorld* W = GM->GetWorld(); if (!W) return false; USkeletalMesh* SK = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/LaGola/NPC/Umani/SK_Umano_01_UomoAdulto.SK_Umano_01_UomoAdulto")); if (!SK) return false;
+	FGsFurtivo F; F.Storia = S.Id; F.Centro = GsPos(GM, Luogo);
+	for (int32 k = 0; k < FMath::Clamp(N, 1, 4); k++) { FActorSpawnParameters Sp; Sp.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ASkeletalMeshActor* A = W->SpawnActor<ASkeletalMeshActor>(F.Centro, FRotator::ZeroRotator, Sp); if (!A) continue;
+		USkeletalMeshComponent* M = A->GetSkeletalMeshComponent(); M->SetSkeletalMesh(SK); M->SetAnimationMode(EAnimationMode::AnimationBlueprint); M->SetAnimInstanceClass(UGolaAnimInstance::StaticClass());
+		M->SetCollisionEnabled(ECollisionEnabled::NoCollision); GsAnima(M, TEXT("CivWalk"));
+		FGsGuardia G; G.A = A; G.Ang = k * 2.f * PI / FMath::Max(1, N); G.R = 450.f + 250.f * k; G.Vel = (k % 2 ? -1.f : 1.f) * (0.3f + 0.05f * k); F.G.Add(G); }
+	F.Lanterna = GM->Prop(GM->CubeMesh, F.Centro + FVector(0, 0, 20.f), FVector(0.2f, 0.2f, 0.35f), FLinearColor(1.f, 0.7f, 0.3f), false);
+	GsFurtivi.Add(F); GM->Msg(TEXT("Guardie in giro. Arriva alla lanterna a terra senza che nessuno ti veda in faccia: stai alle loro spalle."));
+	return F.G.Num() > 0;
+}
+
 void GsAzioni(AGolaGameMode* GM, FGsStoria& S, const FString& Az)
 {
 	AGolaCharacter* P = GsPg(GM);
@@ -285,6 +305,7 @@ void GsAzioni(AGolaGameMode* GM, FGsStoria& S, const FString& Az)
 		else if (K == TEXT("rimanda")) { GM->Flags.Add(FString::Printf(TEXT("storimanda:%s=%d"), *S.Id, GM->World.Day)); }
 		else if (K == TEXT("fine")) { const FString Es = Arg(1); i++; GM->Flags.Add(S.Id + TEXT("_fine")); GM->Flags.Add(FString::Printf(TEXT("stoesito:%s=%s"), *S.Id, *Es)); GsSetFase(GM, S.Id, 0);
 			GM->Log.Insert(FString::Printf(TEXT("Storia conclusa: %s"), *S.Titolo), 0); GsTogliComparse(GM, S.Id); if (TArray<TWeakObjectPtr<AActor>>* MzOr = GsOrme.Find(S.Id)) { for (auto& W : *MzOr) if (W.IsValid()) W->Destroy(); GsOrme.Remove(S.Id); } UE_LOG(LogTemp, Warning, TEXT("[STORIE] %s finita: %s"), *S.Id, *Es); return; }
+		else if (K == TEXT("furtivo") && GsFurtivoInizia(GM, S, Arg(1), Num(Arg(2)))) { i += 2; }
 		else if (K == TEXT("pedina") && GsPedinaInizia(GM, S, Arg(1), Arg(2), Num(Arg(3)))) { i += 3; }
 		else if (K == TEXT("orme")) { GsOrmeMetti(GM, S, Arg(1), Arg(2)); i += 2; }
 		else if (K == TEXT("segno") && GsSegnoMetti(GM, S, Arg(1), Num(Arg(2)))) { i += 2; }
@@ -458,7 +479,19 @@ TArray<FString> GolaStorieObiettivi(AGolaGameMode* GM)
 // Ogni fotogramma (dal Tick del GameMode): chi corre nelle storie si muove davvero.
 void GolaStorieTickVeloce(AGolaGameMode* GM, float Dt)
 {
-	if (!GM || GsPedine.Num() == 0) return; AGolaCharacter* Pg = GsPg(GM);
+	if (!GM || (GsPedine.Num() == 0 && GsFurtivi.Num() == 0)) return; AGolaCharacter* Pg = GsPg(GM);
+	// furtività: guardie in giro e cono di vista
+	for (int32 i = GsFurtivi.Num() - 1; i >= 0; i--) { FGsFurtivo& F = GsFurtivi[i]; FGsStoria* S = GsTrova(F.Storia); bool bFine = !S || !Pg; FString Esito;
+		const bool bNotte = GM->World.Hour >= 21.f || GM->World.Hour < 5.f; const float Vista = bNotte ? 500.f : 700.f; bool bVisto = false;
+		for (FGsGuardia& G : F.G) { ASkeletalMeshActor* A = G.A.Get(); if (!A) continue; G.Ang += G.Vel * Dt;
+			FVector L = F.Centro + FVector(FMath::Cos(G.Ang), FMath::Sin(G.Ang), 0.f) * G.R; L.Z = GolaTerrenoAltezza(L.X, L.Y); A->SetActorLocation(L);
+			const FVector Avanti = FVector(-FMath::Sin(G.Ang), FMath::Cos(G.Ang), 0.f) * FMath::Sign(G.Vel); A->SetActorRotation(FRotator(0.f, Avanti.Rotation().Yaw - 90.f, 0.f)); GolaGroundRig(A, L.Z);
+			if (Pg) { const FVector V = Pg->GetActorLocation() - L; if (V.Size2D() < Vista && FVector::DotProduct(V.GetSafeNormal2D(), Avanti) > FMath::Cos(FMath::DegreesToRadians(35.f))) bVisto = true; } }
+		F.Visto = bVisto ? F.Visto + Dt : FMath::Max(0.f, F.Visto - Dt);
+		if (!bFine && F.Visto > 0.8f) { bFine = true; Esito = TEXT("furtivo scoperto"); }
+		else if (!bFine && FVector::Dist2D(Pg->GetActorLocation(), F.Centro) < 150.f) { bFine = true; Esito = TEXT("furtivo riuscito"); }
+		if (bFine) { for (FGsGuardia& G : F.G) if (G.A.IsValid()) G.A->Destroy(); if (F.Lanterna.IsValid()) F.Lanterna->Destroy(); GsFurtivi.RemoveAt(i);
+			if (S && !Esito.IsEmpty()) GsEvento(GM, *S, Esito); } }
 	for (int32 i = GsPedine.Num() - 1; i >= 0; i--) { FGsPedina& P = GsPedine[i]; ASkeletalMeshActor* A = nullptr;
 		for (const FGsAttore& X : GsAttori) if (X.Storia == P.Storia && X.Id == P.Chi && X.A.IsValid()) A = X.A.Get();
 		FGsStoria* S = GsTrova(P.Storia); if (!A || !S) { GsPedine.RemoveAt(i); continue; }
