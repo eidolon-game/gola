@@ -1784,6 +1784,7 @@ void AGolaGameMode::Interact(AGolaCharacter* P) {
 		Msg(P->OwnsMount(P->MountKind) ? FString::Printf(TEXT("Stalliere: «Ti preparo %s.» Premi 1 per salire."), Nm[P->MountKind]) : FString::Printf(TEXT("Stalliere: «Vuoi anche %s? %d monete.» (E per comprarlo)"), Nm[P->MountKind], AGolaCharacter::MountPrice(P->MountKind)));
 		return; }
 	if (K.StartsWith("npc_")) { TalkToNpc(K.Mid(4)); return; }
+	if (K.StartsWith(TEXT("sto_ogg:"))) { extern void GolaStorieOggetto(AGolaGameMode* GM, const FString& Kind); GolaStorieOggetto(this, K); return; }   /* (21 nov) oggetti nascosti delle storie */
 	if (K.StartsWith(TEXT("sto_npc:"))) { extern bool GolaStorieParla(AGolaGameMode* GM, const FString& Chi); if (!GolaStorieParla(this, K.Mid(8))) Msg(Best->Label + TEXT(" non ha niente da dirti, adesso.")); return; }   /* (21 nov) le comparse delle storie (GolaStorie.cpp) */
 	if (K == "specchio") { P->OpenCreator(true); return; }
 	if (K == "prigione") { if (World.Wanted >= 2) { Msg(TEXT("Ti consegni alla Vigilanza.")); GoToPrison(); } else Msg(TEXT("Torre della Vigilanza. Dorn ti guarda passare.")); return; }

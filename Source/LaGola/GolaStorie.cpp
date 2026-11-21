@@ -187,6 +187,20 @@ void GsMeccanica(AGolaGameMode* GM, FGsStoria& S, const FString& Nome, const TAr
 	else if (Nome == TEXT("salva_persona") && A.Num()) Dopo(TEXT("salvato ") + A[0], 10.f);
 }
 
+// (21 nov) "nascondi <oggetto> vicino <cosa>": un oggetto vero da trovare nel piano, vicino alla fonte / all'acqua / a una lapide se ci sono,
+// altrimenti vicino a un punto di raccolta lontano dall'arrivo. Si raccoglie con E: "quando trovato <oggetto>".
+bool GsNascondi(AGolaGameMode* GM, FGsStoria& S, const FString& Ogg, const FString& Vicino)
+{
+	if (!GM || GM->CurrentFloor <= 0) return false; AGolaCharacter* Pg = GsPg(GM); const FVector Da = Pg ? Pg->GetActorLocation() : FVector::ZeroVector;
+	TArray<FVector> Cand; for (const FInteractable& I : GM->Interactables) if (I.Actor && !Vicino.IsEmpty() && I.Kind.Contains(Vicino)) Cand.Add(I.Actor->GetActorLocation());
+	if (Cand.Num() == 0) for (const FInteractable& I : GM->Interactables) if (I.Actor && I.Kind.StartsWith(TEXT("raccolta:")) && FVector::Dist2D(I.Actor->GetActorLocation(), Da) > 3000.f) Cand.Add(I.Actor->GetActorLocation());
+	if (Cand.Num() == 0) return false;
+	const FVector C = Cand[FMath::RandRange(0, Cand.Num() - 1)]; const FVector P = C + FVector(FMath::FRandRange(-180.f, 180.f), FMath::FRandRange(-180.f, 180.f), 0.f);
+	AActor* A = GM->Prop(GM->CubeMesh, P + FVector(0, 0, 12.f), FVector(0.35f, 0.25f, 0.18f), FLinearColor(0.32f, 0.26f, 0.18f), false); if (!A) return false;
+	GM->FloorActors.Add(A); GM->Interactables.Add({ A, FString::Printf(TEXT("sto_ogg:%s:%s"), *S.Id, *Ogg), TEXT("Qualcosa tra le pietre") });
+	UE_LOG(LogTemp, Warning, TEXT("[STORIE] %s: '%s' nascosto vicino a %s (%s)"), *S.Id, *Ogg, Vicino.IsEmpty() ? TEXT("-") : *Vicino, *P.ToCompactString()); return true;
+}
+
 void GsAzioni(AGolaGameMode* GM, FGsStoria& S, const FString& Az)
 {
 	AGolaCharacter* P = GsPg(GM);
@@ -218,11 +232,13 @@ void GsAzioni(AGolaGameMode* GM, FGsStoria& S, const FString& Az)
 		else if (K == TEXT("rimanda")) { GM->Flags.Add(FString::Printf(TEXT("storimanda:%s=%d"), *S.Id, GM->World.Day)); }
 		else if (K == TEXT("fine")) { const FString Es = Arg(1); i++; GM->Flags.Add(S.Id + TEXT("_fine")); GM->Flags.Add(FString::Printf(TEXT("stoesito:%s=%s"), *S.Id, *Es)); GsSetFase(GM, S.Id, 0);
 			GM->Log.Insert(FString::Printf(TEXT("Storia conclusa: %s"), *S.Titolo), 0); GsTogliComparse(GM, S.Id); UE_LOG(LogTemp, Warning, TEXT("[STORIE] %s finita: %s"), *S.Id, *Es); return; }
+		else if (K == TEXT("nascondi_piano")) { GM->Flags.Add(FString::Printf(TEXT("stonasc:%s:%s=%d"), *S.Id, *Arg(2), Num(Arg(1)))); i += 2; }   /* l oggetto compare quando arrivi a quel piano */
+		else if (K == TEXT("nascondi") && GsNascondi(GM, S, Arg(1), Arg(2) == TEXT("vicino") ? Arg(3) : FString())) { i += Arg(2) == TEXT("vicino") ? 3 : 1; }
 		else if (K == TEXT("segno") || K == TEXT("nascondi") || K == TEXT("pedina") || K == TEXT("furtivo") || K == TEXT("duello") || K == TEXT("salva_persona")) {
 			TArray<FString> A; for (int32 j = i + 1; j < T.Num() && j <= i + 3; j++) { if (T[j] == TEXT("vicino")) continue; A.Add(T[j]); } GsMeccanica(GM, S, K, A);
 			i += (K == TEXT("furtivo") || K == TEXT("segno") || K == TEXT("duello")) ? 2 : (K == TEXT("salva_persona") ? 1 : 3); }
 		else if (K == TEXT("orme") || K == TEXT("folla") || K == TEXT("scena") || K == TEXT("fuoco") || K == TEXT("corteo") || K == TEXT("carro") || K == TEXT("suono") || K == TEXT("rovina") || K == TEXT("segui")
-			|| K == TEXT("variante") || K == TEXT("dimentica") || K == TEXT("indizio_piano") || K == TEXT("nascondi_piano")) {
+			|| K == TEXT("variante") || K == TEXT("dimentica") || K == TEXT("indizio_piano")) {
 			UE_LOG(LogTemp, Log, TEXT("[STORIE] regia '%s' in %s: da scrivere (per ora niente)"), *K, *S.Id); }   /* la storia va avanti lo stesso */
 	}
 }
@@ -254,6 +270,9 @@ void GolaStorieTick(AGolaGameMode* GM)
 		// comparse visibili solo nelle loro ore e in città
 		for (FGsAttore& X : GsAttori) if (X.Storia == S.Id && X.A.IsValid()) { const FGsComparsa* C = S.Comparse.FindByPredicate([&](const FGsComparsa& Q) { return Q.Id == X.Id; });
 			const bool bVis = X.Luogo.StartsWith(TEXT("piano")) ? GM->CurrentFloor > 0 : (bCitta && C && GsOra(GM, C->Ora0, C->Ora1)); X.A->SetActorHiddenInGame(!bVis); X.A->SetActorEnableCollision(bVis); }
+		{ const FString MzNp = FString::Printf(TEXT("stonasc:%s:"), *S.Id); TArray<FString> MzFatti;   /* oggetti da mettere in un piano preciso */
+		  for (const FString& Fl : GM->Flags) if (Fl.StartsWith(MzNp)) { FString MzOg, MzPi; if (Fl.Mid(MzNp.Len()).Split(TEXT("="), &MzOg, &MzPi) && GM->CurrentFloor == FCString::Atoi(*MzPi) && GsNascondi(GM, S, MzOg, FString())) MzFatti.Add(Fl); }
+		  for (const FString& Fl : MzFatti) GM->Flags.Remove(Fl); }
 		// eventi della fase
 		FGsFase* F = GsFaseDi(S, Fz); if (!F) continue;
 		for (const FGsQuando& Q : F->Quando) {
@@ -294,7 +313,10 @@ void GolaStorieScelta(AGolaGameMode* GM, const FString& Segno)
 	FGsStoria* S = GsTrova(P[1]); if (!S) return; FGsFase* F = GsFaseDi(*S, FCString::Atoi(*P[2])); if (!F) return;
 	const int32 d = FCString::Atoi(*P[3]), n = FCString::Atoi(*P[4]), c = FCString::Atoi(*P[5]);
 	if (!F->Dialoghi.IsValidIndex(d) || !F->Dialoghi[d].Nodi.IsValidIndex(n) || !F->Dialoghi[d].Nodi[n].Scelte.IsValidIndex(c)) return;
-	GsAzioni(GM, *S, F->Dialoghi[d].Nodi[n].Scelte[c].Azioni);
+	const FGsScelta& Sc = F->Dialoghi[d].Nodi[n].Scelte[c]; FString Az = Sc.Azioni;
+	/* (21 nov) un evento breve finisce con l ultima battuta, se non lascia niente in sospeso (oggetto da trovare, timer, qualcuno da seguire, una fase nuova) */
+	if (S->bEvento && Sc.Next < 0 && !Az.Contains(TEXT("fine")) && !Az.Contains(TEXT("nascondi")) && !Az.Contains(TEXT("timer")) && !Az.Contains(TEXT("segui")) && !Az.Contains(TEXT("fase"))) Az += TEXT(" fine scelta");
+	GsAzioni(GM, *S, Az);
 }
 
 // Eventi dal resto del gioco: "uccidi <nome>" alla morte di un padrone o di un mostro con nome.
@@ -338,4 +360,12 @@ FString GolaStorieVoceMenu(AGolaGameMode* GM, const FString& Npc)
 		for (const FGsDialogo& D : F->Dialoghi) if (D.Chi == Npc && D.Nodi.Num() && GsCond(GM, D.Cond)) {
 			return FString::Printf(TEXT("(%s) Devo parlarti."), *S.Titolo); } }
 	return FString();
+}
+
+// Raccolto un oggetto nascosto (Interact del GameMode, "sto_ogg:<storia>:<oggetto>").
+void GolaStorieOggetto(AGolaGameMode* GM, const FString& Kind)
+{
+	TArray<FString> P; Kind.ParseIntoArray(P, TEXT(":"), true); if (P.Num() < 3 || !GM) return;
+	for (int32 i = GM->Interactables.Num() - 1; i >= 0; i--) if (GM->Interactables[i].Kind == Kind) { if (AActor* A = GM->Interactables[i].Actor) A->SetActorHiddenInGame(true); GM->Interactables.RemoveAt(i); }
+	if (FGsStoria* S = GsTrova(P[1])) GsEvento(GM, *S, TEXT("trovato ") + P[2]);
 }

@@ -377,8 +377,8 @@ dialogo vedova_discensore
   - (Ti togli il cappuccio e cammini col corteo.) -> fine {affinita orwen +3 onore +2 flag funerale_camminato}
   - (Ti fai da parte.) -> fine
 2. Marta: Ruggero. Aveva una cicatrice sopra l'occhio, a forma di uncino. Se lo trovi laggiù... no. Non portarmi niente. Dimmelo solo.
-  - (Te lo ricordi.) -> fine {flag cerca_ruggero nascondi_piano 8 elmo_ruggero}
-quando trovato elmo_ruggero {messaggio "Un elmo della Gilda, ammaccato. Dentro, inciso col coltello: R. E un uncino." voce "Marta, la vedova di Ruggero, ha saputo dove è morto suo marito."}
+  - (Te lo ricordi.) -> fine {flag cerca_ruggero nascondi_piano 8 elmo_ruggero messaggio "Ruggero, piano otto, una cicatrice a uncino."}
+quando trovato elmo_ruggero {messaggio "Un elmo della Gilda, ammaccato. Dentro, inciso col coltello: R. E un uncino." voce "Marta, la vedova di Ruggero, ha saputo dove è morto suo marito." affinita orwen +5 fine ruggero_trovato}
 
 @evento incendio_notte | casa_casuale | 23-4 | 0.08 | giorno>=5 ripeti 15
 quando inizio {fuoco casa_casuale messaggio "Odore di fumo. Una casa brucia, nella via sotto. Qualcuno grida da una finestra al piano di sopra." timer fuoco 60}
