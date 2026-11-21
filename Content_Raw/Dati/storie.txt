@@ -609,6 +609,8 @@ dialogo cartografo [piano>=9]
 avvio piano>=6 giorno>=7 !flag arena_fine
 comparsa banditore | Il banditore Ruggi | Umano_01_UomoAdulto | arena | 9-19
 comparsa ser_alvise | Ser Alvise della Vigilanza | Umano_01_UomoAdulto | arena | 9-19
+comparsa sfidante_1 | Bruno il Rosso, macellaio | Umano_01_UomoAdulto | arena | 9-19
+comparsa sfidanti_2 | Coppo il Grosso | Umano_01_UomoAdulto | arena | 9-19
 
 @fase 1 | All'arena si annuncia il Torneo del Sale. Tre giorni, tre regole, un premio.
 dialogo banditore

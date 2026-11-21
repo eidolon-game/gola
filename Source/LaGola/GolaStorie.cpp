@@ -274,6 +274,21 @@ bool GsFurtivoInizia(AGolaGameMode* GM, FGsStoria& S, const FString& Luogo, int3
 	return F.G.Num() > 0;
 }
 
+// (21 nov) "duello <comparsa> <id>": scontro non mortale con una comparsa. Lei si avvicina e attacca ogni 2 s (parata o capriola annullano il colpo);
+// i tuoi fendenti le contano come colpi se le sei davanti entro 2,2 m. A cinque colpi vince chi li ha dati; sotto il 30% di vita perdi (e la vita torna).
+// Eventi: "duello vinto <id>", "duello perso <id>".
+struct FGsDuello { FString Storia, Chi, Id; int32 MieiColpi = 0, SuoiColpi = 0; float Prossimo = 2.f, HPInizio = 100.f; bool bPrimaAttaccavo = false; };
+TArray<FGsDuello> GsDuelli;
+bool GsDuelloInizia(AGolaGameMode* GM, FGsStoria& S, const FString& Chi, const FString& Id)
+{
+	AGolaCharacter* Pg = GsPg(GM); if (!Pg) return false; bool bC = false;
+	for (const FGsAttore& X : GsAttori) if (X.Storia == S.Id && X.Id == Chi && X.A.IsValid()) bC = true;
+	if (!bC) for (const FGsComparsa& C : S.Comparse) if (C.Id == Chi) { GsComparsa(GM, S, C, C.Luogo == TEXT("assente") ? TEXT("piazza") : C.Luogo); bC = true; }
+	if (!bC) return false;
+	FGsDuello D; D.Storia = S.Id; D.Chi = Chi; D.Id = Id; D.HPInizio = Pg->HP; GsDuelli.Add(D);
+	GM->Msg(TEXT("Duello. Non si muore: si cade. Para o schiva i suoi colpi, colpisci quando si scopre. A cinque colpi è finita.")); return true;
+}
+
 void GsAzioni(AGolaGameMode* GM, FGsStoria& S, const FString& Az)
 {
 	AGolaCharacter* P = GsPg(GM);
@@ -305,6 +320,7 @@ void GsAzioni(AGolaGameMode* GM, FGsStoria& S, const FString& Az)
 		else if (K == TEXT("rimanda")) { GM->Flags.Add(FString::Printf(TEXT("storimanda:%s=%d"), *S.Id, GM->World.Day)); }
 		else if (K == TEXT("fine")) { const FString Es = Arg(1); i++; GM->Flags.Add(S.Id + TEXT("_fine")); GM->Flags.Add(FString::Printf(TEXT("stoesito:%s=%s"), *S.Id, *Es)); GsSetFase(GM, S.Id, 0);
 			GM->Log.Insert(FString::Printf(TEXT("Storia conclusa: %s"), *S.Titolo), 0); GsTogliComparse(GM, S.Id); if (TArray<TWeakObjectPtr<AActor>>* MzOr = GsOrme.Find(S.Id)) { for (auto& W : *MzOr) if (W.IsValid()) W->Destroy(); GsOrme.Remove(S.Id); } UE_LOG(LogTemp, Warning, TEXT("[STORIE] %s finita: %s"), *S.Id, *Es); return; }
+		else if (K == TEXT("duello") && GsDuelloInizia(GM, S, Arg(1), Arg(2))) { i += 2; }
 		else if (K == TEXT("furtivo") && GsFurtivoInizia(GM, S, Arg(1), Num(Arg(2)))) { i += 2; }
 		else if (K == TEXT("pedina") && GsPedinaInizia(GM, S, Arg(1), Arg(2), Num(Arg(3)))) { i += 3; }
 		else if (K == TEXT("orme")) { GsOrmeMetti(GM, S, Arg(1), Arg(2)); i += 2; }
@@ -479,7 +495,23 @@ TArray<FString> GolaStorieObiettivi(AGolaGameMode* GM)
 // Ogni fotogramma (dal Tick del GameMode): chi corre nelle storie si muove davvero.
 void GolaStorieTickVeloce(AGolaGameMode* GM, float Dt)
 {
-	if (!GM || (GsPedine.Num() == 0 && GsFurtivi.Num() == 0)) return; AGolaCharacter* Pg = GsPg(GM);
+	if (!GM || (GsPedine.Num() == 0 && GsFurtivi.Num() == 0 && GsDuelli.Num() == 0)) return; AGolaCharacter* Pg = GsPg(GM);
+	// duelli non mortali
+	for (int32 i = GsDuelli.Num() - 1; i >= 0; i--) { FGsDuello& D = GsDuelli[i]; FGsStoria* S = GsTrova(D.Storia); ASkeletalMeshActor* A = nullptr;
+		for (const FGsAttore& X : GsAttori) if (X.Storia == D.Storia && X.Id == D.Chi && X.A.IsValid()) A = X.A.Get();
+		if (!S || !A || !Pg) { GsDuelli.RemoveAt(i); continue; }
+		FVector L = A->GetActorLocation(); const FVector V = Pg->GetActorLocation() - L; const float Dg = V.Size2D(); const FVector Dir = V.GetSafeNormal2D();
+		if (Dg > 170.f) { L += Dir * 260.f * Dt; L.Z = GolaTerrenoAltezza(L.X, L.Y); A->SetActorLocation(L); GolaGroundRig(A, L.Z); }
+		if (!Dir.IsNearlyZero()) A->SetActorRotation(FRotator(0.f, Dir.Rotation().Yaw - 90.f, 0.f));
+		D.Prossimo -= Dt;
+		if (D.Prossimo <= 0.f) { D.Prossimo = FMath::FRandRange(1.6f, 2.4f); GsAnima(A->GetSkeletalMeshComponent(), FMath::RandBool() ? TEXT("Attack") : TEXT("Attack2"));
+			if (Dg < 220.f && !Pg->bBlocking && !Pg->bRolling) { D.SuoiColpi++; Pg->HP = FMath::Max(1.f, Pg->HP - Pg->MaxHP * 0.08f); GM->Msg(FString::Printf(TEXT("Colpito. %d a %d."), D.MieiColpi, D.SuoiColpi)); }
+			else if (Dg < 220.f) GM->Msg(TEXT("Parato.")); }
+		const bool bAttacco = Pg->bAttacking && !D.bPrimaAttaccavo; D.bPrimaAttaccavo = Pg->bAttacking;
+		if (bAttacco && Dg < 220.f && FVector::DotProduct(Pg->GetActorForwardVector().GetSafeNormal2D(), -Dir) > 0.5f) { D.MieiColpi++; GM->Msg(FString::Printf(TEXT("A segno. %d a %d."), D.MieiColpi, D.SuoiColpi)); }
+		const bool bVinto = D.MieiColpi >= 5, bPerso = D.SuoiColpi >= 5 || Pg->HP < Pg->MaxHP * 0.3f;
+		if (bVinto || bPerso) { const FString Ev = FString::Printf(TEXT("duello %s %s"), bVinto ? TEXT("vinto") : TEXT("perso"), *D.Id); Pg->HP = FMath::Max(Pg->HP, D.HPInizio * 0.6f);
+			GsAnima(A->GetSkeletalMeshComponent(), TEXT("CivIdle")); GsDuelli.RemoveAt(i); GsEvento(GM, *S, Ev); } }
 	// furtività: guardie in giro e cono di vista
 	for (int32 i = GsFurtivi.Num() - 1; i >= 0; i--) { FGsFurtivo& F = GsFurtivi[i]; FGsStoria* S = GsTrova(F.Storia); bool bFine = !S || !Pg; FString Esito;
 		const bool bNotte = GM->World.Hour >= 21.f || GM->World.Hour < 5.f; const float Vista = bNotte ? 500.f : 700.f; bool bVisto = false;
