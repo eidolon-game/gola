@@ -106,8 +106,8 @@ void AGolaCharacter::PhotoTick(float Dt) {
 			int32 MzVx = 0, MzVy = 0; PC->GetViewportSize(MzVx, MzVy); FCollisionQueryParams MzQ(SCENE_QUERY_STAT(FotoDiag), true); MzQ.AddIgnoredActor(this);
 			for (int32 gy = 0; gy < 5; gy++) for (int32 gx = 0; gx < 8; gx++) { FVector MzO, MzD; if (!PC->DeprojectScreenPositionToWorld(MzVx * (gx + 0.5f) / 8.f, MzVy * (gy + 0.5f) / 5.f, MzO, MzD)) continue;
 				FHitResult MzH; if (!GetWorld()->LineTraceSingleByChannel(MzH, MzO, MzO + MzD * 60000.f, ECC_Visibility, MzQ)) continue; UPrimitiveComponent* MzC = MzH.GetComponent(); if (!MzC) continue;
-				UMaterialInterface* MzM = MzC->GetMaterial(FMath::Max(0, (int32)MzH.ElementIndex)); const UStaticMeshComponent* MzS = Cast<UStaticMeshComponent>(MzC);
-				UE_LOG(LogTemp, Warning, TEXT("[FOTODIAG] %s x%d y%d: %s / %s / mesh %s / materiale %s (padre %s) a %.0f m"), Name, (gx * 100 + 50) / 8, (gy * 100 + 50) / 5, *GetNameSafe(MzC->GetOwner()), *MzC->GetName(),
+				UMaterialInterface* MzM = MzC->GetMaterial(0); const UStaticMeshComponent* MzS = Cast<UStaticMeshComponent>(MzC);
+				UE_LOG(LogTemp, Warning, TEXT("[FOTODIAG] %s x%d y%d: %s [%s] scala %s pos %s / %s / mesh %s / materiale %s (padre %s) a %.0f m"), Name, (gx * 100 + 50) / 8, (gy * 100 + 50) / 5, *GetNameSafe(MzC->GetOwner()), MzC->GetOwner() && MzC->GetOwner()->Tags.Num() ? *MzC->GetOwner()->Tags[0].ToString() : TEXT("-"), *MzC->GetComponentScale().ToCompactString(), *MzC->GetComponentLocation().ToCompactString(), *MzC->GetName(),
 					MzS && MzS->GetStaticMesh() ? *MzS->GetStaticMesh()->GetName() : TEXT("-"), *GetNameSafe(MzM), MzM && MzM->GetMaterial() ? *MzM->GetMaterial()->GetName() : TEXT("-"), MzH.Distance / 100.f); } } };
 	auto FreeCam = [&](FVector L, FRotator R) { if (!PhotoCam) PhotoCam = GetWorld()->SpawnActor<ACameraActor>(L, R); PhotoCam->SetActorLocationAndRotation(L, R); PC->SetViewTarget(PhotoCam); };
 	auto Mine = [&]() { PC->SetViewTarget(this); };

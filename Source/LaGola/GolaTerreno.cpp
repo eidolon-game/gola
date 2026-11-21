@@ -98,7 +98,7 @@ static void GtGriglia(UProceduralMeshComponent* PM, int32 Sez, float Passo, floa
 // Le distanze si scrivono nei dati di rendering: LOD1 sotto il 35% dello schermo, LOD2 sotto il 12%.
 void GolaAbeteLOD(UStaticMesh* M)
 {
-	if (!M || !M->GetRenderData()) return; FStaticMeshRenderData* Rd = M->GetRenderData(); static const float Sz[] = { 1.f, 0.22f, 0.08f, 0.03f };   /* (21 nov) passaggi più tardi: a media distanza gli abeti sembravano spogli (LOD1 toglie molte card) */
+	if (!M || !M->GetRenderData()) return; FStaticMeshRenderData* Rd = M->GetRenderData(); static const float Sz[] = { 1.f, 0.35f, 0.12f, 0.04f };   /* (21 nov) provato 0.22/0.08: troppi abeti al LOD0 da 505k triangoli, la scheda da 12 a 42 ms */
 	for (int32 i = 0; i < MAX_STATIC_MESH_LODS; i++) Rd->ScreenSize[i].Default = i < UE_ARRAY_COUNT(Sz) ? Sz[i] : 0.f;
 	M->bAutoComputeLODScreenSize = false;
 	UE_LOG(LogTemp, Log, TEXT("[Gola] abete: %d LOD, distanze 1 / 0.35 / 0.12"), Rd->LODResources.Num());
@@ -160,7 +160,7 @@ void GolaTerrenoApplica(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cu
 	{ /* (21 nov) IL BOSCO. Brendon: "rendi il paesaggio realistico, con sassi, foreste: pensa a un open world". Oltre le mura c'era una piana bruna e vuota.
 	     Abeti fotogrammetrici Poly Haven con Nanite (gola_natura_import.py): macchie fitte dove il rumore e alto, alberi radi altrove, mai sui pendii troppo ripidi;
 	     da 26 m oltre le mura fino ai fianchi delle montagne. gola.Bosco 0 = spento, N = numero di alberi. */
-	  static IConsoleVariable* MzCvB = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.Bosco"), 5000, TEXT("Alberi del bosco attorno a Soglia (0 = niente)"), ECVF_Default);
+	  static IConsoleVariable* MzCvB = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.Bosco"), 2600,   /* (21 nov) 5000 impostori = 3-4 ms di pixel mascherati sovrapposti sui monti */ TEXT("Alberi del bosco attorno a Soglia (0 = niente)"), ECVF_Default);
 	  const int32 MzNB = MzCvB->GetInt();
 	  UStaticMesh* MzAbete = MzNB > 0 ? LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LaGola/Natura/SM_Abete_C_LOD.SM_Abete_C_LOD"), nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
 	  if (MzAbete) { AActor* BA = W->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
@@ -185,7 +185,7 @@ void GolaTerrenoApplica(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cu
 			const FVector Nr = GtNormale(P.X, P.Y); if (Nr.Z < (Rr > GtRMura + 3600.f ? 0.6f : 0.78f)) continue;      /* niente alberi sulle pareti ripide; (21 nov) sulle pendici fino a ~53 gradi: i monti erano roccia nuda con quattro alberi */
 			const float Sc = MzR.FRandRange(0.65f, 1.35f) * (Rr > GtRMura + 9000.f ? 1.1f : 0.9f);
 			const FTransform MzT(FRotator(MzR.FRandRange(-3.f, 3.f), MzR.FRandRange(0.f, 360.f), MzR.FRandRange(-3.f, 3.f)), FVector(P.X, P.Y, GolaTerrenoAltezza(P.X, P.Y) - 30.f), FVector(Sc));
-			if (BImp && Rr > GtRMura + 3600.f) { BImp->AddInstance(MzT); Lontani++; } else BI->AddInstance(MzT);
+			if (BImp && Rr > GtRMura + 3600.f) { BImp->AddInstance(MzT); Lontani++; } else { if (Messi - Lontani >= 85) continue; BI->AddInstance(MzT); }   /* (21 nov) al massimo 85 abeti veri vicino alle mura (pesano 505k triangoli): con 5000 alberi erano raddoppiati */
 			Messi++; }
 		BI->RegisterComponent(); if (BImp) BImp->RegisterComponent(); FloorActors.Add(BA);
 		UE_LOG(LogTemp, Log, TEXT("[Gola] bosco: %d abeti, di cui %d impostori lontani"), Messi, Lontani); } }

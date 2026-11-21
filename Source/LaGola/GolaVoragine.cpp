@@ -18,6 +18,7 @@
 #include "ProceduralMeshComponent.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "HAL/IConsoleManager.h"
 
 static TWeakObjectPtr<UPointLightComponent> GvLuceFondo;
 static TWeakObjectPtr<UPointLightComponent> GvLuceMedia;
@@ -74,6 +75,18 @@ void GolaVoragineCostruisci(UWorld* W, FVector GC, float RG, TArray<AActor*>& Fl
 		Tb->CreateMeshSection_LinearColor(0, V, T, N, UV, Cl, Tg, false); Tb->SetMaterial(0, MatRoccia);
 		{ for (int32 q = 0; q < 7; q++) { Tb->CreateMeshSection_LinearColor(q + 1, V, TF[q], N, UV, Cl, Tg, false); Tb->SetMaterial(q + 1, MzF[q] ? MzF[q] : MatRoccia); } }
 		Tb->RegisterComponent(); }
+	// 0b) (21 nov) CASCATE nella Gola sotto la città: tre getti che escono dall'orlo, scendono lungo la parete e si perdono nella foschia.
+	//     Da lontano sono il segno più chiaro che lì sotto c'è un vuoto profondo (prima sembrava uno stagno). Materiale M_GolaCascata (gola_acqua.py). gola.CascateGola 0 = spente.
+	{ static IConsoleVariable* CvCg = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.CascateGola"), 1, TEXT("Cascate dentro la Gola di Soglia"), ECVF_Default);
+	  UMaterialInterface* MzMc = CvCg->GetInt() ? LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/Env/M_GolaCascata.M_GolaCascata"), nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
+	  UStaticMesh* MzPiano = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+	  if (MzMc && MzPiano) { static const float MzAng[3] = { 25.f, 150.f, 255.f }; static const float MzLarg[3] = { 900.f, 600.f, 1300.f };
+		for (int32 k = 0; k < 3; k++) { const float A = MzAng[k]; const float Ar = FMath::DegreesToRadians(A); const float Rr = GvRaggio(RG, A, -1500.f) + 260.f; const float Alt = 6500.f;
+			UStaticMeshComponent* Cc = NewObject<UStaticMeshComponent>(Host); Cc->SetupAttachment(Rt); Cc->SetStaticMesh(MzPiano); Cc->SetCollisionEnabled(ECollisionEnabled::NoCollision); Cc->SetCastShadow(false);
+			Cc->SetRelativeTransform(FTransform(FRotator(0.f, A + 90.f, 90.f), FVector(FMath::Cos(Ar) * Rr, FMath::Sin(Ar) * Rr, -250.f - Alt * 0.5f), FVector(MzLarg[k] / 100.f, Alt / 100.f, 1.f)));
+			UMaterialInstanceDynamic* Mc = UMaterialInstanceDynamic::Create(MzMc, Host); Mc->SetVectorParameterValue(TEXT("Colore"), FLinearColor(0.75f, 0.82f, 0.85f)); Mc->SetScalarParameterValue(TEXT("Forza"), 2.4f);
+			Cc->SetMaterial(0, Mc); Cc->RegisterComponent(); }
+		UE_LOG(LogTemp, Log, TEXT("[Gola] voragine: 3 cascate")); } }
 	// 1) LE PARETI: anelli sfalsati di pareti di caverna fotografiche, rivolte verso il centro, a raggio irregolare
 	int32 NP = 0;
 	if (Pareti.Num())
@@ -110,7 +123,7 @@ void GolaVoragineCostruisci(UWorld* W, FVector GC, float RG, TArray<AActor*>& Fl
 		F->SetActorScale3D(FVector(Sc, Sc, 3000.f / ULocalFogVolumeComponent::GetBaseVolumeSize()));   /* cima a -3 m */   /* cima a ~ -6 m: niente nebbia sopra la città */
 		if (ULocalFogVolumeComponent* C = F->GetComponent()) {
 			C->SetRadialFogExtinction(0.06f); C->SetHeightFogExtinction(1.4f); C->SetHeightFogFalloff(450.f); C->SetHeightFogOffset(-0.55f);   /* (21 nov, 3) dall orlo era un disco nero piatto: ora le pareti si vedono scendere per decine di metri e la nebbia si addensa solo in fondo */   /* (14 nov) con Lumen le pareti prendevano luce dal cielo: buio piu vicino all orlo */   /* (14 nov) piu rada: dall alto era un disco pieno */
-			C->SetFogAlbedo(FLinearColor(0.035f, 0.03f, 0.03f)); C->SetFogEmissive(FLinearColor(0.012f, 0.0016f, 0.0008f)); C->SetFogPhaseG(0.2f);   /* (14 nov) nebbia scura che assorbe: prima chiara e illuminata dal cielo = latte bianco */ }
+			C->SetFogAlbedo(FLinearColor(0.22f, 0.2f, 0.2f)); C->SetFogEmissive(FLinearColor(0.05f, 0.008f, 0.003f));   /* (21 nov, 4) foschia che sale dal fondo, chiara al sole e rossa dentro: da lontano il buco si legge profondo, non uno stagno */ C->SetFogPhaseG(0.2f);   /* (14 nov) nebbia scura che assorbe: prima chiara e illuminata dal cielo = latte bianco */ }
 		FloorActors.Add(F); }
 	// 5) LE LUCI: un rosso sul fondo che respira, e uno più debole a metà che illumina la nebbia da dentro
 	if (APointLight* L = W->SpawnActor<APointLight>(GC + FVector(0, 0, -5200.f), FRotator::ZeroRotator)) { UPointLightComponent* C = L->PointLightComponent;

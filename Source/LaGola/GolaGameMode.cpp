@@ -35,6 +35,8 @@ UStaticMesh* GolaEnvMesh(const FString& Nome);   // GolaAssetReali.cpp: modello 
 #include "Engine/SkyLight.h"
 #include "Components/SkyLightComponent.h"
 #include "Engine/ExponentialHeightFog.h"
+#include "GolaAnimInstance.h"
+#include "Misc/PackageName.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Engine/PostProcessVolume.h"
 #include "Engine/PointLight.h"
@@ -495,7 +497,7 @@ void AGolaGameMode::BuildCity() {
 	House(FVector(-2200, 1000, 0), FVector(3, 3, 3.5f), TEXT("prigione"), TEXT("Torre della Vigilanza"), FLinearColor(0.3f,0.3f,0.32f));
 	{ // specchio: cornice di legno scuro + lastra chiara (il modello del bioma del Sole era enorme e copriva la piazza)
 	  Prop(CubeMesh, FVector(600, -300, 100), FVector(0.14f, 1.3f, 2.0f), FLinearColor(0.18f, 0.11f, 0.06f));
-	  AActor* Mirror = Prop(CubeMesh, FVector(594, -300, 100), FVector(0.06f, 1.1f, 1.8f), FLinearColor(0.75f, 0.8f, 0.85f)); Interactables.Add({Mirror, TEXT("specchio"), TEXT("Specchio — Cambia aspetto")}); }
+	  AActor* Mirror = Prop(CubeMesh, FVector(594, -300, 100), FVector(0.06f, 1.1f, 1.8f), FLinearColor(0.022f, 0.024f, 0.028f));   /* (21 nov) vetro scuro: col colore chiaro prendeva la texture di pietra (TexMatFor) e sembrava una lastra di muro in cornice */ Interactables.Add({Mirror, TEXT("specchio"), TEXT("Specchio — Cambia aspetto")}); }
 	APointLight* L = GetWorld()->SpawnActor<APointLight>(FVector(0,-400,160), FRotator::ZeroRotator); L->PointLightComponent->SetIntensity(6000); L->PointLightComponent->SetLightColor(FLinearColor(1.f,0.6f,0.25f)); FloorActors.Add(L);
 	// mura e torri
 	/* (13 nov) mura con QUATTRO PORTE: prima erano quattro muri pieni e dalla piazza non si usciva (Brendon: "dalla Gilda alla Gola a piedi non ci arrivi"). Varco di 9 m al centro di ogni lato, con due pilastri */
@@ -1321,6 +1323,7 @@ void AGolaGameMode::CoinsTick(float Dt, AGolaCharacter* P) {
 
 // ---------------- INTERNI ----------------
 static FString NpcRigAsset(const FString& Id);
+static TSet<FString> GNpcMH;   /* (21 nov) personaggi con un nome sui corpi MakeHuman (animazioni della folla) */
 void AGolaGameMode::EnterInterior(const FString& Kind, const FString& Label, AActor* Door) {
 	AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)); if (!P) return;
 	if (InInterior()) ExitInterior();
@@ -2180,6 +2183,13 @@ static FString NpcRigAsset(const FString& Id) {
 void AGolaGameMode::NpcPlay(const FString& Id, const FString& Act) {
 	AActor** R = NpcRigs.Find(Id); if (!R || !*R) return; if (const FString* Cur = NpcAnim.Find(Id)) if (*Cur == Act) return;
 	const FString As = NpcRigAsset(Id); ASkeletalMeshActor* SA = Cast<ASkeletalMeshActor>(*R); if (!SA) return;
+	if (GNpcMH.Contains(Id)) {   /* (21 nov) corpo MakeHuman: le animazioni Mixamo della folla */
+		const TCHAR* Nm = Act == TEXT("Talk") ? TEXT("CivIdle2") : Act == TEXT("Work") ? TEXT("CivIdle3") : Act == TEXT("Death") ? TEXT("Death") : Act == TEXT("Pray") || Act == TEXT("Sit") ? TEXT("CivIdle4") : TEXT("CivIdle");
+		UAnimSequence* Sm = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/LaGola/NPC/Umani/Anim2/A_Umano_%s.A_Umano_%s"), Nm, Nm));
+#if WITH_EDITOR
+		if (Sm) { Sm->WaitOnExistingCompression(true); if (!Sm->IsCompressedDataValid()) return; }
+#endif
+		if (Sm) { Sm->AddToRoot(); GolaAnimGioca(SA->GetSkeletalMeshComponent(), Sm, Act != TEXT("Death"), 0.3f); NpcAnim.Add(Id, Act); } return; }
 	UAnimSequence* S = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/A_%s_%s.A_%s_%s"), *As, *As, *Act, *As, *Act));
 	if (!S) S = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/A_%s_Idle.A_%s_Idle"), *As, *As, *As));
 #if WITH_EDITOR
@@ -2188,14 +2198,27 @@ void AGolaGameMode::NpcPlay(const FString& Id, const FString& Act) {
 	if (S) S->AddToRoot();   // e mai liberata mentre un PNG la usa
 	if (S) { SA->GetSkeletalMeshComponent()->PlayAnimation(S, true); NpcAnim.Add(Id, Act); }
 }
+// (21 nov) Brendon vede in piazza figure grigie con l'elmo a blocco: erano i vecchi corpi fatti a mano dei personaggi con un nome (SK_NPC_*), tinti di un colore piatto.
+// I personaggi UMANI ora usano i corpi MakeHuman della folla (pelle, occhi, capelli, abiti medievali) scelti per età e sesso; elfi, orchi e gli altri restano com'erano.
+// gola.NpcUmani 0 = vecchi corpi.
+static FString NpcUmano(const FGolaNpcState& N)
+{
+	static IConsoleVariable* CvNu = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.NpcUmani"), 1, TEXT("1 = personaggi umani con un nome sui corpi MakeHuman"), ECVF_Default);
+	if (CvNu->GetInt() == 0 || N.Specie != EGolaSpecie::Umano) return FString();
+	static const TMap<FString, FString> M = { {TEXT("dorn"), TEXT("Umano_01_UomoAdulto")}, {TEXT("oste"), TEXT("Umano_01_UomoAdulto")}, {TEXT("brannoc"), TEXT("Umano_01_UomoAdulto")},
+		{TEXT("orwen"), TEXT("Umano_03_UomoAnziano")}, {TEXT("padre_aldo"), TEXT("Umano_03_UomoAnziano")}, {TEXT("maud"), TEXT("Umano_04_DonnaAnziana")}, {TEXT("vedova_irma"), TEXT("Umano_04_DonnaAnziana")},
+		{TEXT("tam"), TEXT("Umano_05_Ragazzo")}, {TEXT("nerys"), TEXT("Umano_06_Ragazza")}, {TEXT("sela"), TEXT("Umano_02_DonnaAdulta")}, {TEXT("ysolde"), TEXT("Umano_02_DonnaAdulta")}, {TEXT("hilde"), TEXT("Umano_02_DonnaAdulta")} };
+	const FString* F = M.Find(N.Id); if (!F) return FString();
+	return FPackageName::DoesPackageExist(FString::Printf(TEXT("/Game/LaGola/NPC/Umani/SK_%s"), **F)) ? *F : FString();
+}
 void AGolaGameMode::BuildNpcFigures() {
-	NpcRigs.Empty(); NpcAnim.Empty();
+	NpcRigs.Empty(); NpcAnim.Empty(); GNpcMH.Empty();
 	for (auto& N : Npcs) {
 		if (!N.bAlive) continue;
 		const FLinearColor Col = N.Specie == EGolaSpecie::Elfo ? FLinearColor(0.35f,0.4f,0.5f) : N.Specie == EGolaSpecie::Orco ? FLinearColor(0.35f,0.3f,0.25f) : N.Specie == EGolaSpecie::Nano ? FLinearColor(0.4f,0.3f,0.25f) : N.Specie == EGolaSpecie::Fata ? FLinearColor(0.7f,0.6f,0.9f) : FLinearColor(0.5f,0.42f,0.38f);
 		// 1) corpo riggato da Blender (SK_NPC_*), se importato: una figura invisibile fa da collisione/interazione, il corpo vero è attaccato sopra
-		const FString As = NpcRigAsset(N.Id);
-		USkeletalMesh* SK = As.IsEmpty() ? nullptr : LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/SK_%s.SK_%s"), *As, *As, *As));
+		const FString As = NpcRigAsset(N.Id); const FString Mh = NpcUmano(N);
+		USkeletalMesh* SK = !Mh.IsEmpty() ? LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/NPC/Umani/SK_%s.SK_%s"), *Mh, *Mh)) : As.IsEmpty() ? nullptr : LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/SK_%s.SK_%s"), *As, *As, *As));
 		AActor* A = nullptr;
 		if (SK) {
 			A = Prop(CylMesh, PlaceLoc(N.Place) + FVector(0, 0, 90), FVector(0.5f, 0.5f, 1.8f), Col);   // il cilindro (alto 180) poggia a terra, non a metà sotto
@@ -2203,10 +2226,12 @@ void AGolaGameMode::BuildNpcFigures() {
 			ASkeletalMeshActor* SA = GetWorld()->SpawnActor<ASkeletalMeshActor>(A->GetActorLocation() - FVector(0, 0, 90), FRotator(0, FMath::FRandRange(0.f, 360.f), 0));
 			if (SA) {
 				SA->GetSkeletalMeshComponent()->SetSkeletalMesh(SK); SA->GetSkeletalMeshComponent()->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+				if (!Mh.IsEmpty()) { GNpcMH.Add(N.Id); SA->GetSkeletalMeshComponent()->SetAnimationMode(EAnimationMode::AnimationBlueprint); SA->GetSkeletalMeshComponent()->SetAnimInstanceClass(UGolaAnimInstance::StaticClass());
+				  if (USkeleton* MzSk = SK->GetSkeleton()) for (int32 Bi = 0; Bi < MzSk->GetReferenceSkeleton().GetNum(); Bi++) MzSk->SetBoneTranslationRetargetingMode(Bi, EBoneTranslationRetargetingMode::Skeleton); }   /* come la folla: dalle animazioni solo le rotazioni */
 				SA->GetSkeletalMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 				GolaGroundRig(SA, A->GetActorLocation().Z - 90.f);   // piedi a terra: alcuni NPC erano mezzi dentro il pavimento
 				SA->AttachToActor(A, FAttachmentTransformRules::KeepWorldTransform); FloorActors.Add(SA); NpcRigs.Add(N.Id, SA); NpcPlay(N.Id, TEXT("Idle"));
-				{ const uint32 Hs = GetTypeHash(N.Id); TintByName(SA->GetSkeletalMeshComponent(), BaseMat, Hs, FLinearColor::MakeFromHSV8((uint8)(Hs % 255), 150, 120)); }
+				{ const uint32 Hs = GetTypeHash(N.Id); if (Mh.IsEmpty()) TintByName(SA->GetSkeletalMeshComponent(), BaseMat, Hs, FLinearColor::MakeFromHSV8((uint8)(Hs % 255), 150, 120)); }
 				// aura discreta: ogni personaggio di Soglia ha la sua tinta (sempre la stessa per lo stesso NPC)
 				if (UPointLightComponent* Au = NewObject<UPointLightComponent>(SA)) {
 					const float Hue = (float)(GetTypeHash(N.Id) % 360);

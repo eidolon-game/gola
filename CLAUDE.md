@@ -193,3 +193,22 @@ Parla sempre **italiano**. Brendon fa il tester e dà review; il codice lo scriv
 - **Trappola, materiali**: i padri glTF di Interchange (`/InterchangeAssets/gltf/M_Default` ecc.) non avevano il flag per le istanze; ora l'hanno (`gola_mat_flags_basi.py`).
 - **Collaudo dopo materiali nuovi**: la prima volta gli shader DX11 si compilano durante la prova e i tempi saltano (121/138). Al secondo giro: 134/137.
 - **RAM**: `prova_umana.ps1 -SogliaGB` scrive anche la memoria del gioco (oggi circa 4,2 GB di working set).
+
+## 21 nov (giorno, Claude Code) — Brendon: "non finire mai il turno" e "concentrati solo sull'estetica"
+- **Turno continuo**: niente chiusura, si lavora finché lui non dice stop (promemoria ogni 30 min). Build cotta: **ignorala** (deciso da lui).
+- **Estetica fatta**:
+  - nuvole volumetriche su Soglia (`gola.Nuvole`, GolaCieli.cpp);
+  - erba viva attorno al giocatore in campagna (`GolaErba.cpp`, `gola.Erba`, `gola.ErbaDensita`): celle da 12 m riciclate, ciuffi Poly Haven `grass_medium_01` mid/large ×2-3, materiale `M_Gola_Erba` (`gola_erba_mat.py`);
+  - prato anche dentro le mura (`gola.PratoCitta`); terrazze non circolari, griglia del terreno più fine (4-4,5 m);
+  - materiale a pendenza `M_Gola_Pendio` sui monti (prato e roccia, `gola_pendio.py`, `GcmPendio`); bosco di 5000 alberi, impostori sulle pendici fino a ~53°;
+  - Gola a otto fasce di roccia più chiare, foschia chiara e rossa dal fondo;
+  - personaggi umani con un nome sui corpi MakeHuman (`NpcUmano`, `gola.NpcUmani`); specchio del creatore in vetro scuro.
+- **Trappole**:
+  - un materiale nuovo o ricompilato si vede GRIGIO (o a scacchi) al primo avvio: gli shader si compilano durante la prova. Giudica solo dal secondo giro.
+  - Seconda scala della texture in `M_Gola_PBR`: parametro `Macro` (0 di base, 0,4 sul terreno). Sulle superfici a disegno regolare (ardesia, coppi, selciato) faceva quadrettoni da 1 m che sembravano il materiale a scacchi.
+  - Erba con le normali in su: serve specular bassa, altrimenti di taglio riflette il cielo e diventa grigio-blu. I ciuffi `tiny_*` sono foglie da 10 cm; `small_a` ha erbacce nere.
+  - Il centro della Gola è a (0, 10500), non nell'origine.
+- **Prove**:
+  - `-fotodiag`: griglia 8×5 di raggi dalla camera; nel registro `[FOTODIAG]` scrive attore, tag, scala, posizione, mesh e materiale di ogni punto dello scatto.
+  - `-fotosolo=03,04,08b` ora accetta più prefissi, ma vale solo per gli scatti della città (creatore e piani girano comunque).
+  - Nelle prove di foto l'osservatore non accende più `stat game`.
