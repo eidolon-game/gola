@@ -993,3 +993,45 @@ comparsa varro_padre | Corrado Varro | Umano_03_UomoAnziano | mercato | 7-18
 comparsa lio | Lio Varro | Umano_01_UomoAdulto | assente | 0-24
 quando inizio {comparsa lio esuli}
 quando luogo esuli {scena varro_abbraccio fine lanterna_riunita voce "Il vecchio Varro ha spento la sua lanterna, stamattina. Con un soffio solo." affinita maud +5}
+
+# =====================================================================================================================
+# ALTRE COSE CHE SUCCEDONO (21 nov)
+
+@evento ragazzo_spada | piazza | 9-18 | 0.15 | piano>=2 giorno>=3
+comparsa aspirante | Pippo detto Lama | Umano_05_Ragazzo | piazza | 0-24
+# Un ragazzino con una spada di legno vuole diventare Discensore. Gli adulti ridono. Tu cosa fai?
+dialogo aspirante
+1. Pippo detto Lama: Tu sei un Discensore vero! Insegnami un colpo. Uno solo. Mio padre dice che la Gola mangia i ragazzi come me. Io dico che la Gola non mi ha ancora visto.
+  - (Gli insegni a parare, non ad attaccare.) -> 2
+  - Torna a casa. La Gola non è un gioco. -> 3
+  - (Gli regali un vero coltello.) -> 4
+2. Pippo detto Lama: Parare? Che noia. (Ci prova. Ci prova di nuovo. Alla terza para davvero, e ti guarda come si guarda un santo.)
+  - (Gli scompigli i capelli.) -> fine {flag pippo_parare voce "Il figlio del cordaio para tutto, adesso. Anche i ceffoni della madre."}
+3. Pippo detto Lama: (Abbassa la spada di legno.) Anche tu come mio padre.
+  - (...) -> fine {flag pippo_deluso}
+4. Pippo detto Lama: (Lo stringe come un tesoro.) Grazie! Grazie! Lo dico a tutti!
+  - (...) -> fine {flag pippo_coltello onore -2 dopo 25 pippo_scende}
+# pippo_coltello -> dopo 25 giorni Pippo è sceso nella Gola da solo (voce all'osteria; lo ritrovi al piano 3, vivo per miracolo o no).
+# pippo_parare   -> anni dopo (dal piano 60) è una recluta della Vigilanza e ti saluta.
+
+@evento sale_rovesciato | mercato | 8-12 | 0.12 | piano>=4
+comparsa vecchia_sale | la vecchia Assunta | Umano_04_DonnaAnziana | mercato | 0-24
+# Un sacco di sale nero si rovescia in strada. Il sale nero vale oro. La gente si butta. Una vecchia piange: era tutto quello che aveva.
+quando inizio {folla mercato vecchia_sale 10 messaggio "Un sacco di sale nero si è rotto in mezzo alla strada. La gente raccoglie a manciate. Una vecchia, in ginocchio, cerca di fermarli."}
+dialogo vecchia_sale
+1. La vecchia Assunta: Il mio sale! Due anni di lavoro! Fermateli!
+  - (Ti metti in mezzo e fai restituire il sale.) -> fine {rep Umani +2 onore +4 voce "Al mercato un Discensore ha fatto restituire il sale alla vecchia Assunta, una manciata per volta."}
+  - (Raccogli anche tu una manciata.) -> fine {materiale "Sale nero" +2 onore -5 gola +1}
+  - [monete>=50] (Le dai cinquanta monete.) -> fine {monete -50 onore +3 voce "La vecchia Assunta dice che i Discensori hanno il cuore buono. Uno, almeno."}
+
+@evento guardia_ubriaca | locanda | 22-2 | 0.1 | giorno>=4
+comparsa guardia_u | una guardia ubriaca | Umano_01_UomoAdulto | locanda | 0-24
+# Una guardia della Vigilanza ubriaca racconta troppo: cosa succede ai grigi portati alla Torre.
+dialogo guardia_u
+1. La guardia ubriaca: Un brindisi! Ai grigi! (Ride, poi smette.) Sai cosa fanno, alla Torre, coi grigi? Niente. Li tengono una notte. Poi passa il carro del Tempio, e via. Io firmo il foglio. Ogni settimana firmo il foglio.
+  - Dove li porta il carro? -> 2
+  - (Gli versi da bere.) -> 2
+  - Vai a casa, soldato. -> fine
+2. La guardia ubriaca: Al Tempio. Dietro la Fiamma c'è una porta. Il carro entra pieno e esce vuoto. E la cenere... (si guarda intorno) ...la cenere la vendono al mercato. Bianca, buona per i dolori. (Sputa per terra.) Io la cenere non la compro.
+  - (Te ne ricordi.) -> fine {flag cenere_sospetto voce "Una guardia ha parlato troppo, ieri sera, alla locanda. Stamattina è stata trasferita alle mura del nord."}
+# Indizio per TRAMA T3 (la Fiamma è una fornace): sospetto, non prova.
