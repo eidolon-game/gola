@@ -132,6 +132,10 @@ FString GsLuogo(const FString& L)
 FVector GsPos(AGolaGameMode* GM, const FString& L)   /* posto con nome: quelli dei personaggi (PlaceLoc), poi i luoghi della città (luogo:<nome>), poi la piazza */
 {
 	const FVector P = GM->PlaceLoc(GsLuogo(L)); if (P.Z > -4000.f) return P;
+	if (L.StartsWith(TEXT("campagna_")) || L.StartsWith(TEXT("bosco_"))) {   /* (21 nov) fuori dalle mura: campagna a 225 m dal centro della Gola, bosco a 245 m */
+		const FString Lato = L.Mid(L.Find(TEXT("_")) + 1); const FVector2D Dv = Lato == TEXT("nord") ? FVector2D(0, -1) : Lato == TEXT("sud") ? FVector2D(0, 1) : Lato == TEXT("est") ? FVector2D(1, 0) : FVector2D(-1, 0);
+		const FVector2D Q = FVector2D(0.f, 10500.f) + Dv * (L.StartsWith(TEXT("bosco_")) ? 24500.f : 22500.f) + FVector2D(Dv.Y, -Dv.X) * 900.f;   /* un po di lato: le quattro strade escono dritte dalle porte */
+		return FVector(Q.X, Q.Y, GolaTerrenoAltezza(Q.X, Q.Y)); }
 	for (const FInteractable& I : GM->Interactables) if (I.Actor && I.Kind == FString(TEXT("luogo:")) + L) return I.Actor->GetActorLocation();
 	static TSet<FString> MzDetti; if (!MzDetti.Contains(L)) { MzDetti.Add(L); UE_LOG(LogTemp, Warning, TEXT("[STORIE] luogo sconosciuto: %s (uso la piazza)"), *L); } return GM->PlaceLoc(TEXT("piazza"));
 }

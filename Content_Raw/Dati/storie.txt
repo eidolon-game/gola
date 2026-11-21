@@ -1653,3 +1653,115 @@ dialogo dorn
 3. Capitano Dorn: Sì. Che resti. Qui sopra non serve a niente sapere certe cose. (Brucia la lettera. Si brucia le dita, e non se ne accorge.)
   - (...) -> fine {materiale "Lettera per Dorn" -1 fine posta_4_resta}
 # disertore_torna: dopo 10 giorni l'uomo risale, racconta a Dorn, e Dorn comincia a chiedere al Tempio di vedere Bianca (prepara TRAMA cap. 7).
+
+# =====================================================================================================================
+# FUORI DALLE MURA E MESTIERI (21 nov): la campagna attorno a Soglia ha la sua gente. Luoghi: campagna_nord/sud/est/ovest, bosco_nord/sud/est/ovest.
+
+@storia carbonaio | Il carbonaio del bosco
+# Idea: un carbonaio vive da solo nel bosco a nord. Le sue carbonaie fumano anche di notte. Brucia legna, ma ogni tanto anche altro: le cose che la Gola sputa fuori.
+avvio giorno>=4 !flag carbonaio_fine
+comparsa carbonaio | Amedeo il carbonaio | Umano_03_UomoAnziano | bosco_nord | 6-21
+@fase 1 | Nel bosco a nord, oltre i campi, sale un fumo nero e dolciastro.
+dialogo carbonaio
+1. Amedeo il carbonaio: Un cittadino nel bosco. Ti sei perso o cerchi carbone? Il carbone buono è quello di faggio. Quello che fuma nero... quello no, non è in vendita.
+  - Cosa bruci là dentro? -> 2
+  - Del carbone, grazie. -> fine {fase 2 monete -5 materiale "Carbone di faggio" +3}
+2. Amedeo il carbonaio: (Si pulisce le mani sui calzoni, lentamente.) Ogni tanto il vento porta su dalla Gola delle cose. Ossa piccole. Penne nere. Una volta una mano di pietra, che si muoveva ancora. Io le brucio. Qualcuno deve farlo, e la città non vuole saperlo.
+  - Chi te l'ha chiesto? -> 3
+  - Fammi vedere. -> 4
+3. Amedeo il carbonaio: Mio padre. E suo padre prima di lui. I Carbonai dell'Orlo, ci chiamavano. Il Concilio ci pagava. Adesso non paga più, e io brucio lo stesso.
+  - (Te ne vai, pensieroso.) -> fine {fase 2 flag carbonai_orlo}
+4. Amedeo il carbonaio: (Apre la carbonaia. Dentro, tra le braci, una cosa piccola e grigia che sembra un pugno chiuso.) Stanotte è salita questa. Era calda. Batteva.
+  - Lasciala bruciare. -> fine {fine carbonaio_brucia gola -2}
+  - Dammela. La porto a Maud. -> fine {fase 3 oggetto "Pugno grigio" gola +1}
+@fase 2 | Il carbonaio del bosco brucia le cose che la Gola sputa fuori.
+quando giorni 5 {fine carbonaio_conosciuto}
+@fase 3 | Porta il pugno grigio a Maud.
+dialogo maud
+1. Maud: (Lo prende con le pinze. Lo mette sotto una campana di vetro.) È un cuore. Un cuore di pietra grigia, grande come quello di un bambino. Batte una volta al giorno. (Ti guarda.) Dove l'hai preso? No: chi lo bruciava?
+  - Un carbonaio del bosco. -> 2
+2. Maud: Allora ce n'è ancora uno. I Carbonai dell'Orlo. Pensavo fossero una favola per spaventare i bambini. (Copre la campana con un panno.) Questo lo tengo io. Se smette di battere, ti avverto.
+  - (...) -> fine {fine carbonaio_cuore materiale "Pugno grigio" -1 flag cuore_maud affinita maud +10}
+
+@storia pastore | Le pecore che guardano la Gola
+# Idea: un pastore della campagna a est ha un gregge che ogni sera si gira verso la Gola, tutto insieme, e resta fermo un'ora. Una notte una pecora parla.
+avvio giorno>=6 !flag pastore_fine
+comparsa pastore | Baldo il pastore | Umano_01_UomoAdulto | campagna_est | 6-21
+@fase 1 | Nei campi a est, un pastore conta le pecore. Ne conta sempre una in più.
+dialogo pastore
+1. Baldo il pastore: Trentuno. Trentuno! Ne ho trenta. Le conto ogni sera e ne viene una in più. E al tramonto si girano tutte verso la Gola, ferme, come in chiesa. Tu che scendi: è normale?
+  - Quale è quella in più? -> 2
+  - Niente è normale, qui. -> 3
+2. Baldo il pastore: È questo il punto: non lo so. Sono tutte uguali. Ma una, la notte, non dorme mai. Vieni stanotte e guardala tu.
+  - Verrò. -> fine {fase 2}
+3. Baldo il pastore: Bella consolazione. (Ride amaro.) Vieni stanotte, se hai coraggio.
+  - Verrò. -> fine {fase 2}
+@fase 2 | Di notte, nei campi a est, cerca la pecora che non dorme.
+quando luogo campagna_est ore 22-4 {comparsa pecora campagna_est messaggio "Il gregge dorme, ammucchiato. Una sola pecora è in piedi, girata verso la Gola. Quando ti avvicini, gira la testa. Gli occhi sono umani."}
+comparsa pecora | la trentunesima | Umano_06_Ragazza | assente | 0-24
+# (corpo provvisorio: serve una pecora; finché manca, è una bambina avvolta in una pelle di pecora)
+dialogo pecora
+1. La trentunesima: (Una voce di bambina, da dentro la lana.) Non dirlo al pastore. Mi tiene al caldo. Laggiù fa tanto freddo. Lui laggiù mi ha detto di venire a vedere le stelle, una volta sola, prima che si sveglia.
+  - Chi te l'ha detto? -> 2
+  - Torna a casa, allora. -> 3
+2. La trentunesima: Il bambino che non piange. Ha detto che le stelle sono la cosa che gli manca di più. Io gliele racconto, quando torno. (Guarda il cielo.) Stasera ce ne sono tante.
+  - (Le guardi con lei.) -> fine {fine pastore_stelle gola +2 flag stelle_bambino voce "Il pastore dei campi a est dice che ha di nuovo trenta pecore. Dice che è contento. Non sembra contento."}
+3. La trentunesima: Casa è giù. (All'alba non c'è più. Nei campi, un'impronta di zoccolo e una di piede nudo, una accanto all'altra.)
+  - (...) -> fine {fine pastore_partita}
+
+@storia medico_biglietto | Il medico che lascia biglietti
+# Idea: dopo ogni passaggio del carro dei medici, sul gradino delle case visitate compare un biglietto: "Non comprate la cenere. È gente."
+# Chi li scrive? Uno dei medici della peste. Trovarlo senza farlo scoprire.
+avvio piano>=8 giorno>=8 !flag medico_biglietto_fine
+comparsa medico_b | un medico della peste | Umano_01_UomoAdulto | piazza | 6-10
+@fase 1 | Sulle soglie delle case compaiono biglietti anonimi.
+quando inizio {messaggio "Sul gradino di una casa, fermato da un sasso: un biglietto scritto in stampatello. «Non comprate la cenere. È gente.»" oggetto "Biglietto anonimo"}
+dialogo padre_aldo
+1. Padre Aldo: (Legge il biglietto. Lo piega in quattro.) L'Alto Lettore ne ha già trovati sei. Ha chiesto alla Vigilanza di trovare chi li scrive. Se lo trovano, lo bruciano senza processo. Se lo trovi prima tu... (non finisce la frase).
+  - Chi può scriverli? -> 2
+2. Padre Aldo: Solo chi entra nelle case dei grigi. Cioè i medici. Uno di loro ha una mano che trema, l'ho visto alla benedizione dei carri. Chi scrive in stampatello ha qualcosa da nascondere nella calligrafia.
+  - (Cerca il medico.) -> fine {fase 2}
+@fase 2 | Trova il medico con la mano che trema, al passaggio del carro, la mattina.
+dialogo medico_b
+1. Un medico della peste: (Da sotto la maschera a becco. La mano destra gli trema.) Allontanati. Il carro porta malattia.
+  - Il carro porta gente. Lo hai scritto tu. -> 2
+  - (Ti allontani.) -> fine
+2. Un medico della peste: (Si toglie un guanto. Le dita sono macchiate di inchiostro e di cenere.) Mi chiamo Aurelio. Sono medico da vent'anni. Ho portato al Tempio trecento grigi. So cosa succede dietro la Fiamma. Non posso dirlo: posso solo scriverlo sui gradini. Ora che lo sai, cosa fai?
+  - Smetti. Ti stanno cercando. Scrivo io i biglietti, d'ora in poi. -> fine {fine medico_sostituito flag biglietti_tuoi crimine eresia 1 affinita padre_aldo +10 voce "Ci sono ancora biglietti sui gradini. Cambiata la calligrafia, dicono."}
+  - Scappa stanotte. Ti copro io. -> fine {fine medico_fuga parte medico_b flag aurelio_libero voce "Un medico della peste non si è presentato al carro, stamattina. Dicono che sia scappato oltre il passo."}
+  - Ti consegno all'Alto Lettore. -> fine {fine medico_consegnato muore medico_b rep Umani +2 onore -10 voce "Hanno bruciato un medico della peste. Sui gradini, il giorno dopo, sono comparsi venti biglietti. In venti calligrafie diverse."}
+
+@storia ritratto | Il ritratto di Mira
+# Idea: alla Casa del Peccato una cortigiana, Vera, dipinge ritratti per passare il tempo tra un cliente e l'altro (sempre vestite: è una storia di amicizia).
+# Ha un ritratto di tua sorella Mira da ragazzina. Come lo ha avuto? Tenera, un po' triste, con un'ombra.
+avvio piano>=6 giorno>=10 !flag ritratto_fine
+comparsa vera | Vera | Umano_02_DonnaAdulta | piazza | 18-23
+@fase 1 | Una donna elegante ti ferma vicino alla piazza, al tramonto.
+dialogo vera
+1. Vera: Sei il fratello di Mira, vero? Hai gli stessi occhi quando sei stanco. Io sono Vera, lavoro alla Casa del Peccato. Non arrossire: dipingo, soprattutto. E ho una cosa che è di tua sorella.
+  - Cosa? -> 2
+  - Come conosci Mira? -> 3
+2. Vera: Un ritratto. Mira a dodici anni, con un fiore nei capelli. L'ho dipinto io. Eravamo amiche, da bambine, prima che io finissi dove sono finita. Me lo tengo da allora. Ma adesso lei sta male, vero? Si vede da come cammina. Portaglielo.
+  - (Lo prendi.) -> fine {oggetto "Ritratto di Mira bambina" fase 2}
+3. Vera: Eravamo due bambine del quartiere basso. Giocavamo a scendere nella Gola con una corda di stracci. Lei voleva sempre arrivare in fondo. Io voglio sempre tornare su. (Sorride.) Abbiamo fatto tutte e due quello che dicevamo.
+  - (...) -> 2
+@fase 2 | Porta il ritratto a Mira.
+quando luogo casa_tua {fine ritratto_dato materiale "Ritratto di Mira bambina" -1 flag ritratto_mira messaggio "Mira guarda il ritratto a lungo. Poi ride, la prima risata vera da settimane. «Vera. Quella stupida. Le avevo detto di non tenerlo.» Lo appende sopra il letto. La sera lo guarda prima di spegnere la candela." voce "Il fratello di Mira è stato visto parlare con Vera della Casa del Peccato. In piazza. Davanti a tutti."}
+# ritratto_mira: dettaglio di casa (il ritratto sopra il letto di Mira). Nella linea del karma negativo, Mira muore alla Casa del Peccato (TRAMA): Vera è lì, e questo cambia la scena.
+
+@storia guardia_insonne | La guardia che non dorme
+# Idea: una guardia delle mura non dorme da quaranta giorni. Dice che se chiude gli occhi sente qualcuno che respira sotto la città.
+avvio piano>=15 giorno>=9 !flag guardia_insonne_fine
+comparsa insonne | Tito della Porta Nord | Umano_01_UomoAdulto | mura | 0-24
+@fase 1 | Sulle mura c'è una guardia che non dorme da quaranta giorni.
+dialogo insonne
+1. Tito della Porta Nord: Quaranta giorni. Il capitano mi ha dato il turno di notte apposta: tanto non dormo. Se chiudo gli occhi lo sento. Respira, sotto la città. Lento. Ogni tre ore un respiro.
+  - Sotto la città c'è la Gola. -> 2
+  - Prova con la camomilla di Maud. -> 3
+2. Tito della Porta Nord: No. Sotto la città. Sotto le case. Le radici della Gola passano sotto tutta Soglia, come vene. Io lo sento perché sono nato in una cantina. Mia madre diceva che ho le orecchie di pietra.
+  - [flag battito_sentito] Al piano novantotto ho sentito lo stesso battito. -> 4
+  - (Gli lasci la tua erba amara.) -> 3
+3. Tito della Porta Nord: (Prova. Chiude gli occhi. Li riapre subito.) No. Più forte. Più forte, adesso. Come se sapesse che sto ascoltando.
+  - (...) -> fine {fine insonne_resta}
+4. Tito della Porta Nord: (Diventa bianco.) Allora è vero. Allora sta per svegliarsi. (Si siede sui merli, finalmente tranquillo, come chi ha avuto ragione.) Grazie. Adesso forse dormo.
+  - (...) -> fine {fine insonne_dorme flag tito_sa}
