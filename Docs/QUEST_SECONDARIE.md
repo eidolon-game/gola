@@ -73,3 +73,19 @@ quando <evento> {azioni}                 eventi: piano N, luogo X, ore A-B, ucci
 | Lettere del trentanovesimo | lettere firmate da un Portatore precedente compaiono a casa tua | casa, piani 4-9 | ne trovi il corpo, la verità sul Concilio, una scelta sul suo nome |
 
 Più otto cose che succedono: rissa al mercato, funerale con la bara vuota, incendio di notte, bambino perso, carro dei medici, venditore dal piano 80, il ritorno di un Discensore ferito, le tre campane.
+
+## Seconda serie (in storie.txt)
+| Storia | Idea | Esiti |
+|---|---|---|
+| Il cane di nessuno | un randagio ti porta a una cantina dove una famiglia nasconde un figlio grigio | lo porti dagli esuli (il cane resta con te), lo denunci (il cane dorme davanti al Tempio) |
+| Il cartografo cieco | racconti i piani a un cartografo che li disegna; le sue carte esistono nel gioco; non è cieco | la carta del piano 12, oppure scende con te a guardare "le luci che camminano" |
+| Il torneo del sale | tre giorni all'arena con regole diverse; Garin ti paga per perdere la finale | vinci, perdi davvero, perdi apposta (cambia come ti trattano guardie e oste) |
+| La campana d'argento | una campana ordinata in segreto a Brannock; si seguono le monete | consegnarla, incrinarla (il rito della setta fallisce a metà), fonderla |
+| Le nozze che non si possono fare | un umano e un'elfa degli esuli vogliono sposarsi | nozze di notte al cimitero, fuga ad Aurenne, rifiuto |
+
+**Battute**: ogni personaggio con un nome commenta gli esiti delle storie quando gli chiedi "che si dice in giro" (`@battute <npc>` in storie.txt). Il mondo si ricorda.
+
+**Motore**: `Source\LaGola\GolaStorie.cpp`.
+- Funziona già: avvio, comparse MakeHuman, dialoghi, azioni, eventi della fase, timer, voci all'oste, battute.
+- Ancora con un ripiego, in attesa del loro codice vero: orme, pedinamento, furtività, duello, segni di gesso, oggetti nascosti nei piani, folla, regia, prezzi delle botteghe.
+- Serve ancora: un cane vero (modello), i corpi di nani ed elfi per le comparse, gli avversari del torneo.

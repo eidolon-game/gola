@@ -494,3 +494,259 @@ quando luogo tempio ore 0-4 {messaggio "Sul gradino del Tempio ci sono tre cande
 @battute sela
 [esito cani=cani_ascolto] La bambina della lavandaia canta una canzone che conosco. Non dovrebbe conoscerla. Nessun umano dovrebbe.
 [flag verso_ninna_1] «Dormi, che il pozzo ti tiene la mano»... Dove l'hai sentita? Non canticchiarla vicino a me.
+
+# =====================================================================================================================
+# SECONDA SERIE (21 nov)
+
+@storia cane | Il cane di nessuno
+# Idea: un cane randagio ti segue per Soglia. Non chiede niente. Un giorno ti porta da qualche parte: una cantina dove una famiglia nasconde un figlio grigio.
+# La meccanica è il cane: lo segui tu, non lui te. Le scelte decidono se il cane resta con te.
+avvio giorno>=3 piano>=1 !flag cane_fine
+comparsa cane | un cane pezzato | Umano_05_Ragazzo | piazza | 6-22
+# (corpo provvisorio: serve un cane vero; finché manca, la comparsa è un ragazzo che "parla per il cane" — vedi nota in fondo)
+comparsa madre_grigio | Teresa Bosco | Umano_02_DonnaAdulta | casa | 0-24
+comparsa figlio_grigio_t | Michele | Umano_05_Ragazzo | assente | 0-24
+
+@fase 1 | Un cane pezzato ti segue da tre giorni. Oggi ti aspetta davanti alla porta.
+quando inizio {messaggio "Un cane pezzato, magro, con un orecchio mangiato. Ti segue a tre passi. Quando ti fermi, si siede."}
+dialogo cane
+1. Il cane: (Ti annusa la mano, poi tira la manica e trotta verso le case basse. Si volta a controllare se lo segui.)
+  - (Lo segui.) -> fine {fase 2 segui cane casa}
+  - (Gli dai un pezzo di pane.) -> 2
+  - (Lo scacci.) -> fine {fine cane_scacciato}
+2. Il cane: (Il pane lo prende con delicatezza, come se gli costasse. Non lo mangia: lo tiene in bocca e trotta via, voltandosi.)
+  - (Lo segui.) -> fine {fase 2 segui cane casa flag cane_pane}
+
+@fase 2 | Il cane si ferma davanti alla grata di una cantina, e gratta.
+quando luogo casa {fase 3 messaggio "Dalla grata esce un odore di cera e di aceto. Qualcuno, sotto, trattiene il respiro. Il cane lascia cadere il pane tra le sbarre."}
+
+@fase 3 | Qualcuno è nascosto nella cantina dei Bosco.
+dialogo madre_grigio
+1. Teresa Bosco: (Apre la porta di uno spiraglio.) Il cane è suo? Lo porti via. Per favore. Viene tutti i giorni e la gente comincia a guardare.
+  - Chi c'è in cantina? -> 2
+  - [flag cane_pane] Il cane porta il pane a qualcuno, là sotto. -> 2
+  - (Te ne vai col cane.) -> fine {fine cane_ignorato}
+2. Teresa Bosco: (Ti tira dentro e chiude.) Michele. Ha nove anni. È grigio fino ai gomiti. Se lo vede il carro dei medici, lo portano al Tempio "in custodia". Sai cosa vuol dire custodia? Nessuno lo sa. Nessuno torna.
+  - Lo porto dagli esuli. Sela sa rallentare il grigio. -> fine {fase 4 flag cane_esuli}
+  - Padre Aldo potrebbe aiutarvi. -> fine {fase 5}
+  - La legge è la legge. Lo dico alla Vigilanza. -> 3
+3. Teresa Bosco: (Non urla. Si siede.) Allora diglielo. Ma prima scendi a guardarlo in faccia.
+  - (Scendi in cantina.) -> fine {comparsa figlio_grigio_t casa fase 6}
+  - (Esci e vai alla caserma.) -> fine {fine cane_denunciato muore figlio_grigio_t rep Umani +2 onore -8 voce "Il carro dei medici ha portato via un bambino dalle case basse. La madre ha seguito il carro fino al Tempio, scalza."}
+
+@fase 4 | Di notte, porta Michele dalle case basse al quartiere degli esuli senza che le guardie lo vedano.
+quando luogo esuli ore 21-5 {fine cane_salvato rep Elfi +4 affinita sela +15 voce "Gli esuli hanno un bambino umano, adesso. Sela dice che è un nipote. Nessuno ci crede, nessuno lo dice." flag cane_mio}
+quando luogo esuli ore 5-21 {messaggio "Di giorno le guardie controllano chi entra nel quartiere degli esuli. Torna col buio."}
+
+@fase 5 | Chiedi aiuto a Padre Aldo.
+dialogo padre_aldo
+1. Padre Aldo: Un bambino grigio nascosto in città. (Chiude gli occhi.) Non dirmi dove. Se non lo so, non posso dirlo a nessuno. Ascolta: nel registro della Fiamma, i bambini "in custodia" sono stati quattordici quest'anno. Io ne ho visti entrare trenta.
+  - Cosa significa? -> 2
+  - Allora non posso fidarmi del Tempio. -> fine {fase 4 flag aldo_dubbio}
+2. Padre Aldo: Significa che non devi portarlo qui. Mai. Portalo dagli esuli, di notte. E non tornare a raccontarmelo.
+  - (Annuisci.) -> fine {fase 4 flag aldo_dubbio affinita padre_aldo +15}
+
+@fase 6 | In cantina, Michele ti guarda.
+dialogo figlio_grigio_t
+1. Michele: (Le mani grigie fino ai gomiti. Gli occhi ancora suoi, castani, bagnati.) Il cane si chiama Pezza. L'ho chiamato io. Viene tutti i giorni. Tu lo porti via?
+  - No. Pezza resta con te. E tu vieni con me, stanotte, in un posto sicuro. -> fine {fase 4 flag cane_esuli}
+  - (Esci senza dire niente e vai alla caserma.) -> fine {fine cane_denunciato muore figlio_grigio_t onore -12 voce "Il carro dei medici ha portato via un bambino dalle case basse. Il cane pezzato dorme davanti al Tempio."}
+
+# Epiloghi:
+# cane_mio      -> Pezza ti segue in città per sempre (compagno: abbaia ai borsaioli prima che ti tocchino, si siede accanto al fuoco).
+# cane_denunciato -> Pezza dorme davanti al Tempio, ogni giorno. Non ti segue più. Se ti avvicini, si alza e se ne va.
+# aldo_dubbio   -> prepara TRAMA T3 (la fornace): Padre Aldo conta i grigi.
+# NOTA: per il cane serve un modello di cane animato (lista asset). Finché manca, la comparsa è un ragazzino che "accompagna il cane".
+
+# =====================================================================================================================
+@storia cartografo | Il cartografo cieco
+# Idea: un vecchio cartografo cieco paga per sentirsi raccontare i piani. Tu descrivi quello che hai visto (le scelte dipendono da dove sei stato davvero),
+# lui disegna. Le sue carte poi esistono nel gioco: all'arrivo in quei piani la mappa è già disegnata. Alla fine si scopre perché non vuole vedere.
+avvio piano>=3 giorno>=4 !flag cartografo_fine
+comparsa cartografo | Mastro Ilario Squadra | Umano_03_UomoAnziano | gilda | 8-20
+
+@fase 1 | Alla Gilda un vecchio con gli occhi bendati chiede di te.
+dialogo cartografo
+1. Mastro Ilario Squadra: Sei tu che scendi? Siediti. Pago dieci monete a piano. Non voglio sapere dei mostri: voglio sapere com'è fatto. Dove gira la roccia, dove cade l'acqua, che odore ha.
+  - [piano>=3] Il piano tre: corridoi di sale, lapidi, e un vento che viene da sotto. -> 2
+  - Perché non scendi a vedere? -> 3
+2. Mastro Ilario Squadra: (Disegna mentre parli, sicuro, senza guardare.) Il vento da sotto. Sì. Lo ricordavo. ...Lo immaginavo, volevo dire. Torna quando sei al sei.
+  - (Prendi le monete.) -> fine {monete +10 fase 2 flag carta_3}
+3. Mastro Ilario Squadra: Perché sono cieco, ragazzo. È una buona ragione. Allora, il piano tre?
+  - [piano>=3] (Racconti.) -> 2
+
+@fase 2 | Racconta al cartografo il piano sei.
+dialogo cartografo [piano>=6]
+1. Mastro Ilario Squadra: Il sei. Racconta.
+  - C'è un ponte sul vuoto, e sotto si vedono luci. -> 2
+  - Non me lo ricordo bene. -> 3
+2. Mastro Ilario Squadra: (La matita si ferma.) Le luci si muovono? Dimmi la verità: si muovono?
+  - Sì. Come se camminassero. -> 4
+  - No, sono ferme. -> fine {monete +10 fase 3 flag carta_6}
+3. Mastro Ilario Squadra: Allora scendi di nuovo. La Gola non si ricorda a metà.
+  - (Annuisci.) -> fine
+4. Mastro Ilario Squadra: (Si toglie la benda. Gli occhi sono sani, azzurri, terrorizzati.) Allora sono ancora lì.
+  - Tu non sei cieco. -> fine {fase 3 flag carta_6 flag cartografo_svelato}
+
+@fase 3 | Il cartografo vuole sapere del piano nove. E tu vuoi sapere di lui.
+dialogo cartografo [piano>=9]
+1. Mastro Ilario Squadra: Ero un Discensore di rango B. Al piano dodici ho visto le luci che camminano da vicino. Sono persone. Sono le persone che la Gola si è presa, in fila, con le lanterne, che scendono. Non smettono mai. Da quel giorno ho scelto di non vedere più niente. È più facile disegnare quello che non vedi.
+  - Le hai disegnate? -> 2
+  - Vieni con me. Guardale ancora. -> 3
+2. Mastro Ilario Squadra: Ho disegnato il piano dodici a memoria cento volte. Tienilo. Quando ci arrivi, sai già dove andare. Non andare verso le luci.
+  - (Prendi la carta.) -> fine {fine cartografo_carta oggetto "Carta del piano dodici" flag mappa_12 affinita orwen +5}
+3. Mastro Ilario Squadra: (Ride, poi piange, poi ride.) A settant'anni. Va bene. Ma se le guardo e c'è mio fratello in fila, tu mi riporti su. Promettilo.
+  - Lo prometto. -> fine {fine cartografo_scende flag cartografo_al_12 comparsa cartografo piano_12}
+
+# Epiloghi:
+# carta_3 / carta_6 / mappa_12 -> all'arrivo in quei piani la mappa è già disegnata (come la pergamena di oggi).
+# cartografo_scende -> al piano 12 lo trovi vicino a un affaccio: guarda le luci. Una scelta: riportarlo su (mantieni la promessa) o lasciarlo andare in fila.
+
+# =====================================================================================================================
+@storia arena | Il torneo del sale
+# Idea: tre giorni di torneo all'arena di Soglia, regole diverse ogni giorno (senza scudo; contro due; a mani nude), avversari con un carattere.
+# Il gestore delle scommesse (Garin, nel retro) ti offre soldi per perdere la finale.
+avvio piano>=6 giorno>=7 !flag arena_fine
+comparsa banditore | Il banditore Ruggi | Umano_01_UomoAdulto | arena | 9-19
+comparsa ser_alvise | Ser Alvise della Vigilanza | Umano_01_UomoAdulto | arena | 9-19
+
+@fase 1 | All'arena si annuncia il Torneo del Sale. Tre giorni, tre regole, un premio.
+dialogo banditore
+1. Il banditore Ruggi: Discensore! Il Torneo del Sale! Primo giorno: senza scudo. Secondo giorno: uno contro due. Terzo giorno: la finale, contro il campione della Vigilanza. In palio: cinquecento monete e un posto nella canzone.
+  - Mi iscrivo. -> fine {fase 2 monete -20 duello sfidante_1 arena_g1}
+  - Chi è il campione? -> 2
+2. Il banditore Ruggi: Ser Alvise. Non ha mai perso. Neanche a carte. Soprattutto a carte.
+  - Mi iscrivo. -> fine {fase 2 monete -20 duello sfidante_1 arena_g1}
+
+@fase 2 | Primo giorno, senza scudo.
+quando duello vinto arena_g1 {fase 3 messaggio "Il pubblico ti chiama per nome. Qualcuno sbaglia il nome, ma lo chiama."}
+quando duello perso arena_g1 {fine arena_eliminato voce "Il Discensore è uscito al primo giorno del torneo. Ha perso con stile, almeno."}
+
+@fase 3 | Secondo giorno: uno contro due. Prima, Garin vuole parlarti nel retro.
+dialogo oste
+1. Garin: Siediti. Nessuno ci sente. Domani, in finale, Ser Alvise. Tutta Soglia scommette su di lui. Se perdi al terzo assalto, cadi bene, io ti do trecento monete. E nessuno si fa male.
+  - D'accordo. -> fine {flag arena_venduto fase 4 duello sfidanti_2 arena_g2}
+  - No. -> fine {fase 4 duello sfidanti_2 arena_g2 affinita oste -5}
+  - [spirito>=8] Quanto ci guadagni tu, se perdo? -> 2
+2. Garin: (Ride.) Più di trecento. Va bene: quattrocento. Ma è l'ultima offerta, e non è un'offerta che si rifiuta due volte.
+  - D'accordo, quattrocento. -> fine {flag arena_venduto flag arena_400 fase 4 duello sfidanti_2 arena_g2}
+  - No. -> fine {fase 4 duello sfidanti_2 arena_g2 affinita oste -10}
+
+@fase 4 | Secondo giorno: uno contro due.
+quando duello vinto arena_g2 {fase 5}
+quando duello perso arena_g2 {fine arena_eliminato}
+
+@fase 5 | La finale contro Ser Alvise.
+dialogo ser_alvise
+1. Ser Alvise della Vigilanza: (Ti stringe la mano. Sottovoce:) So di Garin. Lo sanno tutti. Fai quello che devi, ragazzo. Io combatto per davvero.
+  - [flag arena_venduto] (Combatti, e cadi al terzo assalto.) -> fine {fine arena_perso_apposta monete +300 onore -6 voce "Il Discensore è caduto al terzo assalto. Garin offre da bere a tutti, stasera. Chissà perché."}
+  - (Combatti per davvero.) -> fine {duello ser_alvise arena_finale}
+quando duello vinto arena_finale {fine arena_vinto monete +500 onore +6 rep Umani +4 voce "Ser Alvise ha perso. La prima volta. Ha alzato il braccio del Discensore lui stesso." affinita oste -15}
+quando duello perso arena_finale {fine arena_finale_persa onore +2 voce "Il Discensore ha perso la finale. Combattendo davvero, dicono. Garin ha perso un sacco di soldi lo stesso: nessuno ci credeva."}
+
+# Epiloghi:
+# arena_vinto       -> Ser Alvise ti saluta in caserma; le guardie chiudono un occhio sui reati minori una volta (taglia dimezzata).
+# arena_perso_apposta -> Garin ti offre lavori "particolari" nel retro (nuova storia, da scrivere); Ser Alvise non ti saluta più.
+# NOTA: servono gli avversari del torneo come combattenti umani non mortali (duello): sfidante_1, sfidanti_2 (due), ser_alvise.
+
+# =====================================================================================================================
+@storia campana | La campana d'argento
+# Idea: Brannock riceve la commissione anonima di una campana piccola, d'argento e sale nero. Chi l'ha ordinata? Si segue il denaro.
+# È un'indagine a indizi tra i personaggi; prepara la setta della terza campana (TRAMA T1) senza svelarla.
+avvio piano>=15 giorno>=10 !flag campana_fine
+
+@fase 1 | Brannock ha una commissione strana.
+dialogo brannoc
+1. Brannock: Una campana. Grande come una mano. Argento e sale nero, fusi insieme: non si fa, il sale spacca l'argento. Pagata in anticipo, in monete vecchie, del tempo di Ardovan II. Lasciate sul bancone di notte, con un biglietto: "Tre colpi".
+  - Chi la ritira? -> 2
+  - Fammi vedere le monete. -> 3
+2. Brannock: Nessuno. La devo lasciare sul gradino del Tempio, a luna nuova. (Ti guarda.) Non mi piace. Ma pagano bene, e il sale nero nell'argento... è una sfida.
+  - Rallenta il lavoro. Scopro chi l'ha ordinata. -> fine {fase 2}
+3. Brannock: (Le monete sono vecchie, con la faccia di Ardovan II. Una è segnata con un taglio a croce, come fanno i cambiavalute.)
+  - Chi segna così le monete? -> fine {fase 2 flag campana_moneta}
+
+@fase 2 | Segui le monete: chi a Soglia ha ancora monete di Ardovan II?
+dialogo maud
+1. Maud: Monete di Ardovan II? Me ne ha date due la vedova Irma, la settimana scorsa, per la cera. Diceva che erano del marito. Il taglio a croce? Quello è di Bastiano Sette: segna tutte le monete che presta.
+  - Grazie, Maud. -> fine {fase 3 flag campana_irma}
+dialogo oste
+1. Garin: Monete vecchie? Le vede solo chi presta soldi da trent'anni. Bastiano Sette, per esempio. Lui segna con la croce.
+  - Grazie, Garin. -> fine {fase 3}
+
+@fase 3 | Chi paga la campana? Bastiano presta, qualcuno restituisce.
+dialogo usuraio
+1. Bastiano Sette: Le monete con la croce? Prestate, sì. A una donna velata. Ha restituito tutto in un giorno, in argento vecchio. Non chiedo mai chi. Solo quanto.
+  - [flag campana_irma] La vedova Irma. -> 2
+  - Quanto vuoi per dimenticare che te l'ho chiesto? -> 3
+2. Bastiano Sette: Non l'ho detto io. (Si sistema la manica.) E se fossi in te non lo direi neanche tu. Le vedove che pagano in contanti hanno amici.
+  - (Esci.) -> fine {fase 4 flag campana_sospetto}
+3. Bastiano Sette: Niente. Questa la dimentico gratis. Ho paura anch'io, sai?
+  - (Esci.) -> fine {fase 4}
+
+@fase 4 | Luna nuova: la campana va lasciata sul gradino del Tempio. Decidi cosa farne.
+dialogo brannoc
+1. Brannock: È pronta. (È bellissima. Il sale dentro l'argento fa venature nere, come vene.) Allora?
+  - Consegnala. Voglio vedere chi viene a prenderla. -> fine {fase 5}
+  - Incrinala. Che suoni stonata. -> 2
+  - Fondila. Ridagli le monete. -> fine {fine campana_fusa affinita brannoc -5 flag setta_avvisata voce "Sul gradino del Tempio, stamattina, un mucchio di monete vecchie e un biglietto: «No.»"}
+2. Brannock: (Ci pensa a lungo.) Una crepa che non si vede. Suonerà, ma storta. Non lo saprà nessuno finché non la suonano. (Sorride.) Mi piace.
+  - Fallo. -> fine {fase 5 flag campana_incrinata}
+
+@fase 5 | Di notte, vicino al Tempio: guarda chi ritira la campana.
+quando luogo tempio ore 0-4 {scena campana_ritiro}
+quando luogo tempio ore 0-4 {fine campana_vista flag indizio_badessa voce "Stanotte una donna velata è salita sul gradino del Tempio e se n'è andata con qualcosa in mano. Le guardie dormivano. Tutte."}
+
+# Epiloghi:
+# campana_incrinata -> alla notte del covo (TRAMA T1) la terza campana suona storta: il rito fallisce a metà (vantaggio nello scontro, una scena diversa).
+# campana_fusa      -> la setta si fa la campana altrove; da quel giorno Brannock trova ogni mattina un chiodo storto sul bancone.
+# indizio_badessa   -> un indizio in più sulla Vedova Irma (non la si accusa: non ci sono prove).
+
+# =====================================================================================================================
+@storia nozze | Le nozze che non si possono fare
+# Idea: un ragazzo umano e una ragazza degli esuli elfi vogliono sposarsi. Il Tempio non sposa razze diverse, gli esuli non vogliono un umano.
+# Si aiuta a fuggire, si prova a convincere chi decide, o si tradisce. Le nozze, se si fanno, sono una scena in città.
+avvio giorno>=6 !flag nozze_fine
+comparsa sposo | Nico il bottaio | Umano_01_UomoAdulto | mercato | 8-18
+comparsa sposa | Ilwen degli esuli | Umano_02_DonnaAdulta | esuli | 8-20
+# (corpo provvisorio per Ilwen: quando ci saranno i corpi elfici, sarà un'elfa)
+
+@fase 1 | Il bottaio del mercato ha una domanda strana per un Discensore.
+dialogo sposo
+1. Nico il bottaio: Tu parli con gli esuli, vero? Con Sela? Io... c'è una ragazza. Ilwen. Ci vediamo alle mura, di sera, da un anno. Padre Aldo dice che il Tempio non può. Sela dice che gli esuli non vogliono. Noi vogliamo.
+  - Cosa posso fare io? -> 2
+  - Lascia perdere. Ci sono cose più grandi di voi. -> fine {fine nozze_rifiutate voce "Il bottaio del mercato ha chiuso la bottega per tre giorni. Gli esuli hanno chiuso le imposte."}
+2. Nico il bottaio: Parlare con Sela. O con Padre Aldo. Oppure... aiutarci ad andare via. Oltre il passo c'è Aurenne. Lì non chiedono di che razza sei, chiedono se sai lavorare.
+  - Parlo con Sela. -> fine {fase 2}
+  - Parlo con Padre Aldo. -> fine {fase 3}
+  - Vi aiuto a fuggire. -> fine {fase 4}
+
+@fase 2 | Convinci Sela.
+dialogo sela
+1. Sela: Ilwen e il bottaio. Lo so. Lo sanno tutti. Sai quanto vivrà lui? Sessant'anni, se è fortunato. Lei, duecento, per colpa vostra. Lo vedrà invecchiare e morire, e poi resterà sola per cento anni.
+  - È una scelta sua. -> 2
+  - [flag verso_ninna_1] Tu sai cosa vuol dire aspettare qualcuno per cent'anni. -> 3
+2. Sela: Le scelte di una ragazza di trent'anni. Per noi è una bambina.
+  - Allora vado da Padre Aldo. -> fine {fase 3}
+3. Sela: (Ti guarda a lungo. Per la prima volta non ha la risposta pronta.) ...Va bene. Gli esuli non si opporranno. Ma non verranno alle nozze. Io sì.
+  - (Torni da Nico.) -> fine {fase 5 flag nozze_sela}
+
+@fase 3 | Convinci Padre Aldo a sposarli.
+dialogo padre_aldo
+1. Padre Aldo: Il Concilio scrive che la Fiamma unisce "i figli di Ardovan". Un'elfa non è figlia di Ardovan. Se lo faccio, l'Alto Lettore mi toglie la tonaca.
+  - [flag aldo_dubbio] Il Tempio scrive tante cose che non fa. E ne fa tante che non scrive. -> 2
+  - Sposali di notte, senza registro. -> 3
+2. Padre Aldo: (Diventa pallido.) ...Di notte. Al cimitero, che è terra di tutti. Senza registro. Senza campane.
+  - Grazie. -> fine {fase 5 flag nozze_aldo affinita padre_aldo +10}
+3. Padre Aldo: Senza registro non è un matrimonio. È una promessa. (Pausa.) Le promesse sono la cosa più sacra che abbiamo. Va bene.
+  - Grazie. -> fine {fase 5 flag nozze_aldo}
+
+@fase 4 | Di notte, accompagna Nico e Ilwen fuori dalle mura, verso il passo.
+quando luogo mura ore 22-4 {fine nozze_fuga rep Elfi +3 rep Umani -1 parte sposo parte sposa voce "Il bottaio e la ragazza degli esuli sono spariti la stessa notte. Qualcuno dice di averli visti al passo, che ridevano."}
+
+@fase 5 | Le nozze, di notte, al cimitero.
+quando luogo cimitero ore 21-2 {scena nozze_cimitero fine nozze_fatte rep Elfi +5 rep Umani +2 affinita sela +10 voce "C'è stato un matrimonio al cimitero, stanotte. Senza campane. Hanno ballato tra le tombe e nessuno si è offeso, nemmeno i morti."}
+
+# Epiloghi:
+# nozze_fatte -> Nico e Ilwen restano a Soglia; la bottega del bottaio ha un'insegna nuova, scritta in due lingue.
+# nozze_fuga  -> la bottega resta chiusa; dopo 40 giorni arriva una lettera da Aurenne (voce all'osteria).
+# nozze_rifiutate -> dopo 20 giorni Ilwen sale sulle mura di notte da sola (evento: si può parlarle o no).

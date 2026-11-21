@@ -125,6 +125,12 @@ FString GsLuogo(const FString& L)
 		{ TEXT("magazzino_sale"), TEXT("mercato") }, { TEXT("strada"), TEXT("piazza") }, { TEXT("casa_tua"), TEXT("casa") }, { TEXT("pozzo_vecchio"), TEXT("cimitero") }, { TEXT("bassifondi"), TEXT("esuli") }, { TEXT("fogne"), TEXT("esuli") } };   /* le fogne sono un interno: per ora Lio sta dietro il quartiere degli esuli */
 	if (const FString* X = Al.Find(L)) return *X; return L;
 }
+FVector GsPos(AGolaGameMode* GM, const FString& L)   /* posto con nome: quelli dei personaggi (PlaceLoc), poi i luoghi della città (luogo:<nome>), poi la piazza */
+{
+	const FVector P = GM->PlaceLoc(GsLuogo(L)); if (P.Z > -4000.f) return P;
+	for (const FInteractable& I : GM->Interactables) if (I.Actor && I.Kind == FString(TEXT("luogo:")) + L) return I.Actor->GetActorLocation();
+	static TSet<FString> MzDetti; if (!MzDetti.Contains(L)) { MzDetti.Add(L); UE_LOG(LogTemp, Warning, TEXT("[STORIE] luogo sconosciuto: %s (uso la piazza)"), *L); } return GM->PlaceLoc(TEXT("piazza"));
+}
 void GsAnima(USkeletalMeshComponent* M, const TCHAR* Nm)
 {
 	UAnimSequence* S = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/LaGola/NPC/Umani/Anim2/A_Umano_%s.A_Umano_%s"), Nm, Nm)); if (!S) return;
@@ -138,7 +144,7 @@ void GsComparsa(AGolaGameMode* GM, const FGsStoria& S, const FGsComparsa& C, con
 	for (FGsAttore& X : GsAttori) if (X.Storia == S.Id && X.Id == C.Id && X.A.IsValid()) { if (!LuogoForzato.IsEmpty()) X.Luogo = LuogoForzato; return; }
 	UWorld* W = GM->GetWorld(); if (!W) return;
 	USkeletalMesh* SK = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/NPC/Umani/SK_%s.SK_%s"), *C.Corpo, *C.Corpo)); if (!SK) { UE_LOG(LogTemp, Warning, TEXT("[STORIE] corpo %s mancante"), *C.Corpo); return; }
-	const FString Lg = LuogoForzato.IsEmpty() ? C.Luogo : LuogoForzato; FVector P = GM->PlaceLoc(GsLuogo(Lg));
+	const FString Lg = LuogoForzato.IsEmpty() ? C.Luogo : LuogoForzato; FVector P = GsPos(GM, Lg);
 	if (Lg.StartsWith(TEXT("piano"))) { if (GM->CurrentFloor <= 0) return; if (AGolaCharacter* Pg = GsPg(GM)) { const FVector Av = Pg->GetActorForwardVector().GetSafeNormal2D(); P = Pg->GetActorLocation() + Av * 1500.f - FVector(0, 0, 90.f); } }   /* nei piani: per ora davanti al giocatore (poi: in una stanza lontana) */
 	FActorSpawnParameters Sp; Sp.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	ASkeletalMeshActor* SA = W->SpawnActor<ASkeletalMeshActor>(P + FVector(FMath::FRandRange(-250.f, 250.f), FMath::FRandRange(-250.f, 250.f), 0.f), FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f), Sp); if (!SA) return;
@@ -249,7 +255,7 @@ void GolaStorieTick(AGolaGameMode* GM)
 			if (Q.Evento.StartsWith(TEXT("piano "))) { const FString K = FString::Printf(TEXT("stodone:%s:%d:%s"), *S.Id, Fz, *Q.Evento); if (!GM->Flags.Contains(K) && GM->CurrentFloor == FCString::Atoi(*Q.Evento.Mid(6))) { GM->Flags.Add(K); GsAzioni(GM, S, Q.Azioni); break; } }
 			else if (Q.Evento.StartsWith(TEXT("luogo ")) && P && bCitta) { TArray<FString> W; Q.Evento.ParseIntoArray(W, TEXT(" "), true); if (W.Num() < 2) continue;
 				if (W.Num() >= 4 && W[2] == TEXT("ore")) { FString A, B; if (W[3].Split(TEXT("-"), &A, &B) && !GsOra(GM, FCString::Atoi(*A), FCString::Atoi(*B))) continue; }
-				if (FVector::Dist2D(P->GetActorLocation(), GM->PlaceLoc(GsLuogo(W[1]))) < 900.f) { const FString K = FString::Printf(TEXT("stodone:%s:%d:%s"), *S.Id, Fz, *Q.Evento); if (!GM->Flags.Contains(K)) { GM->Flags.Add(K); GsAzioni(GM, S, Q.Azioni); break; } } }
+				if (FVector::Dist2D(P->GetActorLocation(), GsPos(GM, W[1])) < 900.f) { const FString K = FString::Printf(TEXT("stodone:%s:%d:%s"), *S.Id, Fz, *Q.Evento); if (!GM->Flags.Contains(K)) { GM->Flags.Add(K); GsAzioni(GM, S, Q.Azioni); break; } } }
 			else if (Q.Evento.StartsWith(TEXT("giorni "))) { const FString Pr = FString::Printf(TEXT("stogiorno:%s:%d="), *S.Id, Fz); for (const FString& Fl : GM->Flags) if (Fl.StartsWith(Pr) && GM->World.Day - FCString::Atoi(*Fl.Mid(Pr.Len())) >= FCString::Atoi(*Q.Evento.Mid(7))) { GsAzioni(GM, S, Q.Azioni); goto ProssimaStoria; } }
 			else if (Q.Evento.StartsWith(TEXT("vicino ")) && P) { TArray<FString> W; Q.Evento.ParseIntoArray(W, TEXT(" "), true); if (W.Num() < 3) continue;
 				for (FGsAttore& X : GsAttori) if (X.Storia == S.Id && X.Id == W[1] && X.A.IsValid() && !X.A->IsHidden() && FVector::Dist(P->GetActorLocation(), X.A->GetActorLocation()) < FCString::Atof(*W[2]) * 100.f) { GsAzioni(GM, S, Q.Azioni); goto ProssimaStoria; } }
