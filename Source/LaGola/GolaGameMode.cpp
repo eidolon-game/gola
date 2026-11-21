@@ -2213,7 +2213,7 @@ static FString NpcUmano(const FGolaNpcState& N)
 	static IConsoleVariable* CvNu = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.NpcUmani"), 1, TEXT("1 = personaggi umani con un nome sui corpi MakeHuman"), ECVF_Default);
 	if (CvNu->GetInt() == 0 || N.Specie != EGolaSpecie::Umano) return FString();
 	static const TMap<FString, FString> M = { {TEXT("dorn"), TEXT("Umano_01_UomoAdulto")}, {TEXT("oste"), TEXT("Umano_01_UomoAdulto")}, {TEXT("brannoc"), TEXT("Umano_01_UomoAdulto")},
-		{TEXT("orwen"), TEXT("Umano_03_UomoAnziano")}, {TEXT("padre_aldo"), TEXT("Umano_03_UomoAnziano")}, {TEXT("maud"), TEXT("Umano_04_DonnaAnziana")}, {TEXT("vedova_irma"), TEXT("Umano_04_DonnaAnziana")},
+		{TEXT("orwen"), TEXT("Umano_02_DonnaAdulta")}, {TEXT("padre_aldo"), TEXT("Umano_03_UomoAnziano")}   /* Orwen è la Maestra di Gilda */, {TEXT("maud"), TEXT("Umano_04_DonnaAnziana")}, {TEXT("vedova_irma"), TEXT("Umano_04_DonnaAnziana")},
 		{TEXT("tam"), TEXT("Umano_05_Ragazzo")}, {TEXT("nerys"), TEXT("Umano_06_Ragazza")}, {TEXT("sela"), TEXT("Umano_02_DonnaAdulta")}, {TEXT("ysolde"), TEXT("Umano_02_DonnaAdulta")}, {TEXT("hilde"), TEXT("Umano_02_DonnaAdulta")} };
 	const FString* F = M.Find(N.Id); if (!F) return FString();
 	return FPackageName::DoesPackageExist(FString::Printf(TEXT("/Game/LaGola/NPC/Umani/SK_%s"), **F)) ? *F : FString();
