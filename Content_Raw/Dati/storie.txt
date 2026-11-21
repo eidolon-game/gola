@@ -1529,3 +1529,75 @@ dialogo hilde
 @battute tam
 [esito tam_muri=tam_canzone] Il terzo cerchio. Il settantotto. Se ci arrivi prima di me, lasciami un segno. Un cerchio solo. Capirò.
 [flag tam_amico] (Ti mostra un disegno nuovo: tu, piccolo, in fondo al terzo cerchio, con una lanterna.)
+
+# =====================================================================================================================
+# SEGUITI (21 nov): le conseguenze tornano a cercarti.
+
+@storia seme | Il seme d'oro
+# Idea: il seme d'oro preso nel Bosco Rovesciato. Sela lo vuole per gli esuli, Padre Aldo per il giardino del Tempio, Maud per curare il grigio.
+# Tre usi, tre conseguenze visibili in città. Una sola scelta.
+avvio flag seme_preso !flag seme_fine
+@fase 1 | Il seme d'oro di Sylvareth scalda la tasca. Qualcuno a Soglia lo sente.
+dialogo sela
+1. Sela: Il seme dell'Albero Madre. (Non lo tocca.) Se lo pianti nel quartiere degli esuli, tra cento anni ci sarà di nuovo un bosco di Sylvareth sopra la Gola. Io non lo vedrò. I bambini degli esuli sì.
+  - Piantalo tu. È vostro. -> fine {fine seme_esuli rep Elfi +10 affinita sela +25 voce "Nel quartiere degli esuli è spuntato un germoglio d'oro tra le pietre. Le guardie non sanno se arrestarlo."}
+  - Ci penso. -> fine
+dialogo padre_aldo
+1. Padre Aldo: Un seme d'oro. Il Lettore lo vorrebbe sull'altare, sotto vetro. Io lo pianterei nel giardino del cimitero, dove nessuno guarda. Che cresca sopra i morti: almeno uno di loro avrà un'ombra d'estate.
+  - Piantalo al cimitero. -> fine {fine seme_cimitero affinita padre_aldo +15 voce "Al cimitero è cresciuto in una notte un alberello d'oro. Le vedove ci si siedono sotto."}
+  - Ci penso. -> fine
+dialogo maud
+1. Maud: Fammelo vedere. (Lo annusa, lo pesa, lo guarda controluce.) Con questo, macinato, faccio un unguento che ferma il grigio per un anno. Per una persona sola. Un anno solo. Ma un anno.
+  - Fallo. Per chi ne ha più bisogno. -> fine {fine seme_unguento oggetto "Unguento d'oro" affinita maud +15 voce "Maud ha fatto un unguento che ferma il grigio. Uno solo. La fila davanti alla bottega arriva al mercato."}
+  - Ci penso. -> fine
+# seme_unguento: l'Unguento d'oro si può dare a una persona sola (Bianca di Dorn? il figlio dei Bosco? il Trentanovesimo? tua nonna?): storia futura, scelta che pesa.
+
+@storia diga | Il nome della diga
+# Idea: il campanaro annegato del Lago ti ha detto il nome del colpevole: Corrado dei Lanzi, antenato dei Lanzi, nobili di Soglia. I Lanzi esistono ancora.
+avvio flag nome_diga !flag diga_fine
+comparsa lanzi | Messer Ottavio dei Lanzi | Umano_03_UomoAnziano | piazza | 10-17
+@fase 1 | I Lanzi sono ancora a Soglia. Il loro palazzo dà sulla piazza.
+dialogo lanzi
+1. Messer Ottavio dei Lanzi: Un Discensore che chiede udienza. Quale onore. Cosa vuoi? Il palazzo non compra cimeli della Gola.
+  - Corrado dei Lanzi aprì la diga. Il villaggio del lago è annegato per lui. -> 2
+  - Niente. Scusate. -> fine
+2. Messer Ottavio dei Lanzi: (Il sorriso non si muove. Le mani sì.) Una storia antica. Duecento anni. Chi te l'ha raccontata?
+  - Il campanaro. Suonava ancora. -> 3
+3. Messer Ottavio dei Lanzi: (Si siede. Molto più vecchio di un attimo fa.) La mia famiglia ha sempre saputo. C'è una cappella, sotto il palazzo, con duecento nomi incisi. Mio nonno ci scendeva a pregare. Io no: io ho chiuso la porta. Cosa vuoi, che lo dica in piazza?
+  - Sì. In piazza. I discendenti dei morti hanno diritto. -> fine {fine diga_pubblico onore +5 rep Umani +3 voce "Messer Ottavio dei Lanzi ha letto duecento nomi in piazza, uno per uno. Ci ha messo tutta la mattina. Nessuno se n'è andato."}
+  - Riapri la cappella. Basta che qualcuno preghi. -> fine {fine diga_cappella affinita padre_aldo +5 voce "La cappella sotto il palazzo dei Lanzi è aperta al pubblico, da oggi. Dentro ci sono solo nomi."}
+  - Mille monete e la storia muore con me. -> fine {fine diga_ricatto monete +1000 onore -10 gola +3 voce "Messer Ottavio dei Lanzi non esce più dal palazzo."}
+
+@storia pippo_giu | Pippo è sceso
+# Idea: seguito dell'evento del ragazzo con la spada di legno, se gli hai regalato un coltello. Dopo 25 giorni Pippo è sceso nella Gola da solo.
+avvio flag pippo_coltello giorno>=25 !flag pippo_giu_fine
+comparsa madre_pippo | Lucrezia la cordaia | Umano_02_DonnaAdulta | mercato | 7-19
+comparsa pippo_giu_c | Pippo detto Lama | Umano_05_Ragazzo | assente | 0-24
+@fase 1 | La madre di Pippo ti cerca al mercato. Ha gli occhi rossi.
+dialogo madre_pippo
+1. Lucrezia la cordaia: Sei tu quello del coltello. (Non urla. Ha già finito di urlare.) È sceso stanotte. Si è calato con le mie corde, quelle buone, quelle che vendo ai Discensori. Ha lasciato scritto: "Vado a far vedere alla Gola chi sono."
+  - Lo riporto io. -> fine {fase 2}
+  - Non è colpa mia. -> 2
+2. Lucrezia la cordaia: No. È colpa di un coltello. (Si volta.)
+  - ...Lo riporto io. -> fine {fase 2}
+@fase 2 | Pippo è sceso da solo con le corde della madre. Cercalo al piano 3.
+quando piano 3 {comparsa pippo_giu_c piano_lontano messaggio "Un fischio stonato, da qualche parte nel piano. Qualcuno che prova il fischio dei Discensori e non ci riesce."}
+dialogo pippo_giu_c
+1. Pippo detto Lama: (È seduto in una nicchia, con il coltello in mano e una caviglia gonfia. Ha pianto, ma adesso fa finta di niente.) Ho ucciso un ratto. Grosso così. Poi è arrivato un altro ratto. Più grosso. Mi riporti su? Ma non dirlo a nessuno che ho pianto.
+  - (Lo porti su in spalla.) -> fine {fase 3}
+@fase 3 | Riporta Pippo da sua madre.
+quando luogo mercato {fine pippo_salvato affinita dorn +5 voce "Il figlio della cordaia è tornato dalla Gola in spalla a un Discensore. Ha raccontato a tutti del ratto. Il ratto, ogni volta, è più grosso." flag pippo_parare}
+
+@storia ilwen_mura | Ilwen sulle mura
+# Idea: seguito delle nozze rifiutate. Venti giorni dopo Ilwen sale sulle mura di notte, sola, e guarda la Gola.
+avvio flag stoesito:nozze=nozze_rifiutate giorno>=20 !flag ilwen_mura_fine
+comparsa ilwen_n | Ilwen degli esuli | Umano_02_DonnaAdulta | mura | 22-4
+@fase 1 | Di notte, sulle mura, una ragazza degli esuli guarda la Gola da sola.
+dialogo ilwen_n
+1. Ilwen degli esuli: Sei quello che ha detto a Nico di lasciar perdere. (Non è arrabbiata. È stanca.) Lui ha lasciato perdere. Si sposa con la figlia del mugnaio, in primavera. Io conto quanti anni ho davanti. Sono tanti, sai. Troppi.
+  - Mi dispiace. Avevo torto. -> 2
+  - Scendi dalle mura, Ilwen. -> 3
+2. Ilwen degli esuli: (Ti guarda sorpresa.) Nessuno lo dice mai. Gli umani, intendo. (Si siede sul parapetto, dalla parte giusta.) Va bene. Stanotte resto. Domani vediamo.
+  - (Resti con lei fino all'alba.) -> fine {fine ilwen_salva rep Elfi +3 voce "Ilwen degli esuli ha cominciato a lavorare alla bottega di Maud. Dice che le erbe vivono poco, e che le piace."}
+3. Ilwen degli esuli: Le mura sono l'unico posto da cui la Gola sembra piccola. (Non scende. Ma non si sporge.) Va' via. Non stanotte. Non per te.
+  - (Te ne vai.) -> fine {fine ilwen_incerta dopo 10 ilwen_ritorno}

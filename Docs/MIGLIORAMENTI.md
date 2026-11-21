@@ -35,7 +35,7 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 - [ ] Diario delle storie nell'interfaccia: storie in corso, obiettivo della fase, storie concluse con l'esito.
 - [ ] Dungeon a sezioni (dopo Soglia), in testo: standard delle porte e prime 14 sezioni delle Cripte (`Docs\DUNGEON_SEZIONI.md`).
 - [ ] Lettere della posta del rifugio ogni 10 giorni, ognuna scritta.
-- [ ] Storie del seguito: il seme d'oro di Sylvareth, casa Lanzi e la diga, Pippo che scende da solo, Ilwen sulle mura.
+- [x] Seguiti: il seme d oro, il nome della diga, Pippo è sceso, Ilwen sulle mura (21 nov).
 
 ## Fatto
 - [x] 21 nov: struttura delle storie, 14 storie, 25 eventi e incontri, 4 confidenze, battute; motore scritto (da compilare).
