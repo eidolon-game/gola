@@ -57,6 +57,7 @@ static void GolaOsservatore(UWorld* W, APlayerController* PC, float Tgioco) {
 		if (OLog.Num() % 10 == 1 || L.StartsWith(TEXT("==="))) FFileHelper::SaveStringArrayToFile(OLog, *(FPaths::ProjectSavedDir() / TEXT("osservatore.txt")), FFileHelper::EEncodingOptions::ForceUTF8); };
 	if (OLog.Num() == 0) ONote(TEXT("=== OSSERVATORE — ") + FDateTime::Now().ToString());
 	{ static bool bMzProf = false; if (!bMzProf && Tgioco > 40.f && GEngine) { bMzProf = true; GEngine->Exec(W, TEXT("profilegpu")); ONote(TEXT("ProfileGPU lanciato (risultato nel registro del gioco)")); } }
+	{ static int32 MzSt = 0; if (GEngine && MzSt == 0 && Tgioco > 55.f) { MzSt = 1; GEngine->Exec(W, TEXT("stat game")); } else if (GEngine && MzSt == 1 && Tgioco > 60.f) { MzSt = 2; GEngine->Exec(W, TEXT("stat dumpave -num=120 -ms=0.25")); ONote(TEXT("statistiche del thread di gioco nel registro (stat dumpave)")); } }
 	const float Dv = (float)FApp::GetDeltaTime(); const FVector Cam = PC->PlayerCameraManager->GetCameraLocation(); const FVector Fw = PC->PlayerCameraManager->GetCameraRotation().Vector();
 	const bool bColpaFoto = GFrameCounter - (uint64)FMath::Max(0, GOssFotoFrame) <= 1;
 	if (Tgioco > 5.f && !bColpaFoto) { Frames++; AccT += Dv; Tempi.Add(Dv); Peggio = FMath::Max(Peggio, Dv);

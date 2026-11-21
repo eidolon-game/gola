@@ -41,3 +41,15 @@ Ho cambiato il modo di provare il gioco, come mi hai chiesto: adesso lo gioco a 
 - Il pozzo della Gola, visto dall'orlo, sembra ancora un disco scuro piatto: devo far vedere le pareti che scendono.
 - La varietà della gente: per ora i tipi di cittadino sono 5, ripetuti.
 - Il primo avvio dopo questo aggiornamento potrebbe essere un po più lento del solito (texture e modelli nuovi da preparare).
+
+## Dove va il tempo (per arrivare a 90 fps)
+Misurato camminando in città:
+- **CPU, circa 20 ms a fotogramma.** Circa 8 ms sono dell'interfaccia di Unreal (Slate) e del ridisegno della finestra: è il costo di far girare il gioco dentro l'editor (`UnrealEditor.exe -game`). Una versione "cotta" del gioco, quella che si distribuisce, non li avrebbe. Il nostro codice pesa meno di 3 ms.
+- **Scheda video**: 20 ms in piazza, fino a 37 ms guardando la Gola con il bosco.
+- **Prossimo passo**: rifare la build cotta (il 13 novembre l'avevamo messa da parte), oppure alleggerire ancora luci e vegetazione. Te lo chiedo quando sei sveglio.
+
+## Collaudo
+134 prove superate su 137, nessun crash. Le tre che falliscono:
+- il primo passo in avanti mentre il gioco sta ancora caricando;
+- la Pietra del Ritorno: il controllo scatta troppo presto, ora che la città ha più cose da costruire;
+- il borseggio, corretto dopo il collaudo.
