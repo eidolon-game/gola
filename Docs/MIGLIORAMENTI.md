@@ -32,7 +32,8 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 - [x] Confidenze per Orwen, Padre Aldo, Sela, Brannock, Hilde (21 nov).
 - [x] Battute per gli esiti della seconda e terza serie, dei personaggi e degli incontri (21 nov).
 - [ ] Meccaniche vere al posto dei ripieghi (codice): pedinamento, orme da seguire, furtività, duello non mortale, segni di gesso, prezzi delle botteghe dai segni `stoprezzi`.
-- [ ] Diario delle storie nell'interfaccia: storie in corso, obiettivo della fase, storie concluse con l'esito.
+- [x] Storie in corso nell interfaccia, sotto l OBIETTIVO (21 nov, da verificare in foto).
+- [ ] Pagina del diario con le storie concluse e il loro esito (menu del personaggio).
 - [ ] Dungeon a sezioni (dopo Soglia), in testo: standard delle porte e prime 14 sezioni delle Cripte (`Docs\DUNGEON_SEZIONI.md`).
 - [ ] Lettere della posta del rifugio ogni 10 giorni, ognuna scritta.
 - [x] Seguiti: il seme d oro, il nome della diga, Pippo è sceso, Ilwen sulle mura (21 nov).

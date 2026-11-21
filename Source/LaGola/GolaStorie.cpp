@@ -387,3 +387,13 @@ void GolaStoriePrezzi(AGolaGameMode* GM)
 			if (bOk) Tot += Kv.Value; }
 		if (Tot) V.Prezzo = FMath::Max(1, FMath::RoundToInt(V.Prezzo * (1.f + Tot / 100.f))); }
 }
+
+// Righe per l'interfaccia (sotto l'OBIETTIVO): le storie in corso con l'obiettivo della fase. Al massimo tre, accorciate.
+TArray<FString> GolaStorieObiettivi(AGolaGameMode* GM)
+{
+	TArray<FString> Out; if (!GM) return Out; GsLeggi();
+	for (FGsStoria& S : GsStorie) { if (S.bEvento) continue; const int32 Fz = GsFase(GM, S.Id); FGsFase* F = GsFaseDi(S, Fz); if (!F || F->Obiettivo.IsEmpty()) continue;
+		FString L = FString::Printf(TEXT("%s — %s"), *S.Titolo, *F->Obiettivo); if (L.Len() > 78) L = L.Left(75) + TEXT("...");
+		Out.Add(L); if (Out.Num() >= 3) break; }
+	return Out;
+}
