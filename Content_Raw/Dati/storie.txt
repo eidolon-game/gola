@@ -750,3 +750,56 @@ quando luogo cimitero ore 21-2 {scena nozze_cimitero fine nozze_fatte rep Elfi +
 # nozze_fatte -> Nico e Ilwen restano a Soglia; la bottega del bottaio ha un'insegna nuova, scritta in due lingue.
 # nozze_fuga  -> la bottega resta chiusa; dopo 40 giorni arriva una lettera da Aurenne (voce all'osteria).
 # nozze_rifiutate -> dopo 20 giorni Ilwen sale sulle mura di notte da sola (evento: si può parlarle o no).
+
+# =====================================================================================================================
+# INCONTRI NEI PIANI (21 nov): cose che succedono nel dungeon. Luogo "piano": partono quando sei in un piano.
+# Condizione "qui" = il piano dove sei adesso; "piano" = il più profondo raggiunto.
+
+@evento squadra_rivale | piano | 0-24 | 0.35 | qui>=3 qui<=9
+comparsa capo_rivale | Vanna Tre Dita | Umano_02_DonnaAdulta | piano_lontano | 0-24
+# Idea: un'altra squadra della Gilda cerca la stessa chiave del piano. Si può collaborare, ingannarli, o farsi ingannare.
+quando inizio {messaggio "Voci umane, più avanti. Una squadra della Gilda: tre Discensori con le lanterne schermate."}
+dialogo capo_rivale
+1. Vanna Tre Dita: Un solitario. Che fortuna. Cerchiamo la chiave anche noi: il portatore ha la corona di sale, l'abbiamo visto a est. Facciamo così: tu lo tieni impegnato, noi lo prendiamo alle spalle. La chiave la teniamo noi, a te metà di quello che porta addosso.
+  - Affare. -> fine {flag rivali_alleati messaggio "Vanna Tre Dita e i suoi si sparpagliano verso est. Quando il portatore cade, la chiave è tua: Vanna mantiene la parola. Stavolta." fine rivali_onesti}
+  - La chiave la tengo io. Voi prendete il resto. -> 2
+  - (Li segui di nascosto e arrivi prima tu.) -> fine {fine rivali_beffati rep Umani -1 voce "Vanna Tre Dita racconta di un solitario che le ha soffiato la chiave del piano. Lo racconta ridendo, ma solo a metà."}
+2. Vanna Tre Dita: (Ride.) Hai fegato. Va bene. Ma se muoio per la tua chiave, il mio fantasma ti segue fino al fondo.
+  - (Combattete insieme.) -> fine {fine rivali_amici affinita orwen +5 voce "La squadra di Vanna Tre Dita parla bene di un solitario. Non succede mai."}
+
+@evento ferito_nicchia | piano | 0-24 | 0.3 | qui>=2 qui<=12
+comparsa ferito_n | Alfio delle Corde | Umano_01_UomoAdulto | piano_lontano | 0-24
+# Idea: un Discensore ferito in una nicchia. Non lo puoi salvare tutto: puoi dargli l'erba, riportarlo su (rinunci al piano), o fare quello che ti chiede.
+quando inizio {messaggio "Un fischio sottile, da una nicchia nella roccia. Il fischio dei Discensori: «sono vivo, aiuto»."}
+dialogo ferito_n
+1. Alfio delle Corde: Gamba rotta. Due giorni. Le lanterne finite. Ho sentito passare tre squadre: nessuno si è fermato. Tu ti fermi?
+  - [materiale "Erba curativa">=1] (Gli dai un'erba curativa.) -> 2
+  - Ti riporto su. Il piano aspetta. -> fine {fine ferito_riportato onore +6 affinita orwen +8 voce "Alfio delle Corde è tornato dalla Gola in spalla a un Discensore che ha rinunciato al suo piano per lui." messaggio "Lo carichi in spalla. La discesa finisce qui: torni all'argano."}
+  - Mi dispiace. -> 3
+2. Alfio delle Corde: (Mastica l'erba. Il colore gli torna in faccia.) Riesco a stare in piedi. Più o meno. Prendi questa: la corda di mio padre. Non si spezza.
+  - (La prendi.) -> fine {materiale "Erba curativa" -1 oggetto "Corda di Alfio" fine ferito_curato voce "Alfio delle Corde è risalito da solo, zoppicando. Dice che qualcuno si è fermato."}
+3. Alfio delle Corde: Allora fammi un favore. Il coltello. Qui, sotto il mento. Non voglio che arrivino loro.
+  - (Lo fai.) -> fine {fine ferito_finito gola +5 onore -2 messaggio "Ti ringrazia con gli occhi. Poi più niente."}
+  - No. (Te ne vai.) -> fine {fine ferito_abbandonato gola +2 dopo 15 alfio_grigio}
+
+@evento eco_madre | piano | 0-24 | 0.15 | qui>=6 qui<=20 !flag eco_sentita
+comparsa eco | una voce | Umano_04_DonnaAnziana | assente | 0-24
+# Idea: una voce ti chiama col tuo nome, con la voce di tua madre (o di tuo padre, secondo chi dubita). Non c'è nessuno. Seguirla porta fuori strada, ma a un tesoro.
+quando inizio {flag eco_sentita messaggio "Qualcuno ti chiama. Col tuo nome. Con la voce di casa, quella che usava per dire che la zuppa era pronta." timer eco 40}
+quando timer eco finito {messaggio "La voce tace. Nella direzione da cui veniva c'è una nicchia con una cassa che nessuno ha aperto. Sopra, una ciotola di zuppa, ancora tiepida." flag eco_zuppa fine eco_finita}
+
+@evento mercante_corda | piano | 0-24 | 0.2 | qui>=5 qui<=30
+comparsa mercante_c | Bertoldo il Calato | Umano_03_UomoAnziano | piano_lontano | 0-24
+# Idea: un mercante appeso a una piattaforma di corde sopra il vuoto. Vende a prezzi assurdi. Ha una regola: non si ruba a chi è appeso.
+quando inizio {messaggio "Una piattaforma di assi sospesa a quattro funi, sopra un affaccio. Un vecchio ci sta seduto con le gambe nel vuoto e una lanterna verde."}
+dialogo mercante_c
+1. Bertoldo il Calato: Benvenuto nella bottega più alta della Gola. Cioè la più bassa. Dipende da dove guardi. Erbe a venti, bende a quindici, e una cosa che non vendo a nessuno, ma a te forse sì.
+  - [monete>=20] Un'erba. -> fine {monete -20 materiale "Erba curativa" +1}
+  - Cos'è che non vendi? -> 2
+  - Scendi o ti taglio le funi. -> 3
+2. Bertoldo il Calato: Una mappa del piano sotto, disegnata da un morto. Settanta monete. Il morto non protesta.
+  - [monete>=70] La prendo. -> fine {monete -70 flag mappa_piano_sotto messaggio "Al prossimo piano saprai già dove sono l'uscita e il padrone."}
+  - Troppo. -> fine
+3. Bertoldo il Calato: (Non si muove.) Ragazzo, a chi taglia le funi di un appeso, la Gola taglia le sue. Lo sanno tutti. Chiedi in giro.
+  - (Ti allontani.) -> fine
+  - (Tagli una fune.) -> fine {gola +6 onore -6 fine mercante_tagliato voce "Bertoldo il Calato non è più sulla sua piattaforma. Qualcuno ha tagliato una fune. Al piano dopo, a qualcuno si è spezzata la corda."}

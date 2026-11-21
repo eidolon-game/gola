@@ -109,7 +109,7 @@ bool GsCond(AGolaGameMode* GM, const FString& C)
 		FString Nome, Val; bool bGe = K.Split(TEXT(">="), &Nome, &Val); bool bLe = !bGe && K.Split(TEXT("<="), &Nome, &Val); bool bGt = !bGe && !bLe && K.Split(TEXT(">"), &Nome, &Val); bool bLt = !bGe && !bLe && !bGt && K.Split(TEXT("<"), &Nome, &Val);
 		if (!(bGe || bLe || bGt || bLt)) continue;
 		float X = 0.f; const float V = FCString::Atof(*Val);
-		if (Nome == TEXT("piano")) X = GM->DeepestFloor; else if (Nome == TEXT("giorno")) X = GM->World.Day;
+		if (Nome == TEXT("piano")) X = GM->DeepestFloor; else if (Nome == TEXT("qui")) X = GM->CurrentFloor; else if (Nome == TEXT("giorno")) X = GM->World.Day;   /* qui = il piano dove sei adesso */
 		else if (Nome == TEXT("karma")) X = P ? P->KarmaOra() : 0.f; else if (Nome == TEXT("spirito")) X = P ? P->StatSpirito : 0; else if (Nome == TEXT("forza")) X = P ? P->StatForza : 0;
 		else if (Nome == TEXT("monete")) X = P ? P->Monete : 0;
 		else if (Nome == TEXT("rango")) { static const FString R = TEXT("FEDCBAS"); int32 Ri = INDEX_NONE; R.FindChar(Val.Len() ? Val[0] : TEXT('F'), Ri); X = P ? (int32)P->Rank : 0; if (Ri == INDEX_NONE) continue; if (!(bGe ? X >= Ri : bLe ? X <= Ri : bGt ? X > Ri : X < Ri)) return false; continue; }
@@ -240,11 +240,15 @@ void GolaStorieTick(AGolaGameMode* GM)
 		if (Fz == 0) {
 			if (GM->Flags.Contains(S.Id + TEXT("_fine"))) continue;
 			{ const FString Pr = FString::Printf(TEXT("storimanda:%s="), *S.Id); bool bOggi = false; for (const FString& F : GM->Flags) if (F.StartsWith(Pr) && FCString::Atoi(*F.Mid(Pr.Len())) >= GM->World.Day) bOggi = true; if (bOggi) continue; }
-			if (!bCitta || !GsCond(GM, S.Avvio)) continue;
+			const bool bNelPiano = S.bEvento && S.EvLuogo.StartsWith(TEXT("piano"));   /* (21 nov) gli incontri nei piani partono nel dungeon */
+			if (!(bNelPiano ? (GM->CurrentFloor > 0 && !GM->InInterior()) : bCitta) || !GsCond(GM, S.Avvio)) continue;
 			if (S.bEvento) { if (!GsOra(GM, S.EvOra0, S.EvOra1)) continue; int32& Ug = GsUltimoGiorno.FindOrAdd(S.Id, -1); if (Ug == GM->World.Day) continue; Ug = GM->World.Day; if (FMath::FRand() > S.EvProb) continue; }
 			UE_LOG(LogTemp, Warning, TEXT("[STORIE] parte %s"), *S.Id);
+			if (bNelPiano) GM->Flags.Add(FString::Printf(TEXT("stopiano:%s=%d"), *S.Id, GM->CurrentFloor));
 			for (const FGsComparsa& C : S.Comparse) if (C.Luogo != TEXT("assente")) GsComparsa(GM, S, C);
 			GsEntraFase(GM, S, 1); continue; }
+		if (S.bEvento && S.EvLuogo.StartsWith(TEXT("piano"))) { const FString MzPr = FString::Printf(TEXT("stopiano:%s="), *S.Id); int32 MzPf = -1; for (const FString& Fl : GM->Flags) if (Fl.StartsWith(MzPr)) MzPf = FCString::Atoi(*Fl.Mid(MzPr.Len()));
+			if (MzPf >= 0 && GM->CurrentFloor != MzPf) { GsAzioni(GM, S, TEXT("fine lasciato")); continue; } }   /* hai lasciato il piano: l incontro resta laggiu */
 		for (const FGsComparsa& C : S.Comparse) { if (C.Luogo == TEXT("assente") || GM->Flags.Contains(FString::Printf(TEXT("sto_partito_%s"), *C.Id)) || GM->Flags.Contains(FString::Printf(TEXT("sto_morto_%s"), *C.Id))) continue;
 			if (!GsAttori.ContainsByPredicate([&](const FGsAttore& X) { return X.Storia == S.Id && X.Id == C.Id && X.A.IsValid(); }) && bCitta) GsComparsa(GM, S, C); }   /* dopo un caricamento */
 		// comparse visibili solo nelle loro ore e in città
