@@ -1035,3 +1035,104 @@ dialogo guardia_u
 2. La guardia ubriaca: Al Tempio. Dietro la Fiamma c'è una porta. Il carro entra pieno e esce vuoto. E la cenere... (si guarda intorno) ...la cenere la vendono al mercato. Bianca, buona per i dolori. (Sputa per terra.) Io la cenere non la compro.
   - (Te ne ricordi.) -> fine {flag cenere_sospetto voce "Una guardia ha parlato troppo, ieri sera, alla locanda. Stamattina è stata trasferita alle mura del nord."}
 # Indizio per TRAMA T3 (la Fiamma è una fornace): sospetto, non prova.
+
+# =====================================================================================================================
+# INCONTRI PER BIOMA (21 nov). Ogni strato ha i suoi, legati al suo contrappasso (TRAMA, cap. 5). Luogo "piano", condizione qui = piano attuale.
+
+# ---- CRIPTE DI SALE (1-10): chi ha dimenticato diventa sale
+@evento cripte_statua_sale | piano | 0-24 | 0.25 | qui>=1 qui<=10
+comparsa uomo_sale | un uomo di sale | Umano_03_UomoAnziano | piano_lontano | 0-24
+quando inizio {messaggio "Una figura bianca, in piedi in mezzo al corridoio. È un uomo di sale, perfetto fino alle ciglia. Le labbra si muovono appena."}
+dialogo uomo_sale
+1. Un uomo di sale: (Una voce sottile, come sabbia che scivola.) ...come si chiamava... mia moglie... aveva i capelli... non ricordo i capelli. Tu ricordi? Dimmi un nome. Uno qualunque.
+  - Anna. -> 2
+  - Non posso ricordare per te. -> 3
+  - (Gli tocchi la mano.) -> 4
+2. Un uomo di sale: Anna... (Un sorriso si incrina, e cade un po' di sale.) Sì. Forse sì. Grazie. (Si sbriciola piano, contento, lasciando un mucchietto bianco con dentro un anello.)
+  - (Prendi l'anello.) -> fine {oggetto "Anello di un uomo di sale" gola -1}
+3. Un uomo di sale: Allora resto qui finché qualcuno non ricorda. (Resta.)
+  - (Vai avanti.) -> fine
+4. Un uomo di sale: (La tua mano resta bianca di sale per un momento. Senti una cucina, un odore di pane, una donna che ride. Poi niente.) ...l'hai preso tu, il ricordo. Tienilo. A me non serve più.
+  - (...) -> fine {gola +2 flag ricordo_altrui}
+
+@evento cripte_funerale_inverso | piano | 0-24 | 0.15 | qui>=4 qui<=10
+quando inizio {messaggio "Da un corridoio laterale arriva una processione di candele che camminano da sole, all'indietro. Portano una bara aperta. Dentro c'è qualcuno che ti somiglia." timer funerale_inv 25}
+quando timer funerale_inv finito {messaggio "Le candele svoltano e spariscono. Sul pavimento, dove sono passate, il sale ha disegnato il tuo nome. Sbagliato di una lettera." flag nome_sbagliato fine visto}
+
+# ---- BOSCO ROVESCIATO (11-20): chi ha preso dagli alberi cresce al contrario
+@evento bosco_boscaiolo | piano | 0-24 | 0.25 | qui>=11 qui<=20
+comparsa boscaiolo | il boscaiolo capovolto | Umano_01_UomoAdulto | piano_lontano | 0-24
+quando inizio {messaggio "Un uomo appeso per i piedi a una radice, testa in giù. Ha in mano un'ascia. Le radici gli escono dalle maniche."}
+dialogo boscaiolo
+1. Il boscaiolo capovolto: Non tirarmi giù! Se mi tiri giù, cado in su. ...Ho tagliato trecento alberi di Sylvareth, per le travi di Soglia. Adesso il bosco mi pianta. Ogni giorno una radice in più. Un giorno sarò un albero anch'io, a testa in giù, e qualcuno mi taglierà. È giusto. È giusto?
+  - È giusto. -> 2
+  - No. Ti libero. -> 3
+  - Dimmi dove sono le travi di Soglia. -> 4
+2. Il boscaiolo capovolto: (Annuisce, per quanto si possa annuire a testa in giù.) Grazie. Nessuno me l'aveva ancora detto. Prendi l'ascia: a me non serve, ormai ho le mani di legno.
+  - (Prendi l'ascia.) -> fine {oggetto "Ascia del boscaiolo" gola +1}
+3. Il boscaiolo capovolto: (Tagli la radice. Lui non cade. Sale, lentamente, verso il soffitto del bosco, e sparisce tra i rami che crescono in basso.) ...grazie... credo...
+  - (...) -> fine {gola -2 rep Elfi -1}
+4. Il boscaiolo capovolto: Il campanile del Tempio. Le travi del campanile sono tutte di Sylvareth. Ecco perché le campane suonano storte, la notte. Gli alberi si ricordano.
+  - (Te lo ricordi.) -> fine {flag travi_campanile}
+
+@evento bosco_seme | piano | 0-24 | 0.2 | qui>=13 qui<=20 !flag seme_preso
+quando inizio {messaggio "In una radura capovolta, un seme d'oro pende da un filo di luce, a portata di mano. Tutto intorno, gli alberi trattengono il respiro."}
+quando inizio {nascondi seme_oro vicino raccolta}
+quando trovato seme_oro {flag seme_preso messaggio "Lo prendi. Gli alberi espirano tutti insieme, e il vento ti spinge verso l'uscita del piano. Il seme è caldo, come un cuore piccolo." oggetto "Seme d'oro di Sylvareth" fine preso}
+# Il seme d'oro: Sela lo riconosce (un seme dell'Albero Madre di Sylvareth). Storia futura: piantarlo o restituirlo agli esuli.
+
+# ---- LAGO DEGLI ANNEGATI (21-30): chi ha taciuto suona per sempre
+@evento lago_campanaro | piano | 0-24 | 0.25 | qui>=21 qui<=30
+comparsa campanaro | il campanaro annegato | Umano_03_UomoAnziano | piano_lontano | 0-24
+quando inizio {messaggio "Dall'acqua spunta la punta di un campanile. Dentro, un uomo con l'acqua fino al petto tira la corda della campana. Non smette mai."}
+dialogo campanaro
+1. Il campanaro annegato: (Tira. Tira.) Ho visto chi ha aperto la diga. Ho visto e non ho detto niente. Era il figlio del signore. Il villaggio è finito sott'acqua e io ho taciuto. Adesso suono. Suono finché qualcuno non dice il suo nome.
+  - Dimmi il nome. Lo dico io. -> 2
+  - (Gli prendi la corda e suoni tu, per farlo riposare.) -> 3
+2. Il campanaro annegato: Corrado. Corrado dei Lanzi. Ora va' a dirlo a chi è rimasto vivo. (La campana tace. Il campanaro lascia la corda e affonda, sorridendo.)
+  - (...) -> fine {flag nome_diga voce "Al lago laggiù la campana ha smesso di suonare. Lo dice un Discensore che ci è passato."}
+3. Il campanaro annegato: (Ti guarda, stupito. Si siede sull'acqua, per la prima volta in duecento anni.) ...Nessuno l'aveva mai fatto. Basta così. Basta così.
+  - (Lasci la corda.) -> fine {onore +3 gola -1}
+# nome_diga: Corrado dei Lanzi è un antenato di casa Lanzi, ancora nobili a Soglia (storia futura).
+
+@evento lago_specchio | piano | 0-24 | 0.15 | qui>=23 qui<=30
+quando inizio {messaggio "L'acqua è ferma come uno specchio. Ti specchi, e il riflesso non si muove con te: resta a guardarti, poi indica qualcosa alle tue spalle." timer specchio_lago 20}
+quando timer specchio_lago finito {messaggio "Ti volti. Niente. Quando torni a guardare, il riflesso sta piangendo. Sul bordo dell'acqua c'è una moneta antica, ancora bagnata." monete +25 fine visto}
+
+# ---- CALDERA BIANCA (31-40): chi ha voluto bruciare tutto gela
+@evento caldera_fabbro_gelato | piano | 0-24 | 0.25 | qui>=31 qui<=40
+comparsa nano_gelato | Thrain il fonditore | Umano_03_UomoAnziano | piano_lontano | 0-24
+quando inizio {messaggio "Un nano di ghiaccio, inchiodato al suo incudine. Il martello alzato a metà colpo da trecento anni. Gli occhi si muovono."}
+dialogo nano_gelato
+1. Thrain il fonditore: Ho forgiato la catena di Surtr. Sapevo cosa avrebbe fatto, e l'ho forgiata lo stesso, perché pagavano bene. Il vulcano è morto per colpa del mio acciaio. Adesso il ghiaccio mi tiene il braccio alzato. Vuoi sapere una cosa che nessun nano vivo sa?
+  - Sì. -> 2
+  - Posso scioglierti? -> 3
+2. Thrain il fonditore: La catena ha un anello falso. Il settimo. L'ho fatto io, per vigliaccheria: volevo che un giorno qualcuno potesse spezzarla. Diglielo, a Brannock. Lui capirà.
+  - (Te lo ricordi.) -> fine {flag anello_falso affinita brannoc +5}
+3. Thrain il fonditore: Con cosa? Col fuoco? (Ride, e il ghiaccio scricchiola.) Il fuoco mi ha già fatto abbastanza.
+  - (...) -> 2
+# anello_falso: contro il padrone della Caldera (Surtr), un punto debole in più se lo sai (da collegare allo scontro).
+
+@evento caldera_neve_nera | piano | 0-24 | 0.15 | qui>=33 qui<=40
+quando inizio {messaggio "Comincia a nevicare. Neve nera, tiepida, che sa di fumo. Ogni fiocco che ti tocca sussurra un nome nanico." timer neve_nera 30}
+quando timer neve_nera finito {messaggio "La neve smette. Sul tuo mantello i fiocchi hanno lasciato una mappa di macchie: l'uscita del piano, disegnata da qualcuno che la conosceva." flag mappa_piano_sotto fine visto}
+
+# ---- MARE SEPOLTO (41-50): chi ha nuotato verso casa cade verso l'alto
+@evento mare_fata_caduta | piano | 0-24 | 0.25 | qui>=41 qui<=50
+comparsa fata_alto | una fata che cade in su | Umano_06_Ragazza | piano_lontano | 0-24
+quando inizio {messaggio "Una piccola figura galleggia a testa in giù, legata con un filo d'alga a una roccia. Se il filo si spezza, cadrà verso il mare che sta sopra."}
+dialogo fata_alto
+1. Una fata che cade in su: Tienimi! Tienimi il filo! Volevo tornare a casa, nel mare di sopra. Ci ho provato per cento anni. Adesso che posso, ho paura. Se cado lassù, cosa trovo?
+  - Casa tua. -> 2
+  - Niente. Il mare di sopra è vuoto. -> 3
+  - (Tieni il filo e non dici niente.) -> 4
+2. Una fata che cade in su: (Ride. Taglia il filo da sola. Cade verso l'alto, ridendo, e sparisce nell'acqua del soffitto.) ...grazie, grandone!
+  - (...) -> fine {rep Fate +3 affinita nerys +5}
+3. Una fata che cade in su: (Stringe il filo più forte.) Allora resto qui. Tra le due cose, la paura è più comoda.
+  - (...) -> fine {rep Fate -1}
+4. Una fata che cade in su: (Resta appesa con te per un po'. Poi ti regala una scaglia di madreperla e taglia il filo, piano.)
+  - (...) -> fine {oggetto "Scaglia di madreperla" rep Fate +1}
+
+@evento mare_relitto | piano | 0-24 | 0.15 | qui>=43 qui<=50
+quando inizio {messaggio "Una nave intera è incastrata a testa in giù nel soffitto di roccia. Dal boccaporto pende una scala di corda. Sopra, qualcuno ha scritto col catrame: NON SALIRE." nascondi tesoro_relitto vicino raccolta}
+quando trovato tesoro_relitto {messaggio "Nella stiva capovolta, una cassa di monete d'argento con l'effigie di una regina che non conosci. E un diario: l'ultima pagina dice soltanto «siamo caduti in su»." monete +120 fine preso}
