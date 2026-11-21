@@ -116,7 +116,7 @@ void AGolaGameMode::BuildBorgo(TSet<FIntPoint>& Used, TFunctionRef<void(FVector,
 	  static IConsoleVariable* MzCvNv = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.NaturaVera"), 1, TEXT("1 = alberi, cespugli, erba e rocce fotografici"), ECVF_Default);
 	  if (MzCvNv->GetInt() != 0) {
 		extern UStaticMesh* GolaMeshPH(const FString& Id);
-		if (UStaticMesh* MzFir = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LaGola/Natura/SM_Abete_C/SM_Abete_C/StaticMeshes/SM_Abete_C.SM_Abete_C"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+		if (UStaticMesh* MzFir = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LaGola/Natura/SM_Abete_C_LOD.SM_Abete_C_LOD"), nullptr, LOAD_NoWarn | LOAD_Quiet))
 			if (UHierarchicalInstancedStaticMeshComponent* MzI = MakeISM(MzFir, FLinearColor::White, false, 32000.f)) { NatAlberi.Reset(); NatFrutto.Reset(); NatAlberi.Add(MzI); bAbeteVero = true; }
 		auto MzSostituisci = [&](TArray<UHierarchicalInstancedStaticMeshComponent*>& Arr, std::initializer_list<const TCHAR*> Ids, bool bCol, float Cull) {
 			TArray<UHierarchicalInstancedStaticMeshComponent*> Nuovi; for (const TCHAR* Id : Ids) if (UStaticMesh* M = GolaMeshPH(Id)) if (UHierarchicalInstancedStaticMeshComponent* I = MakeISM(M, FLinearColor::White, bCol, Cull)) Nuovi.Add(I);

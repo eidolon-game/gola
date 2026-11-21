@@ -13,8 +13,8 @@ try { $p.PriorityClass = 'High' } catch {}
 $t0 = Get-Date; $minimo = 99
 while (-not $p.HasExited) {
   Start-Sleep 5
-  $lib = [math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB, 1); if ($lib -lt $minimo) { $minimo = $lib }
-  if ($lib -lt $SogliaGB) { "RAM quasi finita ($lib GB): chiudo il gioco"; Stop-Process -Id $p.Id -Force; break }
+  $lib = [math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB, 1); if ($lib -lt $minimo) { $minimo = $lib; try { $p.Refresh(); $giocoGB = [math]::Round($p.WorkingSet64 / 1GB, 1); $privGB = [math]::Round($p.PrivateMemorySize64 / 1GB, 1) } catch {} }
+  if ($lib -lt $SogliaGB) { "RAM quasi finita ($lib GB, gioco $giocoGB GB, privata $privGB GB): chiudo il gioco"; Stop-Process -Id $p.Id -Force; break }
   if (((Get-Date) - $t0).TotalSeconds -gt $Timeout) { "Tempo scaduto: chiudo"; Stop-Process -Id $p.Id -Force; break }
 }
-"Fine. RAM libera minima: $minimo GB, durata $([int]((Get-Date) - $t0).TotalSeconds) s"
+"Fine. RAM libera minima: $minimo GB (gioco $giocoGB GB, privata $privGB GB), durata $([int]((Get-Date) - $t0).TotalSeconds) s"

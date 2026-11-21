@@ -141,9 +141,9 @@ void GolaTerrenoApplica(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cu
 	{ /* (21 nov) IL BOSCO. Brendon: "rendi il paesaggio realistico, con sassi, foreste: pensa a un open world". Oltre le mura c'era una piana bruna e vuota.
 	     Abeti fotogrammetrici Poly Haven con Nanite (gola_natura_import.py): macchie fitte dove il rumore e alto, alberi radi altrove, mai sui pendii troppo ripidi;
 	     da 26 m oltre le mura fino ai fianchi delle montagne. gola.Bosco 0 = spento, N = numero di alberi. */
-	  static IConsoleVariable* MzCvB = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.Bosco"), 2500, TEXT("Alberi del bosco attorno a Soglia (0 = niente)"), ECVF_Default);
+	  static IConsoleVariable* MzCvB = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.Bosco"), 1800, TEXT("Alberi del bosco attorno a Soglia (0 = niente)"), ECVF_Default);
 	  const int32 MzNB = MzCvB->GetInt();
-	  UStaticMesh* MzAbete = MzNB > 0 ? LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LaGola/Natura/SM_Abete_C/SM_Abete_C/StaticMeshes/SM_Abete_C.SM_Abete_C"), nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
+	  UStaticMesh* MzAbete = MzNB > 0 ? LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LaGola/Natura/SM_Abete_C_LOD.SM_Abete_C_LOD"), nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
 	  if (MzAbete) { AActor* BA = W->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
 		USceneComponent* BR = NewObject<USceneComponent>(BA, TEXT("Root")); BA->SetRootComponent(BR); BR->RegisterComponent(); BA->Tags.Add(TEXT("GolaNoTerreno"));
 		UInstancedStaticMeshComponent* BI = NewObject<UInstancedStaticMeshComponent>(BA, TEXT("Bosco")); BI->SetupAttachment(BR); BI->SetStaticMesh(MzAbete);
