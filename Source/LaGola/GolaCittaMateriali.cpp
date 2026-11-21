@@ -5,6 +5,8 @@
 #include "GameFramework/Actor.h"
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/Material.h"
+#include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/Texture.h"
 
@@ -21,6 +23,24 @@ UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinear
 	UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(MP, Outer);
 	D->SetTextureParameterValue("Tex", (*S)[0]); D->SetTextureParameterValue("Nor", (*S)[1]); D->SetTextureParameterValue("Arm", (*S)[2]);
 	D->SetScalarParameterValue("Scala", Scala); D->SetVectorParameterValue("Color", Tinta * 0.5f);   /* (14 nov) M_Gola_PBR moltiplica per 2: 0,5 = neutro. Prima tutto schiarito fino al doppio (suolo verde-lime, case slavate) */
+	return D;
+}
+
+// (21 nov) prato dove il terreno è dolce, roccia dove è ripido (M_Gola_Pendio, Content\Python\gola_pendio.py). nullptr se manca: si usa GcmPBR.
+UMaterialInterface* GcmPendio(UObject* Outer, const TCHAR* IdA, float ScA, FLinearColor TintA, const TCHAR* IdB, float ScB, FLinearColor TintB, float Soglia)
+{
+	static UMaterialInterface* MP = nullptr; static bool bT = false;
+	if (!bT) { bT = true; MP = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/Tex/M_Gola_Pendio.M_Gola_Pendio"), nullptr, LOAD_NoWarn | LOAD_Quiet); if (MP) MP->AddToRoot(); }
+	if (!MP) return nullptr;
+	UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(MP, Outer);
+	for (int32 k = 0; k < 2; k++) { const TCHAR* Id = k ? IdB : IdA; const TCHAR* Suf = k ? TEXT("B") : TEXT("A");
+		static const TCHAR* Tipi[3][2] = { { TEXT("_C"), TEXT("Tex") }, { TEXT("_N"), TEXT("Nor") }, { TEXT("_ARM"), TEXT("Arm") } };
+		for (int32 t = 0; t < 3; t++) { const FString Nm = FString::Printf(TEXT("T_PH2_%s%s"), Id, Tipi[t][0]);
+			UTexture* Tx = LoadObject<UTexture>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Tex/PH2/%s.%s"), *Nm, *Nm), nullptr, LOAD_NoWarn | LOAD_Quiet);
+			if (!Tx) { UE_LOG(LogTemp, Warning, TEXT("[Gola] GcmPendio: manca %s"), *Nm); return nullptr; }
+			Tx->AddToRoot(); D->SetTextureParameterValue(FName(FString(Tipi[t][1]) + Suf), Tx); }
+		D->SetScalarParameterValue(FName(FString(TEXT("Scala")) + Suf), k ? ScB : ScA); D->SetVectorParameterValue(FName(FString(TEXT("Color")) + Suf), k ? TintB : TintA); }
+	D->SetScalarParameterValue(TEXT("Soglia"), Soglia);
 	return D;
 }
 
@@ -48,4 +68,10 @@ void GolaCittaMateriali(TArray<AActor*>& FloorActors, UObject* Outer)
 				for (const FRegola& R : Regole) { bool bOk = false; for (const TCHAR* K : R.Chiavi) if (N.Contains(K)) { bOk = true; break; } if (bOk) { Nuovo = GcmPBR(Outer, R.Id, R.Scala, R.Tinta); break; } }
 				Fatti.Add(N, Nuovo); if (Nuovo) { C->SetMaterial(i, Nuovo); Cambiati++; } else Ignoti.Add(N); } } }
 	UE_LOG(LogTemp, Log, TEXT("[Gola] materiali fotografici sulle case: %d slot cambiati; materiali non riconosciuti: %s"), Cambiati, *FString::Join(Ignoti.Array(), TEXT(", ")));
+	{ /* (21 nov) DIAGNOSI dei pezzi a scacchi grigi (materiale mancante = WorldGridMaterial del motore): nome del modello e posizione nel registro, [SCACCHI] */
+	  int32 MzN = 0; for (AActor* A : FloorActors) { if (!A) continue; TArray<UStaticMeshComponent*> MzCs; A->GetComponents<UStaticMeshComponent>(MzCs);
+		for (UStaticMeshComponent* C : MzCs) for (int32 i = 0; i < C->GetNumMaterials() && MzN < 40; i++) { UMaterialInterface* M = C->GetMaterial(i);
+		  if (!M || M->GetName().Contains(TEXT("WorldGrid")) || (M->GetMaterial() && M->GetMaterial()->GetName().Contains(TEXT("WorldGrid")))) { MzN++;
+			UE_LOG(LogTemp, Warning, TEXT("[SCACCHI] %s slot %d (%s) in %s a %s"), C->GetStaticMesh() ? *C->GetStaticMesh()->GetName() : TEXT("?"), i, M ? *M->GetName() : TEXT("nessuno"), *A->GetName(), *C->GetComponentLocation().ToCompactString()); } } }
+	  UE_LOG(LogTemp, Log, TEXT("[Gola] pezzi con materiale a scacchi: %d"), MzN); }
 }

@@ -15,6 +15,7 @@
 #include "Materials/MaterialInterface.h"
 #include "AI/NavigationSystemBase.h"
 #include "HAL/IConsoleManager.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 static const FVector2D GtCentro(0.f, 10500.f);   // la Gola (BGola in GolaBorgo.cpp)
 static const float GtRGola = 6000.f, GtRMura = 19500.f, GtROut = 41000.f, GtRBuco = 6000.f - 150.f;
@@ -118,10 +119,15 @@ void GolaTerrenoApplica(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cu
 	PM->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics); PM->SetCollisionObjectType(ECC_WorldStatic); PM->SetCollisionResponseToAllChannels(ECR_Block);
 	{ extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta); static IConsoleVariable* MzCvPc = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.PratoCitta"), 1, TEXT("1 = suolo della città a prato calpestato (0 = terra battuta)"), ECVF_Default);
 	  if (MzCvPc->GetInt() != 0) if (UMaterialInterface* MzPc = GcmPBR(W, TEXT("aerial_grass_rock"), 340.f, FLinearColor(0.76f, 0.84f, 0.6f))) MatDentro = MzPc; }   /* (21 nov) dentro le mura era tutta terra battuta marrone: ora prato calpestato, le strade (pezzi a parte) restano lastricate */
+	auto MzMacro = [](UMaterialInterface* M) { if (UMaterialInstanceDynamic* D = Cast<UMaterialInstanceDynamic>(M)) D->SetScalarParameterValue(TEXT("Macro"), 0.4f); };   /* (21 nov) seconda scala della texture solo sul terreno (sulle case faceva quadrettoni) */
+	MzMacro(MatDentro);
 	GtGriglia(PM, 0, 200.f, GtRMura + 400.f, 0.f, GtRMura, MatDentro);
 	{ extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta); if (UMaterialInterface* MzCamp = GcmPBR(W, TEXT("aerial_grass_rock"), 380.f, FLinearColor(0.72f, 0.9f, 0.58f))) MatFuori = MzCamp; }   /* (20 nov) campagna: prato fotografico con sassi (Poly Haven aerial_grass_rock); il sottobosco forest_floor al sole sembrava sabbia beige */
+	MzMacro(MatFuori);
 	GtGriglia(PM, 1, 400.f, GtROut, GtRMura, GtRMura + 7000.f, MatFuori ? MatFuori : MatDentro);   /* (21 nov) celle da 4 m (erano 7: facce piatte e ombre a spigolo, "piramidi") */
-	{ extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta); UMaterialInterface* MzRoccia = GcmPBR(W, TEXT("rock_wall_10"), 1400.f, FLinearColor(0.62f, 0.6f, 0.56f));   /* (14 nov) la corona di montagne: roccia a grande scala, non terra chiara */
+	{ extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta); UMaterialInterface* MzRoccia = GcmPBR(W, TEXT("rock_wall_10"), 1400.f, FLinearColor(0.62f, 0.6f, 0.56f));
+	  { extern UMaterialInterface* GcmPendio(UObject* Outer, const TCHAR* IdA, float ScA, FLinearColor TintA, const TCHAR* IdB, float ScB, FLinearColor TintB, float Soglia);
+	    if (UMaterialInterface* MzPend = GcmPendio(W, TEXT("aerial_grass_rock"), 420.f, FLinearColor(0.64f, 0.82f, 0.52f), TEXT("rock_wall_10"), 1400.f, FLinearColor(0.62f, 0.6f, 0.56f), 0.66f)) MzRoccia = MzPend; }   /* (21 nov) monti: prato sui pendii dolci, roccia sulle pareti (erano tutti roccia beige) */   /* (14 nov) la corona di montagne: roccia a grande scala, non terra chiara */
 	  GtGriglia(PM, 2, 450.f, GtROut, GtRMura + 7000.f, 1e9f, MzRoccia ? MzRoccia : MatFuori); }
 	PM->RegisterComponent(); FNavigationSystem::UpdateComponentData(*PM);
 	for (AActor* A : Suolo) { A->SetActorHiddenInGame(true); A->SetActorEnableCollision(false); }
@@ -154,7 +160,7 @@ void GolaTerrenoApplica(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cu
 	{ /* (21 nov) IL BOSCO. Brendon: "rendi il paesaggio realistico, con sassi, foreste: pensa a un open world". Oltre le mura c'era una piana bruna e vuota.
 	     Abeti fotogrammetrici Poly Haven con Nanite (gola_natura_import.py): macchie fitte dove il rumore e alto, alberi radi altrove, mai sui pendii troppo ripidi;
 	     da 26 m oltre le mura fino ai fianchi delle montagne. gola.Bosco 0 = spento, N = numero di alberi. */
-	  static IConsoleVariable* MzCvB = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.Bosco"), 1400, TEXT("Alberi del bosco attorno a Soglia (0 = niente)"), ECVF_Default);
+	  static IConsoleVariable* MzCvB = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.Bosco"), 5000, TEXT("Alberi del bosco attorno a Soglia (0 = niente)"), ECVF_Default);
 	  const int32 MzNB = MzCvB->GetInt();
 	  UStaticMesh* MzAbete = MzNB > 0 ? LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LaGola/Natura/SM_Abete_C_LOD.SM_Abete_C_LOD"), nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
 	  if (MzAbete) { AActor* BA = W->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
@@ -176,7 +182,7 @@ void GolaTerrenoApplica(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cu
 			const float Macchia = GtFbm(P + FVector2D(900.f, -300.f), 4200.f, 3);   /* macchie di bosco */
 			const float Soglia = Rr < GtRMura + 7000.f ? 0.18f : 0.0f;             /* nella fascia dei campi solo boschetti; sulle pendici bosco pieno */
 			if (Macchia < Soglia && MzR.FRand() > 0.06f) continue;
-			const FVector Nr = GtNormale(P.X, P.Y); if (Nr.Z < 0.78f) continue;      /* niente alberi sulle pareti ripide */
+			const FVector Nr = GtNormale(P.X, P.Y); if (Nr.Z < (Rr > GtRMura + 3600.f ? 0.6f : 0.78f)) continue;      /* niente alberi sulle pareti ripide; (21 nov) sulle pendici fino a ~53 gradi: i monti erano roccia nuda con quattro alberi */
 			const float Sc = MzR.FRandRange(0.65f, 1.35f) * (Rr > GtRMura + 9000.f ? 1.1f : 0.9f);
 			const FTransform MzT(FRotator(MzR.FRandRange(-3.f, 3.f), MzR.FRandRange(0.f, 360.f), MzR.FRandRange(-3.f, 3.f)), FVector(P.X, P.Y, GolaTerrenoAltezza(P.X, P.Y) - 30.f), FVector(Sc));
 			if (BImp && Rr > GtRMura + 3600.f) { BImp->AddInstance(MzT); Lontani++; } else BI->AddInstance(MzT);

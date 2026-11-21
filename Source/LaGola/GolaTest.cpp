@@ -57,7 +57,7 @@ static void GolaOsservatore(UWorld* W, APlayerController* PC, float Tgioco) {
 		if (OLog.Num() % 10 == 1 || L.StartsWith(TEXT("==="))) FFileHelper::SaveStringArrayToFile(OLog, *(FPaths::ProjectSavedDir() / TEXT("osservatore.txt")), FFileHelper::EEncodingOptions::ForceUTF8); };
 	if (OLog.Num() == 0) ONote(TEXT("=== OSSERVATORE — ") + FDateTime::Now().ToString());
 	{ static bool bMzProf = false; if (!bMzProf && Tgioco > 40.f && GEngine) { bMzProf = true; GEngine->Exec(W, TEXT("profilegpu")); ONote(TEXT("ProfileGPU lanciato (risultato nel registro del gioco)")); } }
-	{ static int32 MzSt = 0; if (GEngine && MzSt == 0 && Tgioco > 55.f) { MzSt = 1; GEngine->Exec(W, TEXT("stat game")); } else if (GEngine && MzSt == 1 && Tgioco > 60.f) { MzSt = 2; GEngine->Exec(W, TEXT("stat dumpave -num=120 -ms=0.25")); ONote(TEXT("statistiche del thread di gioco nel registro (stat dumpave)")); } else if (GEngine && MzSt == 2 && Tgioco > 72.f) { MzSt = 3; GEngine->Exec(W, TEXT("stat none")); } }   /* (21 nov) la tabella di stat game restava sullo schermo e copriva tutte le foto */
+	{ static int32 MzSt = 0; if (GEngine && MzSt == 0 && Tgioco > 55.f && !FParse::Param(FCommandLine::Get(), TEXT("foto"))) { MzSt = 1; GEngine->Exec(W, TEXT("stat game")); } else if (GEngine && MzSt == 1 && Tgioco > 60.f) { MzSt = 2; GEngine->Exec(W, TEXT("stat dumpave -num=120 -ms=0.25")); ONote(TEXT("statistiche del thread di gioco nel registro (stat dumpave)")); } else if (GEngine && MzSt == 2 && Tgioco > 72.f) { MzSt = 3; GEngine->Exec(W, TEXT("stat none")); } }   /* (21 nov) la tabella di stat game restava sullo schermo e copriva tutte le foto */
 	const float Dv = (float)FApp::GetDeltaTime(); const FVector Cam = PC->PlayerCameraManager->GetCameraLocation(); const FVector Fw = PC->PlayerCameraManager->GetCameraRotation().Vector();
 	const bool bColpaFoto = GFrameCounter - (uint64)FMath::Max(0, GOssFotoFrame) <= 1;
 	if (Tgioco > 5.f && !bColpaFoto) { Frames++; AccT += Dv; Tempi.Add(Dv); Peggio = FMath::Max(Peggio, Dv);
@@ -101,7 +101,14 @@ void AGolaCharacter::PhotoTick(float Dt) {
 	APlayerController* PC = Cast<APlayerController>(GetController()); if (!PC) return;
 	AGolaGameMode* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this));
 	auto Shot = [&](const TCHAR* Name) { if (FCString::Strstr(Name, TEXT("09_piazza")) || FCString::Strstr(Name, TEXT("11_piano1")) || FCString::Strstr(Name, TEXT("funghi_2"))) if (GEngine) GEngine->Exec(GetWorld(), TEXT("ProfileGPU"));   /* (14 nov) costo GPU per passaggio nel log */
-		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Foto") / FString(Name) + TEXT(".png"), true, false); UE_LOG(LogTemp, Warning, TEXT("[FOTO] %s"), Name); };
+		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Foto") / FString(Name) + TEXT(".png"), true, false); UE_LOG(LogTemp, Warning, TEXT("[FOTO] %s"), Name);
+		if (FParse::Param(FCommandLine::Get(), TEXT("fotodiag"))) { /* (21 nov) -fotodiag: griglia 8x5 di raggi dalla camera, nel registro cosa c'è in ogni punto dello scatto e con che materiale ([FOTODIAG] x% y%) */
+			int32 MzVx = 0, MzVy = 0; PC->GetViewportSize(MzVx, MzVy); FCollisionQueryParams MzQ(SCENE_QUERY_STAT(FotoDiag), true); MzQ.AddIgnoredActor(this);
+			for (int32 gy = 0; gy < 5; gy++) for (int32 gx = 0; gx < 8; gx++) { FVector MzO, MzD; if (!PC->DeprojectScreenPositionToWorld(MzVx * (gx + 0.5f) / 8.f, MzVy * (gy + 0.5f) / 5.f, MzO, MzD)) continue;
+				FHitResult MzH; if (!GetWorld()->LineTraceSingleByChannel(MzH, MzO, MzO + MzD * 60000.f, ECC_Visibility, MzQ)) continue; UPrimitiveComponent* MzC = MzH.GetComponent(); if (!MzC) continue;
+				UMaterialInterface* MzM = MzC->GetMaterial(FMath::Max(0, (int32)MzH.ElementIndex)); const UStaticMeshComponent* MzS = Cast<UStaticMeshComponent>(MzC);
+				UE_LOG(LogTemp, Warning, TEXT("[FOTODIAG] %s x%d y%d: %s / %s / mesh %s / materiale %s (padre %s) a %.0f m"), Name, (gx * 100 + 50) / 8, (gy * 100 + 50) / 5, *GetNameSafe(MzC->GetOwner()), *MzC->GetName(),
+					MzS && MzS->GetStaticMesh() ? *MzS->GetStaticMesh()->GetName() : TEXT("-"), *GetNameSafe(MzM), MzM && MzM->GetMaterial() ? *MzM->GetMaterial()->GetName() : TEXT("-"), MzH.Distance / 100.f); } } };
 	auto FreeCam = [&](FVector L, FRotator R) { if (!PhotoCam) PhotoCam = GetWorld()->SpawnActor<ACameraActor>(L, R); PhotoCam->SetActorLocationAndRotation(L, R); PC->SetViewTarget(PhotoCam); };
 	auto Mine = [&]() { PC->SetViewTarget(this); };
 	const float Wt = 2.5f;   // attesa prima di ogni scatto (streaming, ombre)
@@ -383,7 +390,7 @@ void AGolaCharacter::PhotoTick(float Dt) {
 		{8, FVector::ZeroVector, FRotator(-90, 0, 0), TEXT("23_arma_Pm90")},
 		{9, FVector::ZeroVector, FRotator::ZeroRotator, TEXT("")} };
 	if (PhotoStep >= (int32)UE_ARRAY_COUNT(Steps)) { PhotoStep = -1; return; }
-	{ /* (20 nov) -fotosolo=09j,09k: solo gli scatti che cominciano cosi (il primo passo resta: prepara la partita) */ static FString MzSolo; static bool bMzSoloLetto = false; if (!bMzSoloLetto) { bMzSoloLetto = true; FParse::Value(FCommandLine::Get(), TEXT("fotosolo="), MzSolo); }
+	{ /* (20 nov) -fotosolo=09j,09k: solo gli scatti che cominciano cosi (il primo passo resta: prepara la partita) */ static FString MzSolo; static bool bMzSoloLetto = false; if (!bMzSoloLetto) { bMzSoloLetto = true; FParse::Value(FCommandLine::Get(), TEXT("fotosolo="), MzSolo, false); }
 	  if (!MzSolo.IsEmpty() && PhotoStep > 0 && PhotoT <= 0.f) { TArray<FString> MzP; MzSolo.ParseIntoArray(MzP, TEXT(","));
 		while (PhotoStep < (int32)UE_ARRAY_COUNT(Steps) - 1) { bool bOk = false; for (const FString& Pp : MzP) if (FString(Steps[PhotoStep].N).StartsWith(Pp)) bOk = true; if (bOk) break; PhotoStep++; } } }
 	const FStep& St = Steps[PhotoStep];

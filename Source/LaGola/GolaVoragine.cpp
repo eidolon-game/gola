@@ -67,12 +67,12 @@ void GolaVoragineCostruisci(UWorld* W, FVector GC, float RG, TArray<AActor*>& Fl
 				const float Rr = (j == NZ) ? 60.f : GvRaggio(RG, A, Zj) + 420.f + FMath::PerlinNoise2D(FVector2D(A / 9.f, Zj / 700.f)) * 260.f;
 				V.Add(FVector(FMath::Cos(Ar) * Rr, FMath::Sin(Ar) * Rr, Zj)); N.Add(FVector(-FMath::Cos(Ar), -FMath::Sin(Ar), 0.f)); UV.Add(FVector2D(A / 20.f, Zj / 600.f)); Cl.Add(FLinearColor::White); Tg.Add(FProcMeshTangent(-FMath::Sin(Ar), FMath::Cos(Ar), 0.f)); } }
 		/* (21 nov) tre fasce: roccia nei primi 12 m, sempre piu scura fino a ~26 m, poi nero. Uniforme, il fondo illuminato a 75 m sembrava un pavimento piatto ("uno stagno") */
-		TArray<int32> T1, T2, T3, T4; auto Fascia = [&](int32 j) -> TArray<int32>& { return j < 5 ? T : j < 9 ? T1 : j < 13 ? T2 : j < 17 ? T3 : T4; };   /* (21 nov, 2) cinque fasce che scuriscono piano: le pareti si vedono scendere fino a ~50 m e in fondo prendono il rosso */
+		TArray<int32> TF[7]; auto Fascia = [&](int32 j) -> TArray<int32>& { const int32 q = FMath::Min(7, j / 3); return q == 0 ? T : TF[q - 1]; };   /* (21 nov, 2) cinque fasce che scuriscono piano: le pareti si vedono scendere fino a ~50 m e in fondo prendono il rosso */
 		for (int32 j = 0; j < NZ; j++) for (int32 i = 0; i < NA; i++) { const int32 a = j * (NA + 1) + i, b = a + 1, c = a + NA + 1, d = c + 1; Fascia(j).Append({ a, b, c, b, d, c, a, c, b, b, c, d }); }   /* entrambe le facce: si vede da dentro comunque sia girata */
 		extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta);
-		UMaterialInterface* MzF[4]; { static const float MzT[4] = { 0.55f, 0.32f, 0.18f, 0.08f }; for (int32 q = 0; q < 4; q++) MzF[q] = GcmPBR(Host, TEXT("rock_wall_13"), 700.f, FLinearColor(MzT[q], MzT[q] * 0.92f, MzT[q] * 0.88f)); }
+		UMaterialInterface* MzF[7]; { static const float MzT[7] = { 0.85f, 0.7f, 0.56f, 0.45f, 0.35f, 0.27f, 0.2f }; for (int32 q = 0; q < 7; q++) MzF[q] = GcmPBR(Host, TEXT("rock_wall_13"), 700.f, FLinearColor(MzT[q], MzT[q] * 0.92f, MzT[q] * 0.88f)); }
 		Tb->CreateMeshSection_LinearColor(0, V, T, N, UV, Cl, Tg, false); Tb->SetMaterial(0, MatRoccia);
-		{ TArray<int32>* MzS[4] = { &T1, &T2, &T3, &T4 }; for (int32 q = 0; q < 4; q++) { Tb->CreateMeshSection_LinearColor(q + 1, V, *MzS[q], N, UV, Cl, Tg, false); Tb->SetMaterial(q + 1, MzF[q] ? MzF[q] : MatRoccia); } }
+		{ for (int32 q = 0; q < 7; q++) { Tb->CreateMeshSection_LinearColor(q + 1, V, TF[q], N, UV, Cl, Tg, false); Tb->SetMaterial(q + 1, MzF[q] ? MzF[q] : MatRoccia); } }
 		Tb->RegisterComponent(); }
 	// 1) LE PARETI: anelli sfalsati di pareti di caverna fotografiche, rivolte verso il centro, a raggio irregolare
 	int32 NP = 0;
