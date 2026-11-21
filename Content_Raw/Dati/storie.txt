@@ -1136,3 +1136,102 @@ dialogo fata_alto
 @evento mare_relitto | piano | 0-24 | 0.15 | qui>=43 qui<=50
 quando inizio {messaggio "Una nave intera è incastrata a testa in giù nel soffitto di roccia. Dal boccaporto pende una scala di corda. Sopra, qualcuno ha scritto col catrame: NON SALIRE." nascondi tesoro_relitto vicino raccolta}
 quando trovato tesoro_relitto {messaggio "Nella stiva capovolta, una cassa di monete d'argento con l'effigie di una regina che non conosci. E un diario: l'ultima pagina dice soltanto «siamo caduti in su»." monete +120 fine preso}
+
+# ---- PIETRA CHE RESPIRA (51-60): chi si è fermato resta pietra, ma respira
+@evento pietra_famiglia | piano | 0-24 | 0.25 | qui>=51 qui<=60
+comparsa madre_pietra | una madre di pietra | Umano_02_DonnaAdulta | piano_lontano | 0-24
+quando inizio {messaggio "Una famiglia di pietra seduta attorno a un tavolo di pietra. Respirano: il petto si alza, piano, ogni minuto. La madre ha gli occhi aperti."}
+dialogo madre_pietra
+1. Una madre di pietra: (La voce viene da dentro la roccia, lentissima.) ...ci hanno... calati... di notte... i grigi... "per il bene della città"... Soglia... è ancora lì?
+  - Sì. Soglia c'è ancora. -> 2
+  - Chi vi ha calati? -> 3
+2. Una madre di pietra: ...allora... la Fiamma... brucia ancora... (Una lacrima di sabbia le scende sulla guancia.) ...peccato...
+  - (...) -> fine {flag calati_di_notte gola +2}
+3. Una madre di pietra: ...uomini... del Tempio... con le maschere... da uccello... (Il petto si ferma a metà respiro. Riprende dopo un tempo lunghissimo.)
+  - (Le prometti di dirlo a qualcuno.) -> fine {flag calati_di_notte flag medici_maschere}
+# Prepara TRAMA T3: i grigi "custoditi" non sono tutti bruciati; alcuni li calano nella Gola di nascosto.
+
+@evento pietra_respiro | piano | 0-24 | 0.15 | qui>=53 qui<=60
+quando inizio {messaggio "Il pavimento respira. Ogni respiro della roccia ti alza di un palmo e ti riabbassa. Se trattieni il fiato insieme a lei, senti un battito: due cuori, uno lento e uno veloce." timer respiro 30}
+quando timer respiro finito {messaggio "Il cuore veloce si ferma. La roccia, sotto i tuoi piedi, si raffredda di colpo. Qualcuno, là sotto, ha smesso di aspettare." gola +1 fine sentito}
+
+# ---- SOLE NERO (61-70): chi ha avuto paura del buio perde l'ombra
+@evento sole_ombra_venduta | piano | 0-24 | 0.25 | qui>=61 qui<=70
+comparsa senza_ombra | Gaspare senz'ombra | Umano_01_UomoAdulto | piano_lontano | 0-24
+quando inizio {messaggio "Un uomo seduto sotto il sole nero, che lo illumina senza scaldare. Non ha ombra. Accanto a lui, per terra, ce ne sono dieci, arrotolate come tappeti."}
+dialogo senza_ombra
+1. Gaspare senz'ombra: Compro ombre. Ne ho dieci. Le vendo a chi ha paura: senza ombra il buio non ti trova. Vuoi vendermi la tua? Ti do cento monete e una notte senza paura.
+  - Te la vendo. -> 2
+  - Di chi sono le altre dieci? -> 3
+  - No. -> fine
+2. Gaspare senz'ombra: (La arrotola con cura. Da quel momento, sotto il sole nero, non proietti più ombra.) Fatto. Un consiglio: non guardare negli specchi per un po'.
+  - (Prendi le monete.) -> fine {monete +100 flag senza_ombra gola +4}
+3. Gaspare senz'ombra: Discensori. Uno di loro ha la placca della Gilda col nome Elia. L'ha venduta per non vedere quello che c'era al settanta. Non l'ha aiutato.
+  - Ridammi quella di Elia. -> 4
+4. Gaspare senz'ombra: Per lei voglio una cosa vera: dimmi di cosa hai più paura. Ad alta voce.
+  - (Lo dici.) -> fine {oggetto "Ombra del Lanternaio" flag ombra_elia gola -2}
+# ombra_elia: portata a Ysolde con la placca del 70, cambia la sua battuta (storia del Lanternaio, TRAMA T2).
+# senza_ombra: finché non la ricompri (stesso incontro, 300 monete), i nemici del Sole Nero non ti vedono nel buio ma tu non vedi te stesso negli specchi del Velluto (dettaglio).
+
+@evento sole_eclissi | piano | 0-24 | 0.15 | qui>=63 qui<=70
+quando inizio {messaggio "Il sole nero si fa più grande. Per un istante tutto il piano diventa negativo: il bianco è nero, il nero è bianco, e vedi le cose come le vedono i mostri." timer eclissi 15}
+quando timer eclissi finito {messaggio "Durante l'eclissi hai visto, per un attimo, un sentiero luminoso sul pavimento. Ora sai dov'è l'uscita." flag mappa_piano_sotto fine visto}
+
+# ---- TEMPO ROTTO (71-80): chi ha promesso "domani" vive all'indietro
+@evento tempo_vecchio_bambino | piano | 0-24 | 0.25 | qui>=71 qui<=80
+comparsa vecchio_bimbo | un bambino con gli occhi vecchi | Umano_05_Ragazzo | piano_lontano | 0-24
+quando inizio {messaggio "Un bambino di cinque anni con la barba bianca che gli cade a ciocche, mentre parla, e ricresce scura. Ti saluta come se ti conoscesse da sempre."}
+dialogo vecchio_bimbo
+1. Un bambino con gli occhi vecchi: Ciao! Ci siamo già visti domani. Mi hai salvato. Cioè mi salverai. Cioè... no, non ancora. Ho promesso a mia madre che sarei tornato "domani". Sono trecento anni che è domani.
+  - Come ti salvo? -> 2
+  - Conosci Tam? -> 3
+2. Un bambino con gli occhi vecchi: Dimmi "oggi". Nessuno lo dice mai, quaggiù. Tutti dicono "dopo", "domani", "una volta".
+  - Oggi. -> fine {gola -3 onore +2 messaggio "Il bambino invecchia di colpo, sorride, e diventa polvere dorata. Ne resta un dente da latte, per terra." oggetto "Dente da latte d'oro"}
+3. Un bambino con gli occhi vecchi: Il ragazzo che disegna! Disegna la stessa canzone su tutti i muri. Al settantotto. Ha detto che se arrivava qualcuno di Soglia, dovevo dire: "Sela, il letto è ancora caldo". Non so cosa vuol dire.
+  - (Te lo ricordi.) -> fine {flag messaggio_tam_sela}
+
+@evento tempo_eco_di_te | piano | 0-24 | 0.15 | qui>=73 qui<=80
+comparsa te_stesso | qualcuno che ti somiglia | Umano_01_UomoAdulto | piano_lontano | 0-24
+quando inizio {messaggio "Più avanti c'è qualcuno con il tuo equipaggiamento, ammaccato, sporco di sangue vecchio. Ti somiglia, ma con dieci anni di più."}
+dialogo te_stesso
+1. Qualcuno che ti somiglia: Non chiedermi niente. Se ti dico cosa c'è in fondo, ci vai lo stesso: l'ho già fatto io. Una cosa sola: quando Mira ti chiede della zuppa, dille di sì. Anche se hai fretta. Soprattutto se hai fretta.
+  - Chi sei? -> 2
+  - (Annuisci.) -> fine {flag consiglio_zuppa}
+2. Qualcuno che ti somiglia: Uno che ha avuto fretta. (Sparisce, e con lui le macchie di sangue per terra.)
+  - (...) -> fine {flag consiglio_zuppa}
+
+# ---- VENTRE (81-90): chi ha avuto fame viene digerito
+@evento ventre_banchetto | piano | 0-24 | 0.25 | qui>=81 qui<=90
+quando inizio {messaggio "Una tavola apparecchiata in una grotta di carne. Cibo caldo, pane, vino, la zuppa di casa tua con il sale che non ci mette mai tua madre. La fame ti arriva tutta insieme." timer banchetto 20}
+quando timer banchetto finito {messaggio "Non hai mangiato. La tavola si richiude come una bocca. Sul pavimento resta una forchetta d'argento con il simbolo della Gilda: qualcuno, prima di te, ha mangiato." oggetto "Forchetta di un Discensore" fine resistito}
+# Variante da scrivere nel motore: se ti avvicini alla tavola (meno di 2 m) prima della fine del timer, "mangi": vita piena e Vuoto +10, e il pavimento ti inghiotte di un piano.
+
+@evento ventre_ospite | piano | 0-24 | 0.15 | qui>=83 qui<=90
+comparsa digerito | un uomo a metà | Umano_03_UomoAnziano | piano_lontano | 0-24
+quando inizio {messaggio "Un uomo affonda nella parete di carne fino alla vita. Non si dibatte. Sta leggendo un libro."}
+dialogo digerito
+1. Un uomo a metà: Non tirarmi fuori: ci ho messo quarant'anni ad arrivare fin qui. Ero un mercante di grano, durante la carestia. Ho tenuto il grano nei magazzini finché il prezzo non è salito. Adesso il Ventre tiene me. Mi sembra giusto, no? Leggo per passare il tempo. Hai un libro?
+  - [flag carta_3] Ho una carta del piano tre. -> 2
+  - No. -> 3
+2. Un uomo a metà: (La legge con avidità, poi te la rende.) Il piano tre. Le lapidi. Io ci ho seppellito mio fratello: morto di fame, nella mia città. Grazie, Discensore.
+  - (...) -> fine {gola -1}
+3. Un uomo a metà: Peccato. Allora raccontami qualcosa. Qualunque cosa. (Gli racconti di Soglia. Ride nei punti giusti.)
+  - (...) -> fine
+
+# ---- BOCCA (91-100): chi ha mangiato viene mangiato
+@evento bocca_volti | piano | 0-24 | 0.25 | qui>=91 qui<=100
+quando inizio {messaggio "Le pareti sono fatte di volti. Volti di chi non è tornato. Uno di loro apre gli occhi: è Ruggero, quello della cicatrice a uncino. O Bruno Lacava. O Lio Varro. Dipende da chi hai lasciato indietro." timer volti 25}
+quando timer volti finito {messaggio "Il volto ti dice una parola sola, senza voce: «Grazie». Oppure «Perché». Non riesci a capire quale." gola +1 fine visto}
+# Da scrivere nel motore: il volto mostrato dipende dagli esiti (ferito_abbandonato -> Alfio; varro_bugia -> Lio; lettere_lasciato -> Bruno).
+
+@evento bocca_ultimo_discensore | piano | 0-24 | 0.2 | qui>=95 qui<=100
+comparsa ultimo_disc | il quarantesimo | Umano_01_UomoAdulto | piano_lontano | 0-24
+quando inizio {messaggio "Un Discensore seduto sull'orlo di una gengiva di pietra. Ha la placca del Concilio: numero quaranta."}
+dialogo ultimo_disc
+1. Il quarantesimo: Il Trentanovesimo si è fermato al nove. Io sono arrivato al novantotto. Più in giù di tutti. Sai perché mi sono fermato? Perché da qui si sente. Senti? (Un battito enorme, lontano, lentissimo.) È lui che dorme. Ogni padrone che hai ucciso gli ha tolto una coperta.
+  - Chi dorme? -> 2
+  - Torna su con me. -> 3
+2. Il quarantesimo: Lo saprai. Non da me: io non l'ho voluto sapere. Per questo sono ancora qui, e sono ancora io.
+  - (...) -> fine {flag battito_sentito}
+3. Il quarantesimo: Su? Su c'è la Fiamma. No, grazie. Ma porta questa a Orwen: era mia, è del suo registro. (Ti dà la placca.)
+  - (La prendi.) -> fine {oggetto "Placca del Quarantesimo" affinita orwen +10 flag placca_quaranta}

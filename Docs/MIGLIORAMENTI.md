@@ -27,7 +27,7 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 - [ ] Corpo del giocatore: nel creatore il volto è bianco al primo scatto, e il corpo di prova (demone col sombrero) è rozzo.
 
 ## Corsia B — senza RAM (in ordine)
-- [ ] Incontri per bioma, piani 51-100: Pietra che Respira, Sole Nero, Tempo Rotto, Ventre, Bocca (2 per bioma).
+- [x] Incontri per bioma, piani 51-100 (10 incontri, 21 nov).
 - [ ] Storie per i personaggi rimasti senza: Ghorza, Nerys, Tam, Hilde, Vedova Irma (senza svelare la Badessa).
 - [ ] Confidenze per Orwen, Padre Aldo, Sela, Brannock, Hilde.
 - [ ] Battute dei personaggi per gli esiti della seconda e terza serie e degli incontri per bioma.
