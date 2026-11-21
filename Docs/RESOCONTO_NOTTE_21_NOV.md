@@ -1,0 +1,32 @@
+# Resoconto della notte 20→21 novembre
+
+Ho cambiato il modo di provare il gioco, come mi hai chiesto: adesso lo gioco a piedi, alla stessa qualità di `GIOCA.bat`, mi guardo intorno e misuro quello che vedresti tu: gli scatti e i personaggi che spariscono o ricompaiono davanti alla camera. Partendo da lì ho corretto le cose che avevi visto.
+
+## Cosa trovi in gioco
+
+### La gente in città
+- **Persone vere al posto degli omini grigi**: i cittadini sono personaggi MakeHuman con pelle, occhi e pupille, capelli veri e abiti medievali (tuniche di maglia, tonache col cordone, stivali).
+- Si muovono con animazioni Mixamo: quattro modi diversi di stare fermi, camminata e corsa.
+- **Niente più gente che sparisce e ricompare**: prima i 52 corpi passavano da un abitante all'altro anche davanti ai tuoi occhi, decine di volte al minuto. Ora chi vedi resta com'è; i corpi nuovi nascono solo alle tue spalle o lontano. Nell'ultima prova: da decine di casi al minuto a 0-5 in tutta la partita.
+
+### La Gola
+- **Niente più muro di sassi**: il parapetto di massi alti 2-3 m è sparito; sull'orlo c'è una staccionata bassa di legno, aperta davanti alle piattaforme. Arrivando si vedono l'orlo e il vuoto.
+- **Piazza aperta**: le vecchie mura interne attorno alla piazza chiudevano la piazza in mezzo alla città e nascondevano la Gola (era anche il tuo "non riesco a uscire dal villaggio"). Tolte, restano le torri d'angolo. A piedi dalla piazza all'orlo ora ci vogliono 14 secondi; prima non ci si arrivava.
+
+### Il paesaggio
+- **Via gli alberi a cartone animato**: abeti a cono, chiome tonde, cespugli e rocce stilizzati sostituiti da modelli fotografici (Poly Haven).
+- **Un bosco vero** di 2500 abeti fotogrammetrici, a macchie, oltre le mura e sulle pendici dei monti.
+- **Niente più "piramidi"**: in lontananza le case perdevano i muri prima del tetto, e restavano tetti appoggiati a terra. Ora spariscono tutte intere e molto più lontano.
+- La campagna è un prato con sassi invece della sabbia beige; il confine tra città e campagna non è più a gradini.
+
+### Lag
+- Molti scatti venivano da suoni e voci che non esistono: il gioco li cercava a ogni uso e ogni tentativo lo bloccava per un attimo (nella tua partita di ieri: 313 volte in mezz'ora). Ora un file mancante si cerca una volta sola.
+- In città ora: 64-80 fps, il 99% dei fotogrammi sotto i 16-25 ms.
+
+### Il corpo del giocatore (MetaHuman, in prova)
+- Vestito con tunica a maglia, pantaloni, stivali e capelli a treccia, adattati al corpo MetaHuman. Si prova con `GIOCA_PROVA_METAHUMAN.bat`.
+
+## Cosa resta
+- Il pozzo della Gola, visto dall'orlo, sembra ancora un disco scuro piatto: devo far vedere le pareti che scendono.
+- La varietà della gente: per ora i tipi di cittadino sono 5, ripetuti.
+- Il primo avvio dopo questo aggiornamento sarà lento: Unreal ricompila gli shader per Nanite (lo sto facendo io stanotte, così quando giochi tu è già fatto).
