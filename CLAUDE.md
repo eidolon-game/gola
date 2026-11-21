@@ -184,7 +184,12 @@ Parla sempre **italiano**. Brendon fa il tester e dà review; il codice lo scriv
   - Bosco di abeti Poly Haven con Nanite (`gola.Bosco`, `GolaTerreno.cpp`).
   - Natura fotografica al posto del kit Stylized (`gola.NaturaVera`).
   - Muri e tetti delle case spariscono alla stessa distanza (prima restavano le "piramidi").
-- **Nanite**:
-  - `r.Nanite.ProjectEnabled=True` e DX12 a **SM6** (DefaultEngine.ini). Con SM5 gli abeti restavano senza aghi.
-  - Il primo avvio ricompila tutti gli shader.
+- **Niente Nanite** (progetto in SM5, `r.Nanite.ProjectEnabled=False`).
+  - **Trappola**: accenderlo in tutto il progetto fa passare a Nanite centinaia di modelli importati da Interchange (che li segna Nanite di default). Risultato: ricostruzioni a ogni avvio, gioco a 8 GB e materiali grigi senza flag Nanite.
+  - Abete: LOD fatti togliendo card intere (`Tools\Blender\albero_lod.py` â†’ `gola_alberi_lod.py` â†’ `SM_Abete_C_LOD`, 505k/85k/15k triangoli). Le distanze dei LOD si scrivono a runtime con `GolaAbeteLOD`: Geometry Script non le imposta.
+  - Alberi lontani = **impostori**: `Tools\Blender\albero_impostore.py`, foto su tre piani incrociati.
+  - I boschi vanno in **HISM**: con un ISM semplice un solo LOD vale per tutto il componente e nessun albero viene scartato fuori vista (10 fps).
   - Materiali degli alberi: `gola_fogliame.py`, uno per sezione, con le texture dentro.
+- **Trappola, materiali**: i padri glTF di Interchange (`/InterchangeAssets/gltf/M_Default` ecc.) non avevano il flag per le istanze; ora l'hanno (`gola_mat_flags_basi.py`).
+- **Collaudo dopo materiali nuovi**: la prima volta gli shader DX11 si compilano durante la prova e i tempi saltano (121/138). Al secondo giro: 134/137.
+- **RAM**: `prova_umana.ps1 -SogliaGB` scrive anche la memoria del gioco (oggi circa 4,2 GB di working set).
