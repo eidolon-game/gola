@@ -554,6 +554,7 @@ void AGolaGameMode::CrowdTick(float Dt, AGolaCharacter* P) {
 		for (const FGolaCrowdBody& B : CrowdPool) if (B.Agent >= 0) { const FGolaCrowdAgent& A = Crowd[B.Agent]; if (A.bDead) continue;
 			const float D2 = FVector::DistSquared2D(A.Pos, CamL); const bool bVisto = InVista(A.Pos) && D2 < RLasc2;
 			if (bVisto || (!A.bInside && D2 < RLasc2)) Want.Add(B.Agent); }   // chi e entrato in casa resta finche non ti giri
+		if (Crowd.IsValidIndex(ThiefAgent) && !Crowd[ThiefAgent].bDead && Want.Num() < CrowdPool.Num()) Want.Add(ThiefAgent);   /* il ladro ha sempre il suo corpo: deve poterti venire incontro anche davanti agli occhi */
 		TArray<TPair<float, int32>> Cand;
 		for (int32 i = 0; i < Crowd.Num(); i++) { const FGolaCrowdAgent& A = Crowd[i]; if (A.bDead || A.bInside || A.Body >= 0) continue;
 			const float D2 = FVector::DistSquared2D(A.Pos, CamL); if (D2 > CrowdFar * CrowdFar) continue;
