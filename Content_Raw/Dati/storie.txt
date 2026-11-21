@@ -1453,3 +1453,79 @@ dialogo hilde
   - (Glielo dici.) -> fine {fine conf_hilde_detto affinita hilde +15}
 3. Hilde: Brannock batte il ferro come se non potesse mentire mai. È per questo che lo odio. E per questo che non me ne vado. (Beve.) Non dirglielo.
   - Non glielo dico. -> fine {fine conf_hilde_detto affinita hilde +15 flag hilde_brannock}
+
+# ---- BATTUTE, seconda serie (21 nov): esiti di cane, cartografo, torneo, campana, nozze, posta, orologiaio, personaggi, incontri
+
+@battute oste
+[esito arena=arena_vinto] Hai battuto Ser Alvise. Io ho perso trecento monete, sai? Ma che finale. Che finale! Offro io. Una sola.
+[esito arena=arena_perso_apposta] Ti sei buttato giù bene, al terzo assalto. Nessuno se n'è accorto. Quasi nessuno. (Ti fa l'occhiolino. Non ti piace.)
+[esito nozze=nozze_fatte] Un matrimonio al cimitero! Ho mandato una botte di quello buono. Non dirlo al Tempio: per loro era vino da messa.
+[esito nozze=nozze_fuga] La bottega del bottaio è chiusa. Ogni tanto qualcuno lascia un fiore sulla porta. Gli esuli, credo.
+[esito cane=cane_denunciato] Il cane pezzato dorme davanti al Tempio. I novizi lo scacciano, lui torna. Da giorni. Sembra che aspetti qualcuno che non esce.
+[esito orologiaio=orologiaio_rogo] Tutti gli orologi della città vanno avanti di un'ora. Il mio pure. Ho smesso di guardarlo: tanto è sempre ora di bere.
+[esito ghorza_corno=ruk_verita] L'orca degli esuli ha comprato una botte intera. Dice che deve festeggiare una morte che non c'è stata. Non ho capito, ma ha pagato.
+[flag pugnali_visti] Una figura piccola con un cappuccio, l'altra notte, a comprare candele da Irma. Pagava in sale nero. Il sale nero non lo usa nessuno per le candele.
+[flag calati_di_notte] Dicono che i Discensori che scendono oltre il cinquanta tornino con certe storie sui grigi. Non voglio sentirle. Non qui.
+
+@battute maud
+[esito cartografo=cartografo_carta] Mastro Ilario è venuto a comprare un collirio. Per gli occhi, sai. Gli occhi che non usa. Rideva. Non l'avevo mai visto ridere.
+[esito cane=cane_salvato] Gli esuli hanno comprato erbe per il grigio, tante, per un bambino. Non dirmi niente. Non voglio sapere chi.
+[flag seme_preso] Hai un seme d'oro in tasca? Lo sento da qui, profuma di bosco bagnato. Non piantarlo vicino alla mia bottega, per favore: le radici mangiano i muri.
+[flag pane_dei_morti_trovato] (Il fiore bianco è ancora nel vaso. Le foglie grigie, giorno dopo giorno, diventano verdi.)
+
+@battute dorn
+[esito arena=arena_vinto] Ser Alvise dice che sei il miglior combattente che abbia visto da vent'anni. Lo dice a denti stretti, ma lo dice.
+[esito cane=cane_denunciato] Ho firmato io il foglio per il carro. Il bambino delle case basse. (Guarda altrove.) Avevo l'ordine. Avevo l'ordine.
+[esito cane=cane_salvato] Una famiglia delle case basse ha un figlio in meno nel registro della Torre e uno in più dagli esuli. Le carte non tornano. Non mi interessa che tornino.
+[flag dorn_bianca] Bianca compie gli anni domani. Le mando un nastro rosso, al Tempio. Glielo mettono, dicono. Glielo mettono.
+[esito campana=campana_vista] Le mie guardie dormivano tutte, la notte della campana. Tutte. Non dormono mai tutte. Qualcuno le ha fatte dormire.
+
+@battute padre_aldo
+[esito nozze=nozze_fatte] Ho sposato un'elfa e un bottaio tra le tombe, senza registro. È la cosa più sacra che abbia fatto in vent'anni di tonaca.
+[esito orologiaio=orologiaio_salvo] L'orologiaio è partito. Mi ha lasciato un orologio che va all'indietro. La sera lo guardo e mi ricordo di mia madre giovane. Non l'ho mai vista giovane.
+[flag cenere_sospetto] Una guardia ti ha parlato della porta dietro la Fiamma. Lo so: l'hanno trasferita il giorno dopo. Non parlarne qui dentro. I muri del Tempio sono spessi, ma ascoltano.
+[flag medici_maschere] Medici con le maschere da uccello che calano i grigi nella Gola di notte? (Impallidisce.) Chi te l'ha detto? No. Non dirmelo. Scrivimelo, e brucia il foglio.
+
+@battute orwen
+[esito cartografo=cartografo_scende] Mastro Ilario è sceso al dodici. A settant'anni. L'ho scritto nel registro con la data e un punto interrogativo. Per lui, un punto interrogativo è un complimento.
+[esito lettere=lettere_vivo] Il Concilio mi ha chiesto chi ha scritto vivo il nome di Bruno Lacava. Ho detto: un errore di calligrafia. Hanno fatto finta di crederci. Anch'io.
+[flag placca_quaranta] La placca del Quarantesimo. (La rigira tra le dita.) Era un amico. L'ho mandato giù io. Grazie di averla riportata. Adesso vattene, per favore.
+[flag cesta_orwen] (Ti guarda. Guarda la cesta vuota sotto il bancone. Non dice niente, ma ti versa da bere.)
+
+@battute brannoc
+[esito campana=campana_incrinata] Ho fatto una crepa che non si vede in una campana d'argento. Il lavoro più bello della mia vita, e non posso mostrarlo a nessuno.
+[esito campana=campana_fusa] Ogni mattina un chiodo storto sul bancone. Ogni mattina. Se scopro chi è, gli raddrizzo la schiena.
+[flag anello_falso] Il settimo anello della catena di Surtr, falso. Thrain il fonditore. (Si toglie il berretto.) Un vigliacco che ha fatto la cosa giusta. Il mio tipo di eroe.
+[flag contratto_campana] (Batte il ferro più forte del solito. Quando ti vede, smette e annuisce verso la Gola.)
+
+@battute ysolde
+[esito anniversario=anniv_hilde] Hilde è venuta a cena. Ha detto che la mia zuppa è troppo salata. Poi ne ha preso tre piatti.
+[flag ombra_elia] (Hai l'ombra del Lanternaio. Lei non la vede, ma quando passi vicino al bancone si ferma, come se qualcuno l'avesse chiamata.)
+[flag ysolde_diario] Hai trovato altre pagine? Leggimene una. Anche corta. Anche brutta.
+
+@battute sela
+[esito tam_muri=tam_disegno] Mezza città disegnata in una notte. Tam dorme da due giorni, sereno come non lo vedevo da anni. Grazie. Non dirgli che te l'ho detto.
+[flag messaggio_tam_sela] «Il letto è ancora caldo.» (Si siede. Non piange. Le tremano solo le mani.) Lo diceva nostra madre, quando uno di noi tornava tardi. Era il nostro modo di dire «ti ho aspettato».
+[flag seme_preso] Hai un seme dell'Albero Madre di Sylvareth. Non so se odiarti o baciarti. Portamelo, quando avrai deciso cosa farne.
+[esito nozze=nozze_fatte] Sono andata alle nozze. Ho ballato con un umano ubriaco. Non dirlo a nessuno, o ti cavo gli occhi. Con affetto.
+
+@battute ghorza
+[esito ghorza_corno=ruk_bugia] (Il corno di Ruk è appeso sopra la porta. Ogni tanto lo tocca passando, come si tocca la testa a un figlio.)
+[esito ghorza_corno=ruk_verita] Ruk è vivo. Ruk è un demone. Ruk è vivo. (Lo ripete come una preghiera.) Se scendi oltre il venti e lo vedi, digli che sua madre ha ancora il coltello col manico d'osso.
+[flag rivali_alleati] Hai cacciato con la squadra di Vanna Tre Dita. Lei è mezza orca, lo sapevi? Si vede da come mangia.
+
+@battute nerys
+[flag indizio_nerys] Le mappe costano quaranta, adesso. Per te sessanta. Non chiedere perché. (Non ti guarda negli occhi.)
+[flag mappa_8_nerys] Ti è piaciuta la mappa dell'otto? Le fate non sbagliano mai. Quasi mai.
+
+@battute vedova_irma
+[flag candele_irma] Hai visto le mie candele? Sono dappertutto, ormai. Sull'orlo, nei pozzi. La gente dice che sono i morti. Io dico che è la cera che si ricorda.
+[esito predicatore=predicatore_setta] Fratello Ermes. Un brav'uomo. Troppo chiacchierone. (Sorride con i denti piccoli.) Le candele, almeno, non chiacchierano.
+
+@battute hilde
+[esito hilde_ossidiana=hilde_smesso] Ho buttato il sale nero nel fuoco. Ha bruciato tre giorni, verde. Il fuoco sapeva cos'era. Io no.
+[flag hilde_brannock] (Batte il ferro accanto a Brannock senza parlargli. Ma da qualche giorno gli passa il martello prima che lo chieda.)
+
+@battute tam
+[esito tam_muri=tam_canzone] Il terzo cerchio. Il settantotto. Se ci arrivi prima di me, lasciami un segno. Un cerchio solo. Capirò.
+[flag tam_amico] (Ti mostra un disegno nuovo: tu, piccolo, in fondo al terzo cerchio, con una lanterna.)
