@@ -1865,3 +1865,40 @@ dialogo giudice
 6. Giudice Ottone Stadera: (Si toglie il berretto.) È il miglior argomento giuridico che sento da vent'anni. Lo scriverò nel codice. Assolto. E, Discensore: se mai le servisse un avvocato, venga da me.
   - (...) -> fine {fine tribunale_assolto flag giudice_amico}
 # giudice_amico: con un reato in corso, il giudice può dimezzare la taglia una volta (da collegare ai reati).
+
+# ---- BATTUTE, terza serie (21 nov): campagna, mestieri, luoghi della città
+
+@battute oste
+[esito tribunale=tribunale_assolto] Un cane assolto! Il ragazzino lo ha portato qui a festeggiare. Gli ho dato un osso col midollo, gratis. Il cane, non il ragazzino.
+[esito tribunale=tribunale_abbattuto] Il ragazzino del cane è passato davanti alla locanda tutto il giorno, avanti e indietro. Non ha chiesto niente. Gli ho dato una minestra. Non l'ha mangiata.
+[esito medico_biglietto=medico_consegnato] Venti biglietti in venti calligrafie. Anche mia moglie ne ha scritto uno. Non dirlo a nessuno.
+[esito pastore=pastore_stelle] Il pastore dei campi a est beve di più, da qualche notte. Dice che le sue pecore guardano le stelle. Le pecore, capisci. Le stelle.
+[esito cambiavalute=cambiavalute_venduto] Il banchiere non dorme più. Dice che le monete nella teca tintinnano di notte. Io dico che è il vino. Lui non beve.
+
+@battute maud
+[flag cuore_maud] (Sotto la campana di vetro, sul bancone, il cuore grigio batte. Una volta al giorno. Maud segna l'ora su un quaderno.)
+[esito scuola=scuola_imparato] Mastro Ugo ti ha insegnato a cadere? Bravo. A me ha insegnato a raccogliere le erbe sui bordi dei crepacci senza guardare giù. Mi ha salvato la vita tre volte.
+[esito carbonaio=carbonaio_cuore] I Carbonai dell'Orlo. Esistono. Mia nonna li chiamava "quelli che puliscono". Non avevo mai capito cosa.
+
+@battute dorn
+[esito principessa=principessa_denunciata] Il Tempio ha mandato un carro al castello. Il re l'ha rimandato indietro con le spade sguainate. Io ero di guardia. Non ho mai visto il re così. Mai.
+[esito principessa=principessa_segreto] (Guarda la torre del castello, al tramonto. Un nastro grigio volteggia giù. Dorn finge di non vederlo.)
+[esito guardia_insonne=insonne_dorme] Tito della Porta Nord dorme di nuovo. Russa così forte che i passanti si fermano sotto le mura. Meglio così.
+[flag biglietti_tuoi] Ci sono ancora biglietti sui gradini. L'Alto Lettore vuole un nome. (Ti guarda.) Io non ho nomi da dargli.
+
+@battute padre_aldo
+[esito medico_biglietto=medico_fuga] Aurelio è partito. Mi ha lasciato la sua maschera da uccello sull'altare di Santa Orsola. Dentro c'era un biglietto: "Conti ancora?". Sì. Conto ancora.
+[esito biblioteca=biblioteca_libero] Il libro della Biblioteca ha smesso di scrivere. Sorella Ines è venuta a confessarsi per la prima volta in trent'anni. Non aveva peccati: aveva paura di non sapere più cosa succede domani.
+[flag aelis_sa] (Abbassa la voce.) Il re è venuto a pregare, ieri sera, da solo. Ha chiesto una candela per "una persona malata". Non ha detto il nome. Non serviva.
+
+@battute orwen
+[esito scuola=scuola_imparato] Ugo Mezzocchio insegna a cadere da trent'anni. Dei suoi allievi ne sono morti meno della metà degli altri. Non lo scriviamo da nessuna parte: altrimenti tutti vorrebbero il suo corso.
+[flag giudice_amico] Il giudice Stadera ha chiesto di te. Vuole sapere se sei sposato. Per sua figlia. Scherzo. Forse.
+
+@battute ysolde
+[esito ritratto=ritratto_dato] Mira è venuta a cena con un'amica: una bella donna, vestita di velluto scuro. Ridevano come ragazzine. Il ritratto sopra il letto, dice, la fa dormire meglio.
+[flag ninna_caduta] Cadendo si sente una ninna nanna? (Si ferma a metà di un boccale.) Elia diceva la stessa cosa. Prima dell'ultima discesa.
+
+@battute sela
+[esito pastore=pastore_partita] La pecora con gli occhi di bambina? (Pausa lunga.) Gli elfi la chiamano "la lana del ritorno". Qualcuno, laggiù, manda i suoi a vedere il cielo. Non è un buon segno.
+[flag stelle_bambino] Un bambino nel pozzo a cui mancano le stelle. (Guarda in alto.) Nessun bambino dovrebbe aver bisogno di qualcuno che gliele racconti. Nessuno.
