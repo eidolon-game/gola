@@ -19,6 +19,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Misc/PackageName.h"
+#include "Misc/CommandLine.h"
 
 void GolaGroundRig(ASkeletalMeshActor* SA, float GroundZ);
 extern float GolaTerrenoAltezza(float X, float Y);
@@ -348,6 +349,8 @@ void GolaStorieTick(AGolaGameMode* GM)
 {
 	if (!GM || !GM->GetWorld()) return; GsLeggi(); AGolaCharacter* P = GsPg(GM); const double Ora = GM->GetWorld()->GetTimeSeconds();
 	const bool bCitta = GM->CurrentFloor <= 0 && !GM->InInterior();
+	{ static bool MzForzata = false; FString MzSt; if (!MzForzata && bCitta && GM->GetWorld()->GetTimeSeconds() > 8.0 && FParse::Value(FCommandLine::Get(), TEXT("storia="), MzSt)) { MzForzata = true;   /* prova: -storia=<id> fa partire subito una storia */
+		if (FGsStoria* MzS = GsTrova(MzSt)) { UE_LOG(LogTemp, Warning, TEXT("[STORIE] prova: parte %s per comando"), *MzSt); for (const FGsComparsa& C : MzS->Comparse) if (C.Luogo != TEXT("assente")) GsComparsa(GM, *MzS, C); GsEntraFase(GM, *MzS, 1); } else UE_LOG(LogTemp, Warning, TEXT("[STORIE] prova: storia %s inesistente"), *MzSt); } }
 	for (FGsStoria& S : GsStorie) {
 		const int32 Fz = GsFase(GM, S.Id);
 		if (Fz == 0) {
