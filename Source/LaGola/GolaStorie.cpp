@@ -229,7 +229,7 @@ void GsAzioni(AGolaGameMode* GM, FGsStoria& S, const FString& Az)
 			GM->Flags.Add(FString::Printf(TEXT("sto_%s_%s"), K == TEXT("muore") ? TEXT("morto") : TEXT("partito"), *Id)); }
 		else if (K == TEXT("luogo") || K == TEXT("comparsa")) { const FString Id = Arg(1), Lg = Arg(2); i += 2;
 			if (FGolaNpcState* N = GM->NpcById(Id)) N->Place = Lg; else for (const FGsComparsa& C : S.Comparse) if (C.Id == Id) { GsTogliComparse(GM, S.Id, Id); if (Lg != TEXT("assente")) GsComparsa(GM, S, C, Lg); } }
-		else if (K == TEXT("prezzi")) { GM->Flags.Add(FString::Printf(TEXT("stoprezzi:%s=%d"), *Arg(1), Num(Arg(2)))); i += 2; }   /* TODO: le botteghe leggono questo segno */
+		else if (K == TEXT("prezzi")) { GM->Flags.Add(FString::Printf(TEXT("stoprezzi:%s=%d"), *Arg(1), Num(Arg(2)))); i += 2; }   /* le botteghe lo leggono in GolaStoriePrezzi */
 		else if (K == TEXT("dopo")) { GM->Flags.Add(FString::Printf(TEXT("stodopo:%s=%d"), *Arg(2), GM->World.Day + Num(Arg(1)))); i += 2; }
 		else if (K == TEXT("timer")) { FGsTimer Tm; Tm.Storia = S.Id; Tm.Id = Arg(1); Tm.Fine = GM->GetWorld()->GetTimeSeconds() + Num(Arg(2)); GsTimer.Add(Tm); i += 2; }
 		else if (K == TEXT("rimanda")) { GM->Flags.Add(FString::Printf(TEXT("storimanda:%s=%d"), *S.Id, GM->World.Day)); }
@@ -371,4 +371,19 @@ void GolaStorieOggetto(AGolaGameMode* GM, const FString& Kind)
 	TArray<FString> P; Kind.ParseIntoArray(P, TEXT(":"), true); if (P.Num() < 3 || !GM) return;
 	for (int32 i = GM->Interactables.Num() - 1; i >= 0; i--) if (GM->Interactables[i].Kind == Kind) { if (AActor* A = GM->Interactables[i].Actor) A->SetActorHiddenInGame(true); GM->Interactables.RemoveAt(i); }
 	if (FGsStoria* S = GsTrova(P[1])) GsEvento(GM, *S, TEXT("trovato ") + P[2]);
+}
+
+// Prezzi delle botteghe cambiati dalle storie: segni "stoprezzi:<cosa>=<percento>" (azione "prezzi <cosa> +-N%").
+// <cosa> è il tipo di bottega (fabbri, armaiolo...) o una parola nel nome della merce (sale, lanterna...). Si sommano.
+void GolaStoriePrezzi(AGolaGameMode* GM)
+{
+	if (!GM) return; TMap<FString, int32> Pc; const FString Pr = TEXT("stoprezzi:");
+	for (const FString& F : GM->Flags) if (F.StartsWith(Pr)) { FString K, V; if (F.Mid(Pr.Len()).Split(TEXT("="), &K, &V)) Pc.FindOrAdd(K.ToLower()) += FCString::Atoi(*V); }
+	if (Pc.Num() == 0) return; const FString Kind = GM->NegozioKind.ToLower();
+	static const TMap<FString, TArray<FString>> Alias = { { TEXT("fucina"), { TEXT("fabbri"), TEXT("frecciaio"), TEXT("armaiolo") } }, { TEXT("lanterne"), { TEXT("lanterna") } } };
+	for (FGolaVoceNegozio& V : GM->NegozioVoci) { int32 Tot = 0; const FString Nm = V.Nome.ToLower();
+		for (const auto& Kv : Pc) { bool bOk = Kind == Kv.Key || Nm.Contains(Kv.Key);
+			if (const TArray<FString>* Al = Alias.Find(Kv.Key)) for (const FString& A : *Al) if (Kind == A || Nm.Contains(A)) bOk = true;
+			if (bOk) Tot += Kv.Value; }
+		if (Tot) V.Prezzo = FMath::Max(1, FMath::RoundToInt(V.Prezzo * (1.f + Tot / 100.f))); }
 }
