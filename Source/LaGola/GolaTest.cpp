@@ -128,7 +128,7 @@ void AGolaCharacter::PhotoTick(float Dt) {
 	// (20 nov) -foto -fotofolla: otto cittadini della folla da vicino (2,5 m, altezza del viso). Brendon: "tutti grigi, senza occhi, oggetti incastrati nel corpo,
 	// alcuni senza texture, un cilindro immobile che era un cittadino". Il registro scrive mesh, materiali e scala di ognuno ([FOLLA]).
 	// (21 nov) -foto -fotozona=X,Y[,Altezza]: una zona della citta dall'alto (zona_1), di sbieco (zona_2) e ad altezza d'occhi da sud (zona_3): per capire percorsi e blocchi
-	{ static FString MzZona; static bool bMzZ = FParse::Value(FCommandLine::Get(), TEXT("fotozona="), MzZona);
+	{ static FString MzZona; static bool bMzZ = FParse::Value(FCommandLine::Get(), TEXT("fotozona="), MzZona, false);   /* false: non fermarsi alla virgola */
 	  if (bMzZ && GM) { TArray<FString> MzP; MzZona.ParseIntoArray(MzP, TEXT(",")); const float Zx = MzP.Num() > 0 ? FCString::Atof(*MzP[0]) : 0.f, Zy = MzP.Num() > 1 ? FCString::Atof(*MzP[1]) : 0.f, Zh = MzP.Num() > 2 ? FCString::Atof(*MzP[2]) : 6000.f;
 		if (PhotoStep >= 4) { PhotoStep = -1; UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE")); PC->ConsoleCommand(TEXT("quit")); return; }
 		bGodMode = true;

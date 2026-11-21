@@ -12,6 +12,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Materials/MaterialInterface.h"
 #include "AI/NavigationSystemBase.h"
+#include "HAL/IConsoleManager.h"
 
 static const FVector2D GtCentro(0.f, 10500.f);   // la Gola (BGola in GolaBorgo.cpp)
 static const float GtRGola = 6000.f, GtRMura = 19500.f, GtROut = 41000.f, GtRBuco = 6000.f - 150.f;
@@ -137,6 +138,29 @@ void GolaTerrenoApplica(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cu
 			} }
 		A->SetActorLocation(L + FVector(0, 0, MzZa), false, nullptr, ETeleportType::TeleportPhysics); Spostati++;
 	}
+	{ /* (21 nov) IL BOSCO. Brendon: "rendi il paesaggio realistico, con sassi, foreste: pensa a un open world". Oltre le mura c'era una piana bruna e vuota.
+	     Abeti fotogrammetrici Poly Haven con Nanite (gola_natura_import.py): macchie fitte dove il rumore e alto, alberi radi altrove, mai sui pendii troppo ripidi;
+	     da 26 m oltre le mura fino ai fianchi delle montagne. gola.Bosco 0 = spento, N = numero di alberi. */
+	  static IConsoleVariable* MzCvB = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.Bosco"), 2500, TEXT("Alberi del bosco attorno a Soglia (0 = niente)"), ECVF_Default);
+	  const int32 MzNB = MzCvB->GetInt();
+	  UStaticMesh* MzAbete = MzNB > 0 ? LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LaGola/Natura/SM_Abete_C/SM_Abete_C/StaticMeshes/SM_Abete_C.SM_Abete_C"), nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
+	  if (MzAbete) { AActor* BA = W->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
+		USceneComponent* BR = NewObject<USceneComponent>(BA, TEXT("Root")); BA->SetRootComponent(BR); BR->RegisterComponent(); BA->Tags.Add(TEXT("GolaNoTerreno"));
+		UInstancedStaticMeshComponent* BI = NewObject<UInstancedStaticMeshComponent>(BA, TEXT("Bosco")); BI->SetupAttachment(BR); BI->SetStaticMesh(MzAbete);
+		BI->SetCollisionEnabled(ECollisionEnabled::NoCollision); BI->SetCanEverAffectNavigation(false); BI->SetCastShadow(true); BI->bCastDynamicShadow = true;
+		FRandomStream MzR(4217); int32 Messi = 0, Tentativi = 0;
+		while (Messi < MzNB && Tentativi < MzNB * 12) { Tentativi++;
+			const float Ang = MzR.FRandRange(0.f, 2.f * PI), Rr = FMath::Sqrt(MzR.FRandRange(FMath::Square(GtRMura + 2600.f), FMath::Square(GtROut - 4000.f)));
+			const FVector2D P = GtCentro + FVector2D(FMath::Cos(Ang), FMath::Sin(Ang)) * Rr;
+			const float Macchia = GtFbm(P + FVector2D(900.f, -300.f), 4200.f, 3);   /* macchie di bosco */
+			const float Soglia = Rr < GtRMura + 7000.f ? 0.18f : 0.0f;             /* nella fascia dei campi solo boschetti; sulle pendici bosco pieno */
+			if (Macchia < Soglia && MzR.FRand() > 0.06f) continue;
+			const FVector Nr = GtNormale(P.X, P.Y); if (Nr.Z < 0.78f) continue;      /* niente alberi sulle pareti ripide */
+			const float Sc = MzR.FRandRange(0.65f, 1.35f) * (Rr > GtRMura + 9000.f ? 1.1f : 0.9f);
+			BI->AddInstance(FTransform(FRotator(MzR.FRandRange(-3.f, 3.f), MzR.FRandRange(0.f, 360.f), MzR.FRandRange(-3.f, 3.f)), FVector(P.X, P.Y, GolaTerrenoAltezza(P.X, P.Y) - 30.f), FVector(Sc)));
+			Messi++; }
+		BI->RegisterComponent(); FloorActors.Add(BA);
+		UE_LOG(LogTemp, Log, TEXT("[Gola] bosco: %d abeti (Nanite %d)"), Messi, MzAbete->IsNaniteEnabled() ? 1 : 0); } }
 	FloorActors.Add(TA);
 	UE_LOG(LogTemp, Log, TEXT("[Gola] terreno naturale: %d cubi piatti tolti, %d oggetti e %d istanze appoggiati sul terreno"), Suolo.Num(), Spostati, Istanze);
 }

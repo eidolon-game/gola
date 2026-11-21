@@ -58,15 +58,15 @@ bool GolaCasaKit(UWorld* W, TArray<AActor*>& FloorActors, UObject* Outer, UStati
 	GCk = FCkKit(); GCkImpronte.Reset(); if (!W || !Cubo) return false;
 	auto Pbr = [&](const TCHAR* Id, float Sc, FLinearColor T) -> UMaterialInterface* { UMaterialInterface* M = GcmPBR(Outer, Id, Sc, T); return M ? M : MatBase; };
 	auto Tinta = [&](FLinearColor C) -> UMaterialInterface* { if (!MatBase) return nullptr; UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(MatBase, Outer); D->SetVectorParameterValue("Color", C); return D; };
-	GCk.I[CkPietra]        = CkNuovo(W, FloorActors, Cubo, Pbr(TEXT("old_stone_wall"), 240.f, FLinearColor(0.95f, 0.92f, 0.88f)), true, 32000.f, true);
-	GCk.I[CkPietraScura]   = CkNuovo(W, FloorActors, Cubo, Pbr(TEXT("mossy_stone_wall"), 240.f, FLinearColor(0.62f, 0.62f, 0.6f)), true, 32000.f, true);
-	GCk.I[CkIntonaco]      = CkNuovo(W, FloorActors, Cubo, Pbr(TEXT("damaged_plaster"), 320.f, FLinearColor(0.9f, 0.86f, 0.78f)), true, 32000.f, true);
-	GCk.I[CkIntonacoGiallo]= CkNuovo(W, FloorActors, Cubo, Pbr(TEXT("yellow_plaster"), 320.f, FLinearColor(0.85f, 0.8f, 0.7f)), true, 32000.f, true);
-	GCk.I[CkIntonacoScuro] = CkNuovo(W, FloorActors, Cubo, Pbr(TEXT("worn_mossy_plasterwall"), 320.f, FLinearColor(0.55f, 0.52f, 0.48f)), true, 32000.f, true);
-	GCk.I[CkLegno]         = CkNuovo(W, FloorActors, Cubo, Pbr(TEXT("weathered_peeling_timber"), 140.f, FLinearColor(0.32f, 0.26f, 0.22f)), false, 9000.f, false);
-	GCk.I[CkCoppi]         = CkNuovo(W, FloorActors, Cubo, Pbr(TEXT("clay_roof_tiles_02"), 220.f, FLinearColor(0.78f, 0.7f, 0.64f)), true, 40000.f, true);
-	GCk.I[CkArdesia]       = CkNuovo(W, FloorActors, Cubo, Pbr(TEXT("roof_slates_02"), 200.f, FLinearColor(0.7f, 0.7f, 0.72f)), true, 40000.f, true);
-	GCk.I[CkPaglia]        = CkNuovo(W, FloorActors, Cubo, Pbr(TEXT("thatch_roof_angled"), 260.f, FLinearColor(0.6f, 0.55f, 0.48f)), true, 40000.f, true);
+	GCk.I[CkPietra]        = CkNuovo(W, FloorActors, Cubo, Pbr(TEXT("old_stone_wall"), 240.f, FLinearColor(0.95f, 0.92f, 0.88f)), true, 45000.f, true);   /* (21 nov) muri e tetti spariscono INSIEME: prima i muri a 320 m e i tetti a 400 m, e in lontananza restavano solo tetti a terra ("piramidi") */
+	GCk.I[CkPietraScura]   = CkNuovo(W, FloorActors, Cubo, Pbr(TEXT("mossy_stone_wall"), 240.f, FLinearColor(0.62f, 0.62f, 0.6f)), true, 45000.f, true);   /* (21 nov) muri e tetti spariscono INSIEME: prima i muri a 320 m e i tetti a 400 m, e in lontananza restavano solo tetti a terra ("piramidi") */
+	GCk.I[CkIntonaco]      = CkNuovo(W, FloorActors, Cubo, Pbr(TEXT("damaged_plaster"), 320.f, FLinearColor(0.9f, 0.86f, 0.78f)), true, 45000.f, true);   /* (21 nov) muri e tetti spariscono INSIEME: prima i muri a 320 m e i tetti a 400 m, e in lontananza restavano solo tetti a terra ("piramidi") */
+	GCk.I[CkIntonacoGiallo]= CkNuovo(W, FloorActors, Cubo, Pbr(TEXT("yellow_plaster"), 320.f, FLinearColor(0.85f, 0.8f, 0.7f)), true, 45000.f, true);   /* (21 nov) muri e tetti spariscono INSIEME: prima i muri a 320 m e i tetti a 400 m, e in lontananza restavano solo tetti a terra ("piramidi") */
+	GCk.I[CkIntonacoScuro] = CkNuovo(W, FloorActors, Cubo, Pbr(TEXT("worn_mossy_plasterwall"), 320.f, FLinearColor(0.55f, 0.52f, 0.48f)), true, 45000.f, true);   /* (21 nov) muri e tetti spariscono INSIEME: prima i muri a 320 m e i tetti a 400 m, e in lontananza restavano solo tetti a terra ("piramidi") */
+	GCk.I[CkLegno]         = CkNuovo(W, FloorActors, Cubo, Pbr(TEXT("weathered_peeling_timber"), 140.f, FLinearColor(0.32f, 0.26f, 0.22f)), false, 15000.f, false);
+	GCk.I[CkCoppi]         = CkNuovo(W, FloorActors, Cubo, Pbr(TEXT("clay_roof_tiles_02"), 220.f, FLinearColor(0.78f, 0.7f, 0.64f)), true, 45000.f, true);
+	GCk.I[CkArdesia]       = CkNuovo(W, FloorActors, Cubo, Pbr(TEXT("roof_slates_02"), 200.f, FLinearColor(0.7f, 0.7f, 0.72f)), true, 45000.f, true);
+	GCk.I[CkPaglia]        = CkNuovo(W, FloorActors, Cubo, Pbr(TEXT("thatch_roof_angled"), 260.f, FLinearColor(0.6f, 0.55f, 0.48f)), true, 45000.f, true);
 	GCk.I[CkVetro]         = CkNuovo(W, FloorActors, Cubo, Tinta(FLinearColor(0.012f, 0.013f, 0.016f)), false, 12000.f, false);   /* sotto 0.03: resta nero (TexMatFor non lo veste) */
 	GCk.I[CkScuri]         = CkNuovo(W, FloorActors, Cubo, Pbr(TEXT("wood_shutter"), 120.f, FLinearColor(0.7f, 0.65f, 0.6f)), false, 9000.f, false);
 	GCk.I[CkPorta]         = CkNuovo(W, FloorActors, Cubo, Pbr(TEXT("wooden_gate"), 160.f, FLinearColor(0.75f, 0.68f, 0.6f)), true, 12000.f, false);
@@ -74,7 +74,7 @@ bool GolaCasaKit(UWorld* W, TArray<AActor*>& FloorActors, UObject* Outer, UStati
 	GCk.I[CkFango]         = CkNuovo(W, FloorActors, Cubo, Pbr(TEXT("muddy_tracks"), 300.f, FLinearColor(0.6f, 0.55f, 0.5f)), true, 20000.f, false);
 	{ UStaticMesh* Pm = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LaGola/GS/SM_GS_Prisma.SM_GS_Prisma"), nullptr, LOAD_NoWarn | LOAD_Quiet);   /* timpani: prisma triangolare (gola_gs_prisma.py) */
 	  for (int32 Mz = 0; Mz < 4; Mz++) { const int32 Src = Mz == 0 ? CkIntonaco : Mz == 1 ? CkIntonacoGiallo : Mz == 2 ? CkIntonacoScuro : CkPietra;
-		GCk.I[CkPrisma + Mz] = Pm && GCk.I[Src] ? CkNuovo(W, FloorActors, Pm, GCk.I[Src]->GetMaterial(0), true, 32000.f, true) : nullptr; } }
+		GCk.I[CkPrisma + Mz] = Pm && GCk.I[Src] ? CkNuovo(W, FloorActors, Pm, GCk.I[Src]->GetMaterial(0), true, 45000.f, true) : nullptr; } }
 	// oggetti della vita di strada (modelli fotografici Poly Haven, uno per tipo, istanziati)
 	GCkProp.Reset();
 	for (const TCHAR* Id : { TEXT("Barrel_01"), TEXT("wine_barrel_01"), TEXT("wooden_crate_01"), TEXT("wooden_crate_02"), TEXT("old_military_crate"), TEXT("wooden_bucket_01"), TEXT("wicker_basket_01"),

@@ -110,10 +110,25 @@ void AGolaGameMode::BuildBorgo(TSet<FIntPoint>& Used, TFunctionRef<void(FVector,
 	Nat(NatCespugli, { TEXT("Bush_Common"), TEXT("Bush_Common_Flowers"), TEXT("Plant_1_Big"), TEXT("Fern_1") }, false, 9000.f);
 	Nat(NatErba, { TEXT("Grass_Common_Tall"), TEXT("Grass_Wispy_Tall"), TEXT("Flower_3_Group"), TEXT("Flower_4_Group") }, false, 7000.f);
 	Nat(NatRocce, { TEXT("Rock_Medium_1"), TEXT("Rock_Medium_2"), TEXT("Rock_Medium_3") }, true, 30000.f);
+	bool bAbeteVero = false;
+	{ /* (21 nov) Brendon: "al posto della vegetazione e dei massi ci sono piramidi stilizzate, rendi il paesaggio realistico". Il kit Stylized Nature (Quaternius)
+	     era in stile cartone: abeti a cono e chiome tonde. Ora alberi, cespugli, erba e rocce fotografici (Poly Haven; abete con Nanite). gola.NaturaVera 0 = vecchio kit. */
+	  static IConsoleVariable* MzCvNv = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.NaturaVera"), 1, TEXT("1 = alberi, cespugli, erba e rocce fotografici"), ECVF_Default);
+	  if (MzCvNv->GetInt() != 0) {
+		extern UStaticMesh* GolaMeshPH(const FString& Id);
+		if (UStaticMesh* MzFir = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LaGola/Natura/SM_Abete_C/SM_Abete_C/StaticMeshes/SM_Abete_C.SM_Abete_C"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+			if (UHierarchicalInstancedStaticMeshComponent* MzI = MakeISM(MzFir, FLinearColor::White, false, 32000.f)) { NatAlberi.Reset(); NatFrutto.Reset(); NatAlberi.Add(MzI); bAbeteVero = true; }
+		auto MzSostituisci = [&](TArray<UHierarchicalInstancedStaticMeshComponent*>& Arr, std::initializer_list<const TCHAR*> Ids, bool bCol, float Cull) {
+			TArray<UHierarchicalInstancedStaticMeshComponent*> Nuovi; for (const TCHAR* Id : Ids) if (UStaticMesh* M = GolaMeshPH(Id)) if (UHierarchicalInstancedStaticMeshComponent* I = MakeISM(M, FLinearColor::White, bCol, Cull)) Nuovi.Add(I);
+			if (Nuovi.Num()) Arr = Nuovi; };
+		MzSostituisci(NatCespugli, { TEXT("shrub_01"), TEXT("shrub_02"), TEXT("shrub_03"), TEXT("shrub_04"), TEXT("fern_02") }, false, 9000.f);
+		MzSostituisci(NatErba, { TEXT("grass_medium_01"), TEXT("grass_medium_02"), TEXT("nettle_plant") }, false, 7000.f);
+		MzSostituisci(NatRocce, { TEXT("rock_moss_set_01"), TEXT("rock_moss_set_02"), TEXT("boulder_01"), TEXT("namaqualand_boulder_02") }, true, 30000.f);
+		UE_LOG(LogTemp, Log, TEXT("[Gola] natura vera: abete %d, cespugli %d, erbe %d, rocce %d"), bAbeteVero ? 1 : 0, NatCespugli.Num(), NatErba.Num(), NatRocce.Num()); } }
 	int32 NatI = 0;
 	auto Tree = [&](const FVector& P, float Sc, bool bFrutto) {   // albero: quello vero se c'è, sennò tronco + due chiome sfalsate
 		TArray<UHierarchicalInstancedStaticMeshComponent*>& Ar = bFrutto && NatFrutto.Num() ? NatFrutto : NatAlberi;
-		if (Ar.Num()) { Add(Ar[(NatI++) % Ar.Num()], P, FVector(Sc * (bFrutto ? 0.75f : 1.f)), (NatI * 53) % 360); return; }
+		if (Ar.Num()) { Add(Ar[(NatI++) % Ar.Num()], P, FVector(Sc * (bAbeteVero ? 0.55f : 1.f) * (bFrutto ? 0.75f : 1.f)), (NatI * 53) % 360); return; }   /* l abete vero e alto 14,5 m */
 		Add(ITronco, P + FVector(0, 0, 160 * Sc), FVector(0.35f, 0.35f, 3.2f) * Sc);
 		Add(bFrutto ? IChioma2 : IChioma, P + FVector(0, 0, 380 * Sc), FVector(3.0f, 3.0f, 2.6f) * Sc);
 		Add(bFrutto ? IChioma2 : IChioma, P + FVector(60, -40, 470 * Sc), FVector(2.0f, 2.0f, 1.8f) * Sc); };
