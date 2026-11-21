@@ -48,7 +48,7 @@ void AGolaGameMode::NegozioApri(const FString& Kind) {
 	// consumabili (tipo 3): polveri e sostanze per l'arma dal fabbro; cure degli stati dall'alchimista
 	if (Kind == TEXT("fabbri") || Kind == TEXT("frecciaio") || Kind.StartsWith(TEXT("avamposto"))) for (const auto& C : { TPair<const TCHAR*, int32>(TEXT("Polvere riparatrice"), 60), TPair<const TCHAR*, int32>(TEXT("Cote"), 80), TPair<const TCHAR*, int32>(TEXT("Olio d'arma"), 150), TPair<const TCHAR*, int32>(TEXT("Polvere d'ABS"), 300) }) NegozioVoci.Add({ 3, C.Key, C.Value });
 	if (Kind == TEXT("alchimista") || Kind == TEXT("guaritore") || Kind.StartsWith(TEXT("avamposto"))) for (const auto& C : { TPair<const TCHAR*, int32>(TEXT("Antidoto"), 40), TPair<const TCHAR*, int32>(TEXT("Unguento di malva"), 50), TPair<const TCHAR*, int32>(TEXT("Sale"), 45), TPair<const TCHAR*, int32>(TEXT("Ambra isolante"), 60), TPair<const TCHAR*, int32>(TEXT("Lacrima d'ombra"), 120), TPair<const TCHAR*, int32>(TEXT("Candela benedetta"), 120) }) NegozioVoci.Add({ 3, C.Key, C.Value });
-	{ extern void GolaStoriePrezzi(AGolaGameMode* GM); GolaStoriePrezzi(this); }   /* (21 nov) le storie cambiano i prezzi (stoprezzi:<cosa>=<percento>) */
+	{ extern void GolaStoriePrezzi(AGolaGameMode*); GolaStoriePrezzi(this); }   /* (21 nov) le storie cambiano i prezzi (stoprezzi:<cosa>=<percento>) */
 	OpenMenu(11);
 	static const TCHAR* Ciao[] = { TEXT("«Guarda pure. Toccare costa, ma guardare no.»"), TEXT("«Roba buona. Quella cattiva la vendo ai Discensori nuovi.»"), TEXT("«Se torni vivo, ti faccio lo sconto. Se no, me lo fai tu.»") };
 	Msg(Ciao[FMath::RandRange(0, 2)]);

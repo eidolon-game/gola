@@ -204,6 +204,56 @@ bool GsNascondi(AGolaGameMode* GM, FGsStoria& S, const FString& Ogg, const FStri
 	UE_LOG(LogTemp, Warning, TEXT("[STORIE] %s: '%s' nascosto vicino a %s (%s)"), *S.Id, *Ogg, Vicino.IsEmpty() ? TEXT("-") : *Vicino, *P.ToCompactString()); return true;
 }
 
+// (21 nov) "segno <id> <N>": N frecce di gesso a terra, da vicino al giocatore fino a un punto lontano del piano, passando per punti
+// calpestabili già noti (raccolta, casse, fonti): niente frecce dentro i muri. Arrivato all'ultima (meno di 4 m) scatta "segno <id> finito".
+struct FGsSegno { FString Storia, Id; FVector Ultimo = FVector::ZeroVector; int32 Piano = 0; };
+TArray<FGsSegno> GsSegni;
+bool GsSegnoMetti(AGolaGameMode* GM, FGsStoria& S, const FString& Id, int32 N)
+{
+	if (!GM || GM->CurrentFloor <= 0) return false; AGolaCharacter* Pg = GsPg(GM); if (!Pg) return false; const FVector Da = Pg->GetActorLocation();
+	TArray<FVector> Punti; for (const FInteractable& I : GM->Interactables) if (I.Actor && (I.Kind.StartsWith(TEXT("raccolta:")) || I.Kind == TEXT("fonte") || I.Kind.StartsWith(TEXT("chest")) || I.Kind == TEXT("baule"))) Punti.Add(I.Actor->GetActorLocation());
+	if (Punti.Num() < 2) return false;
+	Punti.Sort([&](const FVector& A, const FVector& B) { return FVector::DistSquared2D(A, Da) < FVector::DistSquared2D(B, Da); });
+	N = FMath::Clamp(N, 2, Punti.Num()); const int32 Passo = FMath::Max(1, Punti.Num() / N);   /* punti sempre più lontani, distribuiti */
+	FVector Prima = Da; int32 Messi = 0;
+	for (int32 k = 0; k < N; k++) { const FVector P = Punti[FMath::Min(Punti.Num() - 1, k * Passo + Passo - 1)];
+		const FVector Dir = (P - Prima).GetSafeNormal2D(); const FRotator Rot = Dir.IsNearlyZero() ? FRotator::ZeroRotator : Dir.Rotation();
+		AActor* A = GM->Prop(GM->CubeMesh, P + FVector(0, 0, 3.f) - Dir * 120.f, FVector(0.6f, 0.12f, 0.02f), FLinearColor(0.9f, 0.9f, 0.86f), false);   /* il segno: una striscia di gesso orientata verso il punto dopo */
+		if (A) { A->SetActorRotation(FRotator(0.f, Rot.Yaw, 0.f)); GM->FloorActors.Add(A); Messi++; }
+		Prima = P; }
+	if (!Messi) return false;
+	FGsSegno G; G.Storia = S.Id; G.Id = Id; G.Ultimo = Prima; G.Piano = GM->CurrentFloor; GsSegni.Add(G);
+	UE_LOG(LogTemp, Warning, TEXT("[STORIE] %s: %d segni di gesso fino a %s"), *S.Id, Messi, *Prima.ToCompactString()); return true;
+}
+
+// (21 nov) "orme <comparsa> <luogo>": impronte a terra dal giocatore fino alla comparsa (che viene messa nel luogo se non c'è ancora),
+// alternate sinistra/destra, ogni 90 cm, al massimo 60. Le impronte seguono il terreno della città e svaniscono a fine storia.
+TMap<FString, TArray<TWeakObjectPtr<AActor>>> GsOrme;
+void GsOrmeMetti(AGolaGameMode* GM, FGsStoria& S, const FString& Chi, const FString& Luogo)
+{
+	AGolaCharacter* Pg = GsPg(GM); if (!Pg) return;
+	FVector Meta = FVector::ZeroVector; for (const FGsAttore& X : GsAttori) if (X.Storia == S.Id && X.Id == Chi && X.A.IsValid()) Meta = X.A->GetActorLocation();
+	if (Meta.IsZero()) { for (const FGsComparsa& C : S.Comparse) if (C.Id == Chi) GsComparsa(GM, S, C, Luogo); for (const FGsAttore& X : GsAttori) if (X.Storia == S.Id && X.Id == Chi && X.A.IsValid()) Meta = X.A->GetActorLocation(); }
+	if (Meta.IsZero()) Meta = GsPos(GM, Luogo);
+	const FVector Da = Pg->GetActorLocation(); const FVector Dir = (Meta - Da).GetSafeNormal2D(); const FVector Lato = FVector(-Dir.Y, Dir.X, 0.f);
+	const float L = FVector::Dist2D(Da, Meta); const int32 N = FMath::Min(60, FMath::FloorToInt(L / 90.f)); TArray<TWeakObjectPtr<AActor>>& Lista = GsOrme.FindOrAdd(S.Id);
+	for (int32 k = 2; k < N; k++) { FVector P = Da + Dir * (k * 90.f) + Lato * ((k % 2) ? 12.f : -12.f); P.Z = GolaTerrenoAltezza(P.X, P.Y) + 2.f;
+		if (AActor* A = GM->Prop(GM->CubeMesh, P, FVector(0.11f, 0.26f, 0.01f), FLinearColor(0.025f, 0.022f, 0.02f), false)) { A->SetActorRotation(FRotator(0.f, Dir.Rotation().Yaw, 0.f)); Lista.Add(A); } }
+	UE_LOG(LogTemp, Warning, TEXT("[STORIE] %s: %d impronte verso %s"), *S.Id, Lista.Num(), *Chi);
+}
+
+// (21 nov) "pedina <comparsa> <luogo> <cm>": la comparsa corre verso il luogo; se resti entro <cm> fino all'arrivo scatta
+// "pedina <comparsa> <luogo> <cm>", se la perdi per più di 6 secondi "perso <comparsa>" (e lei torna al suo posto).
+struct FGsPedina { FString Storia, Chi, Evento; FVector Meta = FVector::ZeroVector; float Limite = 900.f, Lontano = 0.f; };
+TArray<FGsPedina> GsPedine;
+bool GsPedinaInizia(AGolaGameMode* GM, FGsStoria& S, const FString& Chi, const FString& Luogo, int32 Cm)
+{
+	for (const FGsAttore& X : GsAttori) if (X.Storia == S.Id && X.Id == Chi && X.A.IsValid()) {
+		FGsPedina P; P.Storia = S.Id; P.Chi = Chi; P.Meta = GsPos(GM, Luogo); P.Limite = Cm > 0 ? Cm : 900.f; P.Evento = FString::Printf(TEXT("pedina %s %s %d"), *Chi, *Luogo, Cm);
+		GsPedine.Add(P); GsAnima(X.A->GetSkeletalMeshComponent(), TEXT("CivRun")); return true; }
+	return false;
+}
+
 void GsAzioni(AGolaGameMode* GM, FGsStoria& S, const FString& Az)
 {
 	AGolaCharacter* P = GsPg(GM);
@@ -234,13 +284,16 @@ void GsAzioni(AGolaGameMode* GM, FGsStoria& S, const FString& Az)
 		else if (K == TEXT("timer")) { FGsTimer Tm; Tm.Storia = S.Id; Tm.Id = Arg(1); Tm.Fine = GM->GetWorld()->GetTimeSeconds() + Num(Arg(2)); GsTimer.Add(Tm); i += 2; }
 		else if (K == TEXT("rimanda")) { GM->Flags.Add(FString::Printf(TEXT("storimanda:%s=%d"), *S.Id, GM->World.Day)); }
 		else if (K == TEXT("fine")) { const FString Es = Arg(1); i++; GM->Flags.Add(S.Id + TEXT("_fine")); GM->Flags.Add(FString::Printf(TEXT("stoesito:%s=%s"), *S.Id, *Es)); GsSetFase(GM, S.Id, 0);
-			GM->Log.Insert(FString::Printf(TEXT("Storia conclusa: %s"), *S.Titolo), 0); GsTogliComparse(GM, S.Id); UE_LOG(LogTemp, Warning, TEXT("[STORIE] %s finita: %s"), *S.Id, *Es); return; }
+			GM->Log.Insert(FString::Printf(TEXT("Storia conclusa: %s"), *S.Titolo), 0); GsTogliComparse(GM, S.Id); if (TArray<TWeakObjectPtr<AActor>>* MzOr = GsOrme.Find(S.Id)) { for (auto& W : *MzOr) if (W.IsValid()) W->Destroy(); GsOrme.Remove(S.Id); } UE_LOG(LogTemp, Warning, TEXT("[STORIE] %s finita: %s"), *S.Id, *Es); return; }
+		else if (K == TEXT("pedina") && GsPedinaInizia(GM, S, Arg(1), Arg(2), Num(Arg(3)))) { i += 3; }
+		else if (K == TEXT("orme")) { GsOrmeMetti(GM, S, Arg(1), Arg(2)); i += 2; }
+		else if (K == TEXT("segno") && GsSegnoMetti(GM, S, Arg(1), Num(Arg(2)))) { i += 2; }
 		else if (K == TEXT("nascondi_piano")) { GM->Flags.Add(FString::Printf(TEXT("stonasc:%s:%s=%d"), *S.Id, *Arg(2), Num(Arg(1)))); i += 2; }   /* l oggetto compare quando arrivi a quel piano */
 		else if (K == TEXT("nascondi") && GsNascondi(GM, S, Arg(1), Arg(2) == TEXT("vicino") ? Arg(3) : FString())) { i += Arg(2) == TEXT("vicino") ? 3 : 1; }
 		else if (K == TEXT("segno") || K == TEXT("nascondi") || K == TEXT("pedina") || K == TEXT("furtivo") || K == TEXT("duello") || K == TEXT("salva_persona")) {
 			TArray<FString> A; for (int32 j = i + 1; j < T.Num() && j <= i + 3; j++) { if (T[j] == TEXT("vicino")) continue; A.Add(T[j]); } GsMeccanica(GM, S, K, A);
 			i += (K == TEXT("furtivo") || K == TEXT("segno") || K == TEXT("duello")) ? 2 : (K == TEXT("salva_persona") ? 1 : 3); }
-		else if (K == TEXT("orme") || K == TEXT("folla") || K == TEXT("scena") || K == TEXT("fuoco") || K == TEXT("corteo") || K == TEXT("carro") || K == TEXT("suono") || K == TEXT("rovina") || K == TEXT("segui")
+		else if (K == TEXT("folla") || K == TEXT("scena") || K == TEXT("fuoco") || K == TEXT("corteo") || K == TEXT("carro") || K == TEXT("suono") || K == TEXT("rovina") || K == TEXT("segui")
 			|| K == TEXT("variante") || K == TEXT("dimentica") || K == TEXT("indizio_piano")) {
 			UE_LOG(LogTemp, Log, TEXT("[STORIE] regia '%s' in %s: da scrivere (per ora niente)"), *K, *S.Id); }   /* la storia va avanti lo stesso */
 	}
@@ -289,6 +342,10 @@ void GolaStorieTick(AGolaGameMode* GM)
 		}
 		ProssimaStoria: ;
 	}
+	// segni di gesso: arrivato all'ultimo
+	if (AGolaCharacter* MzPg = GsPg(GM)) for (int32 i = GsSegni.Num() - 1; i >= 0; i--) { const FGsSegno G = GsSegni[i];
+		if (GM->CurrentFloor != G.Piano) { GsSegni.RemoveAt(i); continue; }
+		if (FVector::Dist2D(MzPg->GetActorLocation(), G.Ultimo) < 400.f) { GsSegni.RemoveAt(i); if (FGsStoria* S = GsTrova(G.Storia)) GsEvento(GM, *S, FString::Printf(TEXT("segno %s finito"), *G.Id)); } }
 	// timer (anche quelli dei ripieghi delle meccaniche)
 	for (int32 i = GsTimer.Num() - 1; i >= 0; i--) if (Ora >= GsTimer[i].Fine) { const FGsTimer T = GsTimer[i]; GsTimer.RemoveAt(i); if (FGsStoria* S = GsTrova(T.Storia)) GsEvento(GM, *S, T.Id.StartsWith(TEXT("§")) ? T.Id.Mid(1) : FString::Printf(TEXT("timer %s finito"), *T.Id)); }
 }
@@ -396,4 +453,19 @@ TArray<FString> GolaStorieObiettivi(AGolaGameMode* GM)
 		FString L = FString::Printf(TEXT("%s — %s"), *S.Titolo, *F->Obiettivo); if (L.Len() > 78) L = L.Left(75) + TEXT("...");
 		Out.Add(L); if (Out.Num() >= 3) break; }
 	return Out;
+}
+
+// Ogni fotogramma (dal Tick del GameMode): chi corre nelle storie si muove davvero.
+void GolaStorieTickVeloce(AGolaGameMode* GM, float Dt)
+{
+	if (!GM || GsPedine.Num() == 0) return; AGolaCharacter* Pg = GsPg(GM);
+	for (int32 i = GsPedine.Num() - 1; i >= 0; i--) { FGsPedina& P = GsPedine[i]; ASkeletalMeshActor* A = nullptr;
+		for (const FGsAttore& X : GsAttori) if (X.Storia == P.Storia && X.Id == P.Chi && X.A.IsValid()) A = X.A.Get();
+		FGsStoria* S = GsTrova(P.Storia); if (!A || !S) { GsPedine.RemoveAt(i); continue; }
+		FVector L = A->GetActorLocation(); const FVector D = (P.Meta - L).GetSafeNormal2D();
+		L += D * 380.f * Dt; L.Z = GolaTerrenoAltezza(L.X, L.Y); A->SetActorLocation(L); if (!D.IsNearlyZero()) A->SetActorRotation(FRotator(0.f, D.Rotation().Yaw - 90.f, 0.f));   /* i corpi MakeHuman guardano lungo +Y */
+		GolaGroundRig(A, L.Z);
+		const float Dg = Pg ? FVector::Dist2D(Pg->GetActorLocation(), L) : 0.f; P.Lontano = Dg > P.Limite ? P.Lontano + Dt : 0.f;
+		if (FVector::Dist2D(L, P.Meta) < 200.f) { const FString Ev = P.Evento; GsAnima(A->GetSkeletalMeshComponent(), TEXT("CivIdle")); GsPedine.RemoveAt(i); GsEvento(GM, *S, Ev); }
+		else if (P.Lontano > 6.f) { const FString Chi = P.Chi; GsAnima(A->GetSkeletalMeshComponent(), TEXT("CivIdle")); GsPedine.RemoveAt(i); GsEvento(GM, *S, TEXT("perso ") + Chi); } }
 }

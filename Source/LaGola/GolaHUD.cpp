@@ -1339,7 +1339,7 @@ void AGolaHUD::DrawObjective(float W, float H) {
 	if (!Sub.IsEmpty()) Txt(Sub, X + 4 * S, Y + 38 * S, FS(), 0.95f, CDim);
 	{ float QY = Y + (Sub.IsEmpty() ? 46 : 64) * S; for (const FGolaQuest& Q : GM->Quests) { int32 H2 = Q.Have; if (Q.Type == 2) { int32 Tot = 0; for (auto& Kv : GM->Materials) Tot += Kv.Value; H2 = FMath::Min(Tot, Q.Need); }
 		Txt(FString::Printf(TEXT("%s  %d/%d%s"), *Q.Title, FMath::Min(H2, Q.Need), Q.Need, H2 >= Q.Need ? TEXT("  — consegna alla Gilda") : TEXT("")), X + 4 * S, QY, FS(), 0.9f, H2 >= Q.Need ? CGold : FLinearColor(0.85f, 0.8f, 0.7f)); QY += 17 * S; }
-	  { extern TArray<FString> GolaStorieObiettivi(AGolaGameMode* GM); for (const FString& MzLt : GolaStorieObiettivi(GM)) { Txt(MzLt, X + 4 * S, QY, FS(), 0.9f, FLinearColor(0.72f, 0.86f, 0.95f)); QY += 17 * S; } }   /* (21 nov) storie in corso */ }
+	  { extern TArray<FString> GolaStorieObiettivi(AGolaGameMode*); for (const FString& MzLt : GolaStorieObiettivi(GM)) { Txt(MzLt, X + 4 * S, QY, FS(), 0.9f, FLinearColor(0.72f, 0.86f, 0.95f)); QY += 17 * S; } }   /* (21 nov) storie in corso */ }
 	if (Where.IsZero()) return;
 	// segnalino nel mondo (o freccia sul bordo se è fuori dallo schermo)
 	const FVector Pt = Where + FVector(0, 0, 230.f); const float Dist = FVector::Dist(Pt, P->GetActorLocation()) / 100.f;

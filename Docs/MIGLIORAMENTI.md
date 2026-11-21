@@ -31,7 +31,7 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 - [x] Storie per Ghorza, Nerys, Tam, Hilde, Vedova Irma (21 nov).
 - [x] Confidenze per Orwen, Padre Aldo, Sela, Brannock, Hilde (21 nov).
 - [x] Battute per gli esiti della seconda e terza serie, dei personaggi e degli incontri (21 nov).
-- [ ] Meccaniche vere al posto dei ripieghi (codice): pedinamento, orme da seguire, furtività, duello non mortale, segni di gesso. Fatti: prezzi delle botteghe, oggetti nascosti nei piani.
+- [ ] Meccaniche vere al posto dei ripieghi (codice): restano furtività e duello non mortale. Fatti (da compilare): prezzi, oggetti nascosti, segni di gesso, orme, pedinamento.
 - [x] Storie in corso nell interfaccia, sotto l OBIETTIVO (21 nov, da verificare in foto).
 - [ ] Pagina del diario con le storie concluse e il loro esito (menu del personaggio).
 - [ ] Dungeon a sezioni, in testo (`Content_Raw\Dati\sezioni_cripte.txt`): standard delle porte fatto, 7 sezioni su 14, 3 intermezzi su 6.
