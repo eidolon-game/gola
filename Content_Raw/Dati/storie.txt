@@ -880,8 +880,8 @@ dialogo ysolde
 avvio piano>=21 !flag posta_fine
 comparsa postino_rifugio | Nonna Cinghia | Umano_04_DonnaAnziana | assente | 0-24
 
-@fase 1 | Al rifugio di metà Gola, una vecchia raccoglie la posta per la superficie.
-quando inizio {messaggio "Al rifugio una vecchia ti ferma con una scatola di latta piena di lettere legate con lo spago. «Tu risali, vero? Tre lettere. Nessuno le porta da un mese.»" materiale "Lettera per Soglia" +3 fase 2}
+@fase 1 | Una vecchia del rifugio di metà Gola porta la posta in città.
+quando inizio {messaggio "All argano una vecchia appena risalita dal rifugio di metà Gola ti ferma con una scatola di latta piena di lettere legate con lo spago. «Tu conosci la città, vero? Tre lettere. Io torno giù stasera.»" materiale "Lettera per Soglia" +3 fase 2}
 
 @fase 2 | Consegna le tre lettere a Soglia: alla fornaia Lucia, a Rosa la lavandaia, al capitano Dorn.
 dialogo dorn [!flag posta_dorn]
