@@ -66,8 +66,14 @@ void GolaVoragineCostruisci(UWorld* W, FVector GC, float RG, TArray<AActor*>& Fl
 			for (int32 i = 0; i <= NA; i++) { const float A = 360.f * i / NA; const float Ar = FMath::DegreesToRadians(A);
 				const float Rr = (j == NZ) ? 60.f : GvRaggio(RG, A, Zj) + 420.f + FMath::PerlinNoise2D(FVector2D(A / 9.f, Zj / 700.f)) * 260.f;
 				V.Add(FVector(FMath::Cos(Ar) * Rr, FMath::Sin(Ar) * Rr, Zj)); N.Add(FVector(-FMath::Cos(Ar), -FMath::Sin(Ar), 0.f)); UV.Add(FVector2D(A / 20.f, Zj / 600.f)); Cl.Add(FLinearColor::White); Tg.Add(FProcMeshTangent(-FMath::Sin(Ar), FMath::Cos(Ar), 0.f)); } }
-		for (int32 j = 0; j < NZ; j++) for (int32 i = 0; i < NA; i++) { const int32 a = j * (NA + 1) + i, b = a + 1, c = a + NA + 1, d = c + 1; T.Append({ a, b, c, b, d, c, a, c, b, b, c, d }); }   /* entrambe le facce: si vede da dentro comunque sia girata */
-		Tb->CreateMeshSection_LinearColor(0, V, T, N, UV, Cl, Tg, false); Tb->SetMaterial(0, MatRoccia); Tb->RegisterComponent(); }
+		/* (21 nov) tre fasce: roccia nei primi 12 m, sempre piu scura fino a ~26 m, poi nero. Uniforme, il fondo illuminato a 75 m sembrava un pavimento piatto ("uno stagno") */
+		TArray<int32> T1, T2; auto Fascia = [&](int32 j) -> TArray<int32>& { return j < 4 ? T : (j < 9 ? T1 : T2); };
+		for (int32 j = 0; j < NZ; j++) for (int32 i = 0; i < NA; i++) { const int32 a = j * (NA + 1) + i, b = a + 1, c = a + NA + 1, d = c + 1; Fascia(j).Append({ a, b, c, b, d, c, a, c, b, b, c, d }); }   /* entrambe le facce: si vede da dentro comunque sia girata */
+		extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta);
+		UMaterialInterface* MzScura = GcmPBR(Host, TEXT("rock_wall_13"), 700.f, FLinearColor(0.1f, 0.09f, 0.085f)); UMaterialInterface* MzNera = GcmPBR(Host, TEXT("rock_wall_13"), 700.f, FLinearColor(0.012f, 0.011f, 0.011f));
+		Tb->CreateMeshSection_LinearColor(0, V, T, N, UV, Cl, Tg, false); Tb->SetMaterial(0, MatRoccia);
+		Tb->CreateMeshSection_LinearColor(1, V, T1, N, UV, Cl, Tg, false); Tb->SetMaterial(1, MzScura ? MzScura : MatRoccia);
+		Tb->CreateMeshSection_LinearColor(2, V, T2, N, UV, Cl, Tg, false); Tb->SetMaterial(2, MzNera ? MzNera : MatRoccia); Tb->RegisterComponent(); }
 	// 1) LE PARETI: anelli sfalsati di pareti di caverna fotografiche, rivolte verso il centro, a raggio irregolare
 	int32 NP = 0;
 	if (Pareti.Num())
@@ -99,12 +105,12 @@ void GolaVoragineCostruisci(UWorld* W, FVector GC, float RG, TArray<AActor*>& Fl
 				const float L = R.FRandRange(900.f, 2600.f); const float Sz = L / Hc;
 				Inst(Catena, FTransform(FRotator(0, A, 0), GC + D * (RG - 380.f) + FVector(0, 0, -300.f - L * 0.5f), FVector(1.f, 1.f, Sz)), 14000.f); } } }
 	// 4) LA NEBBIA nel pozzo: riempie dal basso, color cenere con un velo rosso; dall'orlo si vede sparire tutto nel latte
-	if (ALocalFogVolume* F = W->SpawnActor<ALocalFogVolume>(GC + FVector(0, 0, -6200.f), FRotator::ZeroRotator)) {   /* (20 nov) prima la cima era a -3 m: dall orlo il pozzo sembrava un lago piatto e scuro. Ora parte a ~-32 m: si vedono le pareti scendere */
+	if (ALocalFogVolume* F = W->SpawnActor<ALocalFogVolume>(GC + FVector(0, 0, -3600.f), FRotator::ZeroRotator)) {   /* (21 nov, 2) di nuovo vicina all orlo ma NERA e densa: le pareti si vedono nei primi metri e poi spariscono nel buio (prima il fondo illuminato a 75 m sembrava un pavimento) */   /* (20 nov) prima la cima era a -3 m: dall orlo il pozzo sembrava un lago piatto e scuro. Ora parte a ~-32 m: si vedono le pareti scendere */
 		const float Sc = (RG * 0.95f) / ULocalFogVolumeComponent::GetBaseVolumeSize();   /* la base (500) e il raggio: il volume resta dentro il pozzo */
 		F->SetActorScale3D(FVector(Sc, Sc, 3000.f / ULocalFogVolumeComponent::GetBaseVolumeSize()));   /* cima a -3 m */   /* cima a ~ -6 m: niente nebbia sopra la città */
 		if (ULocalFogVolumeComponent* C = F->GetComponent()) {
-			C->SetRadialFogExtinction(0.1f); C->SetHeightFogExtinction(1.1f); C->SetHeightFogFalloff(1600.f); C->SetHeightFogOffset(-0.1f);   /* (14 nov) con Lumen le pareti prendevano luce dal cielo: buio piu vicino all orlo */   /* (14 nov) piu rada: dall alto era un disco pieno */
-			C->SetFogAlbedo(FLinearColor(0.02f, 0.016f, 0.016f)); C->SetFogEmissive(FLinearColor(0.012f, 0.0012f, 0.0008f)); C->SetFogPhaseG(0.2f);   /* (14 nov) nebbia scura che assorbe: prima chiara e illuminata dal cielo = latte bianco */ }
+			C->SetRadialFogExtinction(0.35f); C->SetHeightFogExtinction(3.f); C->SetHeightFogFalloff(900.f); C->SetHeightFogOffset(-0.1f);   /* (14 nov) con Lumen le pareti prendevano luce dal cielo: buio piu vicino all orlo */   /* (14 nov) piu rada: dall alto era un disco pieno */
+			C->SetFogAlbedo(FLinearColor(0.004f, 0.0035f, 0.0035f)); C->SetFogEmissive(FLinearColor(0.006f, 0.0006f, 0.0004f)); C->SetFogPhaseG(0.2f);   /* (14 nov) nebbia scura che assorbe: prima chiara e illuminata dal cielo = latte bianco */ }
 		FloorActors.Add(F); }
 	// 5) LE LUCI: un rosso sul fondo che respira, e uno più debole a metà che illumina la nebbia da dentro
 	if (APointLight* L = W->SpawnActor<APointLight>(GC + FVector(0, 0, -5200.f), FRotator::ZeroRotator)) { UPointLightComponent* C = L->PointLightComponent;

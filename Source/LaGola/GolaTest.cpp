@@ -134,11 +134,13 @@ void AGolaCharacter::PhotoTick(float Dt) {
 		bGodMode = true;
 		if (!bPhotoPrepared) { bPhotoPrepared = true; extern float GolaTerrenoAltezza(float X, float Y); const float Zt = GolaTerrenoAltezza(Zx, Zy);
 			if (PhotoStep == 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); if (GM->CurrentFloor > 0) GM->EnterCity(); }
-			else if (PhotoStep == 1) FreeCam(FVector(Zx, Zy, Zt + Zh), FRotator(-89.f, 0.f, 0.f));
+			else if (PhotoStep == 1) { FreeCam(FVector(Zx, Zy, Zt + Zh), FRotator(-89.f, 0.f, 0.f)); FString MzCmd; if (FParse::Value(FCommandLine::Get(), TEXT("fotocmd="), MzCmd, false)) { TArray<FString> MzCs; MzCmd.ParseIntoArray(MzCs, TEXT(";")); for (const FString& Cc : MzCs) PC->ConsoleCommand(Cc.Replace(TEXT("_"), TEXT(" "))); } }   /* -fotocmd=showflag.fog_0;r.X_1 : comandi prima degli scatti */
 			else if (PhotoStep == 2) { const FVector C(Zx - Zh * 0.5f, Zy - Zh * 0.5f, Zt + Zh * 0.45f); FreeCam(C, (FVector(Zx, Zy, Zt) - C).Rotation()); }
 			else { const FVector C(Zx, Zy - 2500.f, GolaTerrenoAltezza(Zx, Zy - 2500.f) + 170.f); FreeCam(C, FRotator(-3.f, 90.f, 0.f)); } }
 		const float Attesa = PhotoStep == 0 ? 10.f : 3.f;
-		if (PhotoStep > 0 && PhotoT >= Attesa && PhotoT - Dt < Attesa) Shot(*FString::Printf(TEXT("zona_%d"), PhotoStep));
+		if (PhotoStep > 0 && PhotoT >= Attesa && PhotoT - Dt < Attesa) { if (PC->PlayerCameraManager) for (int32 Mk = 0; Mk < 4; Mk++) { const FVector MzC = PC->PlayerCameraManager->GetCameraLocation(); const FVector MzF = (PC->PlayerCameraManager->GetCameraRotation() + FRotator(-3.f - Mk * 4.f, 0.f, 0.f)).Vector(); FHitResult MzH; FCollisionQueryParams MzQ; MzQ.bTraceComplex = true;
+			if (GetWorld()->LineTraceSingleByChannel(MzH, MzC, MzC + MzF * 30000.f, ECC_Visibility, MzQ) && MzH.GetComponent()) { const UStaticMeshComponent* MzS = Cast<UStaticMeshComponent>(MzH.GetComponent()); UE_LOG(LogTemp, Warning, TEXT("[ZONA] foto %d raggio %d: %s / %s / %s a %.0f m, quota %.0f"), PhotoStep, Mk, *GetNameSafe(MzH.GetActor()), *MzH.GetComponent()->GetName(), MzS && MzS->GetStaticMesh() ? *MzS->GetStaticMesh()->GetName() : TEXT("-"), MzH.Distance / 100.f, MzH.ImpactPoint.Z); } else UE_LOG(LogTemp, Warning, TEXT("[ZONA] foto %d raggio %d: niente"), PhotoStep, Mk); }
+			Shot(*FString::Printf(TEXT("zona_%d"), PhotoStep)); }
 		if (PhotoT >= Attesa + 0.6f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
 		return; } }
 	if (FParse::Param(FCommandLine::Get(), TEXT("fotofolla")) && GM) {
