@@ -870,3 +870,126 @@ dialogo ysolde
 3. Ysolde: Brannock sa tutto. È per questo che l'ho sposato: è l'unico che non mi ha mai chiesto di dimenticare Elia. Se trovi la fine del diario, portamela. Anche se è brutta.
   - Lo farò. -> fine {fine conf_ysolde_detto flag ysolde_diario affinita ysolde +10}
 # Prepara TRAMA T2 (il Lanternaio ha venduto casa tua): la casa lasciata "a qualcuno".
+
+# =====================================================================================================================
+# TERZA SERIE (21 nov): metà del gioco, piani 20-50. Il rifugio degli avventurieri (20,5) e la città si parlano.
+
+@storia posta | La posta del rifugio
+# Idea: al rifugio dei piani 20,5 gli avventurieri ti affidano lettere per Soglia. Consegnarle è facile; leggerle no.
+# Ogni lettera è una piccola storia, e una di esse è una richiesta d'aiuto mascherata.
+avvio piano>=21 !flag posta_fine
+comparsa postino_rifugio | Nonna Cinghia | Umano_04_DonnaAnziana | assente | 0-24
+
+@fase 1 | Al rifugio di metà Gola, una vecchia raccoglie la posta per la superficie.
+quando inizio {messaggio "Al rifugio una vecchia ti ferma con una scatola di latta piena di lettere legate con lo spago. «Tu risali, vero? Tre lettere. Nessuno le porta da un mese.»" materiale "Lettera per Soglia" +3 fase 2}
+
+@fase 2 | Consegna le tre lettere a Soglia: alla fornaia Lucia, a Rosa la lavandaia, al capitano Dorn.
+dialogo dorn [!flag posta_dorn]
+1. Capitano Dorn: Per me? (La apre. Legge due volte.) ...Un mio uomo. Disertore, dicono qui. Scrive che è al rifugio, che non torna perché laggiù è utile, e che gli dispiace. (Piega la lettera.) Hai letto?
+  - No. -> 2
+  - Sì. Non è un disertore. -> 3
+2. Capitano Dorn: Bene. Allora non sai che se lo scrivo nel rapporto lo impiccano. (La lettera finisce nel fuoco.) Non è mai arrivata.
+  - (Annuisci.) -> fine {materiale "Lettera per Soglia" -1 flag posta_dorn affinita dorn +10}
+3. Capitano Dorn: Per la legge sì. Per me... (la lettera finisce nel fuoco) non è mai arrivata. E tu non l'hai mai letta.
+  - Mai. -> fine {materiale "Lettera per Soglia" -1 flag posta_dorn affinita dorn +15}
+dialogo madre_nella_p [!flag posta_rosa]
+1. Rosa la lavandaia: Una lettera? Io non so leggere. Me la leggi tu? (È di suo fratello, dal rifugio. Scrive che ha visto una bambina scalza camminare nel buio del piano 23, cantando. Chiede se Nella sta bene.)
+  - [esito cani=cani_salva] Nella sta bene. Dorme con la candela. -> 2
+  - (Le leggi solo i saluti.) -> 3
+  - (Le leggi tutto.) -> 4
+2. Rosa la lavandaia: Allora scrivigli che sta bene. Che stiamo bene. (Ti dà due monete per la risposta. Non le hai chieste.)
+  - (Le prendi, per non offenderla.) -> fine {materiale "Lettera per Soglia" -1 flag posta_rosa monete +2}
+3. Rosa la lavandaia: Solo i saluti? Che fratello pigro. (Ride.)
+  - (Sorridi.) -> fine {materiale "Lettera per Soglia" -1 flag posta_rosa}
+4. Rosa la lavandaia: (Lunga pausa.) Una bambina scalza che canta. Laggiù. (Va a controllare il letto di Nella. Torna.) Dorme. Dorme. Grazie, Discensore.
+  - (Te ne vai.) -> fine {materiale "Lettera per Soglia" -1 flag posta_rosa flag nella_doppia}
+dialogo lucia_p [!flag posta_lucia]
+1. Lucia la fornaia: Dal rifugio? Non conosco nessuno al rifugio. (Apre. Diventa bianca.) È la calligrafia di mio fratello. Bruno. È morto da cinque anni.
+  - [esito lettere=lettere_sorella] Lo so. L'ho visto. -> 2
+  - Cosa scrive? -> 3
+2. Lucia la fornaia: Allora è vero. È ancora laggiù. (Stringe la lettera.) Scrive che è guarito un po'. Che il pane che gli hai portato era buono. Che non devo aspettarlo. (Ride e piange insieme.) Non l'ho mai aspettato. Ho solo fatto il pane.
+  - (Resti con lei un momento.) -> fine {materiale "Lettera per Soglia" -1 flag posta_lucia affinita orwen +5}
+3. Lucia la fornaia: Scrive: "Non mandare nessuno. Il quarantunesimo sa dove sono." (Ti guarda.) Il quarantunesimo. Sei tu?
+  - Sì. -> fine {materiale "Lettera per Soglia" -1 flag posta_lucia flag lucia_sa}
+  - No. -> fine {materiale "Lettera per Soglia" -1 flag posta_lucia}
+quando inizio {comparsa lucia_p cimitero comparsa madre_nella_p esuli}
+comparsa lucia_p | Lucia la fornaia | Umano_02_DonnaAdulta | assente | 6-20
+comparsa madre_nella_p | Rosa la lavandaia | Umano_02_DonnaAdulta | assente | 6-20
+quando giorni 3 {fase 3}
+
+@fase 3 | Hai consegnato la posta? Torna al rifugio con le risposte.
+quando piano 21 {fine posta_consegnata monete +60 messaggio "Nonna Cinghia conta le risposte, una per una, e ti dà sessanta monete in rame. «La prossima volta portane di più. Qui sotto le lettere sono l'unica cosa che sale.»"}
+
+# Epiloghi: posta_consegnata apre la posta come servizio fisso (lettere nuove ogni 10 giorni, ognuna scritta: da aggiungere).
+# nella_doppia: una seconda Nella cammina nei piani 20-30 (indizio sulla ninna nanna; TRAMA 8.3).
+
+@storia orologiaio | L'orologiaio che ripara i giorni
+# Idea: dopo il piano 30 un orologiaio arriva a Soglia e vende orologi che vanno all'indietro. Chi ne compra uno ricorda giorni che non ha vissuto.
+# Si indaga su chi sia (un sopravvissuto del Tempo Rotto, prepara Tam e il Cronomante) e si decide se cacciarlo o lasciarlo.
+avvio piano>=31 giorno>=12 !flag orologiaio_fine
+comparsa orologiaio | Mastro Secondo | Umano_03_UomoAnziano | mercato | 9-17
+comparsa cliente_orologio | Giulia la sarta | Umano_02_DonnaAdulta | mercato | 9-17
+
+@fase 1 | Al mercato c'è un banco di orologi nuovo. La gente fa la fila.
+dialogo orologiaio
+1. Mastro Secondo: Orologi, Discensore. Vanno all'indietro: così si ricorda meglio. Uno solo a testa. (Ha le mani giovani e la faccia vecchissima. O il contrario: non riesci a deciderlo.)
+  - [monete>=40] Ne prendo uno. -> 2
+  - Da dove vieni? -> 3
+  - Perché all'indietro? -> 4
+2. Mastro Secondo: (Te lo mette in mano. Ticchetta al contrario. Per un attimo ricordi una zuppa con tua sorella, una sera che non c'è mai stata. Ma il sapore è vero.)
+  - (Lo tieni.) -> fine {monete -40 oggetto "Orologio all'indietro" fase 2 gola +2}
+3. Mastro Secondo: Dal piano trentuno. Cioè dal settantuno. Cioè da ieri. Scusa: lì sotto i piani si confondono.
+  - Lì sotto c'è un ragazzo elfo? Si chiama Tam. -> 5
+  - (Lo guardi meglio.) -> 4
+4. Mastro Secondo: Perché in avanti ci vanno tutti, e là non c'è niente di buono. All'indietro trovi le cose che hai perso. Anche quelle che non avevi.
+  - (Te ne vai.) -> fine {fase 2}
+5. Mastro Secondo: (Si ferma. Per la prima volta ti guarda negli occhi.) Disegna sui muri. La stessa canzone, ogni giorno, per anni. Non invecchia. Cioè invecchia, ma dall'altra parte. Digli... no. Non digli niente. Lui lo sa già.
+  - (Sela deve saperlo.) -> fine {fase 2 flag tam_notizia}
+
+@fase 2 | Nei giorni seguenti a Soglia la gente si ricorda cose che non sono successe.
+dialogo cliente_orologio
+1. Giulia la sarta: Mi ricordo il matrimonio di mia figlia. Bellissimo. Io non ho figlie. (Ride, con gli occhi lucidi.) Ma era così bello. Non voglio restituire l'orologio. Tu?
+  - Quei ricordi non sono tuoi. -> 2
+  - Tienilo, se ti fa felice. -> fine {fase 3 flag orologi_lasciati}
+2. Giulia la sarta: E di chi sono, allora? Di qualcuno che li ha persi laggiù, forse. Qualcuno deve ricordarli. Perché non io?
+  - (Non sai cosa rispondere.) -> fine {fase 3}
+dialogo sela [flag tam_notizia]
+1. Sela: Un orologiaio dal piano trentuno. Che ha visto Tam. (Si siede, lentamente, come una persona vecchia.) Dove? Quando? ...No. Non dirmelo. Se me lo dici, scendo. E se scendo, non torno.
+  - È vivo. Disegna la ninna nanna. -> fine {affinita sela +15 flag sela_sa_tam}
+  - (Taci.) -> fine
+
+@fase 3 | Il Tempio vuole l'orologiaio sulla pira: "stregoneria del tempo". Decidi.
+dialogo padre_aldo
+1. Padre Aldo: L'Alto Lettore dice che l'orologiaio è un'eresia che cammina. Domani lo prendono. Tu l'hai conosciuto. È pericoloso?
+  - Sì. Che lo prendano. -> fine {fine orologiaio_rogo muore orologiaio voce "Hanno bruciato l'orologiaio. Da quel giorno tutti gli orologi della città vanno avanti di un'ora, e nessuno sa perché."}
+  - No. Avvertilo. -> 2
+2. Padre Aldo: (Annuisce.) Stanotte, alle mura. Porta tu l'avviso: a me non crederebbe.
+  - (Vai alle mura di notte.) -> fine {fase 4}
+
+@fase 4 | Di notte, alle mura: avverti l'orologiaio.
+quando luogo mura ore 22-4 {fine orologiaio_salvo parte orologiaio flag orologio_dono voce "L'orologiaio è sparito nella notte. Sul suo banco, al mattino, un solo orologio che va avanti, con un biglietto: «Per il quarantunesimo. Quando sarà ora.»"}
+
+# Epiloghi:
+# orologio_dono  -> un orologio che va avanti: nel finale (TRAMA, Tempo Rotto/Cronomante) concede un secondo tentativo in uno scontro (una volta).
+# orologiaio_rogo -> tutti gli orologi di Soglia avanti di un'ora (dettaglio permanente nell'interfaccia: l'ora mostrata è sbagliata di un'ora).
+
+@storia lanterna_spenta | La lanterna che non si spegne
+# Idea: seguito di "La lanterna dei Varro" se hai mentito al padre. Venti giorni dopo la lanterna è ancora accesa, e si accende anche di notte a Lio, laggiù.
+# Si chiude la ferita della bugia, oppure no.
+avvio flag stoesito:varro=varro_bugia giorno>=20 !flag lanterna_spenta_fine
+
+@fase 1 | La lanterna del vecchio Varro è ancora accesa sul banco, dopo venti giorni.
+dialogo varro_padre
+1. Corrado Varro: Non si spegne. Ci ho versato dentro l'acqua. Brucia sott'acqua. (Ti guarda.) Le lanterne lo sanno, ragazzo. Te l'avevo detto. Perché non si spegne?
+  - Perché Lio è vivo. Ti ho mentito. -> 2
+  - Non lo so. -> 3
+2. Corrado Varro: (Non si arrabbia. È peggio.) Lo sapevo. Una notte l'ho sognato che mi chiedeva scusa. Dov'è?
+  - Nascosto. Debiti. Ti porto da lui. -> fine {fase 2}
+3. Corrado Varro: Allora la terrò accesa finché lo sai.
+  - (Te ne vai.) -> fine {fine lanterna_sempre voce "La lanterna del vecchio Varro brucia ancora, dopo un mese. Qualcuno dice che è un miracolo. Lui dice che è una domanda."}
+comparsa varro_padre | Corrado Varro | Umano_03_UomoAnziano | mercato | 7-18
+
+@fase 2 | Porta il vecchio Varro da Lio, dietro il quartiere degli esuli.
+comparsa lio | Lio Varro | Umano_01_UomoAdulto | assente | 0-24
+quando inizio {comparsa lio esuli}
+quando luogo esuli {scena varro_abbraccio fine lanterna_riunita voce "Il vecchio Varro ha spento la sua lanterna, stamattina. Con un soffio solo." affinita maud +5}
