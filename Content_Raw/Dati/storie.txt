@@ -1,0 +1,439 @@
+# STORIE E COSE CHE SUCCEDONO a Soglia e nella Gola (21 nov). Formato in Docs\QUEST_SECONDARIE.md.
+# Regole: ogni storia ha un'idea sua, le scelte cambiano il mondo in modo visibile, niente "porta dieci X".
+# Corpi delle comparse: Umano_01_UomoAdulto, Umano_02_DonnaAdulta, Umano_03_UomoAnziano, Umano_04_DonnaAnziana, Umano_05_Ragazzo, Umano_06_Ragazza.
+
+# =====================================================================================================================
+@storia varro | La lanterna dei Varro
+# Idea: un figlio dato per morto nella Gola è vivo e si nasconde dai debiti. Indagine tra Soglia e i piani 2-3.
+# Il giocatore crede di cercare un cadavere; trova un vigliacco, e deve decidere cosa dire a due vecchi.
+avvio piano>=2 giorno>=2 !flag varro_fine
+comparsa varro_padre | Corrado Varro | Umano_03_UomoAnziano | mercato | 7-18
+comparsa varro_madre | Agnese Varro | Umano_04_DonnaAnziana | casa_varro | 0-24
+comparsa lio | Lio Varro | Umano_01_UomoAdulto | assente | 0-24
+comparsa usuraio | Bastiano Sette | Umano_01_UomoAdulto | locanda | 18-2
+
+@fase 1 | Il vecchio Varro, al mercato, vende lanterne. Una non è in vendita.
+dialogo varro_padre
+1. Corrado Varro: Questa no. Questa non si vende. Era di mio figlio Lio: l'hanno trovata al piano due, accesa. Accesa, capisci? Dopo nove giorni.
+  - Chi l'ha trovata? -> 2
+  - Una lanterna non resta accesa nove giorni. -> 3
+  - Mi dispiace. Devo andare. -> fine_rimanda
+2. Corrado Varro: Una squadra della Gilda. Dicono che vicino c'erano dei segni col gesso, sui muri. Frecce. Lio segnava sempre la strada, da bambino lo faceva anche in casa. Mia moglie dice che è morto. Io dico che ha lasciato le frecce perché qualcuno le seguisse.
+  - Le seguirò io. -> fine {fase 2 flag varro_accettata affinita varro_padre +10 voce "Il vecchio Varro ha trovato qualcuno disposto a cercare suo figlio."}
+  - Le frecce si cancellano, nella Gola. -> 4
+3. Corrado Varro: Lo so. È per questo che non dormo. Se fosse morto, si sarebbe spenta. Le lanterne lo sanno.
+  - Allora andiamo a vedere chi l'ha tenuta accesa. -> 2
+4. Corrado Varro: Allora non scendere. Io aspetto. Sono bravo ad aspettare: ho fatto le lanterne per quarant'anni.
+  - (Te ne vai.) -> fine_rimanda
+  - ...Va bene. Scendo. -> fine {fase 2 flag varro_accettata}
+
+@fase 2 | Segui le frecce di gesso di Lio al piano 2.
+quando piano 2 {messaggio "Su un muro, all'altezza degli occhi, c'è una freccia di gesso. Sotto, piccolo, un nome: LIO." segno gesso_lio 6}
+quando segno gesso_lio finito {fase 3 messaggio "L'ultima freccia non punta più in basso. Punta in su, verso la corda. Accanto, una riga storta: «Non dite a papà.»"}
+
+@fase 3 | Le frecce di Lio tornavano su. Qualcuno a Soglia sa dove si nasconde.
+dialogo oste
+1. Garin: Lio Varro? Vivo? ...Abbassa la voce. Lio aveva un debito con Bastiano Sette, quello che presta soldi a chi scende. Se uno muore nella Gola, il debito muore con lui. Capisci il conto?
+  - Si è finto morto per non pagare. -> 2
+  - Dove lo trovo? -> 3
+2. Garin: Si è finto morto per non far pagare i suoi. Bastiano i debiti dei morti li va a riscuotere dalle famiglie. Ma se il morto è vivo, la famiglia è salva e lui no. Cerca nelle fogne, dove dormono quelli che non esistono più.
+  - Grazie, Garin. -> fine {fase 4}
+3. Garin: Nelle fogne, sotto il lavatoio. Ma se lo trovi tu, lo trova anche Bastiano: ti sta guardando da quando sei entrato.
+  - Che guardi. -> fine {fase 4 flag varro_bastiano_sa}
+  - Allora esco dal retro. -> fine {fase 4}
+
+@fase 4 | Trova Lio nelle fogne, sotto il lavatoio.
+quando luogo fogne {luogo lio fogne}
+dialogo lio
+1. Lio Varro: Non urlare. Ti prego. Chi ti manda, Bastiano? ...Mio padre. Ha ancora la lanterna, vero? Gliel'ho lasciata accesa apposta. Pensavo che così avrebbe smesso di aspettare.
+  - Ha fatto il contrario. Ti aspetta ogni giorno. -> 2
+  - Quanto devi a Bastiano? -> 3
+2. Lio Varro: Lo so. Lo so! Credi che non lo sappia? Ma se torno, Bastiano si prende la bottega. Le lanterne di mio padre. Quarant'anni. Meglio un figlio morto che un vecchio in mezzo alla strada.
+  - Tuo padre preferirebbe la strada. -> 4
+  - Quanto devi? -> 3
+3. Lio Varro: Trecento monete. Ho perso tutto ai dadi di Garin, una notte. Una notte sola.
+  - [monete>=300] Le pago io. Torna a casa. -> fine {monete -300 fase 5 flag varro_pagato affinita varro_padre +30 onore +5}
+  - Torni a casa e affrontiamo Bastiano insieme. -> fine {fase 5 flag varro_scontro}
+  - Resta qui. Ai tuoi dirò che sei morto bene. -> fine {fase 5 flag varro_segreto gola +2}
+  - Ti porto da Bastiano. Il debito è tuo. -> fine {fase 5 flag varro_venduto onore -5}
+4. Lio Varro: ...Davvero lo dice? Lo direbbe. È quel genere di uomo.
+  - Allora torna. Al debito ci penso con te. -> 3
+
+@fase 5 | Decidi come finisce la storia dei Varro.
+dialogo usuraio [flag varro_scontro]
+1. Bastiano Sette: Il morto cammina. Bel miracolo. I miracoli costano, Discensore: trecento, più gli interessi del funerale.
+  - [forza>=9] (Lo sbatti contro il bancone.) Il debito è chiuso. -> fine {fine varro_forza onore -3 crimine aggressione 1 voce "Bastiano Sette ha un occhio nero e un debito in meno."}
+  - [spirito>=9] Un usuraio che riscuote dai morti. Lo sa la Chiesa? La decima la paghi? -> 2
+  - Ti porto un dente del Re delle Ossa. Vale più di trecento monete. -> fine {fase 6 flag varro_baratto}
+2. Bastiano Sette: ...Va bene. Va bene! Il debito è chiuso. Ma tu non sei mai stato qui.
+  - Non ci sono mai stato. -> fine {fine varro_ricatto voce "Bastiano Sette ha chiuso un debito. Nessuno sa perché."}
+dialogo varro_padre [flag varro_pagato]
+1. Corrado Varro: (Lio è dietro di te. Il vecchio posa la lanterna sul banco, la apre e soffia.) Adesso posso spegnerla.
+  - (Lasci soli padre e figlio.) -> fine {fine varro_casa oggetto "Lanterna dei Varro" prezzi lanterne -30% voce "Lio Varro è tornato dalla Gola. Dicono che non l'abbia mai lasciata: dicono un sacco di cose."}
+dialogo varro_padre [flag varro_segreto]
+1. Corrado Varro: Allora? Le frecce dove portavano?
+  - In fondo. Ha combattuto. Non ha sofferto. -> 2
+  - Portavano su. È vivo. -> fine {fase 5 togli varro_segreto flag varro_scontro}
+2. Corrado Varro: (Annuisce a lungo.) Grazie. Adesso la spengo. (Non la spegne.)
+  - (Te ne vai.) -> fine {fine varro_bugia dopo 20 varro_lanterna_accesa}
+dialogo usuraio [flag varro_venduto]
+1. Bastiano Sette: Il morto cammina, e cammina verso di me. Tieni, per il disturbo. Il vecchio pagherà comunque: la bottega è mia da stamattina.
+  - (Prendi le monete.) -> fine {monete +60 fine varro_venduto prezzi lanterne +40% parte varro_padre voce "Il vecchio Varro ha chiuso bottega. Lio lavora per Bastiano Sette, adesso."}
+
+@fase 6 | Porta a Bastiano un dente del Re delle Ossa (piano 10).
+quando uccidi Re delle Ossa {materiale "Dente del Re delle Ossa" +1}
+dialogo usuraio [materiale "Dente del Re delle Ossa">=1]
+1. Bastiano Sette: (Pesa il dente. Lo morde, come le monete.) ...Il debito è chiuso. Mi piaci, Discensore. Se ti serve un prestito...
+  - Mai. -> fine {materiale "Dente del Re delle Ossa" -1 fine varro_baratto affinita varro_padre +25}
+
+# Epiloghi (cose che restano nel mondo):
+# varro_casa    -> Lio aiuta il padre al banco; le lanterne costano meno; Corrado ti regala la lanterna (luce più ampia nei piani).
+# varro_forza   -> Bastiano manda due scagnozzi una notte (evento agguato), Lio torna a casa.
+# varro_ricatto -> Bastiano diventa un informatore (voci sui Discensori morti).
+# varro_bugia   -> dopo 20 giorni la lanterna è ancora accesa sul banco; il vecchio la guarda tutto il giorno (evento: varro_lanterna_accesa).
+# varro_venduto -> la bottega delle lanterne diventa di Bastiano; il vecchio non c'è più al mercato.
+
+# =====================================================================================================================
+@storia cani | La notte dei cani
+# Idea: una notte tutti i cani di Soglia ululano verso la Gola. Una bambina cammina nel sonno verso l'orlo e nessuno se ne accorge.
+# È una corsa contro il tempo, di notte, senza segnalino: si seguono gli ululati e le impronte nel fango.
+avvio giorno>=4 ore 22-3 !flag cani_fine
+comparsa nella | Nella | Umano_06_Ragazza | orlo_nord | 22-4
+comparsa madre_nella | Rosa la lavandaia | Umano_02_DonnaAdulta | lavatoio | 0-24
+
+@fase 1 | I cani di Soglia ululano tutti nella stessa direzione.
+quando inizio {messaggio "Tutti i cani di Soglia ululano insieme, voltati verso la Gola. Poi tacciono, tutti nello stesso momento." timer cani 150}
+dialogo madre_nella
+1. Rosa la lavandaia: Nella! Avete visto Nella? Era a letto. Il letto è freddo. Le scarpe ci sono, ci sono le scarpe, è uscita scalza...
+  - Dove dormiva? Le impronte partono da lì. -> fine {fase 2 orme nella orlo_nord}
+  - Cerchi al lavatoio, io vado verso l'orlo. -> fine {fase 2 orme nella orlo_nord}
+
+@fase 2 | Segui le impronte scalze fino all'orlo, prima che sia tardi.
+quando vicino nella 3 {fase 3}
+quando timer cani finito {fine cani_tardi muore nella voce "Hanno trovato le impronte di una bambina fino alla staccionata dell'orlo. Oltre, niente." flag cani_lutto}
+
+@fase 3 | Nella è in piedi sull'orlo, a occhi aperti, e canta.
+dialogo nella
+1. Nella: (Canta, a occhi aperti, guardando giù.) «...dormi, che il pozzo ti tiene la mano, dormi che il fondo è lontano lontano...»
+  - (La prendi in braccio piano, senza svegliarla.) -> 2
+  - Nella! Svegliati! -> 3
+  - (Ascolti fino alla fine.) -> 4
+2. Nella: (Si stringe a te. Nel sonno sussurra:) Il bambino nel pozzo ha freddo. Vuole che la mamma canti più forte.
+  - (La riporti a casa.) -> fine {fine cani_salva affinita madre_nella +40 flag verso_ninna_1 voce "La figlia della lavandaia camminava nel sonno verso l'orlo. L'ha riportata a casa un Discensore."}
+3. Nella: (Sobbalza. Il piede scivola sul bordo. La prendi per il polso all'ultimo.) ...Dove sono? Perché è buio? Mamma!
+  - (La riporti a casa.) -> fine {fine cani_paura affinita madre_nella +20 voce "La figlia della lavandaia ha rischiato di cadere nella Gola. Ora non dorme più senza una candela."}
+4. Nella: «...e quando ti svegli il mondo è finito.» (Si volta. Ti vede. Sorride come una persona grande.) Lui dice che tu lo sai già.
+  - (La porti via di corsa.) -> fine {fine cani_ascolto gola +3 flag verso_ninna_1 flag nella_strana affinita madre_nella +25}
+
+# Epiloghi:
+# cani_salva / cani_paura / cani_ascolto -> Rosa ti lava i vestiti gratis (Vuoto -5 una volta a settimana al lavatoio).
+# verso_ninna_1 -> primo verso della ninna nanna (serve al finale segreto, TRAMA 8.3): non lo spieghiamo, lo si scopre.
+# nella_strana  -> da quel giorno Nella disegna sui muri come Tam (indizio: Tam e la ninna nanna).
+# cani_tardi    -> una piccola tomba nuova al cimitero, Rosa non lavora più.
+
+# =====================================================================================================================
+@storia ladro | Il ladro gentile
+# Idea: il borsaiolo del mercato (quello che oggi ti ruba) ruba solo ai mercanti del sale e lascia le monete sulle soglie dei poveri.
+# Lo si pedina per i vicoli; poi si sceglie da che parte stare. Cambia i prezzi del mercato.
+avvio giorno>=3 flag borseggio_subito !flag ladro_fine
+comparsa ladro | Fil il Gatto | Umano_05_Ragazzo | mercato | 9-17
+comparsa mercante_sale | Ottone Salnitro | Umano_01_UomoAdulto | mercato | 8-18
+
+@fase 1 | Il ladro che ti ha derubato è di nuovo al mercato. Stavolta segui lui.
+quando inizio {messaggio "Riconosci il ragazzo che ti ha alleggerito la borsa. Ruba di nuovo, a un mercante del sale, e scappa verso i vicoli bassi."}
+quando pedina ladro bassifondi 900 {fase 2}
+quando perso ladro {messaggio "L'hai perso tra i panni stesi. Domani al mercato ci sarà di nuovo." fase 1}
+
+@fase 2 | Nei vicoli dei Bassifondi il ragazzo lascia monete sulle soglie delle case.
+dialogo ladro
+1. Fil il Gatto: Ah. Tu. Ti ridò le tue, se vuoi: le tue erano poche. Quelle di Salnitro no: lui pesa il sale con un sasso nel piatto da vent'anni.
+  - Chi ti dà il diritto? -> 2
+  - Quanto ruba Salnitro? -> 3
+  - Restituisci tutto o ti porto da Dorn. -> 4
+2. Fil il Gatto: La fame. È un diritto che ti viene da solo, sai? Non serve un re.
+  - E se ti prendono? -> 3
+3. Fil il Gatto: Un quinto di ogni sacco. Lo vende ai poveri che non sanno leggere la bilancia. Domani notte entro nel suo magazzino e mi riprendo il sasso. Senza il sasso, tutto il quartiere vede.
+  - Vengo con te. -> fine {fase 3 flag ladro_complice}
+  - Lo smaschero io, con le buone. -> fine {fase 4}
+  - Ti porto da Dorn. -> 4
+4. Fil il Gatto: (Guarda i tetti, poi te.) Provaci.
+  - (Lo afferri.) -> fine {fine ladro_arrestato affinita dorn +15 rep Umani +2 prezzi sale +10% voce "Hanno preso Fil il Gatto. Nei Bassifondi qualcuno ha sputato sulla porta della caserma."}
+  - (Lo lasci andare.) -> fine {fase 4}
+
+@fase 3 | Di notte, nel magazzino del sale: trova il sasso nella bilancia senza farti vedere.
+quando luogo magazzino_sale ore 22-4 {furtivo magazzino_sale 2}
+quando furtivo riuscito {fine ladro_colpo prezzi sale -25% rep Umani +3 flag fil_amico voce "Qualcuno ha appeso la bilancia di Salnitro in piazza, col sasso dentro. Il sale costa meno da stamattina."}
+quando furtivo scoperto {crimine furto 2 fine ladro_scoperto voce "Due ladri nel magazzino del sale, stanotte. Uno è scappato. L'altro... era un Discensore?"}
+
+@fase 4 | Mostra a tutti la bilancia truccata di Salnitro, in pieno giorno.
+dialogo mercante_sale
+1. Ottone Salnitro: Sale nero, sale grigio, sale della Gola! Un Discensore! Per te prezzo da Gilda.
+  - Pesami una libbra. Sulla bilancia di Maud, però. -> 2
+  - [spirito>=8] Sai cosa dice la Chiesa di chi ruba sulla decima del sale? -> 3
+2. Ottone Salnitro: (Impallidisce.) La bilancia di Maud è... starata, lo sanno tutti.
+  - (Ad alta voce, per il mercato:) Allora pesiamo su tutte e due. -> fine {fine ladro_smascherato prezzi sale -15% affinita maud +10 flag fil_amico voce "Salnitro ha dovuto pesare il sale davanti a tutti. Mancava un quinto."}
+3. Ottone Salnitro: ...Quanto vuoi?
+  - Niente. Voglio che la bilancia la tolga tu, oggi. -> fine {fine ladro_smascherato prezzi sale -15% flag fil_amico}
+  - Cento monete e non ho visto niente. -> fine {monete +100 fine ladro_corrotto onore -5 voce "Il ragazzo dei Bassifondi dice che i Discensori sono tutti uguali."}
+
+# Epiloghi:
+# fil_amico -> Fil diventa un informatore: ti dice ogni giorno una voce dei Bassifondi, e il borseggio smette per te.
+# ladro_arrestato -> Fil va alla Torre della Vigilanza; dopo 15 giorni esce grigio (evento): la Torre consegna al Tempio.
+
+# =====================================================================================================================
+@storia predicatore | Il predicatore del pozzo
+# Idea: un uomo predica in piazza che la Gola non è una maledizione ma un abbraccio. La folla ascolta sempre di più.
+# Si sceglie se ribattere, denunciarlo o ascoltarlo. Ritorna, in ogni caso, e la seconda volta è grigio.
+avvio piano>=5 giorno>=6 !flag predicatore_fine
+comparsa predicatore | Fratello Ermes | Umano_03_UomoAnziano | piazza | 10-16
+
+@fase 1 | In piazza un uomo scalzo predica sulla Gola. Una piccola folla lo ascolta.
+quando inizio {folla piazza predicatore 12}
+dialogo predicatore
+1. Fratello Ermes: ...e voi la chiamate fame, la Gola! Io la chiamo ritorno. Tutto quello che cade torna a casa. I vostri morti non sono persi: sono arrivati. Tu, Discensore! Tu che scendi: dimmi che laggiù non c'è pace.
+  - Laggiù ci sono mostri che mangiano bambini. -> 2
+  - [spirito>=10] La pace dei morti la promettono tutti, fratello. Tu cosa prometti ai vivi? -> 3
+  - (Ascolti.) -> 4
+2. Fratello Ermes: Anche qui sopra, figliolo. Solo che qui li chiamiamo esattori.
+  - (La folla ride. Te ne vai.) -> fine {fase 2 voce "Il predicatore scalzo ha zittito un Discensore, ieri in piazza."}
+  - Ti denuncio alla Chiesa. -> fine {fase 3}
+3. Fratello Ermes: (Tace. La folla aspetta.) ...Niente. Non prometto niente ai vivi. Hai ragione. (Se ne va. Metà della folla lo segue, metà resta a guardarti.)
+  - (Lo lasci andare.) -> fine {fine predicatore_dibattito rep Umani +3 onore +3 voce "Un Discensore ha fatto tacere il predicatore. Dicono che il vecchio piangesse, andando via."}
+4. Fratello Ermes: Vieni stasera al pozzo vecchio, dietro il cimitero. Porta una candela spenta. Ti mostro perché non ho più paura.
+  - Ci sarò. -> fine {fase 4}
+  - No. -> fine {fase 2}
+
+@fase 2 | Il predicatore torna ogni giorno in piazza. La folla cresce.
+quando giorni 5 {fase 5 messaggio "Le campane del Tempio suonano a raccolta. In piazza c'è una pira."}
+
+@fase 3 | Dillo a Padre Aldo, o all'Alto Lettore.
+dialogo padre_aldo
+1. Padre Aldo: Un predicatore del pozzo. (Si passa la mano sul viso.) Se lo dici al Lettore, lo bruciano domani. Se lo dici a me, lo avverto e lo faccio sparire dalla città. Hai scelto me: perché?
+  - Avvertilo. -> fine {fine predicatore_esule affinita padre_aldo +20 parte predicatore}
+  - Perché tu lo porti al Lettore. -> fine {fase 5 affinita padre_aldo -20}
+
+@fase 4 | Di notte, al pozzo vecchio dietro il cimitero, con una candela spenta.
+quando luogo pozzo_vecchio ore 21-3 {scena predicatore_pozzo}
+dialogo predicatore
+1. Fratello Ermes: Accendila. (La candela si accende da sola, appena la tieni sopra il pozzo. La fiamma è bianca, poi grigia.) Senti? Non brucia. Laggiù non brucia niente.
+  - (Spegni la candela.) È un trucco. -> fine {fine predicatore_trucco}
+  - Chi te l'ha insegnato? -> 2
+2. Fratello Ermes: Una donna velata. Al Tempio la chiamano vedova. Mi ha detto che il bambino laggiù ha bisogno di qualcuno che lo aspetti con una candela.
+  - (Te ne vai, in silenzio.) -> fine {fine predicatore_setta gola +4 flag indizio_badessa}
+
+@fase 5 | In piazza, il predicatore sulla pira.
+quando luogo piazza {scena rogo_predicatore}
+dialogo predicatore
+1. Fratello Ermes: (Legato al palo, ti trova tra la folla.) Discensore! Quando arrivi in fondo, salutamelo.
+  - (Distogli lo sguardo.) -> fine {fine predicatore_rogo muore predicatore gola +2 flag rogo_visto}
+  - [forza>=10] (Tagli le corde e scappate tra la folla.) -> fine {fine predicatore_salvato crimine eresia 3 rep Umani -5 flag ermes_vivo}
+
+# Epiloghi:
+# predicatore_rogo    -> la cenere della pira finisce al Tempio "come le altre" (indizio di TRAMA T3, senza spiegarlo).
+# predicatore_salvato -> sei ricercato dalla Chiesa per qualche giorno; Ermes ricompare al piano 20,5 tra gli avventurieri.
+# gli altri esiti     -> dopo 25 giorni Ermes torna in piazza, grigio, e non parla più: sta in piedi dove predicava (evento predicatore_grigio).
+
+# =====================================================================================================================
+@storia anniversario | L'anniversario
+# Idea: tre nani di Vorrmund arrivano a Soglia per riportare Brannock a casa: ha sposato un'umana (Ysolde) e per i nani è un tradimento.
+# Non si risolve solo con le armi: c'è un'usanza nanica da scoprire, e Ysolde ha un'opinione.
+avvio piano>=12 giorno>=8 !flag anniversario_fine
+comparsa nano_capo | Dagna Barbaferro | Umano_03_UomoAnziano | locanda | 0-24
+# (corpo provvisorio: quando ci saranno i corpi nanici veri, Dagna e i suoi saranno nani)
+
+@fase 1 | Tre nani di Vorrmund occupano la locanda. Cercano Brannock.
+dialogo nano_capo
+1. Dagna Barbaferro: Un umano ci guarda. Gli umani guardano sempre. Diglielo, al fabbro: domani all'alba lo riportiamo a Vorrmund. Con le buone o col martello.
+  - Perché? -> 2
+  - Brannock resta qui. -> 3
+2. Dagna Barbaferro: Un nano si lega a un nano. Lui si è legato a una locandiera. Un'umana. Vivrà quarant'anni, lei, e poi? Lui la piangerà per altri cento. Lo riportiamo a casa prima che succeda.
+  - Non è affar vostro. -> 3
+  - E se lui non vuole? -> 4
+3. Dagna Barbaferro: (Ride, e i suoi ridono con lei.) Ragazzo, tutto ciò che riguarda un nano è affare di Vorrmund.
+  - (Vai da Brannock.) -> fine {fase 2}
+4. Dagna Barbaferro: Allora esiste il Giudizio del Martello. Ma nessun umano lo conosce, e lui non te lo dirà.
+  - (Vai da Brannock.) -> fine {fase 2 flag anniv_giudizio_sentito}
+
+@fase 2 | Parla con Brannock, e con Ysolde.
+dialogo brannoc
+1. Brannock: Lo so che sono qui. Li sento da qui: ottone e birra stantia. Non ti riguarda.
+  - Mi riguarda se domani chiudi la fucina. -> 2
+  - [flag anniv_giudizio_sentito] Cos'è il Giudizio del Martello? -> 3
+2. Brannock: Non la chiudo. Domani all'alba mi batto con Dagna. Se perdo, vado. È giusto così.
+  - Dagna ha vinto trenta duelli. -> 3
+  - Allora vinci. -> fine {fase 4}
+3. Brannock: (Abbassa la voce.) Il Giudizio: se un altro nano garantisce per te davanti al martello, il clan deve ascoltarlo. Ma nessun nano garantisce per uno come me. ...Hilde no. Hilde mi odia.
+  - Hilde non è un nano? -> fine {fase 3}
+dialogo ysolde
+1. Ysolde: Vuole battersi, lo so. Gli uomini, gli elfi, i nani: tutti uguali, quando hanno paura. Io non ho paura che parta. Ho paura che resti per me e poi me lo rinfacci per cent'anni.
+  - Vuoi che parta? -> 2
+  - Cosa posso fare? -> 3
+2. Ysolde: Voglio che scelga lui. Non Dagna, non io, non un martello.
+  - (Torni da Brannock.) -> fine {flag anniv_ysolde}
+3. Ysolde: Porta Dagna qui, a cena. Nessun nano rifiuta una cena, e nessun nano mente con la bocca piena.
+  - Ci provo. -> fine {flag anniv_cena}
+
+@fase 3 | Convinci Hilde a garantire per Brannock davanti al martello.
+dialogo hilde
+1. Hilde: Garantire per Brannock? Mi ha rubato il posto alla fucina vent'anni fa. Perché dovrei?
+  - Perché se parte, la fucina è tua. -> 2
+  - Perché sai che è il migliore. -> 3
+2. Hilde: (Ci pensa davvero.) ...Sì. Sarebbe mia. E sarebbe vuota.
+  - E quindi? -> 3
+3. Hilde: Va bene. Ma lo dirò davanti a tutti, e dirò anche quello che penso di lui. Tutto.
+  - Affare fatto. -> fine {fase 4 flag anniv_hilde}
+
+@fase 4 | All'alba, nella piazza della fucina, il Giudizio.
+quando luogo fucina ore 5-8 {scena giudizio_martello}
+dialogo nano_capo
+1. Dagna Barbaferro: Il fabbro è pronto? Il martello è pronto.
+  - [flag anniv_hilde] Hilde garantisce per lui. -> 2
+  - [flag anniv_cena] Prima, una cena. Lo dice Ysolde. -> 3
+  - Mi batto io al suo posto. -> 4
+  - (Guardi e basta.) -> 5
+2. Dagna Barbaferro: (Hilde parla per dieci minuti. Dice cose terribili su Brannock. Poi dice: «E nessuno a Vorrmund batte il ferro come lui.» Dagna posa il martello.) ...Il clan ha ascoltato. Resta, traditore. E manda a Vorrmund una lama all'anno.
+  - (È finita.) -> fine {fine anniv_hilde affinita brannoc +30 affinita hilde +20 prezzi fucina -10% voce "I nani di Vorrmund sono ripartiti a mani vuote. Hilde e Brannock si sono parlati, dicono."}
+3. Dagna Barbaferro: (La cena dura fino a mezzogiorno. Ysolde racconta del Lanternaio, di com'era prima di Brannock, e Dagna ascolta tutto.) ...Un nano che si lega alla vedova di un eroe. Questo a Vorrmund non lo sapevano. Cambia le cose.
+  - (È finita.) -> fine {fine anniv_cena affinita ysolde +30 affinita brannoc +20 voce "Alla locanda tre nani hanno pianto dentro la zuppa."}
+4. Dagna Barbaferro: Un umano. Per un nano. (Ride, poi smette.) Va bene. Se vinci, resta. Se perdi, viene lui e vieni anche tu, a portare i bagagli.
+  - (Combatti.) -> fine {duello nano_capo anniv_duello}
+5. Dagna Barbaferro: (Brannock perde. Lo guarda negli occhi a lungo, poi va a prendere il grembiule.) Una settimana per salutare.
+  - (È finita.) -> fine {fine anniv_partito dopo 7 brannoc_parte}
+quando duello vinto anniv_duello {fine anniv_duello affinita brannoc +40 rep Nani +5}
+quando duello perso anniv_duello {fine anniv_partito dopo 7 brannoc_parte}
+
+# Epiloghi:
+# anniv_partito -> dopo 7 giorni Brannock parte; la fucina la prende Hilde (evoluzione delle armi più cara del 20%, ma nuove gemme d'ossidiana).
+#                  Al Rifugio dei Fonditori (40,5) lo ritrovi: fa il fabbro lì e ti ripara gratis.
+# anniv_hilde / anniv_cena / anniv_duello -> resta; una lama di Vorrmund all'anno compare in vendita (arma unica).
+
+# =====================================================================================================================
+@storia lettere | Lettere del trentanovesimo
+# Idea: compaiono lettere sotto la porta di casa tua, firmate «il Trentanovesimo». Sono di un Portatore mandato giù prima di te.
+# Ogni lettera indica un piano e un punto preciso: lì c'è la lettera dopo, o un pezzo di lui. Non si sa chi le consegni.
+avvio piano>=4 giorno>=5 !flag lettere_fine
+comparsa trentanove | Il Trentanovesimo | Umano_01_UomoAdulto | assente | 0-24
+
+@fase 1 | Una lettera sotto la porta di casa. Nessun timbro.
+quando luogo casa_tua {messaggio "Sotto la porta c'è una lettera. Carta della Gilda, ingiallita. «Se la leggi, sei il quarantunesimo. Al piano 4, accanto alla fonte, ho lasciato quello che il Concilio non vuole che si sappia. Il Trentanovesimo.»" fase 2}
+
+@fase 2 | Piano 4: accanto alla fonte.
+quando piano 4 {nascondi lettera_2 vicino fonte}
+quando trovato lettera_2 {fase 3 messaggio "Una scatola di latta. Dentro, un registro con quaranta nomi. Trentotto sono cancellati. Il trentanovesimo ha accanto un punto interrogativo. Il quarantunesimo è in bianco."}
+
+@fase 3 | Piano 7: dove l'acqua scende dal muro, il Trentanovesimo si è fermato a dormire.
+quando piano 7 {nascondi lettera_3 vicino acqua}
+quando trovato lettera_3 {fase 4 messaggio "Una coperta, un fornello freddo, una lettera: «Il Concilio non vuole che arriviamo in fondo. Vuole che scendiamo. È diverso. Al nove capirai perché.»"}
+
+@fase 4 | Piano 9: trova il Trentanovesimo.
+quando piano 9 {comparsa trentanove piano_lontano}
+dialogo trentanove
+1. Il Trentanovesimo: (È seduto contro il muro, grigio fino al collo. Gli occhi sono ancora suoi.) Quarantunesimo. Puntuale. Il quarantesimo non ce l'ha fatta: è nella stanza accanto, ma non parla più.
+  - Chi ti porta le lettere a Soglia? -> 2
+  - Cosa vuole il Concilio? -> 3
+2. Il Trentanovesimo: Una bambina con gli occhi grandi. Mi trova sempre. Dice che il bambino nel pozzo vuole che i Portatori si conoscano. Non so cosa significa. Non voglio saperlo.
+  - (Continua.) -> 3
+3. Il Trentanovesimo: Ogni Portatore che scende fa un po' di luce nella Gola. Uccidi un padrone e la luce torna. Il Concilio conta i padroni morti come si contano i ceppi nel camino. Io ho smesso di uccidere al nono. Guarda come sono diventato.
+  - Vieni su con me. Ti porto alla Gilda. -> 4
+  - Dimmi il tuo nome. -> 5
+  - (Lo lasci in pace.) -> fine {fine lettere_lasciato gola +2}
+4. Il Trentanovesimo: Su mi brucerebbero. Sono grigio. ...Portami una cosa sola: il mio nome, sul registro, senza il punto interrogativo. Cancellalo o scrivilo, decidi tu.
+  - (Prendi il registro.) -> fine {fase 5}
+5. Il Trentanovesimo: Bruno. Bruno Lacava. Avevo una sorella a Soglia, Lucia. Fa il pane vicino al cimitero.
+  - (Te lo ricordi.) -> fine {fase 5 flag lettere_nome}
+
+@fase 5 | Decidi cosa fare del nome del Trentanovesimo.
+dialogo orwen
+1. Orwen: (Guarda il registro della latta, poi te.) Dove l'hai trovato? ...No. Non dirmelo. Se lo scrivo nel registro della Gilda come vivo, il Concilio lo verrà a prendere. Se lo scrivo morto, la sorella avrà la pensione dei caduti.
+  - Scrivilo morto. Lucia avrà la pensione. -> fine {fine lettere_morto affinita orwen +10 voce "Lucia la fornaia ha avuto la pensione dei caduti per suo fratello. Ha pianto in piazza, poi ha regalato pane a tutti."}
+  - Scrivilo vivo. Che il Concilio sappia. -> fine {fine lettere_vivo affinita orwen -10 flag concilio_sospetta voce "Alla Gilda è tornato vivo un nome che nessuno ricordava."}
+  - [flag lettere_nome] Non scrivere niente. Lo dico io a sua sorella. -> fine {fine lettere_sorella flag lucia_sa}
+
+# Epiloghi:
+# lettere_sorella -> Lucia ti chiede di portargli il pane al piano 9 (una volta): lui lo mangia, e da quel giorno non diventa più grigio (non guarisce).
+# La bambina con gli occhi grandi è Nella (storia dei cani) se l'hai salvata; altrimenti nessuno sa chi sia.
+
+# =====================================================================================================================
+# COSE CHE SUCCEDONO (eventi del mondo). Brevi, in un luogo e a un'ora. Si interviene, si guarda o si tira dritto.
+# Formato: @evento <id> | <luogo> | <ore> | <probabilità al giorno> | <condizioni>
+# Un evento senza "ripeti" accade una volta sola; con "ripeti <giorni>" può tornare, ma sceglie ogni volta una variante diversa.
+
+@evento rissa_mercato | mercato | 9-17 | 0.25 | giorno>=2
+comparsa orco_venditore | Grosh il conciatore | Umano_01_UomoAdulto | mercato | 0-24
+comparsa umano_cliente | un cliente ubriaco | Umano_03_UomoAnziano | mercato | 0-24
+quando inizio {folla mercato orco_venditore 8 messaggio "Al mercato si urla. Un banco di pelli è rovesciato."}
+dialogo orco_venditore
+1. Grosh il conciatore: Ha detto che le mie pelli puzzano di orco. Le mie pelli puzzano di PELLE. Lui puzza di vino.
+  - (Al cliente:) Paga il banco e vattene. -> fine {rep Orchi +3 affinita ghorza +5 voce "Un Discensore ha difeso il conciatore orco al mercato."}
+  - (A Grosh:) Lascialo stare, è ubriaco. Ti aiuto a rimettere su il banco. -> fine {rep Orchi +1 rep Umani +1}
+  - (Ti metti a ridere con la folla.) -> fine {rep Orchi -4 voce "Al mercato hanno riso di un orco. Anche un Discensore."}
+
+@evento funerale | strada_cimitero | 8-11 | 0.15 | piano>=3
+comparsa vedova_discensore | Marta, vedova di un Discensore | Umano_02_DonnaAdulta | strada_cimitero | 0-24
+quando inizio {corteo strada_cimitero cimitero 6 messaggio "Un corteo con una bara chiusa. Quattro uomini la portano senza fatica: è leggera."}
+dialogo vedova_discensore
+1. Marta: La bara è vuota. Dalla Gola non torna niente. Ci mettiamo dentro le sue scarpe, così almeno cammina dove deve andare. Scendeva per la Gilda, come te. Piano otto.
+  - Come si chiamava? -> 2
+  - (Ti togli il cappuccio e cammini col corteo.) -> fine {affinita orwen +3 onore +2 flag funerale_camminato}
+  - (Ti fai da parte.) -> fine
+2. Marta: Ruggero. Aveva una cicatrice sopra l'occhio, a forma di uncino. Se lo trovi laggiù... no. Non portarmi niente. Dimmelo solo.
+  - (Te lo ricordi.) -> fine {flag cerca_ruggero nascondi_piano 8 elmo_ruggero}
+quando trovato elmo_ruggero {messaggio "Un elmo della Gilda, ammaccato. Dentro, inciso col coltello: R. E un uncino." voce "Marta, la vedova di Ruggero, ha saputo dove è morto suo marito."}
+
+@evento incendio_notte | casa_casuale | 23-4 | 0.08 | giorno>=5 ripeti 15
+quando inizio {fuoco casa_casuale messaggio "Odore di fumo. Una casa brucia, nella via sotto. Qualcuno grida da una finestra al piano di sopra." timer fuoco 60}
+quando entra casa_casuale {salva_persona fuoco}
+quando salvato fuoco {onore +5 rep Umani +3 voce "Un Discensore è entrato in una casa in fiamme, stanotte, ed è uscito con un vecchio in braccio." materiale "Erba curativa" +2}
+quando timer fuoco finito {voce "Stanotte è bruciata una casa vicino alle mura. Non si è salvato nessuno." rovina casa_casuale}
+
+@evento bambino_perso | mercato | 10-16 | 0.12 | ripeti 10
+comparsa bambino | un bambino | Umano_05_Ragazzo | mercato | 0-24
+dialogo bambino
+1. Un bambino: (Ti tira la manica.) Ho perso la mamma. Ha il fazzoletto rosso. No, verde. Era rosso prima.
+  - (Lo porti per mano a cercarla.) -> fine {segui bambino mercato madre_bambino}
+  - Chiedi alle guardie. -> fine
+quando arrivato madre_bambino {variante madre_normale 0.7 madre_grigia 0.3}
+# madre_normale: lei ti abbraccia, ti regala una mela, il bambino ti saluta dalla finestra le volte dopo.
+# madre_grigia: la madre ha le mani grigie, le nasconde sotto il fazzoletto. Ti prega di non dirlo. Se lo dici alle guardie, passa il carro dei medici.
+
+@evento carro_medici | strada | 6-9 | 0.10 | piano>=8 ripeti 12
+comparsa medico | un medico della peste | Umano_01_UomoAdulto | strada | 0-24
+comparsa figlio_grigio | il figlio del portato via | Umano_05_Ragazzo | strada | 0-24
+quando inizio {carro strada tempio messaggio "Il carro dei medici della peste. Sopra, un uomo grigio legato a una sedia guarda il cielo. Un ragazzo corre dietro il carro."}
+dialogo figlio_grigio
+1. Il ragazzo: È mio padre! Ha solo le mani grigie, solo le mani! Lavora ancora! Diglielo tu, a loro ti ascoltano!
+  - (Fermi il carro.) Quest'uomo lavora. Lasciatelo. -> 2
+  - (Al medico, sottovoce:) Quanto per sbagliare strada? -> 3
+  - (Guardi il carro allontanarsi.) -> fine {gola +1}
+2. Un medico della peste: (Da sotto la maschera.) Ordine del Tempio, Discensore. Vuoi spiegarlo tu all'Alto Lettore?
+  - Sì. -> fine {crimine ostacolo 1 affinita padre_aldo +10 voce "Un Discensore ha fermato il carro dei medici. L'uomo grigio è tornato a casa, per ora."}
+  - ...No. -> fine
+3. Un medico della peste: (Una pausa lunga.) Cinquanta. E domani lo porto via lo stesso, se lo vede qualcun altro.
+  - [monete>=50] (Paghi.) -> fine {monete -50 voce "Il carro dei medici è passato e non si è fermato. Il ragazzo dei Bassifondi lo racconta a tutti." dopo 3 carro_ritorna}
+
+@evento venditore_ottanta | piazza | 18-23 | 0.05 | piano>=15
+comparsa venditore_strano | un venditore senza ombra | Umano_03_UomoAnziano | piazza | 18-23
+dialogo venditore_strano
+1. Un venditore senza ombra: Merce del piano ottanta, Discensore. Una sola. Domani non ci sono più. (Sul telo c'è un'arma che non hai mai visto, e accanto un dente umano.)
+  - Quanto? -> 2
+  - Non hai ombra. -> 3
+2. Un venditore senza ombra: Non chiedo monete. Chiedo un ricordo. Uno piccolo: la faccia di qualcuno che hai incontrato una volta sola.
+  - Affare. -> fine {oggetto "Arma dal piano ottanta" gola +3 dimentica comparsa_casuale}
+  - No. -> fine
+3. Un venditore senza ombra: Neanche tu, alla fine. (Ride. Il telo è vuoto. Lui non c'è.)
+  - (...) -> fine
+
+@evento ritorno_ferito | argano | 7-20 | 0.15 | ripeti 6
+comparsa ferito | un Discensore ferito | Umano_01_UomoAdulto | argano | 0-24
+quando inizio {messaggio "L'argano risale con un uomo solo, appeso alla fune. Gli altri tre della sua squadra non ci sono." folla argano ferito 6}
+dialogo ferito
+1. Il Discensore ferito: Acqua. ...Piano {piano_alto}. C'è un passaggio che non c'era. Si apre e si chiude, come una bocca. Non andate a destra dopo la fonte. Non andate a destra.
+  - (Gli dai un'erba curativa.) -> fine {materiale "Erba curativa" -1 affinita orwen +5 indizio_piano piano_alto}
+  - Cosa c'era a destra? -> 2
+2. Il Discensore ferito: Noi.
+  - (...) -> fine {indizio_piano piano_alto}
+
+@evento tre_campane | piazza | 0-4 | 0.06 | piano>=20
+quando inizio {suono campana 3 messaggio "La campana del Tempio suona tre colpi, a notte fonda. Nessuno è sul campanile."}
+quando luogo tempio ore 0-4 {messaggio "Sul gradino del Tempio ci sono tre candele spente, disposte a triangolo, e una culla di paglia grande come una mano." flag campane_viste}
+# Indizio per la setta della terza campana (TRAMA T1). Dopo tre volte, Padre Aldo ne parla per primo.
