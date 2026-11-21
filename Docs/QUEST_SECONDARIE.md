@@ -89,3 +89,5 @@ Più otto cose che succedono: rissa al mercato, funerale con la bara vuota, ince
 - Funziona già: avvio, comparse MakeHuman, dialoghi, azioni, eventi della fase, timer, voci all'oste, battute.
 - Ancora con un ripiego, in attesa del loro codice vero: orme, pedinamento, furtività, duello, segni di gesso, oggetti nascosti nei piani, folla, regia, prezzi delle botteghe.
 - Serve ancora: un cane vero (modello), i corpi di nani ed elfi per le comparse, gli avversari del torneo.
+
+**Controllo**: dopo ogni nuova serie lancia `Tools\controlla_storie.ps1`. Trova dialoghi con personaggi inesistenti, scelte verso nodi mancanti, fasi inesistenti, comparse non dichiarate. Deve dare 0 errori.

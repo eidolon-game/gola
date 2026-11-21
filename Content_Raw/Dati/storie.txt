@@ -656,6 +656,7 @@ quando duello perso arena_finale {fine arena_finale_persa onore +2 voce "Il Disc
 # Idea: Brannock riceve la commissione anonima di una campana piccola, d'argento e sale nero. Chi l'ha ordinata? Si segue il denaro.
 # È un'indagine a indizi tra i personaggi; prepara la setta della terza campana (TRAMA T1) senza svelarla.
 avvio piano>=15 giorno>=10 !flag campana_fine
+comparsa usuraio | Bastiano Sette | Umano_01_UomoAdulto | locanda | 18-2
 
 @fase 1 | Brannock ha una commissione strana.
 dialogo brannoc
