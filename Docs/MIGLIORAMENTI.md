@@ -31,10 +31,11 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 - [x] Storie per Ghorza, Nerys, Tam, Hilde, Vedova Irma (21 nov).
 - [x] Confidenze per Orwen, Padre Aldo, Sela, Brannock, Hilde (21 nov).
 - [x] Battute per gli esiti della seconda e terza serie, dei personaggi e degli incontri (21 nov).
-- [ ] Meccaniche vere al posto dei ripieghi (codice): pedinamento, orme da seguire, furtività, duello non mortale, segni di gesso, prezzi delle botteghe dai segni `stoprezzi`.
+- [ ] Meccaniche vere al posto dei ripieghi (codice): pedinamento, orme da seguire, furtività, duello non mortale, segni di gesso. Fatti: prezzi delle botteghe, oggetti nascosti nei piani.
 - [x] Storie in corso nell interfaccia, sotto l OBIETTIVO (21 nov, da verificare in foto).
 - [ ] Pagina del diario con le storie concluse e il loro esito (menu del personaggio).
-- [ ] Dungeon a sezioni (dopo Soglia), in testo: standard delle porte e prime 14 sezioni delle Cripte (`Docs\DUNGEON_SEZIONI.md`).
+- [ ] Dungeon a sezioni, in testo (`Content_Raw\Dati\sezioni_cripte.txt`): standard delle porte fatto, 7 sezioni su 14, 3 intermezzi su 6.
+- [ ] Altre storie, sempre diverse: ogni personaggio della folla con un mestiere può averne una (lavandaie, cordai, fornai, guardie, cortigiane, medici della peste).
 - [x] Lettere della posta del rifugio: tre lettere successive (21 nov).
 - [x] Seguiti: il seme d oro, il nome della diga, Pippo è sceso, Ilwen sulle mura (21 nov).
 
