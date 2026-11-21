@@ -28,7 +28,7 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 
 ## Corsia B — senza RAM (in ordine)
 - [x] Incontri per bioma, piani 51-100 (10 incontri, 21 nov).
-- [ ] Storie per i personaggi rimasti senza: Ghorza, Nerys, Tam, Hilde, Vedova Irma (senza svelare la Badessa).
+- [x] Storie per Ghorza, Nerys, Tam, Hilde, Vedova Irma (21 nov).
 - [ ] Confidenze per Orwen, Padre Aldo, Sela, Brannock, Hilde.
 - [ ] Battute dei personaggi per gli esiti della seconda e terza serie e degli incontri per bioma.
 - [ ] Meccaniche vere al posto dei ripieghi (codice): pedinamento, orme da seguire, furtività, duello non mortale, segni di gesso, prezzi delle botteghe dai segni `stoprezzi`.

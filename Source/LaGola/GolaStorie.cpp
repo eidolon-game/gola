@@ -104,6 +104,7 @@ bool GsCond(AGolaGameMode* GM, const FString& C)
 	for (int32 i = 0; i < T.Num(); i++) { FString K = T[i];
 		if (K == TEXT("materiale") && i + 1 < T.Num()) K = TEXT("materiale ") + T[++i];   /* materiale "Nome">=N: il nome tra virgolette è un pezzo a parte */
 		if (K == TEXT("flag") && i + 1 < T.Num()) { if (!GM->Flags.Contains(T[++i])) return false; continue; }
+		if (K == TEXT("vivo") && i + 1 < T.Num()) { const FGolaNpcState* MzV = GM->NpcById(T[++i]); if (!MzV || !MzV->bAlive || MzV->bLeftTown) return false; continue; }   /* vivo tam: il personaggio è vivo e a Soglia */
 		if (K == TEXT("esito") && i + 1 < T.Num()) { if (!GM->Flags.Contains(TEXT("stoesito:") + T[++i])) return false; continue; }   /* esito cani=cani_salva */
 		if (K == TEXT("!flag") && i + 1 < T.Num()) { if (GM->Flags.Contains(T[++i])) return false; continue; }
 		if (K == TEXT("ore") && i + 1 < T.Num()) { FString A, B; if (T[++i].Split(TEXT("-"), &A, &B) && !GsOra(GM, FCString::Atoi(*A), FCString::Atoi(*B))) return false; continue; }

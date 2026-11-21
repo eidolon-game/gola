@@ -1235,3 +1235,145 @@ dialogo ultimo_disc
   - (...) -> fine {flag battito_sentito}
 3. Il quarantesimo: Su? Su c'è la Fiamma. No, grazie. Ma porta questa a Orwen: era mia, è del suo registro. (Ti dà la placca.)
   - (La prendi.) -> fine {oggetto "Placca del Quarantesimo" affinita orwen +10 flag placca_quaranta}
+
+# =====================================================================================================================
+# STORIE DEI PERSONAGGI (21 nov): Ghorza, Nerys, Tam, Hilde, la Vedova Irma. Rispettano i loro segreti (TRAMA cap. 7) senza svelarli prima del tempo.
+
+@storia ghorza_corno | Il corno di Ruk
+# Idea: Ghorza ti chiede il corno del demone che ha preso suo figlio Ruk. Quando lo trovi, il demone parla con la voce di Ruk.
+# Il giocatore deve scegliere cosa portare indietro: un corno, una bugia, o un figlio che non è più un figlio.
+avvio piano>=12 affinita:ghorza>=10 vivo ghorza !flag ghorza_corno_fine
+@fase 1 | Ghorza vuole il corno del demone del piano 12 che le ha preso il figlio.
+dialogo ghorza
+1. Ghorza: Si chiamava Ruk. Diciannove inverni. Un demone del piano dodici l'ha preso per il collo e l'ha portato giù, ridendo. Io ho sentito la risata da sopra. Portami il suo corno, umano. Poi vediamo se sei un amico.
+  - Lo farò. -> fine {fase 2}
+  - E se Ruk fosse ancora vivo? -> 2
+2. Ghorza: (Ti afferra per la camicia.) Non dirlo. Non dirlo mai più. Gli orchi non sperano: si vendicano.
+  - (Annuisci.) -> fine {fase 2}
+@fase 2 | Al piano 12 cerca il demone che ride.
+quando piano 12 {comparsa demone_ruk piano_lontano messaggio "Una risata rimbalza tra le pareti del piano. È una risata giovane."}
+comparsa demone_ruk | un demone giovane | Umano_01_UomoAdulto | assente | 0-24
+# (corpo provvisorio: serve un demone; finché manca è un uomo con le corna dipinte)
+dialogo demone_ruk
+1. Un demone giovane: (Ha le zanne di un orco e le corna di un demone. Ride, poi smette.) Mi ha mandato lei, vero? Ghorza. Ha ancora il coltello con il manico d'osso? ...Non guardarmi così. Sono io. Ruk. Il Principato mi ha preso e mi ha cambiato. Mi piace, sai? Non ho più fame.
+  - Torna da tua madre. -> 2
+  - Ghorza vuole il tuo corno. -> 3
+  - (Combatti.) -> fine {duello demone_ruk ruk_scontro}
+2. Un demone giovane: Da sopra? Mi brucerebbero in piazza prima che lei mi veda. No. Dille che sono morto. Che sono morto bene. Ti do il corno: me lo tolgo io. (Se lo spezza. Non urla.)
+  - (Prendi il corno.) -> fine {oggetto "Corno di Ruk" fase 3 flag ruk_vivo}
+3. Un demone giovane: Allora prendilo. (Abbassa la testa e aspetta.)
+  - (Lo prendi spezzandolo.) -> fine {oggetto "Corno di Ruk" fase 3 flag ruk_vivo}
+  - (Abbassi l'arma.) -> 2
+quando duello vinto ruk_scontro {oggetto "Corno di Ruk" fase 3 muore demone_ruk flag ruk_ucciso}
+@fase 3 | Porta il corno a Ghorza. Decidi cosa dirle.
+dialogo ghorza [flag ruk_vivo]
+1. Ghorza: Il corno. (Lo stringe. Le tremano le mani, a un'orca.) Com'è morto?
+  - Bene. Combattendo. -> fine {fine ruk_bugia affinita ghorza +20 rep Orchi +5}
+  - Non è morto. È diventato uno di loro. Mi ha dato lui il corno. -> 2
+2. Ghorza: (Silenzio lungo.) ...Allora il lasciapassare che ti ho dato funziona per questo. Perché c'è lui, laggiù. (Ride, e la risata è identica a quella del figlio.) Diciannove inverni e non è morto. Va' via, umano. Ho bisogno di stare sola.
+  - (Te ne vai.) -> fine {fine ruk_verita affinita ghorza +35 rep Orchi +8 flag ghorza_sa_ruk}
+dialogo ghorza [flag ruk_ucciso]
+1. Ghorza: Il corno. È bagnato di sangue fresco. Era... forte?
+  - Molto. Parlava come un orco. -> 2
+2. Ghorza: (Capisce. Ti guarda, e non c'è odio: c'è una stanchezza che non le hai mai visto.) Hai fatto quello che ti ho chiesto. È colpa mia, non tua. Vattene, prima che smetta di pensarlo.
+  - (Te ne vai.) -> fine {fine ruk_ucciso affinita ghorza -20 rep Orchi -3 voce "L'orca degli esuli ha appeso un corno sopra la porta e non parla con nessuno."}
+
+@storia nerys_mappe | Le mappe di Nerys
+# Idea: Nerys, la fata cartografa, ti vende mappe dei piani bellissime e precise. Una ha un errore voluto: una stanza che non c'è. Perché?
+# Prepara il suo segreto (disegna le mappe della setta) senza accusarla: il giocatore trova un indizio, non una prova.
+avvio piano>=7 affinita:nerys>=5 !flag nerys_mappe_fine
+@fase 1 | Nerys ha mappe dei piani da vendere.
+dialogo nerys
+1. Nerys: Mappe! Disegnate con l'ala di una falena e l'inchiostro di seppia. Le più belle di Soglia. Questa è del piano otto: trenta monete, e ti risparmia tre giorni di buio.
+  - [monete>=30] La prendo. -> fine {monete -30 flag mappa_8_nerys fase 2}
+  - Chi te le racconta, i piani? Tu non scendi. -> 2
+2. Nerys: Le fate ascoltano. I Discensori parlano nel sonno, alla locanda. Basta stare sul davanzale. (Sorride.) Trenta monete.
+  - [monete>=30] (La prendi.) -> fine {monete -30 flag mappa_8_nerys fase 2}
+@fase 2 | Al piano 8 confronta la mappa di Nerys con il piano vero.
+quando piano 8 {messaggio "La mappa di Nerys è perfetta. Ogni corridoio, ogni nicchia. Tranne uno: a est disegna una stanza tonda con un simbolo a tre punte. Lì c'è solo roccia." nascondi segno_tre_punte vicino raccolta}
+quando trovato segno_tre_punte {messaggio "Nella roccia dove la mappa disegnava la stanza tonda c'è un segno inciso: tre punte, come una campana vista dall'alto. Inciso di recente." flag tre_punte fase 3}
+@fase 3 | Chiedi a Nerys della stanza che non c'è.
+dialogo nerys
+1. Nerys: (Guarda la mappa. Guarda te.) Un errore. Le fate sbagliano, sai? Raramente, ma sbagliano.
+  - Nel punto dell'errore c'è un segno a tre punte. -> 2
+  - Va bene. Errore. -> fine {fine nerys_creduta affinita nerys +10}
+2. Nerys: (Le ali si fermano, per la prima volta.) Ti do un consiglio, grandone, gratis: non cercare segni a tre punte. Le persone che li incidono non vendono mappe. Le comprano.
+  - Da te? -> 3
+  - (Lasci perdere.) -> fine {fine nerys_avvertimento flag indizio_nerys}
+3. Nerys: (Ride, ma ha paura.) Trenta monete a mappa. Non chiedo chi le compra. Le fate muoiono giovani, sai, per colpa vostra: bisogna pur vivere.
+  - (Te ne vai.) -> fine {fine nerys_avvertimento flag indizio_nerys affinita nerys -5}
+# indizio_nerys -> all'Ultima Lanterna (80,5) la scelta su Nerys (TRAMA) ha una riga in più: «Lo sapevi dal piano otto.»
+
+@storia tam_muri | La canzone sui muri
+# Idea: Tam, il fratello di Sela, disegna la stessa figura sui muri di Soglia: cerchi dentro cerchi, una culla al centro. Le guardie li cancellano, lui li rifà.
+# Si sceglie se proteggerlo, coprirlo o impedirgli di scendere. Prepara la sua discesa segreta (TRAMA) e il Tempo Rotto.
+avvio giorno>=5 piano>=3 vivo tam !flag tam_muri_fine
+@fase 1 | Qualcuno disegna cerchi dentro cerchi sui muri di Soglia. Le guardie li cancellano.
+quando inizio {messaggio "Sul muro della caserma, col carbone: cerchi dentro cerchi, e al centro una culla. La guardia di turno lo cancella bestemmiando."}
+dialogo dorn
+1. Capitano Dorn: L'elfo degli esuli. Il ragazzo, Tam. Ogni notte un muro nuovo. L'Alto Lettore dice che è un segno eretico e vuole che lo prenda. Io non voglio prendere un ragazzo per un disegno. Parlagli tu.
+  - Gli parlo. -> fine {fase 2}
+@fase 2 | Trova Tam di notte mentre disegna.
+quando luogo mura ore 22-4 {comparsa tam_notte mura}
+comparsa tam_notte | Tam | Umano_05_Ragazzo | assente | 0-24
+dialogo tam_notte
+1. Tam: (Non smette di disegnare.) Non posso smettere. Se smetto la sento più forte. La canzone. Viene da giù. Ha la voce di un bambino che non piange mai. Tu la senti?
+  - No. Ma ti credo. -> 2
+  - Smetti, o ti bruciano. -> 3
+  - [flag verso_ninna_1] «Dormi, che il pozzo ti tiene la mano». -> 4
+2. Tam: Allora aiutami. Disegna con me. Se i muri sono tanti, non possono cancellarli tutti.
+  - (Disegni con lui fino all'alba.) -> fine {fine tam_disegno flag tam_amico affinita sela +10 voce "Stamattina mezza Soglia ha i muri disegnati. Le guardie non sanno da dove cominciare."}
+3. Tam: Lo so. Sela dice la stessa cosa. (Lascia cadere il carbone.) Ma la canzone non smette. Un giorno andrò a cercare da dove viene.
+  - (...) -> fine {fine tam_fermato flag tam_scendera}
+4. Tam: (Si volta di scatto.) La conosci! Allora non sono pazzo. (Ti stringe le mani: sono freddissime.) Il resto lo so solo disegnarlo. Guarda: il terzo cerchio è il piano settantotto. È lì che finisce la canzone. O comincia.
+  - (Te lo ricordi.) -> fine {fine tam_canzone flag tam_amico flag verso_78}
+# tam_scendera / tutti -> TRAMA: Tam scende di nascosto una notte tra il 50 e il 70; se tam_amico, ti lascia un disegno sotto la porta prima di andare.
+
+@storia hilde_ossidiana | I pugnali d'ossidiana
+# Idea: Hilde forgia pugnali d'ossidiana per un cliente incappucciato che paga in sale nero. Le chiedi di chi sono. Lei non lo sa, e non le importa, finché non scopre a cosa servono.
+# Prepara il pugnale di Abel (TRAMA: porta il marchio di Hilde) senza svelarlo.
+avvio piano>=18 !flag hilde_ossidiana_fine
+@fase 1 | Alla fucina, Hilde lavora di notte a qualcosa che non mostra a Brannock.
+dialogo hilde
+1. Hilde: Che vuoi? È notte. ...Sì, forgio di notte. Ossidiana: si lavora al buio, la luce la fa scheggiare. Sette pugnali, piccoli, sottili. Un cliente li paga in sale nero, a peso. Non chiedo chi è. Ha i guanti e una voce gentile.
+  - A cosa servono sette pugnali così piccoli? -> 2
+  - Che marchio ci metti? -> 3
+2. Hilde: Per tagliare cose piccole, immagino. (Ride, poi non ride.) Ha chiesto che siano abbastanza piccoli per una mano di bambino. Ho pensato: un regalo. Adesso ci penso di nuovo.
+  - Rallenta il lavoro. Scopro chi è. -> fine {fase 2}
+  - Non sono affari miei. -> fine {fine hilde_lasciato}
+3. Hilde: Il mio: una H con una crepa. Lo metto su tutto. Anche se non lo vuole: è la mia firma, e la mia firma non si vende.
+  - (Te lo ricordi.) -> 2
+@fase 2 | La notte della consegna, guarda chi ritira i pugnali alla fucina.
+quando luogo fucina ore 0-4 {scena consegna_pugnali messaggio "Una figura incappucciata, piccola, prende il fagotto dei pugnali. Lascia il sale sul bancone. Prima di andare si volta verso di te. Sotto il cappuccio, una culla di paglia appesa al collo." fase 3 flag pugnali_visti}
+@fase 3 | Racconta a Hilde cosa hai visto.
+dialogo hilde
+1. Hilde: Una culla al collo. (Si siede sull'incudine.) Sette pugnali per mani di bambino e una culla. Non mi piace. Non mi piace per niente.
+  - Ne hai ancora uno? -> 2
+  - Smetti di lavorare per loro. -> 3
+2. Hilde: L'ottavo. L'avevo tenuto per me: venuto storto. Prendilo. Se un giorno incontri qualcuno che ne ha uno uguale, lo riconosci.
+  - (Lo prendi.) -> fine {oggetto "Pugnale d'ossidiana storto" fine hilde_pugnale flag marchio_hilde}
+3. Hilde: Ho già il sale in tasca. (Lo butta nel fuoco: sfrigola, nero.) Ecco. Adesso ho smesso.
+  - (...) -> fine {fine hilde_smesso flag marchio_hilde affinita hilde +15}
+# marchio_hilde -> quando Abel colpisce (TRAMA), il pugnale porta la H con la crepa e il giocatore la riconosce.
+
+@storia irma_candele | La cera della vedova
+# Idea: la Vedova Irma compra cera e aceto ogni settimana, più di quanto serva a una casa. Le sue candele si trovano accese nei posti più strani: in fondo ai pozzi, sulle tombe dei bambini.
+# Il giocatore non deve capire che è la Badessa: deve solo sentire che c'è qualcosa. La storia finisce con una gentilezza inquietante.
+avvio piano>=9 affinita:vedova_irma>=5 !flag irma_candele_fine
+@fase 1 | La vedova Irma ti chiede un favore.
+dialogo vedova_irma
+1. Vedova Irma: Discensore. Hai buone gambe. Io no, ormai. Porteresti queste candele al cimitero, sulle tombe dei bambini? Una per tomba. Le accendo io, non preoccuparti: tu solo posale.
+  - Va bene. -> fine {fase 2 materiale "Candela della vedova" +7}
+  - Perché le tombe dei bambini? -> 2
+2. Vedova Irma: Perché nessuno ci va. I padri bevono, le madri ne fanno altri. Qualcuno deve ricordarsi. (Sorride. Ha i denti piccolissimi.)
+  - Va bene. -> fine {fase 2 materiale "Candela della vedova" +7}
+@fase 2 | Posa sette candele sulle tombe dei bambini al cimitero.
+quando luogo cimitero {fase 3 materiale "Candela della vedova" -7 messaggio "Posi le candele. Appena l'ultima tocca la pietra, si accendono tutte insieme, senza fiamma da cui prendere. Sette fiammelle piccole, perfettamente immobili nel vento."}
+@fase 3 | Torna dalla vedova Irma.
+dialogo vedova_irma
+1. Vedova Irma: Si sono accese, vero? Lo fanno sempre, sulle tombe giuste. (Ti mette in mano una caramella d'orzo, come a un bambino.) Sei buono. Ai buoni non succede niente di male, a Soglia. Quasi mai.
+  - Come si accendono da sole? -> 2
+  - Grazie. -> fine {fine irma_gentile affinita vedova_irma +10 flag candele_irma}
+2. Vedova Irma: La cera si ricorda del fuoco, caro. Come le persone si ricordano di casa. Basta aspettare. (Ti accarezza la guancia. La mano è fredda.)
+  - (...) -> fine {fine irma_gentile affinita vedova_irma +10 flag candele_irma gola +1}
+# candele_irma -> nelle settimane dopo le candele si trovano accese in fondo ai pozzi e sull'orlo della Gola (dettaglio di città). Dopo il covo (TRAMA T1) si capisce.
