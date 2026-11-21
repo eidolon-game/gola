@@ -62,7 +62,8 @@ FGolaDialogue FGolaDialogueDB::Get(const FString& Id, const TSet<FString>& F, in
 			TEXT("L'elfa degli esuli parla con qualcuno di notte. Qualcuno che non entra dalla porta."),
 			TEXT("Sei più grigio di ieri. Lo sai, vero?"),
 		};
-		D.Nodes = { N(TEXT("Oste"), Rumors[FMath::Clamp(Floor / 3, 0, 4)], { C(TEXT("Grazie."), -1), C(TEXT("Un'altra voce."), 1) }), N(TEXT("Oste"), Rumors[FMath::RandRange(0, 4)], { C(TEXT("Basta così."), -1) }) };
+		extern FString GolaStorieVoce(); const FString MzVs = GolaStorieVoce();   /* (21 nov) prima le voci nate dalle storie */
+		D.Nodes = { N(TEXT("Oste"), MzVs.IsEmpty() ? Rumors[FMath::Clamp(Floor / 3, 0, 4)] : *MzVs, { C(TEXT("Grazie."), -1), C(TEXT("Un'altra voce."), 1) }), N(TEXT("Oste"), Rumors[FMath::RandRange(0, 4)], { C(TEXT("Basta così."), -1) }) };
 	} else if (Id == "concilio") {
 		D.Nodes = {
 			N(TEXT("Alto Lettore del Concilio"), TEXT("Portatore. Il Patto è in fondo alla Gola. Riscrivilo per noi. Salva l'Impero, salva gli umani. Tutto il resto è rumore."), { C(TEXT("E le altre razze?"), 1), C(TEXT("Parlami della Fiamma."), 2), C(TEXT("Lo farò."), -1, TEXT("Umani"), 3, TEXT("concilio_loyal")) }),

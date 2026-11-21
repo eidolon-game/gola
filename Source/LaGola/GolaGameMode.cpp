@@ -1228,6 +1228,7 @@ void AGolaGameMode::WorldTick(float Dt, AGolaCharacter* P) {
 }
 void AGolaGameMode::OnKill(AGolaFoe* F) {
 	Kills++; KillsByTier.FindOrAdd(F->Def.Tier)++;
+	{ extern void GolaStorieUccisione(AGolaGameMode* GM, const FString& Nome); GolaStorieUccisione(this, F->Def.Name); }   /* (21 nov) "quando uccidi <nome>" delle storie */
 	if (F->bCarriesKey) { F->bCarriesKey = false; DropKey(F->GetActorLocation()); }   // la chiave cade a terra: raccoglila
 	else if (bKeyOnMob && !KeyDrop.IsValid()) {   // pietà: dopo 12 uccisioni sul piano senza chiave, il portatore l'ha persa nella mischia e la lascia cadere questo mostro
 		int32 FK = 0; for (auto& Kv : KillsByTier) FK += Kv.Value; AGolaCharacter* PK = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
@@ -1783,6 +1784,7 @@ void AGolaGameMode::Interact(AGolaCharacter* P) {
 		Msg(P->OwnsMount(P->MountKind) ? FString::Printf(TEXT("Stalliere: «Ti preparo %s.» Premi 1 per salire."), Nm[P->MountKind]) : FString::Printf(TEXT("Stalliere: «Vuoi anche %s? %d monete.» (E per comprarlo)"), Nm[P->MountKind], AGolaCharacter::MountPrice(P->MountKind)));
 		return; }
 	if (K.StartsWith("npc_")) { TalkToNpc(K.Mid(4)); return; }
+	if (K.StartsWith(TEXT("sto_npc:"))) { extern bool GolaStorieParla(AGolaGameMode* GM, const FString& Chi); if (!GolaStorieParla(this, K.Mid(8))) Msg(Best->Label + TEXT(" non ha niente da dirti, adesso.")); return; }   /* (21 nov) le comparse delle storie (GolaStorie.cpp) */
 	if (K == "specchio") { P->OpenCreator(true); return; }
 	if (K == "prigione") { if (World.Wanted >= 2) { Msg(TEXT("Ti consegni alla Vigilanza.")); GoToPrison(); } else Msg(TEXT("Torre della Vigilanza. Dorn ti guarda passare.")); return; }
 	if (K == "npc_sela_OLD") { if (Flags.Contains("quest_sale") && SaleCollected >= 3 && !Flags.Contains("quest_sale_done")) { Flags.Add("quest_sale_done"); Rep.FindOrAdd("Elfi") += 8; P->GuildPoints += 120; P->AddXP(150); FinishQuestFor(TEXT("sela"), TEXT("il sale nero per le lapidi"), 8); Msg(TEXT("Sela prende il sale nero. «Allora è vero. Le lapidi hanno ancora i nostri nomi.» (+120 Gilda, +150 XP)")); return; } StartDialogue("sela"); return; }
@@ -1824,6 +1826,7 @@ void AGolaGameMode::Choose(int32 Idx) {
 	if (Idx < 0 || Idx >= Nd.Choices.Num()) return;
 	const FGolaChoice Ch = Nd.Choices[Idx];
 	if (!Ch.RepRace.IsEmpty() && Ch.RepDelta) { Rep.FindOrAdd(Ch.RepRace) += Ch.RepDelta; Log.Insert(FString::Printf(TEXT("Reputazione %s %+d"), *Ch.RepRace, Ch.RepDelta), 0); }
+	if (Ch.Flag.StartsWith(TEXT("sto:"))) { extern void GolaStorieScelta(AGolaGameMode* GM, const FString& Segno); GolaStorieScelta(this, Ch.Flag); if (InDialogue()) DlgNode = Ch.Next; return; }   /* (21 nov) storie */
 	if (Ch.Flag.StartsWith("mira_") && CurDlg.Id == TEXT("mira")) { MiraChoose(Ch.Flag); return; }
 	if (Ch.Flag.StartsWith("famd_")) { FamChoose(Ch.Flag); return; }
 	if (Ch.Flag.StartsWith("rito_") && RitoScelta(Ch.Flag)) return;   // benedizione e maledizione delle armi
@@ -2025,7 +2028,7 @@ void AGolaGameMode::TogglePause() { bPaused = !bPaused; UGameplayStatics::SetGam
 #include "GolaProf.h"
 void GolaSentinellaTick(AGolaGameMode* GM, float Dt);   // GolaSentinella.cpp: prestazioni e stati anomali
 void AGolaGameMode::Tick(float Dt) {
-	{ extern void GolaCieloSegui(UWorld* W); GolaCieloSegui(GetWorld()); extern void GolaErbaTick(UWorld* W, bool bCitta); GolaErbaTick(GetWorld(), CurrentFloor <= 0 && !InInterior()); extern void GolaAlberiViviTick(UWorld* W, float Dt); if (CurrentFloor > 0) GolaAlberiViviTick(GetWorld(), Dt); extern void GolaCorrentiTick(UWorld* W, float Dt); GolaCorrentiTick(GetWorld(), Dt); extern void GolaRampinoTick(UWorld* W, float Dt); GolaRampinoTick(GetWorld(), Dt); extern void GolaTrappoleTick(UWorld* W, float Dt); GolaTrappoleTick(GetWorld(), Dt); extern void GolaMeteoTick(UWorld* W, float Dt); GolaMeteoTick(GetWorld(), Dt); extern void GolaPosturaTick(UWorld* W, float Dt); GolaPosturaTick(GetWorld(), Dt); }   /* (15 nov) la cupola del cielo segue la camera */
+	{ extern void GolaCieloSegui(UWorld* W); GolaCieloSegui(GetWorld()); { static float MzSto = 0.f; MzSto += Dt; if (MzSto >= 1.f) { MzSto = 0.f; extern void GolaStorieTick(AGolaGameMode* GM); GolaStorieTick(this); } } extern void GolaErbaTick(UWorld* W, bool bCitta); GolaErbaTick(GetWorld(), CurrentFloor <= 0 && !InInterior()); extern void GolaAlberiViviTick(UWorld* W, float Dt); if (CurrentFloor > 0) GolaAlberiViviTick(GetWorld(), Dt); extern void GolaCorrentiTick(UWorld* W, float Dt); GolaCorrentiTick(GetWorld(), Dt); extern void GolaRampinoTick(UWorld* W, float Dt); GolaRampinoTick(GetWorld(), Dt); extern void GolaTrappoleTick(UWorld* W, float Dt); GolaTrappoleTick(GetWorld(), Dt); extern void GolaMeteoTick(UWorld* W, float Dt); GolaMeteoTick(GetWorld(), Dt); extern void GolaPosturaTick(UWorld* W, float Dt); GolaPosturaTick(GetWorld(), Dt); }   /* (15 nov) la cupola del cielo segue la camera */
 	Super::Tick(Dt); GolaSentinellaTick(this, Dt);
 	{ extern void GolaVoragineTick(float Dt); GolaVoragineTick(Dt); extern void GolaVoragineEsposizione(UWorld* W, bool bCitta, float Dt); GolaVoragineEsposizione(GetWorld(), CurrentFloor <= 0 && !InInterior(), Dt);
 	  if (CurrentFloor <= 0 && !InInterior()) if (APawn* MzPw = UGameplayStatics::GetPlayerPawn(this, 0)) { extern float GolaTerrenoAltezza(float X, float Y); const FVector MzL = MzPw->GetActorLocation(); const float MzH = GolaTerrenoAltezza(MzL.X, MzL.Y);
@@ -2152,6 +2155,7 @@ void AGolaGameMode::GuardReached(AGolaFoe* Guard) {
 }
 void AGolaGameMode::GoToPrison() { bInPrison = true; World.PrisonT = 45.f; World.Prigionie++; if (AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) { P->SetActorLocation(FVector(-2200, 1000, 120)); } for (AGolaFoe* G : Guards) if (IsValid(G)) G->bHostile = false; Msg(TEXT("Cella della Torre. Il tempo passa. (45 secondi)")); AddOnore(2, TEXT("ha pagato il suo debito")); }
 void AGolaGameMode::TalkToNpc(const FString& Id) {
+	{ extern bool GolaStorieParla(AGolaGameMode* GM, const FString& Chi); if (GolaStorieParla(this, Id)) { NpcPlay(Id, TEXT("Talk")); return; } }   /* (21 nov) una storia in corso ha qualcosa da dirgli */
 	FGolaNpcState* N = NpcById(Id); if (!N) return; const FGolaWorldView V = View(); FString Why;
 	if (!FGolaNpcBrain::WillTalk(*N, V, Why)) { Msg(Why); return; }
 	DlgNpc = Id; CurDlg = FGolaNpcBrain::BuildMenu(*N, V);

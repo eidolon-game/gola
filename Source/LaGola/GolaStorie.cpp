@@ -1,0 +1,298 @@
+// STORIE E COSE CHE SUCCEDONO (21 nov) — Brendon: "voglio un mondo vivo con quest varie tipo Skyrim o Red Dead Redemption... evita quest ripetitive".
+// Legge Content_Raw\Dati\storie.txt (formato in Docs\QUEST_SECONDARIE.md) e lo collega al gioco:
+//  - avvio delle storie e degli eventi (condizioni su piano, giorno, ora, segni, karma, rango);
+//  - comparse: persone in più in città, con un corpo MakeHuman, in un luogo e in certe ore, finché la storia le usa;
+//  - dialoghi a scelte sui personaggi con un nome e sulle comparse (si sostituiscono al menu del personaggio nella fase giusta);
+//  - azioni delle scelte (fase, segni, monete, materiali, affinità, reputazione, onore, Gola, voci, partenze e morti, reati);
+//  - eventi "quando": inizio, piano N, luogo X (con ore), giorni N, uccidi <nome>, timer, vicino a una comparsa.
+// Lo stato sta tutto nei segni (Flags) della partita, quindi si salva da solo: "stof:<storia>=<fase>", "<storia>_fine", "stoesito:<storia>=<esito>".
+// Meccaniche non ancora scritte (orme, pedinamento, furtività, duello, segni di gesso, oggetti nascosti nei piani, folla, regia):
+// per ora hanno un ripiego che lascia la storia completabile (vedi GsMeccanica) e un avviso [STORIE] nel registro.
+#include "GolaGameMode.h"
+#include "GolaCharacter.h"
+#include "GolaAnimInstance.h"
+#include "Animation/SkeletalMeshActor.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Animation/AnimSequence.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Misc/PackageName.h"
+
+void GolaGroundRig(ASkeletalMeshActor* SA, float GroundZ);
+extern float GolaTerrenoAltezza(float X, float Y);
+
+namespace {
+struct FGsScelta { FString Testo, Cond, Azioni; int32 Next = -1; };
+struct FGsNodo { int32 Num = 0; FString Chi, Battuta; TArray<FGsScelta> Scelte; };
+struct FGsDialogo { FString Chi, Cond; TArray<FGsNodo> Nodi; };
+struct FGsQuando { FString Evento, Azioni; };
+struct FGsFase { int32 N = 0; FString Obiettivo; TArray<FGsDialogo> Dialoghi; TArray<FGsQuando> Quando; };
+struct FGsComparsa { FString Id, Nome, Corpo, Luogo; int32 Ora0 = 0, Ora1 = 24; };
+struct FGsStoria { FString Id, Titolo, Avvio; bool bEvento = false; FString EvLuogo; int32 EvOra0 = 0, EvOra1 = 24; float EvProb = 0.f;
+	TArray<FGsComparsa> Comparse; TArray<FGsFase> Fasi; };
+TArray<FGsStoria> GsStorie; bool GsLette = false;
+struct FGsAttore { TWeakObjectPtr<ASkeletalMeshActor> A; FString Storia, Id, Luogo; bool bVia = false; };
+TArray<FGsAttore> GsAttori;
+struct FGsTimer { FString Storia, Id; double Fine = 0.0; };
+TArray<FGsTimer> GsTimer;
+TMap<FString, double> GsInizioFase;   /* storia -> secondi di gioco all'inizio della fase (per "giorni N" e i ripieghi) */
+TMap<FString, int32> GsUltimoGiorno;   /* evento -> giorno dell'ultimo tiro di dado */
+FString GsParlaStoria; int32 GsParlaFase = 0, GsParlaDialogo = 0;
+TArray<FString> GsVoci;                /* voci nate dalle storie: le racconta l'oste */
+
+FString GsTrim(const FString& S) { return S.TrimStartAndEnd(); }
+
+void GsLeggi()
+{
+	if (GsLette) return; GsLette = true;
+	TArray<FString> L; if (!FFileHelper::LoadFileToStringArray(L, *(FPaths::ProjectDir() / TEXT("Content_Raw/Dati/storie.txt")))) { UE_LOG(LogTemp, Warning, TEXT("[STORIE] storie.txt non trovato")); return; }
+	FGsStoria* S = nullptr; FGsFase* F = nullptr; FGsDialogo* D = nullptr; FGsNodo* Nd = nullptr;
+	auto Ore = [](const FString& T, int32& A, int32& B) { FString X, Y; if (T.Split(TEXT("-"), &X, &Y)) { A = FCString::Atoi(*X); B = FCString::Atoi(*Y); } };
+	for (FString Ln : L) {
+		Ln.ReplaceInline(TEXT("\r"), TEXT("")); const FString T = GsTrim(Ln);
+		if (T.IsEmpty() || T.StartsWith(TEXT("#"))) continue;
+		if (T.StartsWith(TEXT("@storia")) || T.StartsWith(TEXT("@evento"))) {
+			FGsStoria N; N.bEvento = T.StartsWith(TEXT("@evento")); TArray<FString> P; T.Mid(7).ParseIntoArray(P, TEXT("|"), false);
+			N.Id = P.Num() > 0 ? GsTrim(P[0]) : FString();
+			if (!N.bEvento) N.Titolo = P.Num() > 1 ? GsTrim(P[1]) : N.Id;
+			else { N.Titolo = N.Id; N.EvLuogo = P.Num() > 1 ? GsTrim(P[1]) : FString(); if (P.Num() > 2) Ore(GsTrim(P[2]), N.EvOra0, N.EvOra1); N.EvProb = P.Num() > 3 ? FCString::Atof(*GsTrim(P[3])) : 0.f; N.Avvio = P.Num() > 4 ? GsTrim(P[4]) : FString();
+				FGsFase F1; F1.N = 1; N.Fasi.Add(F1); }
+			GsStorie.Add(N); S = &GsStorie.Last(); F = S->bEvento ? &S->Fasi[0] : nullptr; D = nullptr; Nd = nullptr; continue; }
+		if (!S) continue;
+		if (T.StartsWith(TEXT("avvio "))) { S->Avvio = GsTrim(T.Mid(6)); continue; }
+		if (T.StartsWith(TEXT("comparsa ")) && T.Contains(TEXT("|"))) { TArray<FString> P; T.Mid(9).ParseIntoArray(P, TEXT("|"), false); FGsComparsa C;
+			C.Id = P.Num() > 0 ? GsTrim(P[0]) : FString(); C.Nome = P.Num() > 1 ? GsTrim(P[1]) : C.Id; C.Corpo = P.Num() > 2 ? GsTrim(P[2]) : TEXT("Umano_01_UomoAdulto");
+			C.Luogo = P.Num() > 3 ? GsTrim(P[3]) : TEXT("piazza"); if (P.Num() > 4) Ore(GsTrim(P[4]), C.Ora0, C.Ora1); S->Comparse.Add(C); continue; }
+		if (T.StartsWith(TEXT("@fase"))) { TArray<FString> P; T.Mid(5).ParseIntoArray(P, TEXT("|"), false); FGsFase N; N.N = P.Num() ? FCString::Atoi(*GsTrim(P[0])) : 1; N.Obiettivo = P.Num() > 1 ? GsTrim(P[1]) : FString();
+			S->Fasi.Add(N); F = &S->Fasi.Last(); D = nullptr; Nd = nullptr; continue; }
+		if (!F) continue;
+		if (T.StartsWith(TEXT("dialogo "))) { FGsDialogo N; FString R = GsTrim(T.Mid(8)); int32 Q = INDEX_NONE;
+			if (R.FindChar(TEXT('['), Q)) { N.Cond = R.Mid(Q + 1).Replace(TEXT("]"), TEXT("")); R = GsTrim(R.Left(Q)); } N.Chi = R; F->Dialoghi.Add(N); D = &F->Dialoghi.Last(); Nd = nullptr; continue; }
+		if (T.StartsWith(TEXT("quando "))) { FGsQuando Q; int32 B = INDEX_NONE; if (T.FindChar(TEXT('{'), B)) { Q.Evento = GsTrim(T.Mid(7, B - 7)); Q.Azioni = T.Mid(B + 1).Replace(TEXT("}"), TEXT("")); } else Q.Evento = GsTrim(T.Mid(7));
+			F->Quando.Add(Q); continue; }
+		if (D && T.StartsWith(TEXT("- "))) { if (!Nd) continue; FGsScelta C; FString R = GsTrim(T.Mid(2)); int32 B = INDEX_NONE;
+			if (R.FindChar(TEXT('{'), B)) { C.Azioni = R.Mid(B + 1).Replace(TEXT("}"), TEXT("")); R = GsTrim(R.Left(B)); }
+			if (R.StartsWith(TEXT("["))) { int32 E = INDEX_NONE; if (R.FindChar(TEXT(']'), E)) { C.Cond = R.Mid(1, E - 1); R = GsTrim(R.Mid(E + 1)); } }
+			FString Testo, Dest; if (R.Split(TEXT("->"), &Testo, &Dest)) { C.Testo = GsTrim(Testo); Dest = GsTrim(Dest); C.Next = Dest.IsNumeric() ? FCString::Atoi(*Dest) : -1; if (Dest == TEXT("fine_rimanda")) C.Azioni += TEXT(" rimanda"); }
+			else C.Testo = R;
+			Nd->Scelte.Add(C); continue; }
+		if (D && T.Len() > 2 && FChar::IsDigit(T[0])) { int32 Pt = INDEX_NONE; if (!T.FindChar(TEXT('.'), Pt)) continue; FGsNodo N; N.Num = FCString::Atoi(*T.Left(Pt)); FString R = GsTrim(T.Mid(Pt + 1));
+			FString Chi, Bat; if (R.Split(TEXT(":"), &Chi, &Bat)) { N.Chi = GsTrim(Chi); N.Battuta = GsTrim(Bat); } else N.Battuta = R;
+			D->Nodi.Add(N); Nd = &D->Nodi.Last(); continue; }
+	}
+	int32 Ne = 0; for (const FGsStoria& X : GsStorie) if (X.bEvento) Ne++;
+	UE_LOG(LogTemp, Warning, TEXT("[STORIE] %d storie e %d cose che succedono lette da storie.txt"), GsStorie.Num() - Ne, Ne);
+}
+
+// ---- stato nei segni della partita
+int32 GsFase(AGolaGameMode* GM, const FString& Id) { const FString P = FString::Printf(TEXT("stof:%s="), *Id); for (const FString& F : GM->Flags) if (F.StartsWith(P)) return FCString::Atoi(*F.Mid(P.Len())); return 0; }
+void GsSetFase(AGolaGameMode* GM, const FString& Id, int32 N) { const FString P = FString::Printf(TEXT("stof:%s="), *Id); TArray<FString> Via; for (const FString& F : GM->Flags) if (F.StartsWith(P)) Via.Add(F); for (const FString& F : Via) GM->Flags.Remove(F);
+	if (N > 0) GM->Flags.Add(P + FString::FromInt(N)); GsInizioFase.Add(Id, GM->GetWorld() ? GM->GetWorld()->GetTimeSeconds() : 0.0); }
+FGsStoria* GsTrova(const FString& Id) { for (FGsStoria& S : GsStorie) if (S.Id == Id) return &S; return nullptr; }
+FGsFase* GsFaseDi(FGsStoria& S, int32 N) { for (FGsFase& F : S.Fasi) if (F.N == N) return &F; return nullptr; }
+AGolaCharacter* GsPg(AGolaGameMode* GM) { return Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(GM, 0)); }
+bool GsOra(AGolaGameMode* GM, int32 A, int32 B) { const int32 H = (int32)GM->World.Hour % 24; return A <= B ? (H >= A && H < B) : (H >= A || H < B); }
+
+// ---- condizioni: "piano>=2 giorno>=2 !flag x flag y ore 22-3 karma>0 rango>=C spirito>=9 forza>=9 monete>=300 materiale "Nome">=1"
+bool GsCond(AGolaGameMode* GM, const FString& C)
+{
+	if (GsTrim(C).IsEmpty()) return true; AGolaCharacter* P = GsPg(GM);
+	TArray<FString> T; { FString Cur; bool bQ = false; for (TCHAR Ch : C) { if (Ch == TEXT('"')) { bQ = !bQ; Cur.AppendChar(Ch); } else if (Ch == TEXT(' ') && !bQ) { if (!Cur.IsEmpty()) T.Add(Cur); Cur.Empty(); } else Cur.AppendChar(Ch); } if (!Cur.IsEmpty()) T.Add(Cur); }
+	for (int32 i = 0; i < T.Num(); i++) { const FString& K = T[i];
+		if (K == TEXT("flag") && i + 1 < T.Num()) { if (!GM->Flags.Contains(T[++i])) return false; continue; }
+		if (K == TEXT("!flag") && i + 1 < T.Num()) { if (GM->Flags.Contains(T[++i])) return false; continue; }
+		if (K == TEXT("ore") && i + 1 < T.Num()) { FString A, B; if (T[++i].Split(TEXT("-"), &A, &B) && !GsOra(GM, FCString::Atoi(*A), FCString::Atoi(*B))) return false; continue; }
+		FString Nome, Val; bool bGe = K.Split(TEXT(">="), &Nome, &Val); bool bLe = !bGe && K.Split(TEXT("<="), &Nome, &Val); bool bGt = !bGe && !bLe && K.Split(TEXT(">"), &Nome, &Val); bool bLt = !bGe && !bLe && !bGt && K.Split(TEXT("<"), &Nome, &Val);
+		if (!(bGe || bLe || bGt || bLt)) continue;
+		float X = 0.f; const float V = FCString::Atof(*Val);
+		if (Nome == TEXT("piano")) X = GM->DeepestFloor; else if (Nome == TEXT("giorno")) X = GM->World.Day;
+		else if (Nome == TEXT("karma")) X = P ? P->KarmaOra() : 0.f; else if (Nome == TEXT("spirito")) X = P ? P->StatSpirito : 0; else if (Nome == TEXT("forza")) X = P ? P->StatForza : 0;
+		else if (Nome == TEXT("monete")) X = P ? P->Monete : 0;
+		else if (Nome == TEXT("rango")) { static const FString R = TEXT("FEDCBAS"); int32 Ri = INDEX_NONE; R.FindChar(Val.Len() ? Val[0] : TEXT('F'), Ri); X = P ? (int32)P->Rank : 0; if (Ri == INDEX_NONE) continue; if (!(bGe ? X >= Ri : bLe ? X <= Ri : bGt ? X > Ri : X < Ri)) return false; continue; }
+		else if (Nome.StartsWith(TEXT("materiale"))) { const FString M = GsTrim(Nome.Mid(9)).Replace(TEXT("\""), TEXT("")); const int32* Q = GM->Materials.Find(M); X = Q ? *Q : 0; }
+		else continue;
+		if (!(bGe ? X >= V : bLe ? X <= V : bGt ? X > V : X < V)) return false; }
+	return true;
+}
+
+// ---- comparse: persone MakeHuman in città
+FString GsLuogo(const FString& L)
+{
+	static const TMap<FString, FString> Al = { { TEXT("casa_varro"), TEXT("casa") }, { TEXT("lavatoio"), TEXT("esuli") }, { TEXT("orlo_nord"), TEXT("argano") }, { TEXT("strada_cimitero"), TEXT("cimitero") },
+		{ TEXT("magazzino_sale"), TEXT("mercato") }, { TEXT("strada"), TEXT("piazza") }, { TEXT("casa_tua"), TEXT("casa") }, { TEXT("pozzo_vecchio"), TEXT("cimitero") }, { TEXT("bassifondi"), TEXT("esuli") }, { TEXT("fogne"), TEXT("esuli") } };   /* le fogne sono un interno: per ora Lio sta dietro il quartiere degli esuli */
+	if (const FString* X = Al.Find(L)) return *X; return L;
+}
+void GsAnima(USkeletalMeshComponent* M, const TCHAR* Nm)
+{
+	UAnimSequence* S = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/LaGola/NPC/Umani/Anim2/A_Umano_%s.A_Umano_%s"), Nm, Nm)); if (!S) return;
+#if WITH_EDITOR
+	S->WaitOnExistingCompression(true); if (!S->IsCompressedDataValid()) return;
+#endif
+	S->AddToRoot(); GolaAnimGioca(M, S, true, 0.3f);
+}
+void GsComparsa(AGolaGameMode* GM, const FGsStoria& S, const FGsComparsa& C, const FString& LuogoForzato = FString())
+{
+	for (FGsAttore& X : GsAttori) if (X.Storia == S.Id && X.Id == C.Id && X.A.IsValid()) { if (!LuogoForzato.IsEmpty()) X.Luogo = LuogoForzato; return; }
+	UWorld* W = GM->GetWorld(); if (!W) return;
+	USkeletalMesh* SK = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/NPC/Umani/SK_%s.SK_%s"), *C.Corpo, *C.Corpo)); if (!SK) { UE_LOG(LogTemp, Warning, TEXT("[STORIE] corpo %s mancante"), *C.Corpo); return; }
+	const FString Lg = LuogoForzato.IsEmpty() ? C.Luogo : LuogoForzato; FVector P = GM->PlaceLoc(GsLuogo(Lg));
+	if (Lg.StartsWith(TEXT("piano"))) { if (GM->CurrentFloor <= 0) return; if (AGolaCharacter* Pg = GsPg(GM)) { const FVector Av = Pg->GetActorForwardVector().GetSafeNormal2D(); P = Pg->GetActorLocation() + Av * 1500.f - FVector(0, 0, 90.f); } }   /* nei piani: per ora davanti al giocatore (poi: in una stanza lontana) */
+	FActorSpawnParameters Sp; Sp.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ASkeletalMeshActor* SA = W->SpawnActor<ASkeletalMeshActor>(P + FVector(FMath::FRandRange(-250.f, 250.f), FMath::FRandRange(-250.f, 250.f), 0.f), FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f), Sp); if (!SA) return;
+	USkeletalMeshComponent* M = SA->GetSkeletalMeshComponent(); M->SetSkeletalMesh(SK); M->SetAnimationMode(EAnimationMode::AnimationBlueprint); M->SetAnimInstanceClass(UGolaAnimInstance::StaticClass());
+	M->SetCollisionEnabled(ECollisionEnabled::QueryOnly); M->SetCollisionResponseToAllChannels(ECR_Ignore); M->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	GolaGroundRig(SA, SA->GetActorLocation().Z); GsAnima(M, TEXT("CivIdle"));
+	GM->Interactables.Add({ SA, FString(TEXT("sto_npc:")) + S.Id + TEXT(":") + C.Id, C.Nome });
+	FGsAttore A; A.A = SA; A.Storia = S.Id; A.Id = C.Id; A.Luogo = Lg; GsAttori.Add(A);
+}
+void GsTogliComparse(AGolaGameMode* GM, const FString& Storia, const FString& Id = FString())
+{
+	for (int32 i = GsAttori.Num() - 1; i >= 0; i--) { FGsAttore& X = GsAttori[i]; if (X.Storia != Storia || (!Id.IsEmpty() && X.Id != Id)) continue;
+		if (ASkeletalMeshActor* A = X.A.Get()) { GM->Interactables.RemoveAll([A](const FInteractable& I) { return I.Actor == A; }); A->Destroy(); } GsAttori.RemoveAt(i); }
+}
+
+void GsAzioni(AGolaGameMode* GM, FGsStoria& S, const FString& Az);
+void GsEvento(AGolaGameMode* GM, FGsStoria& S, const FString& Ev)
+{
+	const int32 Fz = GsFase(GM, S.Id); FGsFase* F = GsFaseDi(S, Fz); if (!F) return;
+	for (FGsQuando& Q : F->Quando) if (Q.Evento == Ev) { UE_LOG(LogTemp, Log, TEXT("[STORIE] %s fase %d: %s"), *S.Id, Fz, *Ev); GsAzioni(GM, S, Q.Azioni); return; }
+}
+void GsEntraFase(AGolaGameMode* GM, FGsStoria& S, int32 N)
+{
+	GsSetFase(GM, S.Id, N); FGsFase* F = GsFaseDi(S, N); if (!F) return;
+	if (!S.bEvento && !F->Obiettivo.IsEmpty()) { GM->Msg(FString::Printf(TEXT("%s — %s"), *S.Titolo, *F->Obiettivo)); GM->Log.Insert(FString::Printf(TEXT("Storia: %s — %s"), *S.Titolo, *F->Obiettivo), 0); }
+	for (FGsQuando& Q : F->Quando) if (Q.Evento.StartsWith(TEXT("giorni "))) GM->Flags.Add(FString::Printf(TEXT("stogiorno:%s:%d=%d"), *S.Id, N, GM->World.Day));
+	GsEvento(GM, S, TEXT("inizio"));
+}
+// ripiego delle meccaniche non ancora scritte: la storia resta completabile
+void GsMeccanica(AGolaGameMode* GM, FGsStoria& S, const FString& Nome, const TArray<FString>& A)
+{
+	UE_LOG(LogTemp, Warning, TEXT("[STORIE] meccanica '%s' non ancora pronta in %s: ripiego"), *Nome, *S.Id);
+	auto Dopo = [&](const FString& Ev, float Sec) { FGsTimer T; T.Storia = S.Id; T.Id = TEXT("§") + Ev; T.Fine = GM->GetWorld()->GetTimeSeconds() + Sec; GsTimer.Add(T); };
+	if (Nome == TEXT("segno") && A.Num()) Dopo(TEXT("segno ") + A[0] + TEXT(" finito"), 90.f);
+	else if (Nome == TEXT("nascondi") && A.Num()) Dopo(TEXT("trovato ") + A[0], 120.f);
+	else if (Nome == TEXT("pedina") && A.Num()) Dopo(TEXT("pedina ") + FString::Join(A, TEXT(" ")), 20.f);
+	else if (Nome == TEXT("furtivo")) Dopo(TEXT("furtivo riuscito"), 30.f);
+	else if (Nome == TEXT("duello") && A.Num() > 1) Dopo(TEXT("duello vinto ") + A[1], 5.f);
+	else if (Nome == TEXT("salva_persona") && A.Num()) Dopo(TEXT("salvato ") + A[0], 10.f);
+}
+
+void GsAzioni(AGolaGameMode* GM, FGsStoria& S, const FString& Az)
+{
+	AGolaCharacter* P = GsPg(GM);
+	TArray<FString> T; { FString Cur; bool bQ = false; for (TCHAR Ch : Az) { if (Ch == TEXT('"')) { bQ = !bQ; continue; } if (Ch == TEXT(' ') && !bQ) { if (!Cur.IsEmpty()) T.Add(Cur); Cur.Empty(); } else Cur.AppendChar(Ch); } if (!Cur.IsEmpty()) T.Add(Cur); }
+	auto Num = [](const FString& X) { return FCString::Atoi(*X.Replace(TEXT("+"), TEXT("")).Replace(TEXT("%"), TEXT(""))); };
+	for (int32 i = 0; i < T.Num(); i++) { const FString K = T[i]; auto Arg = [&](int32 o) -> FString { return i + o < T.Num() ? T[i + o] : FString(); };
+		if (K == TEXT("fase")) { GsEntraFase(GM, S, Num(Arg(1))); i++; }
+		else if (K == TEXT("flag")) { GM->Flags.Add(Arg(1)); i++; }
+		else if (K == TEXT("togli")) { GM->Flags.Remove(Arg(1)); i++; }
+		else if (K == TEXT("monete")) { if (P) { P->Monete = FMath::Max(0, P->Monete + Num(Arg(1))); } i++; }
+		else if (K == TEXT("materiale")) { GM->Materials.FindOrAdd(Arg(1)) = FMath::Max(0, GM->Materials.FindOrAdd(Arg(1)) + Num(Arg(2))); i += 2; }
+		else if (K == TEXT("affinita")) { if (FGolaNpcState* N = GM->NpcById(Arg(1))) N->Affinita = FMath::Clamp(N->Affinita + Num(Arg(2)), -100.f, 100.f); i += 2; }
+		else if (K == TEXT("rep")) { GM->Rep.FindOrAdd(Arg(1)) += Num(Arg(2)); i += 2; }
+		else if (K == TEXT("onore")) { GM->AddOnore(Num(Arg(1)), S.Titolo); i++; }
+		else if (K == TEXT("gola")) { GM->AddGola(Num(Arg(1)), S.Titolo); i++; }
+		else if (K == TEXT("voce")) { GsVoci.Insert(Arg(1), 0); if (GsVoci.Num() > 20) GsVoci.SetNum(20); i++; }
+		else if (K == TEXT("messaggio")) { GM->Msg(Arg(1)); i++; }
+		else if (K == TEXT("oggetto")) { GM->Materials.FindOrAdd(Arg(1)) += 1; GM->Msg(FString::Printf(TEXT("Ricevi: %s"), *Arg(1))); i++; }
+		else if (K == TEXT("crimine")) { GM->AddCrime(Arg(1), Num(Arg(2)), true, P ? P->GetActorLocation() : FVector::ZeroVector); i += 2; }
+		else if (K == TEXT("parte") || K == TEXT("muore")) { const FString Id = Arg(1); i++;
+			if (FGolaNpcState* N = GM->NpcById(Id)) { if (K == TEXT("muore")) N->bAlive = false; else { N->bLeftTown = true; N->Place = TEXT("assente"); } }
+			else GsTogliComparse(GM, S.Id, Id);
+			GM->Flags.Add(FString::Printf(TEXT("sto_%s_%s"), K == TEXT("muore") ? TEXT("morto") : TEXT("partito"), *Id)); }
+		else if (K == TEXT("luogo") || K == TEXT("comparsa")) { const FString Id = Arg(1), Lg = Arg(2); i += 2;
+			if (FGolaNpcState* N = GM->NpcById(Id)) N->Place = Lg; else for (const FGsComparsa& C : S.Comparse) if (C.Id == Id) { GsTogliComparse(GM, S.Id, Id); if (Lg != TEXT("assente")) GsComparsa(GM, S, C, Lg); } }
+		else if (K == TEXT("prezzi")) { GM->Flags.Add(FString::Printf(TEXT("stoprezzi:%s=%d"), *Arg(1), Num(Arg(2)))); i += 2; }   /* TODO: le botteghe leggono questo segno */
+		else if (K == TEXT("dopo")) { GM->Flags.Add(FString::Printf(TEXT("stodopo:%s=%d"), *Arg(2), GM->World.Day + Num(Arg(1)))); i += 2; }
+		else if (K == TEXT("timer")) { FGsTimer Tm; Tm.Storia = S.Id; Tm.Id = Arg(1); Tm.Fine = GM->GetWorld()->GetTimeSeconds() + Num(Arg(2)); GsTimer.Add(Tm); i += 2; }
+		else if (K == TEXT("rimanda")) { GM->Flags.Add(FString::Printf(TEXT("storimanda:%s=%d"), *S.Id, GM->World.Day)); }
+		else if (K == TEXT("fine")) { const FString Es = Arg(1); i++; GM->Flags.Add(S.Id + TEXT("_fine")); GM->Flags.Add(FString::Printf(TEXT("stoesito:%s=%s"), *S.Id, *Es)); GsSetFase(GM, S.Id, 0);
+			GM->Log.Insert(FString::Printf(TEXT("Storia conclusa: %s"), *S.Titolo), 0); GsTogliComparse(GM, S.Id); UE_LOG(LogTemp, Warning, TEXT("[STORIE] %s finita: %s"), *S.Id, *Es); return; }
+		else if (K == TEXT("segno") || K == TEXT("nascondi") || K == TEXT("pedina") || K == TEXT("furtivo") || K == TEXT("duello") || K == TEXT("salva_persona")) {
+			TArray<FString> A; for (int32 j = i + 1; j < T.Num() && j <= i + 3; j++) { if (T[j] == TEXT("vicino")) continue; A.Add(T[j]); } GsMeccanica(GM, S, K, A);
+			i += (K == TEXT("furtivo") || K == TEXT("segno") || K == TEXT("duello")) ? 2 : (K == TEXT("salva_persona") ? 1 : 3); }
+		else if (K == TEXT("orme") || K == TEXT("folla") || K == TEXT("scena") || K == TEXT("fuoco") || K == TEXT("corteo") || K == TEXT("carro") || K == TEXT("suono") || K == TEXT("rovina") || K == TEXT("segui")
+			|| K == TEXT("variante") || K == TEXT("dimentica") || K == TEXT("indizio_piano") || K == TEXT("nascondi_piano")) {
+			UE_LOG(LogTemp, Log, TEXT("[STORIE] regia '%s' in %s: da scrivere (per ora niente)"), *K, *S.Id); }   /* la storia va avanti lo stesso */
+	}
+}
+bool GsAttiva(AGolaGameMode* GM, const FGsStoria& S) { return GsFase(GM, S.Id) > 0; }
+}
+
+// ---------------- interfaccia col GameMode ----------------
+// Ogni secondo, dal Tick del GameMode: avvio, comparse nelle loro ore, timer, giorni, piani raggiunti, luoghi.
+void GolaStorieTick(AGolaGameMode* GM)
+{
+	if (!GM || !GM->GetWorld()) return; GsLeggi(); AGolaCharacter* P = GsPg(GM); const double Ora = GM->GetWorld()->GetTimeSeconds();
+	const bool bCitta = GM->CurrentFloor <= 0 && !GM->InInterior();
+	for (FGsStoria& S : GsStorie) {
+		const int32 Fz = GsFase(GM, S.Id);
+		if (Fz == 0) {
+			if (GM->Flags.Contains(S.Id + TEXT("_fine"))) continue;
+			{ const FString Pr = FString::Printf(TEXT("storimanda:%s="), *S.Id); bool bOggi = false; for (const FString& F : GM->Flags) if (F.StartsWith(Pr) && FCString::Atoi(*F.Mid(Pr.Len())) >= GM->World.Day) bOggi = true; if (bOggi) continue; }
+			if (!bCitta || !GsCond(GM, S.Avvio)) continue;
+			if (S.bEvento) { if (!GsOra(GM, S.EvOra0, S.EvOra1)) continue; int32& Ug = GsUltimoGiorno.FindOrAdd(S.Id, -1); if (Ug == GM->World.Day) continue; Ug = GM->World.Day; if (FMath::FRand() > S.EvProb) continue; }
+			UE_LOG(LogTemp, Warning, TEXT("[STORIE] parte %s"), *S.Id);
+			for (const FGsComparsa& C : S.Comparse) if (C.Luogo != TEXT("assente")) GsComparsa(GM, S, C);
+			GsEntraFase(GM, S, 1); continue; }
+		for (const FGsComparsa& C : S.Comparse) { if (C.Luogo == TEXT("assente") || GM->Flags.Contains(FString::Printf(TEXT("sto_partito_%s"), *C.Id)) || GM->Flags.Contains(FString::Printf(TEXT("sto_morto_%s"), *C.Id))) continue;
+			if (!GsAttori.ContainsByPredicate([&](const FGsAttore& X) { return X.Storia == S.Id && X.Id == C.Id && X.A.IsValid(); }) && bCitta) GsComparsa(GM, S, C); }   /* dopo un caricamento */
+		// comparse visibili solo nelle loro ore e in città
+		for (FGsAttore& X : GsAttori) if (X.Storia == S.Id && X.A.IsValid()) { const FGsComparsa* C = S.Comparse.FindByPredicate([&](const FGsComparsa& Q) { return Q.Id == X.Id; });
+			const bool bVis = X.Luogo.StartsWith(TEXT("piano")) ? GM->CurrentFloor > 0 : (bCitta && C && GsOra(GM, C->Ora0, C->Ora1)); X.A->SetActorHiddenInGame(!bVis); X.A->SetActorEnableCollision(bVis); }
+		// eventi della fase
+		FGsFase* F = GsFaseDi(S, Fz); if (!F) continue;
+		for (const FGsQuando& Q : F->Quando) {
+			if (Q.Evento.StartsWith(TEXT("piano "))) { const FString K = FString::Printf(TEXT("stodone:%s:%d:%s"), *S.Id, Fz, *Q.Evento); if (!GM->Flags.Contains(K) && GM->CurrentFloor == FCString::Atoi(*Q.Evento.Mid(6))) { GM->Flags.Add(K); GsAzioni(GM, S, Q.Azioni); break; } }
+			else if (Q.Evento.StartsWith(TEXT("luogo ")) && P && bCitta) { TArray<FString> W; Q.Evento.ParseIntoArray(W, TEXT(" "), true); if (W.Num() < 2) continue;
+				if (W.Num() >= 4 && W[2] == TEXT("ore")) { FString A, B; if (W[3].Split(TEXT("-"), &A, &B) && !GsOra(GM, FCString::Atoi(*A), FCString::Atoi(*B))) continue; }
+				if (FVector::Dist2D(P->GetActorLocation(), GM->PlaceLoc(GsLuogo(W[1]))) < 900.f) { const FString K = FString::Printf(TEXT("stodone:%s:%d:%s"), *S.Id, Fz, *Q.Evento); if (!GM->Flags.Contains(K)) { GM->Flags.Add(K); GsAzioni(GM, S, Q.Azioni); break; } } }
+			else if (Q.Evento.StartsWith(TEXT("giorni "))) { const FString Pr = FString::Printf(TEXT("stogiorno:%s:%d="), *S.Id, Fz); for (const FString& Fl : GM->Flags) if (Fl.StartsWith(Pr) && GM->World.Day - FCString::Atoi(*Fl.Mid(Pr.Len())) >= FCString::Atoi(*Q.Evento.Mid(7))) { GsAzioni(GM, S, Q.Azioni); goto ProssimaStoria; } }
+			else if (Q.Evento.StartsWith(TEXT("vicino ")) && P) { TArray<FString> W; Q.Evento.ParseIntoArray(W, TEXT(" "), true); if (W.Num() < 3) continue;
+				for (FGsAttore& X : GsAttori) if (X.Storia == S.Id && X.Id == W[1] && X.A.IsValid() && !X.A->IsHidden() && FVector::Dist(P->GetActorLocation(), X.A->GetActorLocation()) < FCString::Atof(*W[2]) * 100.f) { GsAzioni(GM, S, Q.Azioni); goto ProssimaStoria; } }
+		}
+		ProssimaStoria: ;
+	}
+	// timer (anche quelli dei ripieghi delle meccaniche)
+	for (int32 i = GsTimer.Num() - 1; i >= 0; i--) if (Ora >= GsTimer[i].Fine) { const FGsTimer T = GsTimer[i]; GsTimer.RemoveAt(i); if (FGsStoria* S = GsTrova(T.Storia)) GsEvento(GM, *S, T.Id.StartsWith(TEXT("§")) ? T.Id.Mid(1) : FString::Printf(TEXT("timer %s finito"), *T.Id)); }
+}
+
+// Parlando con un personaggio con un nome (TalkToNpc) o con una comparsa (sto_npc:<storia>:<id>): se una storia attiva ha un dialogo per lui
+// in questa fase, il dialogo della storia prende il posto del menu. Restituisce true se l'ha aperto.
+bool GolaStorieParla(AGolaGameMode* GM, const FString& Chi)
+{
+	if (!GM) return false; GsLeggi(); FString Storia, Id = Chi; { FString A, B; if (Chi.Split(TEXT(":"), &A, &B)) { Storia = A; Id = B; } }
+	for (FGsStoria& S : GsStorie) { if (!Storia.IsEmpty() && S.Id != Storia) continue; const int32 Fz = GsFase(GM, S.Id); FGsFase* F = GsFaseDi(S, Fz); if (!F) continue;
+		for (int32 d = 0; d < F->Dialoghi.Num(); d++) { const FGsDialogo& D = F->Dialoghi[d]; if (D.Chi != Id || !GsCond(GM, D.Cond) || D.Nodi.Num() == 0) continue;
+			FGolaDialogue Dl; Dl.Id = TEXT("sto_") + S.Id; TMap<int32, int32> Indice; for (int32 n = 0; n < D.Nodi.Num(); n++) Indice.Add(D.Nodi[n].Num, n);
+			for (int32 n = 0; n < D.Nodi.Num(); n++) { const FGsNodo& Nd = D.Nodi[n]; FGolaNode G; G.Speaker = Nd.Chi; G.Line = Nd.Battuta;
+				for (int32 c = 0; c < Nd.Scelte.Num(); c++) { const FGsScelta& Sc = Nd.Scelte[c]; if (!GsCond(GM, Sc.Cond)) continue; FGolaChoice Ch; Ch.Text = Sc.Testo;
+					const int32* Nx = Indice.Find(Sc.Next); Ch.Next = Nx ? *Nx : -1; Ch.Flag = FString::Printf(TEXT("sto:%s:%d:%d:%d:%d"), *S.Id, Fz, d, n, c); G.Choices.Add(Ch); }
+				Dl.Nodes.Add(G); }
+			GM->CurDlg = Dl; GM->DlgNode = 0; GM->DlgNpc.Empty(); return true; } }
+	return false;
+}
+
+// Una scelta di un dialogo di storia (Choose del GameMode, segno "sto:storia:fase:dialogo:nodo:scelta"): esegue le azioni.
+void GolaStorieScelta(AGolaGameMode* GM, const FString& Segno)
+{
+	TArray<FString> P; Segno.ParseIntoArray(P, TEXT(":"), true); if (P.Num() < 6) return;
+	FGsStoria* S = GsTrova(P[1]); if (!S) return; FGsFase* F = GsFaseDi(*S, FCString::Atoi(*P[2])); if (!F) return;
+	const int32 d = FCString::Atoi(*P[3]), n = FCString::Atoi(*P[4]), c = FCString::Atoi(*P[5]);
+	if (!F->Dialoghi.IsValidIndex(d) || !F->Dialoghi[d].Nodi.IsValidIndex(n) || !F->Dialoghi[d].Nodi[n].Scelte.IsValidIndex(c)) return;
+	GsAzioni(GM, *S, F->Dialoghi[d].Nodi[n].Scelte[c].Azioni);
+}
+
+// Eventi dal resto del gioco: "uccidi <nome>" alla morte di un padrone o di un mostro con nome.
+void GolaStorieUccisione(AGolaGameMode* GM, const FString& Nome)
+{
+	if (!GM) return; GsLeggi(); for (FGsStoria& S : GsStorie) if (GsAttiva(GM, S)) GsEvento(GM, S, TEXT("uccidi ") + Nome);
+}
+
+// Le voci nate dalle storie (le racconta l'oste prima di quelle di repertorio).
+FString GolaStorieVoce() { return GsVoci.Num() ? GsVoci[FMath::RandRange(0, FMath::Min(4, GsVoci.Num() - 1))] : FString(); }
+
+// Nuova partita o caricamento: via le comparse (le ricrea il Tick dalle fasi salvate nei segni).
+void GolaStorieAzzera(AGolaGameMode* GM) { if (!GM) return; for (FGsStoria& S : GsStorie) GsTogliComparse(GM, S.Id); GsTimer.Reset(); }
