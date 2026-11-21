@@ -25,6 +25,7 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 - [ ] Case: muri piatti e sfocati, aspetto da cartone.
 - [ ] Gola vista da lontano: resta un disco piatto. Idee: rilievo vero sulla parete opposta, cascate visibili, luce radente.
 - [ ] Corpo del giocatore: nel creatore il volto è bianco al primo scatto, e il corpo di prova (demone col sombrero) è rozzo.
+- [ ] Scheda DIARIO nel menu (quinta scheda: storie in corso e concluse con l esito). Tocca GolaHUD.h e l input dei menu: va fatta quando si può provare.
 
 ## Corsia B — senza RAM (in ordine)
 - [x] Incontri per bioma, piani 51-100 (10 incontri, 21 nov).
@@ -33,7 +34,6 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 - [x] Battute per gli esiti della seconda e terza serie, dei personaggi e degli incontri (21 nov).
 - [ ] Meccaniche vere al posto dei ripieghi (codice): tutte scritte (da compilare e provare): prezzi, oggetti nascosti, segni di gesso, orme, pedinamento, furtività, duello non mortale.
 - [x] Storie in corso nell interfaccia, sotto l OBIETTIVO (21 nov, da verificare in foto).
-- [ ] Pagina del diario con le storie concluse e il loro esito (menu del personaggio).
 - [x] Dungeon a sezioni, Cripte in testo (`Content_Raw\Dati\sezioni_cripte.txt`): standard delle porte, 14 sezioni, 6 intermezzi (21 nov).
 - [ ] Dungeon a sezioni: assemblatore in codice (dopo Soglia, poi va provato in gioco) e sezioni degli altri biomi.
 - [ ] Altre storie, sempre diverse: ogni personaggio della folla con un mestiere può averne una (lavandaie, cordai, fornai, guardie, cortigiane, medici della peste).
