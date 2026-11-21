@@ -29,7 +29,7 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 ## Corsia B — senza RAM (in ordine)
 - [x] Incontri per bioma, piani 51-100 (10 incontri, 21 nov).
 - [x] Storie per Ghorza, Nerys, Tam, Hilde, Vedova Irma (21 nov).
-- [ ] Confidenze per Orwen, Padre Aldo, Sela, Brannock, Hilde.
+- [x] Confidenze per Orwen, Padre Aldo, Sela, Brannock, Hilde (21 nov).
 - [ ] Battute dei personaggi per gli esiti della seconda e terza serie e degli incontri per bioma.
 - [ ] Meccaniche vere al posto dei ripieghi (codice): pedinamento, orme da seguire, furtività, duello non mortale, segni di gesso, prezzi delle botteghe dai segni `stoprezzi`.
 - [ ] Diario delle storie nell'interfaccia: storie in corso, obiettivo della fase, storie concluse con l'esito.

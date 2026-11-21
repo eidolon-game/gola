@@ -1377,3 +1377,79 @@ dialogo vedova_irma
 2. Vedova Irma: La cera si ricorda del fuoco, caro. Come le persone si ricordano di casa. Basta aspettare. (Ti accarezza la guancia. La mano è fredda.)
   - (...) -> fine {fine irma_gentile affinita vedova_irma +10 flag candele_irma gola +1}
 # candele_irma -> nelle settimane dopo le candele si trovano accese in fondo ai pozzi e sull'orlo della Gola (dettaglio di città). Dopo il covo (TRAMA T1) si capisce.
+
+# ---- CONFIDENZE, seconda serie (21 nov)
+
+@storia conf_orwen | Il registro di Orwen
+avvio affinita:orwen>=25 piano>=15 !flag conf_orwen_fine
+@fase 1 | Orwen ti fa entrare nella stanza del registro, dopo la chiusura.
+dialogo orwen
+1. Orwen: Siediti. Questo è il registro della Gilda: ogni Discensore che è sceso, ogni Discensore che non è tornato. (Lo apre a una pagina piena di croci.) La mia vecchia squadra. L'Ultima Lanterna. Sei croci. Le ho fatte io, vent'anni fa.
+  - Li hai persi tutti? -> 2
+  - Perché me lo mostri? -> 3
+2. Orwen: Li ho scritti tutti morti. (Chiude il registro. Lo riapre.) Ogni quattordici giorni scendo all'argano con una cesta di provviste, e torno con la cesta vuota. Nessuno me lo ha mai chiesto. Tu me lo chiederai?
+  - No. -> 4
+  - Dove vai, con la cesta? -> 3
+3. Orwen: Perché sei il primo Discensore, da vent'anni, che mi guarda come se il registro potesse sbagliare. (Si alza.) Basta così. Domani sono di nuovo la Maestra di Gilda.
+  - (Annuisci.) -> fine {fine conf_orwen_detto flag cesta_orwen affinita orwen +10}
+4. Orwen: (Un mezzo sorriso, il primo che le vedi.) Allora sei più furbo di quanto sembri. Va' a dormire.
+  - (Te ne vai.) -> fine {fine conf_orwen_detto flag cesta_orwen affinita orwen +15}
+# Prepara TRAMA: i sei sopravvissuti all'80,5; la scelta di denunciarla o no.
+
+@storia conf_aldo | Il conto di Padre Aldo
+avvio affinita:padre_aldo>=25 piano>=10 !flag conf_aldo_fine
+@fase 1 | Padre Aldo ti aspetta in sacrestia, con un quaderno.
+dialogo padre_aldo
+1. Padre Aldo: Non dirlo all'Alto Lettore. (Ti mostra un quaderno pieno di tacche.) Ogni grigio che entra dalla porta dietro la Fiamma, una tacca. Ogni nome scritto nel Registro della Fiamma, un cerchio. Le tacche sono il doppio dei cerchi.
+  - Dove vanno gli altri? -> 2
+  - Perché li conti? -> 3
+2. Padre Aldo: Non lo so. Non lo voglio sapere. Sì, invece. Lo voglio sapere. (Chiude il quaderno.) La Fiamma brucia di più nelle settimane in cui entrano di più. L'ho notato. Non ho detto niente. Questo fa di me un complice?
+  - Fa di te uno che conta. È già qualcosa. -> 4
+  - Sì. -> 5
+3. Padre Aldo: Perché mia madre era grigia. Il Tempio l'ha presa in custodia quando avevo dodici anni. Il suo nome non c'è, nel Registro. Ho controllato mille volte.
+  - (...) -> 2
+4. Padre Aldo: (Ti stringe il braccio.) Se un giorno mi succede qualcosa, il quaderno è sotto la terza lastra dell'altare di Santa Orsola. Prendilo tu.
+  - Te lo prometto. -> fine {fine conf_aldo_detto flag quaderno_aldo affinita padre_aldo +15}
+5. Padre Aldo: (Annuisce lentamente.) Lo so. Grazie di averlo detto. Nessuno me lo dice mai.
+  - (...) -> 4
+
+@storia conf_sela | Ottocento anni
+avvio affinita:sela>=30 piano>=12 !flag conf_sela_fine
+@fase 1 | Sela ti porta sulle mura, di notte, a guardare la Gola.
+dialogo sela
+1. Sela: La vedi? Da qui sembra una bocca che dorme. Mia nonna diceva che gli elfi vivevano ottocento anni prima del Patto. Io ne ho centoquaranta. Mi restano sessanta, forse. Tam ne ha novanta e disegna sui muri come un bambino.
+  - Cosa faresti con ottocento anni? -> 2
+  - Perché mi hai portato qui? -> 3
+2. Sela: Niente di speciale. È questo il punto. Avrei il tempo di fare cose inutili: imparare a suonare male, sbagliare un giardino tre volte. Voi umani non lo capite: il tempo non serve a fare cose. Serve a sbagliarle con calma.
+  - (...) -> 3
+3. Sela: Perché tu scendi, e forse arrivi in fondo, e forse lì c'è il Patto. E se lo spezzi, io avrò ottocento anni e tu forse nessuno. Volevo che lo sapessi da me, qui, e non da un libro.
+  - Se lo spezzo, è per tutti. -> 4
+  - Non ti prometto niente. -> 5
+4. Sela: (Ti guarda a lungo, poi guarda la Gola.) Lo dicono tutti, all'inizio.
+  - (Restate in silenzio.) -> fine {fine conf_sela_detto affinita sela +15 flag sela_mura}
+5. Sela: Bene. Le promesse le fanno quelli che hanno tempo. Tu non ne hai.
+  - (Restate in silenzio.) -> fine {fine conf_sela_detto affinita sela +10 flag sela_mura}
+
+@storia conf_brannoc | Il contratto in nanico
+avvio affinita:brannoc>=30 piano>=20 !flag conf_brannoc_fine
+@fase 1 | Brannock chiude la fucina e tira fuori un rotolo di pelle.
+dialogo brannoc
+1. Brannock: Questo non l'ha mai visto nessuno. Neanche Ysolde. È un contratto, in nanico antico. Mio nonno l'ha fuso nella campana grande del Tempio quando l'hanno rifatta: una copia sola, nascosta qui. Parla di un patto tra i nani di Vorrmund e un re umano. Il re umano si chiamava Ardovan.
+  - Cosa dice? -> 2
+  - Perché me lo mostri? -> 3
+2. Brannock: Dice che i nani hanno forgiato una campana per Ardovan, e che la campana serve a "far dormire chi non deve svegliarsi". In cambio i nani hanno avuto le miniere di Aurenne. (Arrotola la pelle.) I miei avi hanno venduto qualcosa. Non so cosa. So solo che dormiva.
+  - (...) -> 3
+3. Brannock: Perché sei l'unico che scende abbastanza da poter trovare quello che dorme. Se lo trovi, dimmelo. E se c'è da rompere una campana, chiamami. Ho un martello che aspetta da tre generazioni.
+  - Ti chiamerò. -> fine {fine conf_brannoc_detto flag contratto_campana affinita brannoc +15}
+
+@storia conf_hilde | La crepa nel marchio
+avvio affinita:hilde>=20 piano>=14 !flag conf_hilde_fine
+@fase 1 | Hilde ti offre un boccale. Non sorride, ma lo offre.
+dialogo hilde
+1. Hilde: Vuoi sapere perché il mio marchio ha una crepa? Tutti lo chiedono, nessuno lo chiede a me. (Beve.) La prima lama che ho forgiato si è spezzata in mano a mio fratello, in una rissa. Lui è morto. Da quel giorno ogni lama che faccio porta la crepa, così non dimentico che il ferro mente.
+  - Mi dispiace. -> 2
+  - E Brannock? -> 3
+2. Hilde: Non ti ho chiesto pietà. Ti ho raccontato una cosa. (Ti riempie il boccale.) Una cosa per una: adesso tu mi dici perché scendi.
+  - (Glielo dici.) -> fine {fine conf_hilde_detto affinita hilde +15}
+3. Hilde: Brannock batte il ferro come se non potesse mentire mai. È per questo che lo odio. E per questo che non me ne vado. (Beve.) Non dirglielo.
+  - Non glielo dico. -> fine {fine conf_hilde_detto affinita hilde +15 flag hilde_brannock}
