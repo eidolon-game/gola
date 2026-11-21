@@ -21,12 +21,23 @@ Ho cambiato il modo di provare il gioco, come mi hai chiesto: adesso lo gioco a 
 
 ### Lag
 - Molti scatti venivano da suoni e voci che non esistono: il gioco li cercava a ogni uso e ogni tentativo lo bloccava per un attimo (nella tua partita di ieri: 313 volte in mezz'ora). Ora un file mancante si cerca una volta sola.
-- In città ora: 64-80 fps, il 99% dei fotogrammi sotto i 16-25 ms.
+- Vedi sotto, "Prestazioni".
 
 ### Il corpo del giocatore (MetaHuman, in prova)
 - Vestito con tunica a maglia, pantaloni, stivali e capelli a treccia, adattati al corpo MetaHuman. Si prova con `GIOCA_PROVA_METAHUMAN.bat`.
 
+### Seconda parte della notte
+- **Bosco**: oltre le mura ci sono abeti fotogrammetrici veri; quelli lontani, sulle pendici dei monti, sono "impostori", cioè la foto dell'albero su tre piani incrociati. Da lontano non si distinguono e costano pochissimo: il bosco vero intero portava il gioco a 10 fps.
+- **La Gola dall'orlo**: le pareti del pozzo sono di roccia vera, chiara nei primi metri e sempre più scura fino al nero. Prima era un colore piatto quasi nero.
+- **Piattaforme sulla Gola**: hanno le ringhiere anche ai lati (senza il vecchio muro di massi si poteva cadere di sotto).
+- **Mura della Corte**: seguono il pendio invece di salire a gradoni bianchi, e si fermano dove comincia la montagna.
+- **Cespugli e rocce** non più grigi (mancava un'impostazione ai materiali dei modelli importati).
+
+### Prestazioni, con sincerità
+- In piazza e per le strade: 45-65 fps. Guardando la Gola con il bosco sullo sfondo: 37-45. Prima delle correzioni di stanotte la tua partita aveva scatti continui (caricamenti a vuoto) e la gente che lampeggiava; quelli sono risolti.
+- I 90 fps non ci sono ancora: il prossimo lavoro è il costo delle luci e del primo passaggio di profondità.
+
 ## Cosa resta
 - Il pozzo della Gola, visto dall'orlo, sembra ancora un disco scuro piatto: devo far vedere le pareti che scendono.
 - La varietà della gente: per ora i tipi di cittadino sono 5, ripetuti.
-- Il primo avvio dopo questo aggiornamento sarà lento: Unreal ricompila gli shader per Nanite (lo sto facendo io stanotte, così quando giochi tu è già fatto).
+- Il primo avvio dopo questo aggiornamento potrebbe essere un po più lento del solito (texture e modelli nuovi da preparare).
