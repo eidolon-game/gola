@@ -803,3 +803,70 @@ dialogo mercante_c
 3. Bertoldo il Calato: (Non si muove.) Ragazzo, a chi taglia le funi di un appeso, la Gola taglia le sue. Lo sanno tutti. Chiedi in giro.
   - (Ti allontani.) -> fine
   - (Tagli una fune.) -> fine {gola +6 onore -6 fine mercante_tagliato voce "Bertoldo il Calato non è più sulla sua piattaforma. Qualcuno ha tagliato una fune. Al piano dopo, a qualcuno si è spezzata la corda."}
+
+# =====================================================================================================================
+# CONFIDENZE (21 nov): quando un personaggio si fida di te, ti racconta qualcosa di sé. Una volta sola, e cambia il modo in cui lo vedi.
+# Non sono missioni: sono conversazioni. A volte lasciano un filo da tirare.
+
+@storia conf_maud | Maud racconta di suo padre
+avvio affinita:maud>=25 piano>=4 !flag conf_maud_fine
+@fase 1 | Maud chiude la bottega prima del solito e ti fa segno di restare.
+dialogo maud
+1. Maud: Siediti. Ti va una tisana? È amara. Sono tutte amare, qui. ...Mio padre si chiamava Edric. Scendeva per la Gilda, rango B. Mi portava a casa le cose che trovava: semi, sassi colorati, una volta un dente lungo così. Io le catalogavo. Avevo otto anni e una bottega di cose della Gola sotto il letto.
+  - Cosa gli è successo? -> 2
+  - Hai seguito le sue orme, allora. -> 3
+2. Maud: È sceso all'ottavo e non è risalito. Dicono. Io dico che al settimo si è fermato, perché lì c'è un'erba che cercava da vent'anni: il Pane dei Morti, la chiamava. Cura il grigio. Non lo guarisce: lo ferma. Lui ci credeva.
+  - E tu ci credi? -> 4
+3. Maud: Le sue orme portano giù. Io ho seguito quelle che restavano su: le erbe, i nomi, i barattoli. È un altro modo di scendere, più lento.
+  - Cosa cercava, di preciso? -> 2
+4. Maud: Io credo nelle erbe che vedo. Ma se un giorno al settimo trovi un fiore bianco con le foglie grigie, portamelo. Non dirmi se c'era anche lui. Solo il fiore.
+  - Te lo porterò. -> fine {fase 2 flag cerca_pane_morti affinita maud +10 nascondi_piano 7 pane_dei_morti}
+
+@fase 2 | Al piano 7 cerca un fiore bianco con le foglie grigie, per Maud.
+quando trovato pane_dei_morti {messaggio "Un fiore bianco, foglie grigie come cenere bagnata. Accanto, nella roccia, inciso col coltello: E." flag pane_dei_morti_trovato affinita maud +20 fine conf_maud_fiore}
+
+@battute maud
+[flag pane_dei_morti_trovato] (Ha il fiore in un vaso, sul bancone. Non lo vende. Non ne parla. Ogni tanto lo annusa.)
+
+@storia conf_dorn | Il capitano e la sua cintura
+avvio affinita:dorn>=25 piano>=8 !flag conf_dorn_fine
+@fase 1 | Dorn ti offre da bere. Dorn non offre mai da bere.
+dialogo dorn
+1. Capitano Dorn: Siediti. Una sola. (Versa.) Mia figlia si chiamava Bianca. Si chiama. Si chiama Bianca. È al Tempio, in custodia. Grigia da due inverni. Pago la custodia ogni mese: la Chiesa la tiene al caldo, vicino alla Fiamma.
+  - Vai a trovarla? -> 2
+  - Quanto paghi? -> 3
+2. Capitano Dorn: Non si può. Dicono che i grigi si agitano, a vedere i parenti. Che peggiorano. Mi mandano un biglietto, ogni tanto: "sta bene, è serena". Con la calligrafia di un novizio.
+  - Ogni tanto? -> 4
+3. Capitano Dorn: Più di quanto guadagno. Arrotondo come posso. (Non dice come. Guarda la cintura, dove tiene un sacchetto di polvere bianca.)
+  - Vendi la cenere della Fiamma. -> 4
+4. Capitano Dorn: (Ti guarda a lungo.) Sei un Discensore. Scendi, risali, vedi cose. Se un giorno vedi qualcosa sul Tempio che non dovrei sapere... no. Non dirmelo. Non ancora. Prima voglio vederla.
+  - Va bene. -> fine {fine conf_dorn_detto flag dorn_bianca affinita dorn +10}
+# Prepara TRAMA cap. 7 (Dorn, la figlia bruciata il primo inverno): niente spoiler, solo il nome e il biglietto.
+
+@storia conf_garin | La notte dei cani di Garin
+avvio affinita:oste>=20 giorno>=6 !flag conf_garin_fine
+@fase 1 | Garin chiude la locanda e lascia accesa una candela sola.
+dialogo oste
+1. Garin: Ti racconto una cosa che non racconto. Vent'anni fa, una notte, tutti i cani di Soglia hanno ululato insieme verso la Gola. Poi hanno taciuto, tutti insieme. La mattina dopo mancavano sei bambini. Nessuno li ha più visti. Il Tempio ha detto: la Gola li ha chiamati.
+  - [esito cani=cani_salva] I cani hanno ululato anche quando ho trovato Nella. -> 2
+  - [esito cani=cani_ascolto] I cani hanno ululato anche quando ho trovato Nella. -> 2
+  - Perché lo racconti a me? -> 3
+2. Garin: (Impallidisce.) Lo so. L'ho sentito. Ho tenuto la porta aperta tutta la notte, come vent'anni fa. Allora non è uscito nessuno. Stavolta qualcuno è uscito: tu.
+  - Cosa li chiama, i bambini? -> 3
+3. Garin: Una canzone. Mia sorella era uno dei sei. Prima di uscire cantava. Cantava una ninna nanna che in casa nostra non conosceva nessuno.
+  - Come si chiamava tua sorella? -> 4
+4. Garin: Lena. Aveva sette anni. (Spegne la candela.) Adesso vattene, che chiudo.
+  - (Te ne vai.) -> fine {fine conf_garin_detto flag lena_sorella affinita oste +10}
+
+@storia conf_ysolde | La calligrafia
+avvio affinita:ysolde>=25 piano>=10 !flag conf_ysolde_fine
+@fase 1 | Ysolde ti chiede di leggerle una pagina del diario del Lanternaio.
+dialogo ysolde
+1. Ysolde: Le pagine che trovi laggiù. Quelle del diario. Me ne leggi una? Ad alta voce. (Ascolta con gli occhi chiusi.) ...È la sua mano. Elia scriveva così: le "g" con la coda lunga, come un amo. Me le faceva sulle lettere d'amore. Diceva che con quell'amo mi pescava.
+  - Eri la sua fidanzata. -> 2
+  - Brannock lo sa? -> 3
+2. Ysolde: Per tre anni. Poi è sceso per l'ultima volta e ha lasciato la casa a qualcuno, non a me. Non so a chi. Non ho mai voluto saperlo.
+  - (...) -> 3
+3. Ysolde: Brannock sa tutto. È per questo che l'ho sposato: è l'unico che non mi ha mai chiesto di dimenticare Elia. Se trovi la fine del diario, portamela. Anche se è brutta.
+  - Lo farò. -> fine {fine conf_ysolde_detto flag ysolde_diario affinita ysolde +10}
+# Prepara TRAMA T2 (il Lanternaio ha venduto casa tua): la casa lasciata "a qualcuno".

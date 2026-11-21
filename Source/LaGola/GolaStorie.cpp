@@ -104,6 +104,7 @@ bool GsCond(AGolaGameMode* GM, const FString& C)
 	for (int32 i = 0; i < T.Num(); i++) { FString K = T[i];
 		if (K == TEXT("materiale") && i + 1 < T.Num()) K = TEXT("materiale ") + T[++i];   /* materiale "Nome">=N: il nome tra virgolette è un pezzo a parte */
 		if (K == TEXT("flag") && i + 1 < T.Num()) { if (!GM->Flags.Contains(T[++i])) return false; continue; }
+		if (K == TEXT("esito") && i + 1 < T.Num()) { if (!GM->Flags.Contains(TEXT("stoesito:") + T[++i])) return false; continue; }   /* esito cani=cani_salva */
 		if (K == TEXT("!flag") && i + 1 < T.Num()) { if (GM->Flags.Contains(T[++i])) return false; continue; }
 		if (K == TEXT("ore") && i + 1 < T.Num()) { FString A, B; if (T[++i].Split(TEXT("-"), &A, &B) && !GsOra(GM, FCString::Atoi(*A), FCString::Atoi(*B))) return false; continue; }
 		FString Nome, Val; bool bGe = K.Split(TEXT(">="), &Nome, &Val); bool bLe = !bGe && K.Split(TEXT("<="), &Nome, &Val); bool bGt = !bGe && !bLe && K.Split(TEXT(">"), &Nome, &Val); bool bLt = !bGe && !bLe && !bGt && K.Split(TEXT("<"), &Nome, &Val);
@@ -112,6 +113,7 @@ bool GsCond(AGolaGameMode* GM, const FString& C)
 		if (Nome == TEXT("piano")) X = GM->DeepestFloor; else if (Nome == TEXT("qui")) X = GM->CurrentFloor; else if (Nome == TEXT("giorno")) X = GM->World.Day;   /* qui = il piano dove sei adesso */
 		else if (Nome == TEXT("karma")) X = P ? P->KarmaOra() : 0.f; else if (Nome == TEXT("spirito")) X = P ? P->StatSpirito : 0; else if (Nome == TEXT("forza")) X = P ? P->StatForza : 0;
 		else if (Nome == TEXT("monete")) X = P ? P->Monete : 0;
+		else if (Nome.StartsWith(TEXT("affinita:"))) { const FGolaNpcState* MzN = GM->NpcById(Nome.Mid(9)); X = MzN ? MzN->Affinita : 0.f; }   /* affinita:maud>=20 */
 		else if (Nome == TEXT("rango")) { static const FString R = TEXT("FEDCBAS"); int32 Ri = INDEX_NONE; R.FindChar(Val.Len() ? Val[0] : TEXT('F'), Ri); X = P ? (int32)P->Rank : 0; if (Ri == INDEX_NONE) continue; if (!(bGe ? X >= Ri : bLe ? X <= Ri : bGt ? X > Ri : X < Ri)) return false; continue; }
 		else if (Nome.StartsWith(TEXT("materiale"))) { const FString M = GsTrim(Nome.Mid(9)).Replace(TEXT("\""), TEXT("")); const int32* Q = GM->Materials.Find(M); X = Q ? *Q : 0; }
 		else continue;
