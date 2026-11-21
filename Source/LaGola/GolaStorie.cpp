@@ -101,7 +101,8 @@ bool GsCond(AGolaGameMode* GM, const FString& C)
 {
 	if (GsTrim(C).IsEmpty()) return true; AGolaCharacter* P = GsPg(GM);
 	TArray<FString> T; { FString Cur; bool bQ = false; for (TCHAR Ch : C) { if (Ch == TEXT('"')) { bQ = !bQ; Cur.AppendChar(Ch); } else if (Ch == TEXT(' ') && !bQ) { if (!Cur.IsEmpty()) T.Add(Cur); Cur.Empty(); } else Cur.AppendChar(Ch); } if (!Cur.IsEmpty()) T.Add(Cur); }
-	for (int32 i = 0; i < T.Num(); i++) { const FString& K = T[i];
+	for (int32 i = 0; i < T.Num(); i++) { FString K = T[i];
+		if (K == TEXT("materiale") && i + 1 < T.Num()) K = TEXT("materiale ") + T[++i];   /* materiale "Nome">=N: il nome tra virgolette è un pezzo a parte */
 		if (K == TEXT("flag") && i + 1 < T.Num()) { if (!GM->Flags.Contains(T[++i])) return false; continue; }
 		if (K == TEXT("!flag") && i + 1 < T.Num()) { if (GM->Flags.Contains(T[++i])) return false; continue; }
 		if (K == TEXT("ore") && i + 1 < T.Num()) { FString A, B; if (T[++i].Split(TEXT("-"), &A, &B) && !GsOra(GM, FCString::Atoi(*A), FCString::Atoi(*B))) return false; continue; }
@@ -196,7 +197,7 @@ void GsAzioni(AGolaGameMode* GM, FGsStoria& S, const FString& Az)
 		else if (K == TEXT("flag")) { GM->Flags.Add(Arg(1)); i++; }
 		else if (K == TEXT("togli")) { GM->Flags.Remove(Arg(1)); i++; }
 		else if (K == TEXT("monete")) { if (P) { P->Monete = FMath::Max(0, P->Monete + Num(Arg(1))); } i++; }
-		else if (K == TEXT("materiale")) { GM->Materials.FindOrAdd(Arg(1)) = FMath::Max(0, GM->Materials.FindOrAdd(Arg(1)) + Num(Arg(2))); i += 2; }
+		else if (K == TEXT("materiale")) { int32& Q = GM->Materials.FindOrAdd(Arg(1)); Q = FMath::Max(0, Q + Num(Arg(2))); i += 2; }
 		else if (K == TEXT("affinita")) { if (FGolaNpcState* N = GM->NpcById(Arg(1))) N->Affinita = FMath::Clamp(N->Affinita + Num(Arg(2)), -100.f, 100.f); i += 2; }
 		else if (K == TEXT("rep")) { GM->Rep.FindOrAdd(Arg(1)) += Num(Arg(2)); i += 2; }
 		else if (K == TEXT("onore")) { GM->AddOnore(Num(Arg(1)), S.Titolo); i++; }
@@ -323,4 +324,14 @@ FString GolaStorieBattuta(AGolaGameMode* GM, const FString& Npc)
 	for (int32 i = 0; i < GsBattute.Num(); i++) if (GsBattute[i].Npc == Npc && GsCond(GM, GsBattute[i].Cond.Replace(TEXT("esito "), TEXT("flag stoesito:")))) { Ok.Add(i); if (!GsDette.Contains(i)) Nuove.Add(i); }
 	if (Ok.Num() == 0) return FString(); if (Nuove.Num() == 0) { for (int32 i : Ok) GsDette.Remove(i); Nuove = Ok; }
 	const int32 k = Nuove[FMath::RandRange(0, Nuove.Num() - 1)]; GsDette.Add(k); return FString(TEXT("«")) + GsBattute[k].Testo + TEXT("»");
+}
+
+// La voce del menu di un personaggio con un nome quando una storia in corso ha un dialogo per lui: "(La lanterna dei Varro) Riguardo a..."
+FString GolaStorieVoceMenu(AGolaGameMode* GM, const FString& Npc)
+{
+	if (!GM) return FString(); GsLeggi();
+	for (FGsStoria& S : GsStorie) { const int32 Fz = GsFase(GM, S.Id); FGsFase* F = GsFaseDi(S, Fz); if (!F) continue;
+		for (const FGsDialogo& D : F->Dialoghi) if (D.Chi == Npc && D.Nodi.Num() && GsCond(GM, D.Cond)) {
+			return FString::Printf(TEXT("(%s) Devo parlarti."), *S.Titolo); } }
+	return FString();
 }

@@ -1826,6 +1826,7 @@ void AGolaGameMode::Choose(int32 Idx) {
 	if (Idx < 0 || Idx >= Nd.Choices.Num()) return;
 	const FGolaChoice Ch = Nd.Choices[Idx];
 	if (!Ch.RepRace.IsEmpty() && Ch.RepDelta) { Rep.FindOrAdd(Ch.RepRace) += Ch.RepDelta; Log.Insert(FString::Printf(TEXT("Reputazione %s %+d"), *Ch.RepRace, Ch.RepDelta), 0); }
+	if (Ch.Flag.StartsWith(TEXT("stoapri:"))) { extern bool GolaStorieParla(AGolaGameMode* GM, const FString& Chi); if (!GolaStorieParla(this, Ch.Flag.Mid(8))) DlgNode = -1; return; }
 	if (Ch.Flag.StartsWith(TEXT("sto:"))) { extern void GolaStorieScelta(AGolaGameMode* GM, const FString& Segno); GolaStorieScelta(this, Ch.Flag); if (InDialogue()) DlgNode = Ch.Next; return; }   /* (21 nov) storie */
 	if (Ch.Flag.StartsWith("mira_") && CurDlg.Id == TEXT("mira")) { MiraChoose(Ch.Flag); return; }
 	if (Ch.Flag.StartsWith("famd_")) { FamChoose(Ch.Flag); return; }
@@ -2155,10 +2156,11 @@ void AGolaGameMode::GuardReached(AGolaFoe* Guard) {
 }
 void AGolaGameMode::GoToPrison() { bInPrison = true; World.PrisonT = 45.f; World.Prigionie++; if (AGolaCharacter* P = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) { P->SetActorLocation(FVector(-2200, 1000, 120)); } for (AGolaFoe* G : Guards) if (IsValid(G)) G->bHostile = false; Msg(TEXT("Cella della Torre. Il tempo passa. (45 secondi)")); AddOnore(2, TEXT("ha pagato il suo debito")); }
 void AGolaGameMode::TalkToNpc(const FString& Id) {
-	{ extern bool GolaStorieParla(AGolaGameMode* GM, const FString& Chi); if (GolaStorieParla(this, Id)) { NpcPlay(Id, TEXT("Talk")); return; } }   /* (21 nov) una storia in corso ha qualcosa da dirgli */
 	FGolaNpcState* N = NpcById(Id); if (!N) return; const FGolaWorldView V = View(); FString Why;
 	if (!FGolaNpcBrain::WillTalk(*N, V, Why)) { Msg(Why); return; }
 	DlgNpc = Id; CurDlg = FGolaNpcBrain::BuildMenu(*N, V);
+	{ extern FString GolaStorieVoceMenu(AGolaGameMode* GM, const FString& Npc); const FString MzSv = GolaStorieVoceMenu(this, Id);   /* (21 nov) una storia in corso: una voce in più in cima al menu (il resto del menu, botteghe comprese, resta) */
+	  if (!MzSv.IsEmpty() && CurDlg.Nodes.Num()) { FGolaChoice MzC; MzC.Text = MzSv; MzC.Flag = TEXT("stoapri:") + Id; CurDlg.Nodes[0].Choices.Insert(MzC, 0); } }
 	// decisioni disponibili con questo NPC
 	auto Dec = [&](const TCHAR* DecId, const TCHAR* Text, bool bCond) { if (bCond && !World.Decisions.Contains(DecId)) { FGolaChoice C; C.Text = Text; C.Flag = TEXT("npc_decision"); C.RequireFlag = DecId; CurDlg.Nodes[0].Choices.Insert(C, CurDlg.Nodes[0].Choices.Num() - 1); } };
 	if (Id == "padre_aldo") { Dec(TEXT("tempio"), TEXT("Benedici la mia arma."), DeepestFloor >= 5); Dec(TEXT("argano"), TEXT("Il Concilio vuole chiudere l'Argano di notte: che ne pensi?"), DeepestFloor >= 10); }
