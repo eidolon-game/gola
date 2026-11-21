@@ -499,7 +499,9 @@ void AGolaGameMode::BuildCity() {
 	APointLight* L = GetWorld()->SpawnActor<APointLight>(FVector(0,-400,160), FRotator::ZeroRotator); L->PointLightComponent->SetIntensity(6000); L->PointLightComponent->SetLightColor(FLinearColor(1.f,0.6f,0.25f)); FloorActors.Add(L);
 	// mura e torri
 	/* (13 nov) mura con QUATTRO PORTE: prima erano quattro muri pieni e dalla piazza non si usciva (Brendon: "dalla Gilda alla Gola a piedi non ci arrivi"). Varco di 9 m al centro di ogni lato, con due pilastri */
-	for (int i = -1; i <= 1; i += 2) for (int Sg = -1; Sg <= 1; Sg += 2) { const float Cm = Sg * 1725.f;
+	/* (21 nov) mura interne TOLTE: la piazza stava chiusa in quattro muri di pietra alti 3 m in mezzo alla citta (che ha le sue mura a 195 m). Brendon: "un muro di sassi", "non riesco a uscire dal villaggio"; la prova a piedi restava incastrata 150 s davanti al muro nord, che nascondeva anche la Gola. Restano le quattro torri d angolo. gola.MuraInterne 1 = di nuovo su. */
+	static IConsoleVariable* MzCvMi = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.MuraInterne"), 0, TEXT("1 = le vecchie mura attorno alla piazza"), ECVF_Default);
+	if (MzCvMi->GetInt() != 0) for (int i = -1; i <= 1; i += 2) for (int Sg = -1; Sg <= 1; Sg += 2) { const float Cm = Sg * 1725.f;
 		Tri(Prop(CubeMesh, FVector(i * 2950, Cm, 150), FVector(1, 25.5f, 3), Stone), TEXT("Pietra_Soglia"), 1.f, FLinearColor(1.1f, 1.05f, 1.f)); Tri(Prop(CubeMesh, FVector(Cm, i * 2950, 150), FVector(25.5f, 1, 3), Stone), TEXT("Pietra_Soglia"), 1.f, FLinearColor(1.1f, 1.05f, 1.f));
 		Prop(CylMesh, FVector(i * 2950, Sg * 500.f, 230), FVector(1.6f, 1.6f, 4.6f), Stone); Prop(CylMesh, FVector(Sg * 500.f, i * 2950, 230), FVector(1.6f, 1.6f, 4.6f), Stone); }
 	for (int x = -1; x <= 1; x += 2) for (int y = -1; y <= 1; y += 2) { if (STorre) Prop(STorre, FVector(x*2950, y*2950, 0), FVector(0.75f), FLinearColor(1,1,1,0)); else Prop(CylMesh, FVector(x*2950, y*2950, 300), FVector(2.4f, 2.4f, 6), Stone); }

@@ -127,6 +127,20 @@ void AGolaCharacter::PhotoTick(float Dt) {
 	}
 	// (20 nov) -foto -fotofolla: otto cittadini della folla da vicino (2,5 m, altezza del viso). Brendon: "tutti grigi, senza occhi, oggetti incastrati nel corpo,
 	// alcuni senza texture, un cilindro immobile che era un cittadino". Il registro scrive mesh, materiali e scala di ognuno ([FOLLA]).
+	// (21 nov) -foto -fotozona=X,Y[,Altezza]: una zona della citta dall'alto (zona_1), di sbieco (zona_2) e ad altezza d'occhi da sud (zona_3): per capire percorsi e blocchi
+	{ static FString MzZona; static bool bMzZ = FParse::Value(FCommandLine::Get(), TEXT("fotozona="), MzZona);
+	  if (bMzZ && GM) { TArray<FString> MzP; MzZona.ParseIntoArray(MzP, TEXT(",")); const float Zx = MzP.Num() > 0 ? FCString::Atof(*MzP[0]) : 0.f, Zy = MzP.Num() > 1 ? FCString::Atof(*MzP[1]) : 0.f, Zh = MzP.Num() > 2 ? FCString::Atof(*MzP[2]) : 6000.f;
+		if (PhotoStep >= 4) { PhotoStep = -1; UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE")); PC->ConsoleCommand(TEXT("quit")); return; }
+		bGodMode = true;
+		if (!bPhotoPrepared) { bPhotoPrepared = true; extern float GolaTerrenoAltezza(float X, float Y); const float Zt = GolaTerrenoAltezza(Zx, Zy);
+			if (PhotoStep == 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); if (GM->CurrentFloor > 0) GM->EnterCity(); }
+			else if (PhotoStep == 1) FreeCam(FVector(Zx, Zy, Zt + Zh), FRotator(-89.f, 0.f, 0.f));
+			else if (PhotoStep == 2) { const FVector C(Zx - Zh * 0.5f, Zy - Zh * 0.5f, Zt + Zh * 0.45f); FreeCam(C, (FVector(Zx, Zy, Zt) - C).Rotation()); }
+			else { const FVector C(Zx, Zy - 2500.f, GolaTerrenoAltezza(Zx, Zy - 2500.f) + 170.f); FreeCam(C, FRotator(-3.f, 90.f, 0.f)); } }
+		const float Attesa = PhotoStep == 0 ? 10.f : 3.f;
+		if (PhotoStep > 0 && PhotoT >= Attesa && PhotoT - Dt < Attesa) Shot(*FString::Printf(TEXT("zona_%d"), PhotoStep));
+		if (PhotoT >= Attesa + 0.6f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
+		return; } }
 	if (FParse::Param(FCommandLine::Get(), TEXT("fotofolla")) && GM) {
 		static TArray<TWeakObjectPtr<AActor>> MzFila; static const FVector MzSt(-52000.f, -52000.f, 0.f);
 		if (PhotoStep >= 3 + MzFila.Num() && PhotoStep > 3) { PhotoStep = -1; UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE")); PC->ConsoleCommand(TEXT("quit")); return; }
