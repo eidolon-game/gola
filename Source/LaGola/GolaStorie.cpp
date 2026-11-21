@@ -60,6 +60,7 @@ void GsLeggi()
 			else { N.Titolo = N.Id; N.EvLuogo = P.Num() > 1 ? GsTrim(P[1]) : FString(); if (P.Num() > 2) Ore(GsTrim(P[2]), N.EvOra0, N.EvOra1); N.EvProb = P.Num() > 3 ? FCString::Atof(*GsTrim(P[3])) : 0.f; N.Avvio = P.Num() > 4 ? GsTrim(P[4]) : FString();
 				FGsFase F1; F1.N = 1; N.Fasi.Add(F1); }
 			GsStorie.Add(N); S = &GsStorie.Last(); F = S->bEvento ? &S->Fasi[0] : nullptr; D = nullptr; Nd = nullptr; continue; }
+		if (T.StartsWith(TEXT("@battute"))) { S = nullptr; F = nullptr; D = nullptr; Nd = nullptr; continue; }   /* le battute le legge GsLeggiBattute */
 		if (!S) continue;
 		if (T.StartsWith(TEXT("avvio "))) { S->Avvio = GsTrim(T.Mid(6)); continue; }
 		if (T.StartsWith(TEXT("comparsa ")) && T.Contains(TEXT("|"))) { TArray<FString> P; T.Mid(9).ParseIntoArray(P, TEXT("|"), false); FGsComparsa C;
@@ -296,3 +297,24 @@ FString GolaStorieVoce() { return GsVoci.Num() ? GsVoci[FMath::RandRange(0, FMat
 
 // Nuova partita o caricamento: via le comparse (le ricrea il Tick dalle fasi salvate nei segni).
 void GolaStorieAzzera(AGolaGameMode* GM) { if (!GM) return; for (FGsStoria& S : GsStorie) GsTogliComparse(GM, S.Id); GsTimer.Reset(); }
+
+// ---------------- BATTUTE: i personaggi commentano quello che è successo ----------------
+// In storie.txt:  @battute <npc>  poi righe  [condizioni] testo  (condizioni come nell'avvio; flag stoesito:<storia>=<esito> per gli esiti).
+// Una battuta già detta non si ripete finché non le ha dette tutte.
+namespace { struct FGsBattuta { FString Npc, Cond, Testo; }; TArray<FGsBattuta> GsBattute; bool GsBattuteLette = false; TSet<int32> GsDette;
+void GsLeggiBattute() {
+	if (GsBattuteLette) return; GsBattuteLette = true; TArray<FString> L; if (!FFileHelper::LoadFileToStringArray(L, *(FPaths::ProjectDir() / TEXT("Content_Raw/Dati/storie.txt")))) return;
+	FString Npc; for (FString Ln : L) { Ln.ReplaceInline(TEXT("\r"), TEXT("")); const FString T = Ln.TrimStartAndEnd();
+		if (T.StartsWith(TEXT("@"))) { Npc = T.StartsWith(TEXT("@battute")) ? T.Mid(8).TrimStartAndEnd() : FString(); continue; }
+		if (Npc.IsEmpty() || T.IsEmpty() || T.StartsWith(TEXT("#"))) continue;
+		FGsBattuta B; B.Npc = Npc; FString R = T; if (R.StartsWith(TEXT("["))) { int32 E = INDEX_NONE; if (R.FindChar(TEXT(']'), E)) { B.Cond = R.Mid(1, E - 1); R = R.Mid(E + 1).TrimStartAndEnd(); } }
+		B.Testo = R; GsBattute.Add(B); }
+	UE_LOG(LogTemp, Log, TEXT("[STORIE] %d battute dei personaggi"), GsBattute.Num()); }
+}
+FString GolaStorieBattuta(AGolaGameMode* GM, const FString& Npc)
+{
+	if (!GM) return FString(); GsLeggiBattute(); TArray<int32> Ok, Nuove;
+	for (int32 i = 0; i < GsBattute.Num(); i++) if (GsBattute[i].Npc == Npc && GsCond(GM, GsBattute[i].Cond.Replace(TEXT("esito "), TEXT("flag stoesito:")))) { Ok.Add(i); if (!GsDette.Contains(i)) Nuove.Add(i); }
+	if (Ok.Num() == 0) return FString(); if (Nuove.Num() == 0) { for (int32 i : Ok) GsDette.Remove(i); Nuove = Ok; }
+	const int32 k = Nuove[FMath::RandRange(0, Nuove.Num() - 1)]; GsDette.Add(k); return FString(TEXT("«")) + GsBattute[k].Testo + TEXT("»");
+}

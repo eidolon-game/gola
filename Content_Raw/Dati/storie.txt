@@ -64,7 +64,7 @@ dialogo usuraio [flag varro_scontro]
 1. Bastiano Sette: Il morto cammina. Bel miracolo. I miracoli costano, Discensore: trecento, più gli interessi del funerale.
   - [forza>=9] (Lo sbatti contro il bancone.) Il debito è chiuso. -> fine {fine varro_forza onore -3 crimine aggressione 1 voce "Bastiano Sette ha un occhio nero e un debito in meno."}
   - [spirito>=9] Un usuraio che riscuote dai morti. Lo sa la Chiesa? La decima la paghi? -> 2
-  - Ti porto un dente del Re delle Ossa. Vale più di trecento monete. -> fine {fase 6 flag varro_baratto}
+  - Ti porto un dente del Re delle Ossa, dal piano dieci. Vale più di trecento monete. -> fine {fase 6 flag varro_baratto}
 2. Bastiano Sette: ...Va bene. Va bene! Il debito è chiuso. Ma tu non sei mai stato qui.
   - Non ci sono mai stato. -> fine {fine varro_ricatto voce "Bastiano Sette ha chiuso un debito. Nessuno sa perché."}
 dialogo varro_padre [flag varro_pagato]
@@ -81,7 +81,7 @@ dialogo usuraio [flag varro_venduto]
   - (Prendi le monete.) -> fine {monete +60 fine varro_venduto prezzi lanterne +40% parte varro_padre voce "Il vecchio Varro ha chiuso bottega. Lio lavora per Bastiano Sette, adesso."}
 
 @fase 6 | Porta a Bastiano un dente del Re delle Ossa (piano 10).
-quando uccidi Re delle Ossa {materiale "Dente del Re delle Ossa" +1}
+quando uccidi Gashadokuro {materiale "Dente del Re delle Ossa" +1}
 dialogo usuraio [materiale "Dente del Re delle Ossa">=1]
 1. Bastiano Sette: (Pesa il dente. Lo morde, come le monete.) ...Il debito è chiuso. Mi piaci, Discensore. Se ti serve un prestito...
   - Mai. -> fine {materiale "Dente del Re delle Ossa" -1 fine varro_baratto affinita varro_padre +25}
@@ -437,3 +437,60 @@ dialogo ferito
 quando inizio {suono campana 3 messaggio "La campana del Tempio suona tre colpi, a notte fonda. Nessuno è sul campanile."}
 quando luogo tempio ore 0-4 {messaggio "Sul gradino del Tempio ci sono tre candele spente, disposte a triangolo, e una culla di paglia grande come una mano." flag campane_viste}
 # Indizio per la setta della terza campana (TRAMA T1). Dopo tre volte, Padre Aldo ne parla per primo.
+
+# =====================================================================================================================
+# BATTUTE: cosa dicono i personaggi di Soglia di quello che è successo ("Che si dice in giro?").
+# [esito <storia>=<esito>] = solo se la storia è finita così. [flag x], [piano>=N] ecc. come nell'avvio.
+
+@battute oste
+[esito varro=varro_casa] Lio Varro è venuto a bere, ieri. Ha pagato. Lo sai che in vent'anni non l'avevo mai visto pagare?
+[esito varro=varro_bugia] Il vecchio Varro tiene la lanterna accesa sul banco, giorno e notte. Dice che il figlio è morto bene. Allora perché non la spegne?
+[esito varro=varro_venduto] Bastiano Sette ha preso la bottega delle lanterne. Le vende al doppio. Chi scende di notte adesso scende al buio.
+[esito varro=varro_forza] Bastiano gira con due scagnozzi, da quando qualcuno gli ha aggiustato la faccia. Guardati le spalle, la sera.
+[esito cani=cani_tardi] I cani non ululano più. Rosa la lavandaia non lava più. Fa lo stesso effetto, il silenzio.
+[esito cani=cani_ascolto] La figlia di Rosa disegna sui muri, adesso. Cerchi dentro cerchi. Mia moglie non la fa più giocare coi nostri.
+[esito ladro=ladro_colpo] Il sale costa meno. Salnitro ha chiuso il banco per una settimana. Il quartiere basso brinda. Io pure.
+[esito ladro=ladro_arrestato] Fil il Gatto è nella Torre. Dicono che la Torre consegna al Tempio quelli che si ammalano. Dicono.
+[esito predicatore=predicatore_rogo] Non ho servito birra, il giorno del rogo. Nessuno ne chiedeva.
+[esito anniversario=anniv_partito] Hilde lavora alla fucina, adesso. Batte più piano di Brannock. Ysolde non canta più quando pulisce i boccali.
+[esito anniversario=anniv_cena] Tre nani hanno pianto nella mia zuppa. Ysolde dice che era troppo salata. Io dico che erano i nani.
+[esito lettere=lettere_morto] Lucia la fornaia ha regalato il pane a tutti, il giorno della pensione. Il pane più buono che abbia mai mangiato, ed era il più triste.
+
+@battute maud
+[esito ladro=ladro_smascherato] La mia bilancia, starata! Starata! Salnitro ha imparato chi è Maud. Prendi un'erba, offro io.
+[esito cani=cani_salva] La bambina di Rosa è venuta a comprare camomilla. Per dormire, ha detto. Ma è per non sognare, si vede dagli occhi.
+[esito varro=varro_casa] Il vecchio Varro mi ha portato una lanterna in regalo. Non mi aveva mai regalato niente in trent'anni. Cosa gli hai fatto?
+[esito predicatore=predicatore_setta] Una candela che si accende sopra un pozzo. Non dirlo a nessuno, ragazzo. Neanche a me.
+
+@battute dorn
+[esito ladro=ladro_arrestato] Fil il Gatto. Ottimo lavoro. (Non ti guarda.) La Torre lo consegnerà al Tempio, se si ammala. Si ammalano tutti, lì dentro.
+[esito ladro=ladro_colpo] Qualcuno ha appeso la bilancia di Salnitro in piazza. Furto, tecnicamente. (Mezzo sorriso.) Tecnicamente.
+[esito predicatore=predicatore_salvato] Ho l'ordine di cercare chi ha tagliato le corde del predicatore. Lo sto cercando con molta calma.
+[esito varro=varro_forza] Bastiano Sette è venuto a denunciare un'aggressione. Gli ho chiesto di chi. Non lo sapeva. Strano.
+
+@battute padre_aldo
+[esito predicatore=predicatore_esule] Ermes è partito all'alba, verso il passo. Gli ho dato una coperta e una candela. Accesa.
+[esito predicatore=predicatore_rogo] L'Alto Lettore ha detto che è stata una purificazione. Io ho contato le persone in piazza. Erano molte di più delle altre volte.
+[esito lettere=lettere_vivo] Hai riportato vivo un nome alla Gilda. Il Concilio ha mandato qualcuno a chiedere chi. Non sono stato io a dirglielo.
+[flag campane_viste] Tre candele sul gradino, a triangolo. Le ho tolte io prima delle Lodi. Le rimetteranno. Le rimettono sempre.
+
+@battute orwen
+[esito lettere=lettere_morto] Bruno Lacava, caduto. L'ho scritto io. È la prima bugia che scrivo in quel registro che mi fa dormire meglio.
+[esito lettere=lettere_sorella] Non ho scritto niente. Ogni tanto apro il registro alla pagina vuota e la guardo.
+[flag funerale_camminato] Hai camminato col corteo di Ruggero. La Gilda se ne ricorda. Io me ne ricordo.
+
+@battute brannoc
+[esito anniversario=anniv_hilde] Hilde ha detto davanti a tutto il clan che sono un ladro di posti e un pessimo marito. E che batto il ferro meglio di chiunque. Mi ha fatto un regalo, quella strega.
+[esito anniversario=anniv_duello] Hai battuto Dagna Barbaferro. Per me. Un umano. Se a Vorrmund lo raccontano, non ci crede nessuno, e tanto meglio.
+[esito anniversario=anniv_cena] Dagna mi ha mandato una lettera. Una riga: «Salutami la vedova dell'eroe.» Da un nano è quasi un abbraccio.
+
+@battute ysolde
+[esito anniversario=anniv_cena] Hai visto? Nessun nano mente con la bocca piena. Mia nonna lo diceva degli uomini, ma vale per tutti.
+[esito varro=varro_bugia] Il vecchio Varro viene a sedersi qui la sera, con la lanterna. Non beve. La guarda e basta. Che cosa gli hai detto, Discensore?
+
+@battute ghorza
+[esito ladro=ladro_colpo] Il ragazzo dei tetti ha fatto piangere un mercante del sale. Gli orchi rispettano chi ruba bene.
+
+@battute sela
+[esito cani=cani_ascolto] La bambina della lavandaia canta una canzone che conosco. Non dovrebbe conoscerla. Nessun umano dovrebbe.
+[flag verso_ninna_1] «Dormi, che il pozzo ti tiene la mano»... Dove l'hai sentita? Non canticchiarla vicino a me.

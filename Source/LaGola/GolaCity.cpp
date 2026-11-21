@@ -220,7 +220,7 @@ void AGolaGameMode::ThiefTick(float Dt, AGolaCharacter* P) {
 		for (const FGolaCrowdBody& B : CrowdPool) { if (B.Agent < 0) continue; FGolaCrowdAgent& A = Crowd[B.Agent];
 			if (A.bDead || !(A.Role == TEXT("Ladro") || A.Role == TEXT("Criminale") || A.Role == TEXT("Bandito")) || FVector::DistSquared2D(A.Pos, PL) > 1200.f * 1200.f) continue;
 			A.Pos = PL + (A.Pos - PL).GetSafeNormal2D() * 90.f;   // ti viene addosso, ti sfiora e scappa
-			bScippoMio = false; ThiefAgent = B.Agent; ThiefLoot = FMath::Max(5, FMath::RoundToInt(P->Monete * FMath::FRandRange(0.05f, 0.15f))); P->Monete -= ThiefLoot; ThiefT = 60.f; A.FleeT = 60.f;
+			bScippoMio = false; ThiefAgent = B.Agent; ThiefLoot = FMath::Max(5, FMath::RoundToInt(P->Monete * FMath::FRandRange(0.05f, 0.15f))); P->Monete -= ThiefLoot; ThiefT = 60.f; Flags.Add(TEXT("borseggio_subito"));   /* (21 nov) fa partire la storia del ladro gentile */ A.FleeT = 60.f;
 			GolaSfx2D(this, TEXT("Cassa"), 0.7f, 1.4f); Msg(FString::Printf(TEXT("Ti hanno borseggiato! %s scappa con %d monete: inseguilo e prendilo (E), oppure fermalo con la forza."), *A.Name, ThiefLoot)); break; }
 	}
 	if (ThiefAgent >= 0) { ThiefT -= Dt; FGolaCrowdAgent& T = Crowd[ThiefAgent]; T.FleeT = FMath::Max(T.FleeT, 2.f);
