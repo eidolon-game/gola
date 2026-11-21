@@ -163,3 +163,28 @@ Parla sempre **italiano**. Brendon fa il tester e dà review; il codice lo scriv
   - Impronte delle case (`GCkImpronte`, `CkLibero`, margine 150 cm, `GolaCasaOccupa` per chiesa, torre e stalla): le file non si compenetrano più.
   - `GtGriglia` lavora per anelli [RMin, RMax) con i vertici spinti sui cerchi: niente bordo a scalini tra città, campagna e monti.
   - Campagna a prato con `aerial_grass_rock` (Poly Haven, `gola_pbr_solo_tex.py`).
+
+## Fatto la notte 20→21 nov (Claude Code) — dopo le critiche di Brendon ("i tuoi test fanno schifo, gioca come un umano")
+- **Prove da giocatore**:
+  - `Tools\prova_umana.ps1` gira alla qualità di GIOCA.bat, con priorità alta e la finestra in primo piano.
+  - **Osservatore** (`GolaOsservatore` in GolaTest.cpp, `-osserva` / `gola.Osserva`) scrive in `Saved\osservatore.txt`: scatti oltre 50 ms, fps ogni 10 s, personaggi che appaiono, spariscono o saltano davanti alla camera.
+  - La camminata si guarda intorno e scrive cosa blocca il passo.
+  - Foto mirate: `-fotozona=X,Y,H` (dall'alto, di sbieco, ad altezza d'occhi) e `-fotofolla` (camerino dei cittadini).
+- **Scatti**:
+  - I suoni e le voci mancanti rifacevano un `LoadObject` a ogni uso: era un caricamento sincrono, 313 in mezz'ora di partita di Brendon. Ora c'è la cache `GolaSoundPath`.
+  - Stessa cosa per le animazioni mancanti della folla.
+- **Folla**:
+  - Regola "chi è inquadrato non cambia mai corpo": il popping è passato da decine al minuto a 0-5 per partita.
+  - Cittadini = personaggi MakeHuman (`/Game/LaGola/NPC/Umani`) con animazioni Mixamo riadattate (`gola_civ_mixamo_imp.py` + `gola_civ_mixamo_rt.py`, in `Anim2`).
+  - **Trappola**: la radice MakeHuman è scalata ×100 e le animazioni riadattate la riportano a 1, quindi l'omino è alto 1,5 cm. `GolaAnimInstance` blocca radice e bacino anche nella scala.
+- **Gola leggibile**:
+  - Via il parapetto di 96 massi e via i massi sopra l'orlo; c'è una staccionata bassa sull'orlo.
+  - Via le mura interne attorno alla piazza (`gola.MuraInterne`).
+- **Paesaggio**:
+  - Bosco di abeti Poly Haven con Nanite (`gola.Bosco`, `GolaTerreno.cpp`).
+  - Natura fotografica al posto del kit Stylized (`gola.NaturaVera`).
+  - Muri e tetti delle case spariscono alla stessa distanza (prima restavano le "piramidi").
+- **Nanite**:
+  - `r.Nanite.ProjectEnabled=True` e DX12 a **SM6** (DefaultEngine.ini). Con SM5 gli abeti restavano senza aghi.
+  - Il primo avvio ricompila tutti gli shader.
+  - Materiali degli alberi: `gola_fogliame.py`, uno per sezione, con le texture dentro.
