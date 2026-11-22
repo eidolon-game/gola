@@ -2380,3 +2380,80 @@ comparsa agnese | Agnese Ferri | Umano_04_DonnaAnziana | piazza | 8-18
 dialogo agnese
 1. Agnese Ferri: (Ascolta Ermete con le mani in grembo. Non piange.) Lo so da sei anni, Ermete. Da quando ho imparato a leggere abbastanza da vedere che la scrittura delle lettere era la tua, la stessa dei cartelli della piazza. (Gli prende le mani.) Non te l'ho detto perché scrivevi così bene. Bastiano non sapeva mettere due parole in fila.
   - (Li lasci soli.) -> fine {fine scrivano_verita onore +1 affinita ermete +20 voce "La figlia della vedova Ferri ha cominciato a scendere nella Gola. Al collo porta la placca di suo padre. In tasca, dicono, un pacco di lettere che non sono sue."}
+
+@storia mendicante | Quello che vede col naso
+# Idea (22 nov): un mendicante cieco al mercato riconosce ogni Discensore dall'odore di ciò che ha incontrato nella Gola. Dice cose che non dovrebbe sapere.
+# Un giorno ti dice che addosso hai l'odore di qualcuno che ti segue da tre piani. La storia è un'indagine leggera: chi ti segue, e perché. Finale aperto su chi è davvero il mendicante.
+avvio giorno>=4 !flag mendicante_fine
+comparsa tobiolo | Tobiolo il cieco | Umano_03_UomoAnziano | mercato | 7-19
+
+@fase 1 | Al mercato un mendicante cieco annusa l'aria quando passi.
+dialogo tobiolo
+1. Tobiolo il cieco: (Seduto contro un barile, gli occhi bianchi come latte. Annusa forte, due volte.) Sale delle Cripte. Muschio rovesciato. Sangue di goblin, vecchio di un giorno. E... (Annusa ancora, più piano.) Cera di candela nera. Tu non usi candele nere, Discensore.
+  - Come fai a sapere tutto questo? -> 2
+  - Cosa vuol dire, candela nera? -> 3
+2. Tobiolo il cieco: Ho perso gli occhi al trentesimo piano, quarant'anni fa. La Gola me li ha presi e in cambio mi ha lasciato il naso. Adesso so dove è stato ognuno di voi. È un mestiere come un altro: i Discensori mi danno una moneta perché gli dica cosa si sono portati su.
+  - E la candela nera? -> 3
+3. Tobiolo il cieco: La usano quelli del Patto dello Xilabà. Accendono una candela nera e seguono chi scende, piano dopo piano, per vedere dove trova le chiavi. Qualcuno ti viene dietro, Discensore. Da tre piani almeno. L'odore è fresco.
+  - Chi? -> 4
+  - Non ti credo. -> 5
+4. Tobiolo il cieco: Non ha un nome, l'odore. Ha una casa, però. Cera nera, lavanda, e polvere di gesso. C'è un solo posto a Soglia che sa di gesso e lavanda: la scuola, vicino al Tempio. Va' a vedere. Se ho ragione, torna e dammi due monete. Se ho torto, dammene una per il disturbo.
+  - Andrò a vedere. -> fine {fase 2}
+5. Tobiolo il cieco: (Sorride senza denti.) Nessuno mi crede la prima volta. Scendi un piano, poi torna. Ti dirò cosa hai toccato. Poi mi crederai, e mi chiederai della candela.
+  - (Te ne vai.) -> fine {fase 2}
+
+@fase 2 | Cerca alla scuola vicino al Tempio l'odore di cera nera, lavanda e gesso.
+quando luogo scuola ore 20-4 {messaggio "La scuola è chiusa, ma da una finestra del retro filtra una luce fioca. Dentro, su una cattedra, una candela nera accesa davanti a una mappa della Gola: ci sono segnati i piani dove sei sceso negli ultimi giorni, con le ore. Accanto, un mazzetto di lavanda secca e una placca della Gilda col nome grattato via." oggetto "Mappa dei tuoi passi" fase 3}
+
+@fase 3 | Hai trovato la mappa. Torna da Tobiolo al mercato.
+dialogo tobiolo
+1. Tobiolo il cieco: (Annusa la mappa che gli metti in mano.) Lavanda. Gesso. E la sua mano: sudore freddo, inchiostro di galla. La maestra Ida. Insegna ai bambini a scrivere, e di notte insegna a sé stessa a seguire i Discensori. Il Patto le ha promesso di riportarle il marito, se trova la chiave del piano giusto.
+  - La denuncio al Tempio. -> 2
+  - Voglio parlarle prima. -> 3
+2. Tobiolo il cieco: Il Tempio la brucerà, lo sai. (Annusa l'aria, triste.) Fai come credi. Io sento solo gli odori, non le colpe.
+  - (Vai al Tempio.) -> fine {fine mendicante_tempio karma -1 onore +1 voce "La scuola vicino al Tempio è chiusa. Hanno trovato candele nere nella cantina. Della maestra non si sa più niente: chi dice in prigione, chi dice nella Gola."}
+3. Tobiolo il cieco: Bravo. Le persone che seguono gli altri di solito hanno perso qualcuno. Parlale di giorno, davanti ai bambini: non oserà mentire davanti ai bambini.
+  - (Vai alla scuola di giorno.) -> fine {fase 4}
+
+@fase 4 | Parla con la maestra Ida alla scuola, di giorno.
+comparsa ida | la maestra Ida | Umano_02_DonnaAdulta | scuola | 8-14
+dialogo ida
+1. La maestra Ida: (Manda fuori i bambini con un gesto. Quando la porta si chiude, si siede, sfinita.) Il Patto mi ha detto che il piano dove è morto Corrado si apre solo con una certa chiave. Che chi la trova può parlargli ancora. Non volevo farti del male. Volevo solo sapere dove scendevi.
+  - Il Patto ti ha mentito. -> 2
+  - Se trovo quella chiave, te lo dirò io. -> 3
+2. La maestra Ida: (Lunga pausa.) Lo so. L'ho sempre saputo. Ma una bugia che ti fa alzare la mattina è meglio di una verità che ti tiene a letto. (Spegne la candela nera con le dita.) Basta. Domani torno a insegnare e basta.
+  - (Prendi la candela.) -> fine {fine mendicante_spenta oggetto "Candela nera del Patto" affinita ida +15 onore +1 voce "La maestra Ida ha appeso alla porta della scuola una mappa della Gola, quella vera, con i nomi dei Discensori caduti. I bambini imparano a leggere su quella."}
+3. La maestra Ida: (Ti guarda come si guarda una corda lanciata nel buio.) Davvero? Allora non mi servono più loro. (Ti dà la placca col nome grattato.) Era di Corrado. Rango D. Se trovi qualcosa di suo, laggiù... portala con te. Così sa che lo sto ancora cercando.
+  - Te lo prometto. -> fine {fine mendicante_promessa oggetto "Placca grattata di Corrado" affinita ida +25 voce "Il mendicante cieco del mercato dice che da qualche settimana una maestra di Soglia profuma solo di gesso e lavanda. Niente più cera nera."}
+
+@storia boia | La mano del boia
+# Idea (22 nov): il boia di Soglia deve giustiziare all'alba un Discensore accusato di aver tagliato la corda di un compagno. Il boia non è convinto della colpa.
+# Ti chiede di scoprire la verità entro l'alba. Tono teso, da indagine a tempo; finale con una scelta morale vera, nessuna risposta del tutto pulita.
+avvio giorno>=8 !flag boia_fine
+comparsa gerlando | Gerlando il boia | Umano_01_UomoAdulto | tribunale | 18-6
+
+@fase 1 | Il boia di Soglia ti aspetta davanti al Tribunale, a sera.
+dialogo gerlando
+1. Gerlando il boia: (Un omone senza cappuccio, la faccia gentile di un fornaio. Si rigira tra le mani un paio di guanti neri.) Tu sei un Discensore. Sai come si taglia una corda, e come si spezza da sola. All'alba devo impiccare un ragazzo, Ivo, rango E. Dicono che ha tagliato la corda del suo compagno al piano 8. Io non ci credo.
+  - Perché non ci credi? -> 2
+  - Non è il tuo lavoro credere o no. -> 3
+2. Gerlando il boia: Perché ho visto la corda. La tengono in Tribunale come prova. Il taglio è netto solo per metà. L'altra metà è sfilacciata, come una corda marcia. Una corda tagliata non fa così. Una corda vecchia, tagliata a metà da qualcun altro prima, sì.
+  - Chi poteva tagliarla prima? -> 4
+3. Gerlando il boia: Il mio lavoro è uccidere chi la legge dice colpevole. Lo faccio da vent'anni. Mai sbagliato una volta, mai dormito male. Stavolta non dormo. Aiutami a dormire, Discensore.
+  - Cosa sai? -> 4
+4. Gerlando il boia: La corda era della Gilda, del magazzino del molo. Il magazziniere si chiama Bruno. Ivo dice che quella mattina Bruno gli ha dato la corda "buona" e ha tenuto per sé quella nuova. Nessuno gli ha creduto. Hai fino all'alba.
+  - Vado al molo. -> fine {fase 2 timer boia 600}
+
+@fase 2 | Prima dell'alba: cerca al magazzino del molo la prova che la corda era già rovinata.
+quando luogo argano ore 20-6 {messaggio "Nel magazzino del molo, sotto un banco, trovi un registro delle corde. Accanto al numero della corda di Ivo, con la grafia di Bruno: 'marcia, da buttare'. La riga è stata cancellata con una croce, e sotto qualcuno ha scritto 'nuova'. Accanto, un coltellino con fibre di canapa ancora attaccate alla lama." oggetto "Registro delle corde del molo" fase 3}
+quando timer boia finito {fine boia_tardi messaggio "Le campane del Tribunale suonano l'alba. In piazza la folla si disperde in silenzio. Sei arrivato tardi." voce "Il boia di Soglia ha lasciato il mestiere. Dicono che l'ultimo che ha impiccato fosse innocente, e che lui lo sapesse."}
+
+@fase 3 | Hai la prova. Torna da Gerlando prima dell'alba.
+dialogo gerlando
+1. Gerlando il boia: (Legge il registro alla luce di una torcia. Le mani gli tremano.) Bruno ha venduto le corde nuove al mercato nero e ha dato ai ragazzi quelle marce. Poi, quando una si è spezzata, l'ha tagliata a metà per dare la colpa a Ivo. (Chiude il registro.) Il giudice dorme. Se lo sveglio adesso, Ivo vive. Ma Bruno è il cognato del giudice.
+  - Svegliamolo comunque. -> 2
+  - Liberiamo Ivo noi, stanotte. -> 3
+2. Gerlando il boia: (Si mette i guanti neri, poi se li toglie e li butta a terra.) Sì. Per una volta il boia bussa alla porta del giudice e non il contrario. (Più tardi, all'alba, la forca resta vuota.) Ivo è libero. Bruno è in cella. Il giudice mi odierà per sempre. Tieni i miei guanti: io non li metterò più.
+  - (Prendi i guanti.) -> fine {fine boia_giustizia oggetto "Guanti neri del boia" onore +2 affinita gerlando +25 voce "Il magazziniere del molo è in cella per le corde marce. Alla Gilda hanno cambiato tutte le funi. Il boia di Soglia ha chiesto di fare il cordaio."}
+3. Gerlando il boia: (Ti guarda a lungo.) Fuori dalla legge. Come i ladri. (Prende una chiave dalla cintura.) ...Va bene. Se lo faccio io, sono un boia che salva un innocente. Se lo fa la legge, forse non lo salva nessuno. Ivo partirà stanotte per i villaggi della campagna. E Bruno resterà al suo posto.
+  - (Accompagni Ivo fuori dalle mura.) -> fine {fine boia_fuga karma +1 affinita gerlando +15 voce "Al molo della Gilda le corde continuano a spezzarsi. Il magazziniere dice che è la sfortuna. Il boia, quando lo incrocia, non lo saluta."}
