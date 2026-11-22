@@ -140,9 +140,9 @@ comparsa ladro | Fil il Gatto | Umano_05_Ragazzo | mercato | 9-17
 comparsa mercante_sale | Ottone Salnitro | Umano_01_UomoAdulto | mercato | 8-18
 
 @fase 1 | Il ladro che ti ha derubato è di nuovo al mercato. Stavolta segui lui.
-quando inizio {messaggio "Riconosci il ragazzo che ti ha alleggerito la borsa. Ruba di nuovo, a un mercante del sale, e scappa verso i vicoli bassi."}
+quando inizio {messaggio "Riconosci il ragazzo che ti ha alleggerito la borsa. Ruba di nuovo, a un mercante del sale, e scappa verso i vicoli bassi. Seguilo senza perderlo di vista." pedina ladro bassifondi 900}
 quando pedina ladro bassifondi 900 {fase 2}
-quando perso ladro {messaggio "L'hai perso tra i panni stesi. Domani al mercato ci sarà di nuovo." fase 1}
+quando perso ladro {messaggio "L hai perso tra i panni stesi. Domani al mercato ci sarà di nuovo." rimanda togli stof:ladro=1}
 
 @fase 2 | Nei vicoli dei Bassifondi il ragazzo lascia monete sulle soglie delle case.
 dialogo ladro
