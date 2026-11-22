@@ -181,7 +181,7 @@ void GolaTerrenoApplica(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cu
 	{ extern void GolaStagnoCostruisci(UWorld*, TArray<AActor*>&); GolaStagnoCostruisci(W, FloorActors); }
 	{ extern void GolaMoloCostruisci(UWorld*, TArray<AActor*>&); GolaMoloCostruisci(W, FloorActors); }
 	{ extern void GolaCordeCostruisci(UWorld*, TArray<AActor*>&); GolaCordeCostruisci(W, FloorActors); }
-	{ extern void GolaCaseVillageRiempi(UWorld*, TArray<AActor*>&, int32); GolaCaseVillageRiempi(W, FloorActors, 70); }   /* (22 nov) case vere nei quartieri rimasti a prato (GolaCaseVillage.cpp) */
+	{ extern void GolaCaseVillageRiempi(UWorld*, TArray<AActor*>&, int32); GolaCaseVillageRiempi(W, FloorActors, 150); }   /* (22 nov) case vere nei quartieri rimasti a prato (GolaCaseVillage.cpp) */
 	{ extern void GolaBaraccheCostruisci(UWorld*, TArray<AActor*>&); GolaBaraccheCostruisci(W, FloorActors); }
 	{ extern void GolaStradeCostruisci(UWorld*, TArray<AActor*>&); GolaStradeCostruisci(W, FloorActors); }
 	{ extern void GolaAbissoCostruisci(UWorld*, TArray<AActor*>&); GolaAbissoCostruisci(W, FloorActors); }   /* (22 nov) luci, ponteggi e scala nell abisso (GolaMolo.cpp) */   /* (22 nov) strade a nastro (GolaStrade.cpp) */   /* (22 nov) i Bassifondi sull orlo (GolaBaracche.cpp) */   /* (22 nov) la balza delle corde (GolaMolo.cpp) */   /* (22 nov) il molo dei Discensori (GolaMolo.cpp) */   /* (22 nov) lo stagno del Sale: acqua, riva, pontile (GolaStagno.cpp) */

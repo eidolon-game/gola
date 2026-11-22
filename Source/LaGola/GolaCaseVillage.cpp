@@ -20,10 +20,10 @@ float GolaTerrenoAltezza(float X, float Y);   // GolaTerreno.cpp
 
 namespace {
 struct FGcvPezzo { UStaticMesh* M = nullptr; FVector D; FRotator R; FVector S; bool bPaglia = false; };
-struct FGcvCasa { TArray<FGcvPezzo> P; float Raggio = 800.f; float RaggioMuri = 500.f; };
+struct FGcvCasa { TArray<FGcvPezzo> P; float Raggio = 800.f; float RaggioMuri = 500.f; bool bMulino = false; };
 TArray<FGcvCasa> GcvCase; bool bGcvLetto = false;
 TWeakObjectPtr<UWorld> GcvMondo; TWeakObjectPtr<AActor> GcvHost; TMap<UStaticMesh*, UHierarchicalInstancedStaticMeshComponent*> GcvIst; UHierarchicalInstancedStaticMeshComponent* GcvZoccolo = nullptr;
-int32 GcvPosate = 0;
+int32 GcvPosate = 0; int32 GcvMulini = 0;
 
 void GcvLeggi()
 {
@@ -44,6 +44,7 @@ void GcvLeggi()
 		// scarta il "contorno" lontano dalla casa (oggetti del villaggio raccolti dal raggio): restano casa, porticato e qualche cosa a ridosso
 		if (FVector2D(P.D).Size() > 720.f && !P.bPaglia) continue;
 		GcvCase.Last().P.Add(P); }
+	for (FGcvCasa& K : GcvCase) for (const FGcvPezzo& P : K.P) if (P.M->GetName().Contains(TEXT("Windmill"))) { K.bMulino = true; break; }   /* (22 nov) il mulino a vento: uno solo in citta */
 	for (FGcvCasa& K : GcvCase) { float Rm = 0.f; for (const FGcvPezzo& P : K.P) if (!P.bPaglia && (P.M->GetName().Contains(TEXT("Wall")) || P.M->GetName().Contains(TEXT("Post")) || P.M->GetName().Contains(TEXT("Pole")))) Rm = FMath::Max(Rm, FVector2D(P.D).Size()); K.RaggioMuri = FMath::Clamp(Rm, 300.f, 700.f); }
 	GcvCase.RemoveAll([](const FGcvCasa& K) { return K.P.Num() < 30; });
 	UE_LOG(LogTemp, Log, TEXT("[CASE] case del villaggio: %d (mesh mancanti %d)"), GcvCase.Num(), Mancanti);
@@ -58,11 +59,12 @@ bool GolaCaseVillagePosa(UWorld* W, TArray<AActor*>& FA, const FVector& P, float
 {
 	if (!W || !GolaCaseVillageAttive()) return false;
 	if (GcvMondo.Get() != W || !GcvHost.IsValid()) {   // nuova città: nuovo contenitore delle istanze
-		GcvMondo = W; GcvIst.Reset(); GcvZoccolo = nullptr; GcvPosate = 0;
+		GcvMondo = W; GcvIst.Reset(); GcvZoccolo = nullptr; GcvPosate = 0; GcvMulini = 0;
 		AActor* H = W->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator); if (!H) return false;
 		USceneComponent* Rt = NewObject<USceneComponent>(H, TEXT("CaseVillage")); H->SetRootComponent(Rt); Rt->RegisterComponent(); H->Tags.Add(TEXT("GolaNoTerreno")); FA.Add(H); GcvHost = H; }
 	AActor* H = GcvHost.Get();
-	const FGcvCasa& K = GcvCase[Seme % GcvCase.Num()];
+	int32 MzIdx = Seme % GcvCase.Num(); if (GcvCase[MzIdx].bMulino && GcvMulini > 0) MzIdx = (MzIdx + 1) % GcvCase.Num(); if (GcvCase[MzIdx].bMulino) GcvMulini++;
+	const FGcvCasa& K = GcvCase[MzIdx];
 	const FRotator Ry(0.f, Yaw + (Seme % 4) * 90.f, 0.f);   // ogni casa ha un lato "bello" diverso: la si gira di un quarto a caso
 	// quota: il punto più alto sotto i muri (la casa resta dritta); quanto scende il terreno sotto, lo copre lo zoccolo
 	float Zmax = -1e9f, Zmin = 1e9f;
@@ -98,17 +100,17 @@ void GolaCaseVillageRiempi(UWorld* W, TArray<AActor*>& FA, int32 Quante)
 {
 	if (!W || !GolaCaseVillageAttive()) return;
 	const FVector2D C(0.f, 10500.f); const float RG = 6000.f; FRandomStream R(5150); int32 Messe = 0; int32 NoStr = 0, NoImp = 0, NoFis = 0, NoAltro = 0;
-	for (int32 t = 0; t < 5000 && Messe < Quante; t++) {
+	for (int32 t = 0; t < 14000 && Messe < Quante; t++) {
 		const float Rr = R.FRandRange(RG + 1700.f, 18300.f), A = R.FRandRange(0.f, 360.f); const uint32 Seme = R.GetUnsignedInt(); const float Rv = GolaCaseVillageRaggio(Seme);
 		const FVector P(C.X + FMath::Cos(FMath::DegreesToRadians(A)) * Rr, C.Y + FMath::Sin(FMath::DegreesToRadians(A)) * Rr, 0.f);
 		bool bNo = false;
 		for (float A0 : { 0.f, 90.f, 180.f, 270.f, 45.f, 135.f, 225.f, 315.f }) { const float As = A0 + 55.f * FMath::Loge(Rr / RG); if (FMath::Abs(FMath::DegreesToRadians(FMath::FindDeltaAngleDegrees(A, As))) * Rr * 0.72f < Rv * 0.7f + 330.f) { bNo = true; break; } }
 		if (bNo || FMath::Abs(Rr - 9850.f) < Rv + 380.f || FMath::Abs(Rr - 14350.f) < Rv + 380.f) { NoStr++; continue; }
-		for (float Rk = RG + 1500.f - 725.f; Rk < 18400.f; Rk += 1450.f) if (FMath::Abs(Rr - Rk) < 200.f + Rv * 0.3f) { bNo = true; break; } if (bNo) { NoStr++; continue; }
+		/* i vicoli ad anello non bloccano: il nastro si interrompe dove c e una casa */
 		if (FMath::Abs(P.X) < 4200.f && P.Y > -3800.f && P.Y < 4600.f) continue;   // la piazza vecchia
 		if (GolaStagnoDentro(P.X, P.Y, Rv + 500.f)) continue;
 		const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(C.Y - P.Y, C.X - P.X)) - 90.f;
-		if (!GolaCasaLibera(P, Yaw, Rv * 2.f, Rv * 2.f, 120.f)) { NoImp++; continue; }
+		if (!GolaCasaLibera(P, Yaw, Rv * 2.f, Rv * 2.f, 40.f)) { NoImp++; continue; }
 		const float Zc = GolaTerrenoAltezza(P.X, P.Y);
 		FCollisionQueryParams Qp(SCENE_QUERY_STAT(GcvRiempi), false); FCollisionObjectQueryParams Op; Op.AddObjectTypesToQuery(ECC_WorldStatic); Op.AddObjectTypesToQuery(ECC_WorldDynamic);
 		if (W->OverlapAnyTestByObjectType(FVector(P.X, P.Y, Zc + 520.f), FQuat::Identity, Op, FCollisionShape::MakeBox(FVector(Rv + 80.f, Rv + 80.f, 250.f)), Qp)) { NoFis++; continue; }
