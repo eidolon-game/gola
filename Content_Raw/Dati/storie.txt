@@ -2033,3 +2033,63 @@ dialogo maud
   - Lascia che li chiami. Saranno Discensori migliori di noi. -> fine {fine levatrice_segno karma -1 voce "Nei Bassifondi dicono che i bambini dagli occhi grigi non piangono mai quando passano davanti alla Gola."}
 3. Maud: Si può cambiare acqua. Il segno resta, ma la Gola dimentica in fretta chi non le somiglia.
   - Allora facciamo riaprire la fonte della piazza. -> fine {fine levatrice_fonte rep Umani +4 affinita rosa +15}
+
+@storia becchino | Le casse in più
+# Idea (22 nov): il becchino del cimitero conta le casse che seppellisce e i nomi che il Concilio gli dà. Da mesi le casse sono di più.
+# Le casse senza nome sono vuote, e pesanti di pietre: qualcuno finge morti per far sparire persone vive, o per nascondere qualcosa sotto terra.
+avvio giorno>=4 !flag becchino_fine
+comparsa gualtiero | Gualtiero il Becchino | Umano_01_UomoAdulto | cimitero | 7-19
+
+@fase 1 | Il becchino del cimitero ha un registro che non torna.
+dialogo gualtiero
+1. Gualtiero il Becchino: Trent'anni che scavo, Discensore. So quanto pesa un uomo e quanto pesa una donna. (Apre un libro di conti macchiato di terra.) Questo mese il Concilio mi ha mandato undici nomi. Io ho seppellito quattordici casse.
+  - Tre casse senza nome? -> 2
+  - Magari i nomi arrivano dopo. -> 3
+2. Gualtiero il Becchino: E pesano troppo. Un uomo non pesa come un carro di pietre. Le porta di notte un carro col sigillo della Fiamma.
+  - Apriamone una. -> fine {fase 2}
+3. Gualtiero il Becchino: In trent'anni non sono mai arrivati dopo. I morti, il Concilio, li conta sempre prima.
+  - Apriamone una. -> fine {fase 2}
+
+@fase 2 | Di notte, al cimitero: apri una delle casse senza nome.
+quando luogo cimitero ore 22-4 {fase 3}
+
+@fase 3 | Nella cassa non c'è un morto: ci sono lingotti di sale nero col sigillo della Fiamma, e un registro di decime.
+dialogo gualtiero
+1. Gualtiero il Becchino: (Fa il segno della Fiamma, poi ci ripensa.) Sale nero. Quello della decima. Lo seppelliscono come morti, così nessuno lo conta e nessuno lo cerca. Qualcuno nel Concilio si tiene la decima dei Discensori sotto la terra consacrata.
+  - Lo diremo all'Alto Lettore. -> 2
+  - Lo diremo a tutta Soglia. -> fine {fine becchino_piazza rep Umani +5 karma +1 voce "Hanno scavato tre fosse al cimitero davanti a tutti: dentro c'era la decima del sale. Il Concilio dice che è un errore dei magazzini."}
+  - Una cassa in meno non la noterà nessuno. -> fine {materiale "Sale nero" +12 fine becchino_ruba onore -6 voce "Al cimitero manca una cassa. Il becchino dice che è stata la Gola. Nessuno ci crede."}
+2. Gualtiero il Becchino: L'Alto Lettore? E se fosse lui a firmare i sigilli?
+  - Allora a Padre Aldo, che conta le candele e non i soldi. -> fine {fine becchino_aldo affinita padre_aldo +15 voce "Padre Aldo ha benedetto tre fosse vuote al cimitero. Il giorno dopo, la decima del sale è stata dimezzata."}
+  - Rischiamo. All'Alto Lettore. -> fine {fine becchino_lettore flag lettore_sa voce "Gualtiero il becchino è stato trasferito al cimitero dei poveri, fuori le mura. Senza una parola."}
+
+@storia cortigiana | Quella che non ride
+# Idea (22 nov): alla Casa del Peccato c'è una cortigiana che non ride mai, nemmeno per lavoro, e per questo la cercano tutti.
+# Tono sensuale ma mai esplicito (sempre vestita, scene in dissolvenza): la storia è un'altra. Lei aspetta un Discensore che le ha promesso di tornare dal settantesimo.
+avvio giorno>=6 !flag cortigiana_fine
+comparsa livia | Livia la Silenziosa | Umano_02_DonnaAdulta | bassifondi | 19-3
+
+@fase 1 | Alla Casa del Peccato tutti parlano di una donna che non ride mai.
+dialogo livia
+1. Livia la Silenziosa: (Ti versa del vino senza guardarti, con una calma che fa più effetto di qualunque sorriso.) Tutti vengono per vedermi ridere. Pagano per provarci. Tu invece hai la polvere della Gola sugli stivali. Siediti. Con te posso stare zitta senza fingere.
+  - Perché non ridi mai? -> 2
+  - Sto cercando informazioni, non compagnia. -> 3
+2. Livia la Silenziosa: Ho riso l'ultima volta la notte prima che Ettore scendesse. Mi ha promesso che sarebbe tornato dal settantesimo con un sasso nero per me. Ho deciso che la prossima risata è sua. Sono passati sette anni.
+  - Chi era Ettore? -> 4
+  - Sette anni sono tanti, nella Gola. -> 4
+3. Livia la Silenziosa: Allora siamo uguali. Anch'io cerco informazioni. Su un uomo di nome Ettore, rango C, sceso sette anni fa.
+  - Raccontami di lui. -> 4
+4. Livia la Silenziosa: Capelli rossi, una cicatrice sul sopracciglio, cantava stonato. Se scendi oltre il settantesimo e trovi qualcosa di suo, una placca, un sasso nero, una canzone... portamelo. Anche se è una cattiva notizia. Soprattutto se lo è.
+  - Te lo prometto. -> fine {fase 2}
+  - Non prometto quello che la Gola può rompere. -> fine {fase 2 onore +1}
+
+@fase 2 | Scendi oltre il settantesimo piano e cerca un segno di Ettore, il Discensore dai capelli rossi.
+quando piano 71 {messaggio "Su un sasso, al margine di un'area, qualcuno ha inciso una nota musicale storta e un nome: Ettore. Accanto, una placca di rango C e un sasso nero, lucido come un occhio." fase 3}
+
+@fase 3 | Riporta a Livia la placca e il sasso nero di Ettore.
+dialogo livia
+1. Livia la Silenziosa: (Prende il sasso nero, lo stringe. Per un lungo momento non succede niente. Poi ride: una risata breve, spezzata, che sembra un singhiozzo.) Era stonato anche con lo scalpello. (Asciuga gli occhi.) Grazie, Discensore. Adesso posso smettere di aspettare.
+  - Cosa farai adesso? -> 2
+  - Mi dispiace. -> 2
+2. Livia la Silenziosa: Lascerò la Casa. Ettore voleva una locanda sull'orlo, con le finestre sul vuoto. La aprirò io, con i soldi di sette anni di silenzi. Per te ci sarà sempre una stanza, e il vino buono.
+  - Ci verrò. -> fine {fine cortigiana_locanda affinita livia +25 voce "Sull'orlo della Gola ha aperto una locanda nuova, con le finestre sul vuoto. La padrona ride spesso, dicono. Soprattutto quando qualcuno canta stonato."}
