@@ -256,5 +256,17 @@ void GolaAbissoCostruisci(UWorld* W, TArray<AActor*>& FA)
 		Asta(GPali, Pl + Dn * 70.f, Pl + Dn * 10.f + FVector(0, 0, -300.f), 12.f);
 		Luce(Pl + Dn * 70.f + FVector(0, 0, 90.f), 80.f);
 		A = A1; Z -= 260.f; Verso = -Verso; } }
+	// 4) SPORGENZE DI ROCCIA VERA sulle pareti, a tre profondita: prendono il sole sopra e fanno ombra sotto. Dall orlo, di sbieco, sono le sagome
+	//    sovrapposte a dire "questa parete scende per decine di metri" (prima la parete liscia si leggeva come un fondo piatto)
+	{ TArray<UStaticMesh*> Rupi; for (const TCHAR* Id : { TEXT("namaqualand_cliff_01"), TEXT("namaqualand_cliff_02"), TEXT("rock_face_01"), TEXT("rock_face_02") }) if (UStaticMesh* M = GolaMeshPH(Id)) Rupi.Add(M);
+	  int32 NRupi = 0;
+	  if (Rupi.Num()) for (int32 k = 0; k < 16; k++) { const int32 Fascia = 0; const float A = k * 22.5f + R.FRandRange(-6.f, 6.f);   /* solo la fascia alta: piu in basso sembravano isolotti chiari su uno stagno */
+		UStaticMesh* M = Rupi[R.RandRange(0, Rupi.Num() - 1)]; const FBox Bb = M->GetBoundingBox(); const float Lato = FMath::Max3(1.f, (float)Bb.GetSize().X, (float)Bb.GetSize().Y);
+		const float Sc = R.FRandRange(1600.f, 2600.f) / Lato; const float Prof = 500.f + R.FRandRange(0.f, 400.f) + Fascia;
+		const FVector Dn = -(Pol(A, 1.f, 0.f) - FVector(C.X, C.Y, 0.f)).GetSafeNormal2D();
+		const FVector P = Pol(A, RG + 300.f, -Prof);
+		UStaticMeshComponent* Rc = NewObject<UStaticMeshComponent>(Host); Rc->SetStaticMesh(M); Rc->SetupAttachment(Rt); Rc->SetCollisionEnabled(ECollisionEnabled::NoCollision); Rc->SetCastShadow(true);
+		Rc->SetWorldTransform(FTransform(FRotator(R.FRandRange(-8.f, 8.f), Dn.Rotation().Yaw + R.FRandRange(-20.f, 20.f), R.FRandRange(-6.f, 6.f)), P, FVector(Sc))); Rc->SetCullDistance(40000.f); Rc->RegisterComponent(); NRupi++; }
+	  UE_LOG(LogTemp, Log, TEXT("[Gola] sporgenze di roccia nel pozzo: %d"), NRupi); }
 	UE_LOG(LogTemp, Log, TEXT("[Gola] luci dell'abisso: %d ponteggi, lanterne, scala dei Discensori"), NPont);
 }
