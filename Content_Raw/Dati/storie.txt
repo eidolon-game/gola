@@ -2457,3 +2457,81 @@ dialogo gerlando
   - (Prendi i guanti.) -> fine {fine boia_giustizia oggetto "Guanti neri del boia" onore +2 affinita gerlando +25 voce "Il magazziniere del molo è in cella per le corde marce. Alla Gilda hanno cambiato tutte le funi. Il boia di Soglia ha chiesto di fare il cordaio."}
 3. Gerlando il boia: (Ti guarda a lungo.) Fuori dalla legge. Come i ladri. (Prende una chiave dalla cintura.) ...Va bene. Se lo faccio io, sono un boia che salva un innocente. Se lo fa la legge, forse non lo salva nessuno. Ivo partirà stanotte per i villaggi della campagna. E Bruno resterà al suo posto.
   - (Accompagni Ivo fuori dalle mura.) -> fine {fine boia_fuga karma +1 affinita gerlando +15 voce "Al molo della Gilda le corde continuano a spezzarsi. Il magazziniere dice che è la sfortuna. Il boia, quando lo incrocia, non lo saluta."}
+
+@storia conciatore | La pelle che non si concia
+# Idea (22 nov): il conciatore dei Bassifondi ha comprato da un Discensore una pelle di bestia della Gola. Non c'è verso di conciarla: ogni mattina torna fresca, calda, e di notte respira.
+# Non è un mostro che esce dalla vasca: è una pelle che vuole tornare giù. Storia breve di superstizione e commercio; scelta tra guadagno e rispetto.
+avvio giorno>=3 !flag conciatore_fine
+comparsa sansone | Sansone il conciatore | Umano_01_UomoAdulto | bassifondi | 6-18
+
+@fase 1 | Dalla conceria dei Bassifondi esce un odore diverso dal solito: non di marcio, ma di animale vivo.
+dialogo sansone
+1. Sansone il conciatore: (Braccia tinte di marrone fino al gomito, un grembiule rigido come una corazza. Ti trascina dentro per la manica.) Guarda qua. Guarda e dimmi che sono matto. (In una vasca di tannino galleggia una pelle grigia, enorme, a scaglie.) Comprata da un Discensore tre settimane fa. Dodici monete. Tre settimane di tannino, sale, calce. Ogni mattina è come appena scuoiata.
+  - Da che bestia viene? -> 2
+  - Sembra che respiri. -> 3
+2. Sansone il conciatore: Il Discensore ha detto "dal Lago". Non ha detto altro, ha preso i soldi ed è sceso di nuovo. Non è più tornato. (Si asciuga le mani.) Mia moglie dice che porta male. I vicini dicono che porta male. Io dico che una pelle così vale cento monete, se si concia.
+  - Sembra che respiri. -> 3
+3. Sansone il conciatore: (Abbassa la voce.) Di notte sì. Si gonfia piano, come un sacco. E la vasca diventa calda. Una volta l'ho sentita... non ridere... l'ho sentita chiamare. Un verso basso, da acqua profonda. I cani della via non dormono più.
+  - Cosa vuoi che faccia? -> 4
+4. Sansone il conciatore: Le vecchie del lavatoio dicono che le pelli della Gola vanno riportate dove è morta la bestia, sennò non smettono. È una storia da vecchie. Ma se tu, che scendi, me la portassi al Lago... Oppure, se conosci qualcuno che la compra così com'è, viva, la vendo e chiudo.
+  - La riporto al Lago. -> fine {fase 2 oggetto "Pelle a scaglie che respira"}
+  - Conosco chi la compra: il Mercato Nero. -> fine {fase 4}
+
+@fase 2 | Porta la pelle a scaglie fino al Lago degli Annegati (piano 21 o più giù).
+quando piano 21 {messaggio "Appena tocchi l'acqua bassa del Lago, la pelle ti scivola dalle mani da sola. Si apre, si gonfia, e per un attimo sembra che dentro ci sia di nuovo qualcosa di enorme e lento. Poi affonda senza un rumore. Dal fondo sale una bolla grande come un carro, e si spacca in superficie con un sospiro." fase 3}
+
+@fase 3 | Torna da Sansone il conciatore e digli com'è andata.
+dialogo sansone
+1. Sansone il conciatore: (Ti ascolta con la fronte aggrottata.) Un sospiro. (Fa una smorfia, poi ride, imbarazzato.) Stanotte i cani hanno dormito. Mia moglie mi ha baciato per la prima volta da un mese. Dodici monete buttate, e mi sento ricco. Tieni: è il miglior cuoio che ho in bottega. Fatti fare un paio di stivali che non abbiano paura dell'acqua.
+  - Grazie, Sansone. -> fine {fine conciatore_lago oggetto "Cuoio buono della conceria" affinita sansone +20 voce "Il conciatore dei Bassifondi non compra più pelli dai Discensori. Dice che le bestie della Gola hanno ancora qualcosa da fare, anche da morte."}
+
+@fase 4 | Accompagna Sansone al Mercato Nero, di notte, a vendere la pelle.
+quando luogo mercato ore 22-4 {messaggio "Al Mercato Nero un uomo col cappuccio tasta la pelle, la annusa, e sorride con troppi denti. Paga ottanta monete senza contrattare. Mentre ve ne andate, Sansone si volta: l'uomo sta già piegando la pelle con una cura strana, come si piega una bandiera, e la mette in una cassa con un simbolo che sembra una bocca." fase 5}
+
+@fase 5 | Sansone ha venduto la pelle. Parlagli un'ultima volta.
+dialogo sansone
+1. Sansone il conciatore: (Conta le monete sotto la lanterna. Ne mette metà nella tua mano.) Ottanta. Ottanta monete, per una pelle che non si conciava. (Non sorride.) Hai visto il simbolo sulla cassa? Una bocca. Le vecchie dicono che il Patto compra le cose vive della Gola per svegliare quello che sta in fondo.
+  - Sono storie da vecchie, lo hai detto tu. -> fine {fine conciatore_venduta monete +40 karma -1 flag patto_pelle voce "Al Mercato Nero gira voce che il Patto dello Xilabà paghi a peso d'oro le cose della Gola che non vogliono morire. Il conciatore dei Bassifondi beve più del solito."}
+
+@storia sarta | Il vestito per la discesa
+# Idea (22 nov): una sarta di Soglia cuce da sempre gli abiti funebri dei Discensori, quelli che si mettono nella bara vuota quando il corpo non torna.
+# Ora le hanno ordinato un abito per un Discensore che è ancora vivo e sta per scendere: lo ha ordinato lui stesso. Storia di presentimenti e di come si sceglie di andare incontro alla fine.
+avvio giorno>=5 !flag sarta_fine
+comparsa clotilde | Clotilde la sarta | Umano_04_DonnaAnziana | piazza | 8-19
+
+@fase 1 | Una vecchia sarta in piazza cuce un abito nero da Discensore, e ti guarda con insistenza.
+dialogo clotilde
+1. Clotilde la sarta: (Spilli tra le labbra, un abito di lana nera sulle ginocchia, con la placca della Gilda ricamata in filo d'argento sul petto.) Tu. Hai le spalle giuste. Sta' fermo un momento. (Ti misura la schiena con le mani, senza chiedere.) Sì. Come lui. Più o meno.
+  - Come chi? -> 2
+  - Per chi è quell'abito? -> 2
+2. Clotilde la sarta: Faccio gli abiti per le bare vuote. Quando un Discensore non torna, la famiglia mi porta le misure e io cucio l'abito che avrebbe messo. Lo seppelliamo al suo posto. (Accarezza la lana.) Questo me l'ha ordinato Leandro di Pietrafonda. Per sé. È vivo, è sano, e scende dopodomani al cinquantesimo. Dice che non tornerà.
+  - Perché ne è così sicuro? -> 3
+  - Forse ha ragione a prepararsi. -> 4
+3. Clotilde la sarta: Dice che lo ha sognato tre volte. La stessa caverna, lo stesso respiro della pietra. Non vuole che la madre resti senza niente da seppellire, come è successo a suo padre. (Punge il tessuto con forza.) Io in cinquant'anni ho cucito seicento abiti. Mai uno per un vivo. Mi tremano le mani.
+  - Parlerò con Leandro. -> fine {fase 2}
+4. Clotilde la sarta: Forse. (Ti guarda di traverso.) Ma un uomo che si cuce l'abito da morto scende già mezzo morto. Combatte peggio. Si arrende prima. Parlaci tu: voi Discensori vi ascoltate tra voi.
+  - Parlerò con Leandro. -> fine {fase 2}
+
+@fase 2 | Cerca Leandro di Pietrafonda alla Gilda prima che scenda.
+comparsa leandro | Leandro di Pietrafonda | Umano_01_UomoAdulto | gilda | 8-22
+dialogo leandro
+1. Leandro di Pietrafonda: (Sta affilando una lama che è già affilata.) La sarta ti ha mandato. (Non è una domanda.) Ho sognato la Pietra che Respira tre notti di fila. Io che entro in una sala, la sala che inspira, e poi buio. Mio padre ha sognato la sua morte, una settimana prima. Era uguale.
+  - I sogni non sono profezie. -> 2
+  - Allora scendiamo insieme. Due sogni non si avverano mai uguali. -> 3
+  - Se lo sai, non scendere. -> 4
+2. Leandro di Pietrafonda: Mio padre diceva lo stesso. (Sorride storto.) Non mi convinci con le parole, Discensore. Ma ti dico una cosa: se scendi al cinquantesimo prima di me e torni a dirmi che quella sala non esiste, io mi rimangio l'abito.
+  - Scenderò io a vedere. -> fine {fase 3}
+3. Leandro di Pietrafonda: (Ti guarda a lungo.) Nessuno me l'aveva mai proposto. (Rinfodera la lama.) Va bene. Scendi tu per primo, al cinquantesimo. Se trovi la sala che respira e torni vivo, vuol dire che il sogno si può spezzare.
+  - Scenderò io a vedere. -> fine {fase 3 onore +1}
+4. Leandro di Pietrafonda: E fare cosa? Il cordaio? (Scuote la testa.) La Gola è l'unica cosa che so fare. Se devo morire, muoio facendo quella. Ma... (esita) se qualcuno scendesse prima di me a vedere quella sala, forse dormirei meglio.
+  - Scenderò io a vedere. -> fine {fase 3}
+
+@fase 3 | Scendi alla Pietra che Respira (piano 51 o più giù) e cerca la sala del sogno di Leandro.
+quando piano 51 {messaggio "Entri in una caverna che si allarga e si stringe, piano, come un petto. Il soffitto sale, scende. Per un momento il buio si chiude intorno a te... poi la pietra espira, e la luce delle vene torna. Sei ancora in piedi. Su una parete qualcuno ha inciso, molto tempo fa: QUI PIETRAFONDA HA CHIUSO GLI OCCHI. Il nome del padre." fase 4}
+
+@fase 4 | Torna a Soglia: da Leandro alla Gilda, poi dalla sarta.
+dialogo leandro
+1. Leandro di Pietrafonda: (Ascolta senza fiatare. Quando gli dici del nome inciso, si siede.) Il sogno era di mio padre. Non mio. (Ride, una risata rotta.) Ho sognato la sua morte per tre notti e l'ho presa per la mia. (Si alza.) Scendo lo stesso, dopodomani. Ma vado a trovarlo, non a raggiungerlo.
+  - Cosa farai dell'abito? -> 2
+2. Leandro di Pietrafonda: Dillo alla sarta: l'abito lo voglio lo stesso. Lo porto giù e lo lascio sotto il nome di mio padre. Lui non ne ha mai avuto uno. (Ti stringe il braccio.) Ti devo una discesa, Discensore. Quando ti servirà qualcuno al tuo fianco laggiù, chiamami.
+  - (Vai dalla sarta.) -> fine {fine sarta_sogno affinita leandro +30 affinita clotilde +15 oggetto "Ago d'argento di Clotilde" voce "Clotilde la sarta ha cucito il suo seicentounesimo abito, il primo per un uomo che è tornato. Dicono che Leandro di Pietrafonda lo abbia lasciato al cinquantunesimo piano, piegato su una roccia, sotto un nome inciso."}
