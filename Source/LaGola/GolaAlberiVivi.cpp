@@ -86,6 +86,8 @@ void GolaAlberiViviPiano(UWorld* W, TArray<AActor*>& FloorActors, const TArray<F
 		const FBox Bb = Tm->GetBoundingBox(); const float Sc = Ss.Alt / FMath::Max(1.f, (float)Bb.GetSize().Z);
 		A->SetActorScale3D(FVector(Sc)); A->AddActorWorldOffset(FVector(0, 0, -Bb.Min.Z * Sc - 10.f));
 		Mc->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics); FloorActors.Add(A);
+		if (B == 0) { extern UMaterialInterface* GcmPBR(UObject*, const TCHAR*, float, FLinearColor); static UMaterialInterface* MzSaleAlb = nullptr; if (!MzSaleAlb) { MzSaleAlb = GcmPBR(GetTransientPackage(), TEXT("white_rough_plaster"), 140.f, FLinearColor(1.05f, 1.05f, 1.07f)); if (MzSaleAlb) MzSaleAlb->AddToRoot(); }
+		  if (MzSaleAlb) for (int32 Ms = 0; Ms < Mc->GetNumMaterials(); Ms++) Mc->SetMaterial(Ms, MzSaleAlb); }   /* (22 nov) nelle Cripte gli alberi sono di SALE: scultura bianca cristallina, non una palma verde */
 		// i FRUTTI luminosi del suo elemento attorno alla chioma
 		if (Sfera && Bagliore) {   /* (15 nov) i frutti in un gruppo di istanze sul tronco: prima 9 attori per albero */
 			UInstancedStaticMeshComponent* Fi = NewObject<UInstancedStaticMeshComponent>(A); Fi->SetStaticMesh(Sfera); Fi->SetupAttachment(A->GetRootComponent()); Fi->SetMobility(EComponentMobility::Movable);
