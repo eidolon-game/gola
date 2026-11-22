@@ -98,7 +98,7 @@ static void GtGriglia(UProceduralMeshComponent* PM, int32 Sez, float Passo, floa
 // Le distanze si scrivono nei dati di rendering: LOD1 sotto il 35% dello schermo, LOD2 sotto il 12%.
 void GolaAbeteLOD(UStaticMesh* M)
 {
-	if (!M || !M->GetRenderData()) return; FStaticMeshRenderData* Rd = M->GetRenderData(); static const float Sz[] = { 1.f, 0.35f, 0.12f, 0.04f };   /* (21 nov) provato 0.22/0.08: troppi abeti al LOD0 da 505k triangoli, la scheda da 12 a 42 ms */
+	if (!M || !M->GetRenderData()) return; FStaticMeshRenderData* Rd = M->GetRenderData(); static const float Sz[] = { 1.f, 0.6f, 0.18f, 0.05f };   /* (22 nov) LOD0 solo da vicinissimo: gli aghi mascherati sono la voce più cara della scheda */   /* (21 nov) provato 0.22/0.08: troppi abeti al LOD0 da 505k triangoli, la scheda da 12 a 42 ms */
 	for (int32 i = 0; i < MAX_STATIC_MESH_LODS; i++) Rd->ScreenSize[i].Default = i < UE_ARRAY_COUNT(Sz) ? Sz[i] : 0.f;
 	M->bAutoComputeLODScreenSize = false;
 	UE_LOG(LogTemp, Log, TEXT("[Gola] abete: %d LOD, distanze 1 / 0.35 / 0.12"), Rd->LODResources.Num());

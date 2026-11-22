@@ -117,7 +117,7 @@ void AGolaGameMode::BuildBorgo(TSet<FIntPoint>& Used, TFunctionRef<void(FVector,
 	  if (MzCvNv->GetInt() != 0) {
 		extern UStaticMesh* GolaMeshPH(const FString& Id);
 		if (UStaticMesh* MzFir = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LaGola/Natura/SM_Abete_C_LOD.SM_Abete_C_LOD"), nullptr, LOAD_NoWarn | LOAD_Quiet)) if ([&]() { extern void GolaAbeteLOD(UStaticMesh*); GolaAbeteLOD(MzFir); return true; }())
-			if (UHierarchicalInstancedStaticMeshComponent* MzI = MakeISM(MzFir, FLinearColor::White, false, 32000.f)) { NatAlberi.Reset(); NatFrutto.Reset(); NatAlberi.Add(MzI); bAbeteVero = true; }
+			if (UHierarchicalInstancedStaticMeshComponent* MzI = MakeISM(MzFir, FLinearColor::White, false, 32000.f)) { MzI->MinLOD = 2; MzI->MarkRenderStateDirty();   /* (22 nov) in città mai il LOD0 da 505k triangoli: gli aghi di 5 abeti vicini costavano 19 ms di scheda */ NatAlberi.Reset(); NatFrutto.Reset(); NatAlberi.Add(MzI); bAbeteVero = true; }
 		auto MzSostituisci = [&](TArray<UHierarchicalInstancedStaticMeshComponent*>& Arr, std::initializer_list<const TCHAR*> Ids, bool bCol, float Cull) {
 			TArray<UHierarchicalInstancedStaticMeshComponent*> Nuovi; for (const TCHAR* Id : Ids) if (UStaticMesh* M = GolaMeshPH(Id)) if (UHierarchicalInstancedStaticMeshComponent* I = MakeISM(M, FLinearColor::White, bCol, Cull)) Nuovi.Add(I);
 			if (Nuovi.Num()) Arr = Nuovi; };
@@ -128,6 +128,7 @@ void AGolaGameMode::BuildBorgo(TSet<FIntPoint>& Used, TFunctionRef<void(FVector,
 	int32 NatI = 0;
 	auto Tree = [&](const FVector& P, float Sc, bool bFrutto) {   // albero: quello vero se c'è, sennò tronco + due chiome sfalsate
 		TArray<UHierarchicalInstancedStaticMeshComponent*>& Ar = bFrutto && NatFrutto.Num() ? NatFrutto : NatAlberi;
+		if (Ar.Num() && bAbeteVero && ((NatI++) % 2 == 1)) { if (NatCespugli.Num()) Add(NatCespugli[NatI % NatCespugli.Num()], P, FVector(Sc * 1.4f), (NatI * 37) % 360); return; }   /* (22 nov) un abete su due diventa un cespuglio: gli aghi mascherati costavano 10 ms di scheda */
 		if (Ar.Num()) { Add(Ar[(NatI++) % Ar.Num()], P, FVector(Sc * (bAbeteVero ? 0.55f : 1.f) * (bFrutto ? 0.75f : 1.f)), (NatI * 53) % 360); return; }   /* l abete vero e alto 14,5 m */
 		Add(ITronco, P + FVector(0, 0, 160 * Sc), FVector(0.35f, 0.35f, 3.2f) * Sc);
 		Add(bFrutto ? IChioma2 : IChioma, P + FVector(0, 0, 380 * Sc), FVector(3.0f, 3.0f, 2.6f) * Sc);

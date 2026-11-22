@@ -63,6 +63,7 @@ static void GolaOsservatore(UWorld* W, APlayerController* PC, float Tgioco) {
 	if (Tgioco > 5.f && !bColpaFoto) { Frames++; AccT += Dv; Tempi.Add(Dv); Peggio = FMath::Max(Peggio, Dv);
 		if (Dv > 0.05f) { Scatti++; ScattiTot++; if (Scatti <= 12) ONote(FString::Printf(TEXT("SCATTO %.0f ms a (%.0f,%.0f,%.0f)"), Dv * 1000.f, Cam.X, Cam.Y, Cam.Z)); } }
 	if (AccT >= 10.f && Frames > 0) { Tempi.Sort(); const float P99 = Tempi[FMath::Clamp((int32)(Tempi.Num() * 0.99f), 0, Tempi.Num() - 1)];
+		{ static bool bMzProf2 = false; if (!bMzProf2 && Tgioco > 60.f && AccT > 0.f && Frames / AccT < 30.f && GEngine) { bMzProf2 = true; GEngine->Exec(W, TEXT("profilegpu")); ONote(FString::Printf(TEXT("ProfileGPU nel tratto lento (%.0f fps) a %s"), Frames / AccT, *Cam.ToCompactString())); } }   /* (22 nov) il profilo a 40 s cadeva nel tratto veloce */
 		ONote(FString::Printf(TEXT("=== 10 s: %.0f fps medi, 99%% sotto %.0f ms, peggiore %.0f ms, scatti >50 ms: %d (totale %d), popping totale %d"), Frames / AccT, P99 * 1000.f, Peggio * 1000.f, Scatti, ScattiTot, Pop));
 		AccT = 0.f; Frames = 0; Scatti = 0; Peggio = 0.f; Tempi.Reset(); }
 	struct FOssS { FVector Pos; bool bVis; uint64 Fr; };

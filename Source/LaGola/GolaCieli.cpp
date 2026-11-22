@@ -62,7 +62,7 @@ void GolaCieloStrato(UWorld* W, int32 F, bool bAperto)
 			if (AActor* A = W->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, Sp)) {
 				UVolumetricCloudComponent* C = NewObject<UVolumetricCloudComponent>(A, TEXT("Nuvole")); A->SetRootComponent(C);
 				C->SetMaterial(MzCl); C->SetLayerBottomAltitude(2.2f); C->SetLayerHeight(4.5f);   /* km: base a 2,2 km, sopra i monti attorno alla conca */
-				C->SetViewSampleCountScale(0.5f); C->SetReflectionViewSampleCountScale(0.25f); C->SetShadowViewSampleCountScale(0.5f); C->SetShadowTracingDistance(8.f);
+				C->SetViewSampleCountScale(0.3f); C->SetReflectionViewSampleCountScale(0.2f); C->SetShadowViewSampleCountScale(0.3f);   /* (22 nov) 1,9 ms con 0,5 */ C->SetShadowTracingDistance(8.f);
 				C->RegisterComponent(); GcNuvole = A; UE_LOG(LogTemp, Log, TEXT("[Gola] nuvole volumetriche accese"));
 			} }
 		else UE_LOG(LogTemp, Warning, TEXT("[Gola] nuvole: manca m_SimpleVolumetricCloud_Inst"));

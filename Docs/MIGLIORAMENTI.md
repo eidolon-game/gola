@@ -17,7 +17,7 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 
 ## Corsia A — serve la RAM (in ordine)
 - [x] Motore delle storie: compilato e provato il 22 nov. Prova automatica di 34 storie in una volta: 22 fino all esito, le altre ferme al loro evento (corretto un errore: il ladro gentile non faceva partire il pedinamento). Prova automatica `-storia=nozze -storiaprova=nozze:0` (prova_leggera, camminata, 480 s): dialoghi con comparsa e personaggi, scelte condizionate nascoste, fasi 1-2-3-5, attesa dell evento. Resta da vedere in una partita lunga: esiti finali e battute.
-- [ ] Prestazioni di Soglia: ombre del sole a 11,5 ms (stanotte 3 ms). Una prova breve con `-dpcvars=r.EmitMeshDrawEvents=1` dice quali modelli pesano. Sospetti: abeti in città con aghi mascherati, capelli MakeHuman, terreno più fine.
+- [ ] Prestazioni di Soglia (22 nov): il colpevole erano gli aghi degli abeti vicini (fino a 19 ms di scheda). Abeti in città dal LOD2, un abete su due diventa cespuglio, nuvole a 0,3: tratto vicino alla Gola da 25 a 29 fps. Restano: render thread a 29 ms (2800 chiamate), aghi ancora 5-10 ms, personaggi animati 2,6 ms.
 - [ ] Rimisurare gli fps con bosco a 2600 alberi e al massimo 85 abeti veri (obiettivo: almeno quelli di stanotte, 45-65).
 - [ ] Cascate nella Gola: una sporge ancora sopra la staccionata come un telo bianco (foto camminata del 22 nov, a sinistra dell argano). Verificare anche foschia nel pozzo, prato in città, monti col materiale a pendenza.
 - [ ] Il collaudo completo (134/137 stanotte) con le correzioni della Pietra del Ritorno e del primo passo.
