@@ -74,6 +74,10 @@ bool GolaSezioniPiano(TArray<uint8>& Map, TArray<uint8>& ZoneMap, TArray<FIntRec
 	struct FPosto { int32 S = -1, Rot = 0; bool bSpec = false; uint8 Porte = 0; };
 	TMap<FIntPoint, FPosto> Posti; TMap<int32, int32> Usate;
 	static const FIntPoint DirV[4] = { {0,-1},{1,0},{0,1},{-1,0} };
+	/* (22 nov) le sezioni non stanno piu bordo a bordo: passo di 23 caselle e sfalsamento a caso (0-3), cosi tra una sezione e l altra resta una fascia di roccia
+	   di spessore diverso, attraversata da passaggi scavati da porta a porta: la griglia non si legge piu come una scacchiera */
+	const int32 Passo = 23; const FIntPoint O2(MapN / 2 - G * Passo / 2, MapN / 2 - G * Passo / 2); TMap<FIntPoint, FIntPoint> Orig; (void)O;
+	for (const FIntPoint& Q : Ordine) Orig.Add(Q, O2 + Q * Passo + FIntPoint(FMath::RandRange(0, Passo - GszL), FMath::RandRange(0, Passo - GszL)));
 	for (const FIntPoint& Q : Ordine) {
 		const int32 Ru = Ruolo[Q]; const TArray<int32>& Pool = Ru == 1 ? Acc : Ru == 2 ? Usc : Ru == 3 ? (Aff.Num() ? Aff : Are) : Are;
 		FPosto Best; int32 BestP = -1000;
@@ -90,7 +94,7 @@ bool GolaSezioniPiano(TArray<uint8>& Map, TArray<uint8>& ZoneMap, TArray<FIntRec
 	auto Ix = [&](int32 x, int32 y) { return y * MapN + x; };
 	TArray<FIntPoint> Seq;   // ordine delle stanze: accampamento, poi aree, uscita per ultima
 	Seq.Add(Start); for (const FIntPoint& Q : Ordine) if (Q != Start && Q != Fine) Seq.Add(Q); Seq.Add(Fine);
-	for (int32 z = 0; z < Seq.Num(); z++) { const FIntPoint Q = Seq[z]; const FPosto& P = Posti[Q]; const FGszSez& S = (*Tutte)[P.S]; const FIntPoint B = O + Q * GszL;
+	for (int32 z = 0; z < Seq.Num(); z++) { const FIntPoint Q = Seq[z]; const FPosto& P = Posti[Q]; const FGszSez& S = (*Tutte)[P.S]; const FIntPoint B = Orig[Q];
 		for (int32 y = 0; y < GszL; y++) for (int32 x = 0; x < GszL; x++) { const int32 gx = B.X + x, gy = B.Y + y; if (gx < 1 || gy < 1 || gx >= MapN - 1 || gy >= MapN - 1) continue;
 			const TCHAR Ch = GszCella(S, P.Rot, P.bSpec, x, y); if (GszPieno(Ch)) continue;
 			Map[Ix(gx, gy)] = 1; ZoneMap[Ix(gx, gy)] = (uint8)(z + 1);
@@ -100,12 +104,15 @@ bool GolaSezioniPiano(TArray<uint8>& Map, TArray<uint8>& ZoneMap, TArray<FIntRec
 	// collegamenti: chi non e raggiungibile dall'accampamento viene unito al vicino gia raggiunto con una strettoia attraverso i bordi
 	TSet<FIntPoint> Visti; TArray<FIntPoint> Coda; Coda.Add(Start); Visti.Add(Start);
 	auto Aperto = [&](const FIntPoint& A, int32 d) { const FIntPoint N = A + DirV[d]; const FPosto* Pa = Posti.Find(A); const FPosto* Pn = Posti.Find(N); return Pa && Pn && ((Pa->Porte >> d) & 1) && ((Pn->Porte >> ((d + 2) % 4)) & 1); };
-	auto Scava = [&](const FIntPoint& A, int32 d) {   // dal centro del bordo comune, dentro le due sezioni finché si trova il pavimento
-		const FIntPoint N = A + DirV[d]; const FIntPoint Ba = O + A * GszL;
-		for (int32 w = 9; w <= 10; w++) for (int32 lato = 0; lato < 2; lato++) { const FIntPoint Q = lato == 0 ? A : N; const int32 dd = lato == 0 ? d : (d + 2) % 4; const FIntPoint Bq = O + Q * GszL;
-			for (int32 s = 0; s < GszL / 2; s++) { FIntPoint C; switch (dd) { case 0: C = FIntPoint(Bq.X + w, Bq.Y + s); break; case 1: C = FIntPoint(Bq.X + GszL - 1 - s, Bq.Y + w); break; case 2: C = FIntPoint(Bq.X + w, Bq.Y + GszL - 1 - s); break; default: C = FIntPoint(Bq.X + s, Bq.Y + w); break; }
-				if (s > 1 && Map[Ix(C.X, C.Y)]) break; Map[Ix(C.X, C.Y)] = 1; } }
-		(void)Ba; };
+	auto Porta = [&](const FIntPoint& Q, int32 d) -> FIntPoint { const FIntPoint Bo = Orig[Q]; switch (d) { case 0: return Bo + FIntPoint(9, 0); case 1: return Bo + FIntPoint(GszL - 1, 9); case 2: return Bo + FIntPoint(9, GszL - 1); default: return Bo + FIntPoint(0, 9); } };
+	auto Pen = [&](const FIntPoint& C) { for (int32 a = 0; a < 2; a++) for (int32 b = 0; b < 2; b++) { const int32 x = C.X + a, y = C.Y + b; if (x > 0 && y > 0 && x < MapN - 1 && y < MapN - 1) Map[Ix(x, y)] = 1; } };
+	auto Dentro = [&](const FIntPoint& Q, int32 d) { FIntPoint C = Porta(Q, d); for (int32 s = 0; s < GszL / 2; s++) { if (s > 1 && Map[Ix(C.X, C.Y)]) break; Pen(C); C -= DirV[d]; } };   // dalla porta verso l interno finche si trova il pavimento
+	auto Scava = [&](const FIntPoint& A, int32 d) {   // un passaggio largo 2 da porta a porta, attraverso la fascia di roccia tra le due sezioni
+		const FIntPoint N = A + DirV[d]; Dentro(A, d); Dentro(N, (d + 2) % 4); FIntPoint C = Porta(A, d); const FIntPoint Pb = Porta(N, (d + 2) % 4);
+		for (int32 n = 0; n < 200 && C != Pb; n++) { const bool bAsseX = (d == 1 || d == 3);
+			if (bAsseX) { if (C.X != Pb.X) C.X += Pb.X > C.X ? 1 : -1; else C.Y += Pb.Y > C.Y ? 1 : -1; } else { if (C.Y != Pb.Y) C.Y += Pb.Y > C.Y ? 1 : -1; else C.X += Pb.X > C.X ? 1 : -1; }
+			Pen(C); } };
+	for (const FIntPoint& A : Ordine) for (int32 d = 1; d <= 2; d++) if (Aperto(A, d)) Scava(A, d);   // le porte che combaciano: il passaggio nella fascia di roccia
 	int32 Scavati = 0;
 	for (int32 giro = 0; giro < 40; giro++) {
 		while (Coda.Num()) { const FIntPoint A = Coda.Pop(); for (int32 d = 0; d < 4; d++) { const FIntPoint N = A + DirV[d]; if (Valido(N.X, N.Y) && !Visti.Contains(N) && Aperto(A, d)) { Visti.Add(N); Coda.Add(N); } } }
