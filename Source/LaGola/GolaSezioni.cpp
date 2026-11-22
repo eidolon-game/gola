@@ -17,7 +17,7 @@ constexpr int32 GszL = 20;
 TMap<TCHAR, TArray<FVector2D>> GszPunti;   // caselle speciali dell ultimo piano a sezioni, in coordinate del mondo (x,y)
 struct FGszSez { FString Nome, Ruolo; TArray<FString> R; };
 TMap<int32, TArray<FGszSez>> GszPerBlocco; TSet<int32> GszLetti;
-const TCHAR* GszFile(int32 Blocco) { return Blocco == 0 ? TEXT("sezioni_cripte.txt") : nullptr; }
+const TCHAR* GszFile(int32 Blocco) { return Blocco == 0 ? TEXT("sezioni_cripte.txt") : Blocco == 1 ? TEXT("sezioni_bosco.txt") : nullptr; }
 void GszLeggi(int32 Blocco)
 {
 	if (GszLetti.Contains(Blocco)) return; GszLetti.Add(Blocco);
@@ -99,7 +99,7 @@ bool GolaSezioniPiano(TArray<uint8>& Map, TArray<uint8>& ZoneMap, TArray<FIntRec
 			const TCHAR Ch = GszCella(S, P.Rot, P.bSpec, x, y); if (GszPieno(Ch)) continue;
 			Map[Ix(gx, gy)] = 1; ZoneMap[Ix(gx, gy)] = (uint8)(z + 1);
 			if (Ch == TEXT('T') || Ch == TEXT('B') || Ch == TEXT('L') || Ch == TEXT('A') || Ch == TEXT('S')) GolaStanzeArredoAggiungi(FIntPoint(gx, gy), Ch);
-			if (Ch == TEXT('~') || Ch == TEXT('*') || Ch == TEXT('C') || Ch == TEXT('R')) GszPunti.FindOrAdd(Ch).Add(FVector2D((gx - MapN / 2) * 260.f, (gy - MapN / 2) * 260.f)); }
+			if (FCString::Strchr(TEXT("~*CRYrfwgn"), Ch)) GszPunti.FindOrAdd(Ch).Add(FVector2D((gx - MapN / 2) * 260.f, (gy - MapN / 2) * 260.f)); }
 		const FIntRect R(B, B + FIntPoint(GszL, GszL)); Rooms.Add(R); ZoneRects.Add(R); }
 	// collegamenti: chi non e raggiungibile dall'accampamento viene unito al vicino gia raggiunto con una strettoia attraverso i bordi
 	TSet<FIntPoint> Visti; TArray<FIntPoint> Coda; Coda.Add(Start); Visti.Add(Start);
@@ -140,4 +140,41 @@ void GolaSezioniGruppi(TCHAR C, float Dist, TArray<FVector2D>& Centri, TArray<fl
 		while (Coda.Num()) { const int32 a = Coda.Pop(); for (int32 j = 0; j < P->Num(); j++) if (Gr[j] < 0 && FVector2D::Distance((*P)[a], (*P)[j]) <= Dist) { Gr[j] = Ng; Coda.Add(j); } } Ng++; }
 	for (int32 g = 0; g < Ng; g++) { FVector2D S(0, 0); int32 N = 0; for (int32 i = 0; i < P->Num(); i++) if (Gr[i] == g) { S += (*P)[i]; N++; } S /= FMath::Max(1, N);
 		float R = 0.f; for (int32 i = 0; i < P->Num(); i++) if (Gr[i] == g) R = FMath::Max(R, (float)FVector2D::Distance(S, (*P)[i])); Centri.Add(S); Raggi.Add(R + 150.f); }
+}
+
+// (22 nov) ARREDI DEL BOSCO ROVESCIATO dalle piante delle sezioni (piani 11-20):
+//  f  felci fitte (Poly Haven fern_02, a ciuffi) | r  grovigli di radici che escono dal terreno (root_cluster_01, pine_roots)
+//  Y  ALBERI A TESTA IN GIU: l'abete girato, con la chioma a terra e il tronco che sale verso il cielo, le radici aperte in cima (ostacolo)
+#include "Engine/World.h"
+#include "Engine/StaticMesh.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
+UStaticMesh* GolaMeshPH(const FString& Id);   // GolaAssetReali.cpp
+float GolaRilievoQuota(float X, float Y);     // GolaPavimento.cpp
+void GolaSezioniArredaBosco(UWorld* W, TArray<AActor*>& FA, int32 F)
+{
+	if (!W || F < 11 || F > 20 || GszPunti.Num() == 0) return;
+	AActor* Host = W->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator); if (!Host) return;
+	USceneComponent* Rt = NewObject<USceneComponent>(Host, TEXT("BoscoRoot")); Host->SetRootComponent(Rt); Rt->RegisterComponent(); FA.Add(Host);
+	auto Gruppo = [&](UStaticMesh* M, bool bCol, float Cull, int32 MinLod) -> UHierarchicalInstancedStaticMeshComponent* { if (!M) return nullptr;
+		UHierarchicalInstancedStaticMeshComponent* G = NewObject<UHierarchicalInstancedStaticMeshComponent>(Host); G->SetStaticMesh(M); G->SetupAttachment(Rt); G->SetMobility(EComponentMobility::Movable);
+		G->SetCollisionEnabled(bCol ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision); G->SetCanEverAffectNavigation(bCol); G->SetCullDistances(0, Cull); G->MinLOD = MinLod; G->RegisterComponent(); return G; };
+	FRandomStream R(F * 3331 + 7); int32 N = 0;
+	// felci: 3-5 ciuffi per casella
+	if (const TArray<FVector2D>* P = GszPunti.Find(TEXT('f'))) if (UHierarchicalInstancedStaticMeshComponent* G = Gruppo(GolaMeshPH(TEXT("fern_02")), false, 6000.f, 0))
+		for (const FVector2D& Q : *P) for (int32 k = 0, Nk = R.RandRange(3, 5); k < Nk; k++) { const float X = Q.X + R.FRandRange(-120.f, 120.f), Y = Q.Y + R.FRandRange(-120.f, 120.f);
+			G->AddInstance(FTransform(FRotator(0.f, R.FRandRange(0.f, 360.f), 0.f), FVector(X, Y, GolaRilievoQuota(X, Y) - 4.f), FVector(R.FRandRange(1.1f, 1.9f))), true); N++; }
+	// radici: grovigli grandi, inclinati
+	if (const TArray<FVector2D>* P = GszPunti.Find(TEXT('r'))) { UHierarchicalInstancedStaticMeshComponent* Ga = Gruppo(GolaMeshPH(TEXT("root_cluster_01")), true, 9000.f, 0); UHierarchicalInstancedStaticMeshComponent* Gb = Gruppo(GolaMeshPH(TEXT("pine_roots")), true, 9000.f, 0);
+		for (const FVector2D& Q : *P) { UHierarchicalInstancedStaticMeshComponent* G = (R.FRand() < 0.5f && Gb) ? Gb : Ga; if (!G) continue; const float X = Q.X + R.FRandRange(-60.f, 60.f), Y = Q.Y + R.FRandRange(-60.f, 60.f);
+			G->AddInstance(FTransform(FRotator(R.FRandRange(-12.f, 12.f), R.FRandRange(0.f, 360.f), R.FRandRange(-12.f, 12.f)), FVector(X, Y, GolaRilievoQuota(X, Y) - 20.f), FVector(R.FRandRange(1.6f, 2.8f))), true); N++; } }
+	// alberi a testa in giu: un albero ogni gruppo di Y (le caselle Y vicine sono lo stesso tronco)
+	{ TArray<FVector2D> C; TArray<float> Rg; GolaSezioniGruppi(TEXT('Y'), 300.f, C, Rg);
+	  UStaticMesh* Ab = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LaGola/Natura/SM_Abete_C_LOD.SM_Abete_C_LOD"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	  UHierarchicalInstancedStaticMeshComponent* Ga = Gruppo(Ab, true, 20000.f, 1); UHierarchicalInstancedStaticMeshComponent* Gr = Gruppo(GolaMeshPH(TEXT("root_cluster_01")), false, 15000.f, 0);
+	  if (Ga) { const FBox Bb = Ab->GetBoundingBox(); const float H = FMath::Max(1.f, (float)Bb.GetSize().Z);
+		for (int32 k = 0; k < C.Num(); k++) { const float S = R.FRandRange(900.f, 1300.f) / H; const float Z = GolaRilievoQuota(C[k].X, C[k].Y);
+			// girato di 180 gradi: la cima (Bb.Max.Z) va a terra, la base sale a quota H*S
+			Ga->AddInstance(FTransform(FRotator(180.f, R.FRandRange(0.f, 360.f), R.FRandRange(-4.f, 4.f)), FVector(C[k].X, C[k].Y, Z + Bb.Max.Z * S - 30.f), FVector(S)), true);
+			if (Gr) Gr->AddInstance(FTransform(FRotator(180.f, R.FRandRange(0.f, 360.f), 0.f), FVector(C[k].X, C[k].Y, Z + (Bb.Max.Z - Bb.Min.Z) * S - 10.f), FVector(R.FRandRange(2.5f, 3.5f))), true); N++; } } }
+	UE_LOG(LogTemp, Log, TEXT("[SEZIONI] arredi del bosco, piano %d: %d pezzi"), F, N);
 }
