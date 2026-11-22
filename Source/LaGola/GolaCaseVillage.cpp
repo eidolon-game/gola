@@ -71,7 +71,9 @@ bool GolaCaseVillagePosa(UWorld* W, TArray<AActor*>& FA, const FVector& P, float
 	for (int32 k = 0; k < 13; k++) { const float A = k * 2.f * PI / 12.f; const float Rr = k == 12 ? 0.f : K.RaggioMuri * 0.9f * Scala; const float H0 = GolaTerrenoAltezza(P.X + FMath::Cos(A) * Rr, P.Y + FMath::Sin(A) * Rr); Zmax = FMath::Max(Zmax, H0); Zmin = FMath::Min(Zmin, H0); }
 	const float Zb = Zmax + 5.f - FMath::Min(120.f, (Zmax - Zmin) * 0.4f);   /* (22 nov) sui pendii il lato a monte si interra un poco (fino a 1,2 m): lo zoccolo a valle resta basso */
 	if (Zb - Zmin > 350.f) return true;   /* troppo ripido: niente casa (prima veniva uno zoccolo di pietra alto metri che chiudeva la vista) */
+	static IConsoleVariable* MzCvPaglia = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.CasePaglia"), 1, TEXT("Ciuffi di paglia sui tetti delle case del villaggio (0 = solo il tetto)"), ECVF_Default);
 	for (const FGcvPezzo& Pz : K.P) {
+		if (Pz.bPaglia && (MzCvPaglia->GetInt() == 0 || FParse::Param(FCommandLine::Get(), TEXT("nopaglia")))) continue;
 		UHierarchicalInstancedStaticMeshComponent*& G = GcvIst.FindOrAdd(Pz.M);
 		if (!G) { G = NewObject<UHierarchicalInstancedStaticMeshComponent>(H); G->SetStaticMesh(Pz.M); G->SetupAttachment(H->GetRootComponent());
 			const FBox Bb = Pz.M->GetBoundingBox(); const float Dim = Bb.GetSize().Size();

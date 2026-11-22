@@ -253,7 +253,7 @@ void AGolaGameMode::BuildBorgo(TSet<FIntPoint>& Used, TFunctionRef<void(FVector,
 		const float MzH1 = GolaTerrenoAltezza(Wp.X + MzXd.X * 630.f, Wp.Y + MzXd.Y * 630.f), MzH0 = GolaTerrenoAltezza(Wp.X - MzXd.X * 630.f, Wp.Y - MzXd.Y * 630.f);
 		const float MzPitch = FMath::RadiansToDegrees(FMath::Atan2(MzH1 - MzH0, 1260.f)); const float MzAff = 150.f + FMath::Abs(MzH1 - MzH0) * 0.3f;
 		if (AActor* W = Prop(CubeMesh, FVector(Wp.X, Wp.Y, (MzH0 + MzH1) * 0.5f + 450.f - MzAff * 0.5f), FVector(13.4f, 2.f, 9.f + MzAff / 100.f), FLinearColor(0.5f, 0.47f, 0.42f))) { W->SetActorRotation(FRotator(MzPitch, MzYw, 0)); W->Tags.Add(TEXT("GolaNoTerreno"));
-			{ extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta); static UMaterialInterface* MzMura = nullptr; if (!MzMura) { MzMura = GcmPBR(GetTransientPackage(), TEXT("castle_wall_slates"), 260.f, FLinearColor(0.62f, 0.6f, 0.56f)); if (MzMura) MzMura->AddToRoot(); }   /* (20 nov) mura di pietra vecchia, non bianche */
+			{ extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta); static UMaterialInterface* MzMura = nullptr; if (!MzMura) { MzMura = GcmPBR(GetTransientPackage(), TEXT("castle_wall_slates"), 260.f, FLinearColor(0.42f, 0.41f, 0.39f)); if (MzMura) MzMura->AddToRoot(); }   /* (20 nov) mura di pietra vecchia, non bianche */
 			  if (MzMura) if (UStaticMeshComponent* Wc = W->FindComponentByClass<UStaticMeshComponent>()) Wc->SetMaterial(0, MzMura); } }
 		if (k % 6 == 0) Prop(CylMesh, Wp + FVector(0, 0, 650), FVector(3.6f, 3.6f, 13.f), FLinearColor(0.46f, 0.43f, 0.38f)); }   // le torri
 	  const FVector Pt = Corte + Dg * RCorte; const FVector Lt(-Dg.Y, Dg.X, 0);
