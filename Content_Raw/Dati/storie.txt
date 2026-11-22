@@ -2132,3 +2132,91 @@ dialogo lei_radice
 @evento bosco_nido_vuoto | piano | 0-24 | 0.15 | qui>=14 qui<=20
 quando inizio {messaggio "Un nido enorme pende a testa in giù da un ramo. Dentro, uova grandi come teste, tutte rotte. Dall'alto arriva un verso lungo, di qualcosa che ha perso i figli." timer nido_vuoto 30}
 quando timer nido_vuoto finito {messaggio "Un'ombra con ali di corvo passa sopra di te senza attaccare, e si posa nel nido rotto. Per il resto del piano i corvi del bosco non ti seguono più." flag corvi_in_lutto fine visto}
+
+@storia guardia | Il turno che non finisce
+# Idea (22 nov): una guardia delle mura fa il turno di notte da tre settimane di fila perché ha visto qualcosa salire dalla Gola e nessuno le crede.
+# Non è un mostro: è la madre della guardia, caduta dieci anni fa, che risale ogni notte fino all'orlo e poi torna giù. Storia di lutto, non d'orrore.
+avvio giorno>=4 !flag guardia_fine
+comparsa bertrand | Bertrand delle Mura | Umano_01_UomoAdulto | mura | 20-5
+
+@fase 1 | Sulle mura c'è una guardia che non lascia mai il turno di notte.
+dialogo bertrand
+1. Bertrand delle Mura: (Ha gli occhi rossi di chi non dorme e la lancia stretta come un bastone da vecchio.) Fermo lì. No, scusa. Sei un Discensore, si vede dagli stivali. Dimmi una cosa: voi che scendete... avete mai visto qualcuno risalire senza corda?
+  - Perché me lo chiedi? -> 2
+  - Hai bisogno di dormire, amico. -> 3
+2. Bertrand delle Mura: Perché io sì. Tre settimane fa. Una figura che si arrampica sulla parete del pozzo, piano, fino all'orlo. Guarda verso le mura. Poi torna giù. Ogni notte, dopo la seconda campana. Il capitano dice che bevo.
+  - E tu bevi? -> 4
+  - Vengo a vedere stanotte. -> 5
+3. Bertrand delle Mura: Dormirò quando avrò capito chi è. (Ti guarda.) Se non mi credi, vattene. Se mi credi, torna dopo la seconda campana.
+  - Torno stanotte. -> 5
+  - (Te ne vai.) -> fine
+4. Bertrand delle Mura: Bevevo. Dieci anni fa, quando mia madre è caduta dall'orlo stendendo i panni. Ho smesso il giorno dopo. (Silenzio.) Non dire niente. Lo so cosa stai pensando. Lo penso anch'io.
+  - Vengo a vedere stanotte. -> 5
+5. Bertrand delle Mura: Dopo la seconda campana, all'orlo nord, vicino alla staccionata. Non portare torce: se c'è luce non sale.
+  - Ci sarò. -> fine {fase 2}
+
+@fase 2 | Vai all'orlo nord dopo la seconda campana, senza torce, e aspetta.
+quando luogo orlo_nord ore 23-4 {messaggio "Il vento sale dalla Gola. Dopo un po', sulla parete del pozzo, qualcosa si muove: una figura magra che si arrampica senza fretta. Ha un fazzoletto in testa, come le lavandaie di una volta. Arriva all'orlo, guarda le mura, e resta lì." fase 3}
+
+@fase 3 | La figura sull'orlo ti guarda. Parlale.
+comparsa madre | la donna dell'orlo | Umano_04_DonnaAnziana | orlo_nord | 23-4
+dialogo madre
+1. La donna dell'orlo: (La pelle è grigia di sale, gli occhi chiarissimi. Non fa paura: sembra solo stanca.) Non lo svegliare, se dorme. Lo so che non dorme. Non dorme mai. Era così anche da bambino, il mio Bertrand. Aspettava che tornassi dal lavatoio prima di chiudere gli occhi.
+  - Perché risali ogni notte? -> 2
+  - Sei morta. -> 3
+2. La donna dell'orlo: Perché da laggiù lo sento. Fa il turno e guarda il buio, e io sento che guarda. Finché guarda, non riesco a scendere davvero. È come una corda che tira.
+  - Cosa vuoi che gli dica? -> 4
+3. La donna dell'orlo: Sì. Da dieci anni. Si sta bene, sai, più giù. È silenzioso. Ma lui non mi lascia andare, e io non lascio andare lui.
+  - Cosa vuoi che gli dica? -> 4
+4. La donna dell'orlo: Digli che i panni li ho stesi tutti, quel giorno. Che non è caduto niente per colpa sua. Che il fazzoletto rosso che cercava l'ho io, e me lo tengo. E che deve dormire.
+  - Lo porto da te. Diglielo tu. -> fine {fase 4 onore +1}
+  - Glielo dirò io. -> fine {fase 5}
+
+@fase 4 | Riporta Bertrand all'orlo nord prima dell'alba.
+dialogo bertrand
+1. Bertrand delle Mura: (Quando la vede, la lancia gli cade di mano.) Mamma. (Non si avvicina. Piange in silenzio, come piangono gli uomini che non l'hanno mai fatto.) Ti ho cercata con le corde per un mese. Il capitano mi ha tolto la paga.
+  - (Resti indietro e li lasci parlare.) -> 2
+2. Bertrand delle Mura: (Più tardi, solo. La figura non c'è più.) Mi ha detto di dormire. (Ride, spezzato.) Dieci anni e ancora mi dice di dormire. Tieni. È la mia placca delle mura. Domani chiedo il turno di giorno. Domani dormo.
+  - Dormi bene, Bertrand. -> fine {fine guardia_insieme oggetto "Placca delle mura di Bertrand" affinita bertrand +25 voce "Bertrand delle Mura fa il turno di giorno, adesso. Dicono che ogni sera, prima di andare a dormire, getti un fazzoletto rosso nella Gola."}
+
+@fase 5 | Riferisci a Bertrand le parole della donna dell'orlo.
+dialogo bertrand
+1. Bertrand delle Mura: (Ascolta senza muoversi. Quando nomini il fazzoletto rosso, chiude gli occhi.) Nessuno sapeva del fazzoletto. Nessuno. (Lungo silenzio.) Allora era lei. E non salirà più, vero?
+  - No. Ti ha chiesto di dormire. -> 2
+2. Bertrand delle Mura: Allora dormirò. (Si toglie l'elmo, come in chiesa.) Grazie, Discensore. Mi hai restituito una cosa che non sapevo di aver perso: il buio, senza nessuno dentro.
+  - (Lo lasci andare.) -> fine {fine guardia_parole affinita bertrand +15 voce "Sulle mura nord la guardia della notte è nuova. Bertrand, quello vecchio, è passato al turno di giorno: dicono che finalmente abbia la faccia di uno che dorme."}
+
+@storia medico | Il becco vuoto
+# Idea (22 nov): un medico della peste gira per i Bassifondi con la maschera a becco, ma la maschera è vuota: dentro non c'è nessuno, solo erbe che bruciano.
+# Il medico vero è sceso nella Gola a cercare la cura per la "febbre di sale" e la maschera continua il giro per abitudine. Storia di dovere e di erbe, con una scelta.
+avvio giorno>=7 !flag medico_fine
+comparsa maschera | il medico col becco | Umano_01_UomoAdulto | bassifondi | 18-2
+
+@fase 1 | Nei Bassifondi gira un medico della peste che nessuno ha mai visto mangiare.
+dialogo maschera
+1. Il medico col becco: (Mantello nero di cera, guanti, il becco pieno di erbe che fumano. La voce arriva da dentro, ma sembra lontanissima.) Febbre? Tosse con il sale? No. Tu stai bene. Allora lasciami lavorare: in quella baracca c'è una bambina che respira male.
+  - Chi sei? -> 2
+  - Posso aiutarti? -> 3
+2. Il medico col becco: Il medico. Il dottor Anselmo Vey, dell'Università di sotto. (Una pausa troppo lunga.) Credo. Sono il medico, comunque. Il resto conta poco.
+  - Togliti la maschera. -> 4
+  - Dove hai studiato? -> 4
+3. Il medico col becco: Mi mancano le erbe. Salvia di caverna, la trovi nel Bosco Rovesciato, sotto le radici. Ma non portarla a me: portala alla bambina. Io non posso toccare niente.
+  - Perché non puoi toccare niente? -> 4
+4. Il medico col becco: (Alza le mani guantate, lentamente, e si sfila il becco. Dentro non c'è nessuno: solo fumo d'erbe che resta sospeso a forma di volto, poi si sfalda.) ...Lo vedi anche tu. Allora è vero. (Si rimette il becco.) Il dottor Vey è sceso nella Gola tre inverni fa a cercare la cura della febbre di sale. Io sono quello che è rimasto a fare il giro.
+  - Lo cercherò. -> fine {fase 2}
+  - E la bambina? -> fine {fase 2 onore +1}
+
+@fase 2 | Cerca la salvia di caverna nel Bosco Rovesciato e, se puoi, un segno del dottor Vey.
+quando piano 13 {messaggio "Sotto un groviglio di radici capovolte cresce un ciuffo di salvia grigia. Accanto, un taccuino d'erborista chiuso con la cera: Anselmo Vey. La cura è qui: salvia di caverna e acqua del Lago degli Annegati, in parti uguali. Non ce la faccio a risalire. Chi trova questo, porti la ricetta alla maschera." oggetto "Salvia di caverna" oggetto "Taccuino del dottor Vey" fase 3}
+
+@fase 3 | Torna dalla maschera nei Bassifondi con la salvia e il taccuino.
+dialogo maschera
+1. Il medico col becco: (Legge il taccuino tenendolo lontano dal becco, come se avesse paura di bruciarlo.) Acqua del Lago... Allora c'era arrivato. Era arrivato fino alla cura e non è risalito. (Il fumo nel becco si fa più denso.) La bambina può avere la salvia stanotte. Ma per tutti gli altri serve la ricetta, e io non posso scendere.
+  - Do la salvia alla bambina, subito. -> 2
+  - Porto salvia e ricetta all'erborista, così la fanno per tutti. -> 3
+2. Il medico col becco: Sì. Prima lei. (Ti accompagna alla baracca. La bambina beve l'infuso, tossisce, e poi respira piano, profondo, come chi finalmente dorme.) Bene. Questo era il giro di stanotte.
+  - E adesso? -> 4
+3. Il medico col becco: (Silenzio.) Hai ragione, sarebbe più giusto. Ma la bambina stanotte... (Si volta verso la baracca.) No. Hai ragione tu. Una ricetta salva più di una notte. Va' dall'erborista. Io resto con lei finché posso.
+  - (Vai dall'erborista.) -> fine {fine medico_ricetta oggetto "Ricetta della febbre di sale" onore +2 voce "L'erborista vende un infuso nuovo contro la febbre di sale: costa poco, nei Bassifondi lo chiamano l'acqua del dottore. Una bambina, laggiù, non ce l'ha fatta ad aspettarlo."}
+4. Il medico col becco: Adesso posso smettere il giro. (Si toglie il becco e lo posa sul tavolo della baracca. Il fumo esce, si allunga verso la Gola, e si dissolve.) Tienilo tu. Se mai qualcuno avrà bisogno di un medico nei Bassifondi, mettilo sul chiodo della porta: verrà qualcuno.
+  - (Prendi la maschera.) -> fine {fine medico_bambina oggetto "Maschera a becco del dottor Vey" affinita maschera +20 voce "Nei Bassifondi c'è una bambina che va in giro con un mantello nero troppo grande e dice che da grande farà il medico. Dice che il primo l'ha conosciuto, e non aveva la faccia."}
