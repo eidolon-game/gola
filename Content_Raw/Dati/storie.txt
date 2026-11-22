@@ -2093,3 +2093,42 @@ dialogo livia
   - Mi dispiace. -> 2
 2. Livia la Silenziosa: Lascerò la Casa. Ettore voleva una locanda sull'orlo, con le finestre sul vuoto. La aprirò io, con i soldi di sette anni di silenzi. Per te ci sarà sempre una stanza, e il vino buono.
   - Ci verrò. -> fine {fine cortigiana_locanda affinita livia +25 voce "Sull'orlo della Gola ha aperto una locanda nuova, con le finestre sul vuoto. La padrona ride spesso, dicono. Soprattutto quando qualcuno canta stonato."}
+
+# ---- CRIPTE DI SALE e BOSCO ROVESCIATO: incontri in più (22 nov), perché i piani su cui si gioca di più non si ripetano
+@evento cripte_monaco_conta | piano | 0-24 | 0.2 | qui>=2 qui<=10
+comparsa monaco | un monaco che conta | Umano_03_UomoAnziano | piano_lontano | 0-24
+quando inizio {messaggio "Da qualche parte, nel buio, una voce conta ad alta voce: ...ottocentoquattordici... ottocentoquindici..."}
+dialogo monaco
+1. Un monaco che conta: (Un vecchio in saio bianco di sale, seduto davanti a un muro di nicchie. Tocca ogni teschio con un dito.) Ottocentosedici. Non interrompermi. Il Concilio mi ha mandato giù a contare i morti delle Cripte. Se perdo il conto, ricomincio. Ricomincio da quarant'anni.
+  - Quanti ne mancano? -> 2
+  - (Gli dici un numero a caso.) -> 3
+  - Il Concilio non esiste più come lo ricordi. -> 4
+2. Un monaco che conta: Non lo so. Ogni volta che arrivo in fondo, qualcuno ne ha aggiunti. Credo sia la Gola. Credo che conti anche lei.
+  - (Lo lasci contare.) -> fine {flag monaco_conta}
+3. Un monaco che conta: (Si ferma. Ti guarda. Gli occhi gli si riempiono di sale.) ...Hai rotto il conto. (Poi sorride, sollevato.) Allora posso smettere. Prendi il mio rosario: ogni grano è un morto che ho contato.
+  - (Prendi il rosario.) -> fine {oggetto "Rosario del monaco contatore" gola +1}
+4. Un monaco che conta: (Ride, un suono secco.) Il Concilio esiste sempre come lo ricordi. È per questo che conto.
+  - (Vai avanti.) -> fine
+
+@evento cripte_lucerna | piano | 0-24 | 0.15 | qui>=5 qui<=10 !flag lucerna_presa
+quando inizio {messaggio "In fondo a un corridoio cieco brilla una lucerna d'argilla accesa. L'olio non cala. Accanto, inciso nel sale: CHI LA PRENDE PORTA LA LUCE, CHI LA PORTA NON TORNA." nascondi lucerna_eterna vicino raccolta}
+quando trovato lucerna_eterna {flag lucerna_presa messaggio "La prendi. La fiamma si piega verso il basso, verso l'uscita del piano, come se avesse fretta di scendere." oggetto "Lucerna che non si spegne" gola +2 fine presa}
+
+@evento bosco_coppia_radici | piano | 0-24 | 0.2 | qui>=12 qui<=20
+comparsa lei_radice | una donna di radici | Umano_02_DonnaAdulta | piano_lontano | 0-24
+quando inizio {messaggio "Due tronchi capovolti crescono intrecciati come mani. In uno si vede ancora un volto di donna, nell'altro solo un anello conficcato nella corteccia."}
+dialogo lei_radice
+1. Una donna di radici: Eravamo due Discensori. Ci siamo sposati sull'orlo, prima di scendere. Lui si è fermato qui, stanco. Io non volevo lasciarlo. Il bosco ci ha presi insieme. Lui ormai dorme. Io no.
+  - Vuoi che vi separi? -> 2
+  - Vuoi che porti l'anello a qualcuno? -> 3
+  - È una bella fine. -> 4
+2. Una donna di radici: No! (Le foglie tremano.) Separati moriremmo tutti e due. Insieme siamo un albero solo.
+  - (Vai avanti.) -> fine
+3. Una donna di radici: Sua madre. Vive ancora, nei Bassifondi, si chiama Berta. Dille che è diventato un albero che non cade mai.
+  - Glielo dirò. -> fine {oggetto "Anello intrecciato di corteccia" flag anello_berta}
+4. Una donna di radici: (Sorride, e un fiore bianco si apre sulla corteccia.) Prendilo. Così ricordi che la Gola non si prende solo i morti.
+  - (Prendi il fiore.) -> fine {oggetto "Fiore bianco del bosco capovolto" gola -1}
+
+@evento bosco_nido_vuoto | piano | 0-24 | 0.15 | qui>=14 qui<=20
+quando inizio {messaggio "Un nido enorme pende a testa in giù da un ramo. Dentro, uova grandi come teste, tutte rotte. Dall'alto arriva un verso lungo, di qualcosa che ha perso i figli." timer nido_vuoto 30}
+quando timer nido_vuoto finito {messaggio "Un'ombra con ali di corvo passa sopra di te senza attaccare, e si posa nel nido rotto. Per il resto del piano i corvi del bosco non ti seguono più." flag corvi_in_lutto fine visto}
