@@ -51,7 +51,7 @@ void GcvLeggi()
 }
 }
 
-bool GolaCaseVillageAttive() { static IConsoleVariable* Cv = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.CaseVillage"), 1, TEXT("Case vere del Medieval Village (1) o case procedurali (0)"), ECVF_Default); GcvLeggi(); return Cv->GetInt() != 0 && GcvCase.Num() > 0; }
+bool GolaCaseVillageAttive() { static IConsoleVariable* Cv = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.CaseVillage"), 1, TEXT("Case vere del Medieval Village (1) o case procedurali (0)"), ECVF_Default); GcvLeggi(); return Cv->GetInt() != 0 && GcvCase.Num() > 0 && !FParse::Param(FCommandLine::Get(), TEXT("nocasevillage")); }
 float GolaCaseVillageRaggio(uint32 Seme) { GcvLeggi(); return GcvCase.Num() ? GcvCase[Seme % GcvCase.Num()].RaggioMuri : 500.f; }
 
 // posa una casa del villaggio con il centro in P; Yaw = verso la strada. Ritorna false se non ci sono case caricate.

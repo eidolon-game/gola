@@ -788,7 +788,10 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 	UStaticMesh* BraceFloor = Env(TEXT("Brace_Pavimento"));   // (13 nov) dichiarata prima di Inst, che la usa
 	auto Inst = [&](UStaticMesh* M, const FTransform& T) {
 		if (!M) return; const bool bMuroK = (M == KWall), bPavK = (M == KFloor);
+		static TArray<UStaticMesh*> MzCripta; if (MzCripta.Num() == 0) for (const TCHAR* Nc : { TEXT("SM_Crypt_Wall_Decorative_A"), TEXT("SM_Crypt_Wall_Decorative_B"), TEXT("SM_Crypt_Wall_Decorative_C"), TEXT("SM_Crypt_Wall_Decorative_D") }) if (UStaticMesh* Mc = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/MedievalDungeon/Meshes/Architecture/Crypt/%s.%s"), Nc, Nc), nullptr, LOAD_NoWarn | LOAD_Quiet)) { Mc->AddToRoot(); MzCripta.Add(Mc); }
+		if (bMuroK && bKitFab && !bKitGS && F <= 10 && MzCripta.Num() && FMath::FRand() < 0.5f) M = MzCripta[FMath::RandRange(0, MzCripta.Num() - 1)];   /* (22 nov) Cripte: meta dei muri sono quelli decorati della serie Crypt (prima un solo muro liscio ripetuto) */
 		if (bKitGS && bMuroK && MuriGS.Num()) M = MuriGS[FMath::RandRange(0, MuriGS.Num() - 1)]; else if (bKitGS && bPavK && PaviGS.Num()) M = PaviGS[FMath::RandRange(0, PaviGS.Num() - 1)];   /* varianti del kit rovinato */
+		const bool bMuroVar = MzCripta.Contains(M); if (bMuroVar) { UHierarchicalInstancedStaticMeshComponent*& Cv = KitISM.FindOrAdd(M); if (!Cv) { Cv = NewObject<UHierarchicalInstancedStaticMeshComponent>(KitActor); Cv->SetMobility(EComponentMobility::Movable); Cv->SetStaticMesh(M); Cv->SetCullDistances(0, 9000); Cv->SetCollisionEnabled(ECollisionEnabled::NoCollision); Cv->SetupAttachment(KitRoot); Cv->RegisterComponent(); } Cv->AddInstance(Adatta(M, true) * T); return; }
 		UHierarchicalInstancedStaticMeshComponent*& C = KitISM.FindOrAdd(M);
 		if (!C) { C = NewObject<UHierarchicalInstancedStaticMeshComponent>(KitActor); C->SetMobility(EComponentMobility::Movable); C->SetStaticMesh(M); C->SetCullDistances(0, 9000);   // (14 nov) 90 m: oltre la nebbia del piano non si vede comunque. costruito tutto, ma oltre ~140 m non si disegna
 			 C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetupAttachment(KitRoot); C->RegisterComponent();
@@ -840,6 +843,11 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 		if (bKitGS) CentriPav.Add(C); CentriTutti.Add(C); if (bKitGS && FM == KFloor) {} else Inst(FM, FTransform(FRotator(0, 90.f * FMath::RandRange(0, 3), 0), C, FVector(1)));
 		if (bKitGS && SoffittoGS && !GolaCieloAperto(F) && GolaRilievoAmpiezza() <= 0.f) Inst(SoffittoGS, FTransform(FRotator(0, 90.f * FMath::RandRange(0, 3), 0), C + FVector(0, 0, 465.f), FVector(Tile / 400.f + 0.03f, Tile / 400.f + 0.03f, 1.f)));   /* (14 nov) soffitto irregolare al posto della lastra piatta */
 		if (!bKit) continue;
+		if (bKitFab && !bKitGS && F <= 10) {   /* (22 nov) Cripte: un pilastro della serie Crypt in ogni angolo interno, dove due muri si incontrano */
+			static UStaticMesh* MzPil = nullptr; static float MzPilS = 1.f, MzPilZ = 0.f; if (!MzPil) { MzPil = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/MedievalDungeon/Meshes/Architecture/Crypt/SM_Crypt_Pillar.SM_Crypt_Pillar"), nullptr, LOAD_NoWarn | LOAD_Quiet); if (MzPil) { MzPil->AddToRoot(); const FBox Bp = MzPil->GetBoundingBox(); MzPilS = 440.f / FMath::Max(1.f, (float)Bp.GetSize().Z); MzPilZ = -Bp.Min.Z * MzPilS; } }
+			if (MzPil) for (int32 sx = -1; sx <= 1; sx += 2) for (int32 sy = -1; sy <= 1; sy += 2) if (!Walk(FIntPoint(x + sx, y)) && !Walk(FIntPoint(x, y + sy))) {
+				UHierarchicalInstancedStaticMeshComponent*& Cp = KitISM.FindOrAdd(MzPil); if (!Cp) { Cp = NewObject<UHierarchicalInstancedStaticMeshComponent>(KitActor); Cp->SetMobility(EComponentMobility::Movable); Cp->SetStaticMesh(MzPil); Cp->SetCullDistances(0, 9000); Cp->SetCollisionEnabled(ECollisionEnabled::NoCollision); Cp->SetupAttachment(KitRoot); Cp->RegisterComponent(); }
+				Cp->AddInstance(FTransform(FRotator(0, 90.f * FMath::RandRange(0, 3), 0), C + FVector(sx * Tile * 0.5f, sy * Tile * 0.5f, MzPilZ), FVector(MzPilS))); } }
 		// un muro su ogni lato che confina con roccia piena, rivolto verso il corridoio
 		const FIntPoint D4[4] = { {1,0}, {-1,0}, {0,1}, {0,-1} };
 		for (const FIntPoint& D : D4) if (!Walk(FIntPoint(x + D.X, y + D.Y))) {
