@@ -17,7 +17,7 @@ constexpr int32 GszL = 20;
 TMap<TCHAR, TArray<FVector2D>> GszPunti;   // caselle speciali dell ultimo piano a sezioni, in coordinate del mondo (x,y)
 struct FGszSez { FString Nome, Ruolo; TArray<FString> R; };
 TMap<int32, TArray<FGszSez>> GszPerBlocco; TSet<int32> GszLetti;
-const TCHAR* GszFile(int32 Blocco) { return Blocco == 0 ? TEXT("sezioni_cripte.txt") : Blocco == 1 ? TEXT("sezioni_bosco.txt") : nullptr; }
+const TCHAR* GszFile(int32 Blocco) { return Blocco == 0 ? TEXT("sezioni_cripte.txt") : Blocco == 1 ? TEXT("sezioni_bosco.txt") : Blocco == 2 ? TEXT("sezioni_lago.txt") : nullptr; }   /* il lago (21-30) e pronto ma non ancora attivo in GolaGameMode */
 void GszLeggi(int32 Blocco)
 {
 	if (GszLetti.Contains(Blocco)) return; GszLetti.Add(Blocco);
@@ -99,7 +99,7 @@ bool GolaSezioniPiano(TArray<uint8>& Map, TArray<uint8>& ZoneMap, TArray<FIntRec
 			const TCHAR Ch = GszCella(S, P.Rot, P.bSpec, x, y); if (GszPieno(Ch)) continue;
 			Map[Ix(gx, gy)] = 1; ZoneMap[Ix(gx, gy)] = (uint8)(z + 1);
 			if (Ch == TEXT('T') || Ch == TEXT('B') || Ch == TEXT('L') || Ch == TEXT('A') || Ch == TEXT('S')) GolaStanzeArredoAggiungi(FIntPoint(gx, gy), Ch);
-			if (FCString::Strchr(TEXT("~*CRYrfwgn"), Ch)) GszPunti.FindOrAdd(Ch).Add(FVector2D((gx - MapN / 2) * 260.f, (gy - MapN / 2) * 260.f)); }
+			if (FCString::Strchr(TEXT("~*CRYrfwgnPHbq"), Ch)) GszPunti.FindOrAdd(Ch).Add(FVector2D((gx - MapN / 2) * 260.f, (gy - MapN / 2) * 260.f)); }
 		const FIntRect R(B, B + FIntPoint(GszL, GszL)); Rooms.Add(R); ZoneRects.Add(R); }
 	// collegamenti: chi non e raggiungibile dall'accampamento viene unito al vicino gia raggiunto con una strettoia attraverso i bordi
 	TSet<FIntPoint> Visti; TArray<FIntPoint> Coda; Coda.Add(Start); Visti.Add(Start);
