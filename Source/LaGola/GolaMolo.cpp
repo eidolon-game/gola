@@ -14,6 +14,7 @@
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 UStaticMesh* GolaMeshPH(const FString& Id);   // GolaAssetReali.cpp
 UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta);   // GolaCittaMateriali.cpp
@@ -194,4 +195,66 @@ void GolaCordeCostruisci(UWorld* W, TArray<AActor*>& FA)
 	{ UPointLightComponent* Lp = NewObject<UPointLightComponent>(Host); Lp->SetupAttachment(Rt); Lp->RegisterComponent(); Lp->SetWorldLocation(FVector(X0 + 110.f, GcC.Y + 520.f, Zd + 210.f));
 	  Lp->SetIntensity(1500.f); Lp->SetAttenuationRadius(1000.f); Lp->SetLightColor(FLinearColor(1.f, 0.62f, 0.32f)); Lp->SetCastShadows(false); }
 	UE_LOG(LogTemp, Log, TEXT("[Gola] balza delle corde: a %.0f, %d assi"), Zd, GAssi->GetInstanceCount());
+}
+
+// (22 nov) LE LUCI DELL'ABISSO — dall'orlo la Gola era un disco nero: niente diceva quanto è profonda. Come nelle grandi voragini abitate,
+// sulle pareti ci sono lanterne a tutte le profondità (punti caldi che rimpiccioliscono e diventano rossi andando giù), ponteggi di legno
+// aggrappati alla roccia, e sotto il molo la scala a zig-zag dei Discensori che scende per i primi venti metri.
+void GolaAbissoCostruisci(UWorld* W, TArray<AActor*>& FA)
+{
+	if (!W) return;
+	static UStaticMesh* Cubo = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	static UStaticMesh* Sfera = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	static UStaticMesh* Cil = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	UMaterialInterface* Bagliore = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/VFX/M_VFX_Additivo.M_VFX_Additivo"));
+	if (!Cubo || !Sfera || !Cil) return;
+	const FVector2D C(0.f, 10500.f); const float RG = 6000.f;
+	AActor* Host = W->SpawnActor<AActor>(FVector(C.X, C.Y, 0.f), FRotator::ZeroRotator); if (!Host) return;
+	USceneComponent* Rt = NewObject<USceneComponent>(Host, TEXT("AbissoRoot")); Host->SetRootComponent(Rt); Rt->RegisterComponent(); Host->Tags.Add(TEXT("GolaNoTerreno")); FA.Add(Host);
+	auto Gruppo = [&](UStaticMesh* M, UMaterialInterface* Mat, bool bCol) { UHierarchicalInstancedStaticMeshComponent* G = NewObject<UHierarchicalInstancedStaticMeshComponent>(Host); G->SetStaticMesh(M); G->SetupAttachment(Rt);
+		if (Mat) G->SetMaterial(0, Mat); G->SetCollisionEnabled(bCol ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision); G->SetCanEverAffectNavigation(false); G->SetCastShadow(false); G->SetCullDistances(0, 60000); G->RegisterComponent(); return G; };
+	UObject* Outer = W->GetWorldSettings();
+	UHierarchicalInstancedStaticMeshComponent* GLegno = Gruppo(Cubo, GcmPBR(Outer, TEXT("old_planks_02"), 160.f, FLinearColor(0.55f, 0.48f, 0.4f)), true);
+	UHierarchicalInstancedStaticMeshComponent* GPali = Gruppo(Cil, GcmPBR(Outer, TEXT("medieval_wood"), 140.f, FLinearColor(0.42f, 0.36f, 0.3f)), false);
+	// tre gruppi di luci: calde in alto, arancio a metà, rosse in fondo (additive: si vedono anche nel buio pieno)
+	UHierarchicalInstancedStaticMeshComponent* GLuce[3] = { nullptr, nullptr, nullptr };
+	if (Bagliore) { static const FLinearColor Col[3] = { FLinearColor(1.f, 0.62f, 0.28f), FLinearColor(1.f, 0.38f, 0.12f), FLinearColor(0.9f, 0.12f, 0.05f) }; static const float Fz[3] = { 2.2f, 1.1f, 0.55f };   /* (22 nov) piu fioche: a 7 erano punti bianchi bruciati */
+		for (int32 k = 0; k < 3; k++) { UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Bagliore, Host); M->SetVectorParameterValue(TEXT("Colore"), Col[k]); M->SetScalarParameterValue(TEXT("Forza"), Fz[k]); GLuce[k] = Gruppo(Sfera, M, false); } }
+	UMaterialInterface* MzLuceMat[3] = { nullptr, nullptr, nullptr }; for (int32 k = 0; k < 3; k++) if (GLuce[k]) { MzLuceMat[k] = GLuce[k]->GetMaterial(0); GLuce[k]->DestroyComponent(); GLuce[k] = nullptr; }   /* il materiale additivo non ha il flag delle istanze: componenti singoli */
+	auto Luce = [&](FVector P, float Diam) { const float Prof = -P.Z; const int32 k = Prof < 1500.f ? 0 : Prof < 3800.f ? 1 : 2; if (!MzLuceMat[k]) return;
+		UStaticMeshComponent* Lc = NewObject<UStaticMeshComponent>(Host); Lc->SetStaticMesh(Sfera); Lc->SetupAttachment(Rt); Lc->SetCollisionEnabled(ECollisionEnabled::NoCollision); Lc->SetCastShadow(false); Lc->SetMaterial(0, MzLuceMat[k]);
+		Lc->SetWorldTransform(FTransform(FRotator::ZeroRotator, P, FVector(Diam / 100.f))); Lc->RegisterComponent(); };
+	auto Asta = [&](UHierarchicalInstancedStaticMeshComponent* G, FVector A, FVector B, float Diam) { const FVector D = B - A; const float L = D.Size(); if (L < 1.f) return;
+		G->AddInstance(FTransform(FQuat::FindBetweenNormals(FVector::UpVector, D / L), (A + B) * 0.5f, FVector(Diam / 100.f, Diam / 100.f, L / 100.f)), true); };
+	auto Pol = [&](float ADeg, float R, float Z) { const float A = FMath::DegreesToRadians(ADeg); return FVector(C.X + FMath::Cos(A) * R, C.Y + FMath::Sin(A) * R, Z); };
+	FRandomStream R(31337);
+	// 1) PONTEGGI aggrappati alla parete, a gruppi, con la lanterna: più radi andando giù
+	int32 NPont = 0;
+	for (int32 k = 0; k < 26; k++) {
+		const float Prof = 600.f + FMath::Square(R.FRand()) * 5200.f; const float A = R.FRandRange(0.f, 360.f);
+		const float Rw = RG + 80.f;   // la parete (il tubo sta intorno a RG+100..+700: il ponteggio entra un po' nella roccia)
+		const FVector Dn = -(Pol(A, 1.f, 0.f) - FVector(C.X, C.Y, 0.f)).GetSafeNormal2D();   // verso il centro
+		const FVector Tg(-Dn.Y, Dn.X, 0.f); const float Larg = R.FRandRange(260.f, 480.f), Sbalzo = R.FRandRange(150.f, 260.f);
+		const FVector P0 = Pol(A, Rw, -Prof); const FVector Pc = P0 + Dn * (Sbalzo * 0.5f);
+		for (float t = -Larg * 0.5f + 12.f; t < Larg * 0.5f; t += 26.f) GLegno->AddInstance(FTransform(FRotator(0.f, Dn.Rotation().Yaw, R.FRandRange(-1.f, 1.f)), Pc + Tg * t, FVector((Sbalzo + 60.f) / 100.f, 0.24f, 0.05f)), true);
+		for (int32 s = -1; s <= 1; s += 2) Asta(GPali, P0 + Dn * (Sbalzo - 15.f) + Tg * (s * (Larg * 0.5f - 15.f)), P0 + Tg * (s * (Larg * 0.5f - 15.f)) + FVector(0.f, 0.f, -Sbalzo * 1.2f) - Dn * 30.f, 12.f);   // saette sotto
+		Luce(Pc + Dn * (Sbalzo * 0.4f) + FVector(0.f, 0.f, 70.f), 90.f);
+		NPont++; }
+	// 2) LANTERNE sparse sulla parete (appese a chiodi, a gruppetti), fino al fondo
+	for (int32 k = 0; k < 45; k++) { const float Prof = 300.f + FMath::Pow(R.FRand(), 1.4f) * 6800.f; const float A = R.FRandRange(0.f, 360.f);
+		Luce(Pol(A, RG - 40.f, -Prof), 75.f); }
+	// 3) LA SCALA DEI DISCENSORI sotto il molo (lato sud, angolo 270): rampe di assi a zig-zag lungo la parete, pianerottoli con la lanterna
+	{ float Z = -140.f; float A = 262.f; int32 Verso = 1; const float Rw = RG - 40.f;
+	  for (int32 k = 0; k < 8; k++) {
+		const float A1 = A + Verso * 6.5f; const FVector P0 = Pol(A, Rw, Z), P1 = Pol(A1, Rw, Z - 260.f);
+		const FVector D = P1 - P0; const float L = D.Size(); const FVector Dn = -(P0 - FVector(C.X, C.Y, P0.Z)).GetSafeNormal2D();
+		const FRotator Ro = FRotationMatrix::MakeFromXZ(D / L, FVector::UpVector).Rotator();
+		for (float t = 12.f; t < L; t += 28.f) GLegno->AddInstance(FTransform(Ro, P0 + D * (t / L) + Dn * 60.f, FVector(0.26f, 1.2f, 0.05f)), true);   // gradini (traversi)
+		for (int32 s = 0; s <= 1; s++) Asta(GPali, P0 + Dn * (s ? 125.f : 0.f), P1 + Dn * (s ? 125.f : 0.f), 9.f);   // cosciali
+		Asta(GPali, P0 + Dn * 125.f + FVector(0, 0, 95.f), P1 + Dn * 125.f + FVector(0, 0, 95.f), 4.f);   // corrimano (corda)
+		const FVector Pl = P1 + Dn * 60.f; for (float t = -70.f; t <= 70.f; t += 26.f) GLegno->AddInstance(FTransform(FRotator(0.f, Dn.Rotation().Yaw, 0.f), Pl + (P1 - P0).GetSafeNormal2D() * t, FVector(1.5f, 0.24f, 0.05f)), true);   // pianerottolo
+		Asta(GPali, Pl + Dn * 70.f, Pl + Dn * 10.f + FVector(0, 0, -300.f), 12.f);
+		Luce(Pl + Dn * 70.f + FVector(0, 0, 90.f), 80.f);
+		A = A1; Z -= 260.f; Verso = -Verso; } }
+	UE_LOG(LogTemp, Log, TEXT("[Gola] luci dell'abisso: %d ponteggi, lanterne, scala dei Discensori"), NPont);
 }

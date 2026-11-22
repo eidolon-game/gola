@@ -52,7 +52,9 @@ namespace {
 }
 
 /** Prepara i pezzi (una volta per città). Ritorna false se manca il cubo. */
+static TWeakObjectPtr<UWorld> GCkW; static TArray<AActor*>* GCkFA = nullptr;   /* (22 nov) per posare le case del villaggio (GolaCaseVillage.cpp) dentro GolaCasaLotto */
 bool GolaCasaKit(UWorld* W, TArray<AActor*>& FloorActors, UObject* Outer, UStaticMesh* Cubo, UMaterialInterface* MatBase) {
+	GCkW = W; GCkFA = &FloorActors;
 	static TWeakObjectPtr<UInstancedStaticMeshComponent> GCkGuardia;
 	if (GCk.bPronto && GCkGuardia.IsValid() && GCkGuardia->GetWorld() == W) return true;   /* riferimento debole: al ritorno in citta i pezzi vecchi sono gia distrutti (crash del 20 nov) */   /* gia pronto in questa citta (edifici speciali + borgo) */
 	GCk = FCkKit(); GCkImpronte.Reset(); if (!W || !Cubo) return false;
@@ -197,6 +199,10 @@ void GolaCasaProc(const FVector& P, float Yaw, float Larg, float Prof, int32 Pia
  * Le case di città diventano file di 2-3 case attaccate lungo la strada (asse X locale), di larghezze e altezze diverse.
  */
 void GolaCasaLotto(int32 Tipo, const FVector& P, float Yaw, uint32 Seme) {
+	if (Tipo != 3 && GCkW.IsValid() && GCkFA) {   /* (22 nov) al posto della fila di case procedurali, una casa vera del Medieval Village (palazzetti di pietra esclusi) */
+		extern bool GolaCaseVillageAttive(); extern float GolaCaseVillageRaggio(uint32); extern bool GolaCaseVillagePosa(UWorld*, TArray<AActor*>&, const FVector&, float, uint32);
+		if (GolaCaseVillageAttive()) { const float Rv = GolaCaseVillageRaggio(Seme); const FCkImpronta Ik = CkImpronta(P, Yaw, Rv * 2.f, Rv * 2.f, 60.f);
+			if (CkLibero(Ik, GCkImpronte.Num()) && GolaCaseVillagePosa(GCkW.Get(), *GCkFA, P, Yaw, Seme)) { GCkImpronte.Add(CkImpronta(P, Yaw, Rv * 2.f, Rv * 2.f, 0.f)); return; } } }
 	FRandomStream R((int32)Seme);
 	const FRotator Ry(0.f, Yaw, 0.f); const FVector Ax = Ry.RotateVector(FVector(1, 0, 0));
 	auto Fila = [&](int32 N, float LMin, float LMax, int32 PMin, int32 PMax, int32 Stile, float ProfMin, float ProfMax) {
