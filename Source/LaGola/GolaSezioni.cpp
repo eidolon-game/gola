@@ -17,7 +17,7 @@ constexpr int32 GszL = 20;
 TMap<TCHAR, TArray<FVector2D>> GszPunti;   // caselle speciali dell ultimo piano a sezioni, in coordinate del mondo (x,y)
 struct FGszSez { FString Nome, Ruolo; TArray<FString> R; };
 TMap<int32, TArray<FGszSez>> GszPerBlocco; TSet<int32> GszLetti;
-const TCHAR* GszFile(int32 Blocco) { return Blocco == 0 ? TEXT("sezioni_cripte.txt") : Blocco == 1 ? TEXT("sezioni_bosco.txt") : Blocco == 2 ? TEXT("sezioni_lago.txt") : Blocco == 3 ? TEXT("sezioni_caldera.txt") : nullptr; }   /* il lago (21-30) e pronto ma non ancora attivo in GolaGameMode */
+const TCHAR* GszFile(int32 Blocco) { return Blocco == 0 ? TEXT("sezioni_cripte.txt") : Blocco == 1 ? TEXT("sezioni_bosco.txt") : Blocco == 2 ? TEXT("sezioni_lago.txt") : Blocco == 3 ? TEXT("sezioni_caldera.txt") : Blocco == 4 ? TEXT("sezioni_mare.txt") : nullptr; }   /* il lago (21-30) e pronto ma non ancora attivo in GolaGameMode */
 void GszLeggi(int32 Blocco)
 {
 	if (GszLetti.Contains(Blocco)) return; GszLetti.Add(Blocco);
@@ -41,7 +41,7 @@ TCHAR GszCella(const FGszSez& S, int32 Rot, bool bSpec, int32 x, int32 y)
 	if (bSpec) sx = GszL - 1 - sx;
 	return S.R[sy][sx];
 }
-bool GszPieno(TCHAR C) { return C == TEXT('#') || C == TEXT('o') || C == TEXT('V') || C == TEXT('l') || C == TEXT(' '); }   /* la colonna di sale C e un oggetto (GolaSezioniPunti), non un blocco di muri */
+bool GszPieno(TCHAR C) { return C == TEXT('#') || C == TEXT('o') || C == TEXT('V') || C == TEXT('l') || C == TEXT('N') || C == TEXT('O') || C == TEXT(' '); }   /* lava, relitti e ossa di leviatano: ostacoli *   /* la colonna di sale C e un oggetto (GolaSezioniPunti), non un blocco di muri */
 // porte della variante, dai bordi: 0 N (y=0), 1 E (x=19), 2 S (y=19), 3 O (x=0)
 uint8 GszPorte(const FGszSez& S, int32 Rot, bool bSpec)
 {

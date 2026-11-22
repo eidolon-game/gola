@@ -47,7 +47,7 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 - [ ] Meccaniche vere al posto dei ripieghi (codice): tutte scritte (da compilare e provare): prezzi, oggetti nascosti, segni di gesso, orme, pedinamento, furtività, duello non mortale.
 - [x] Storie in corso nell interfaccia, sotto l OBIETTIVO (21 nov, da verificare in foto).
 - [x] Dungeon a sezioni, Cripte in testo (`Content_Raw\Dati\sezioni_cripte.txt`): standard delle porte, 14 sezioni, 6 intermezzi (21 nov).
-- [x] Dungeon a sezioni: assemblatore (Cripte provate, Bosco scritto), sezioni in testo di Cripte, Bosco e Lago (8 sezioni, 22 nov, validate: 20x20 e porte giuste). Caldera (31-40, 8 sezioni, validate, lava l = non calpestabile) fatta il 22 nov. Prossima: Mare Sepolto (41-50).
+- [x] Dungeon a sezioni: assemblatore (Cripte provate, Bosco scritto), sezioni in testo di Cripte, Bosco e Lago (8 sezioni, 22 nov, validate: 20x20 e porte giuste). Caldera (31-40, 8 sezioni, validate, lava l = non calpestabile) fatta il 22 nov. Mare Sepolto (41-50, 8 sezioni, validate, relitti N e ossa O ostacoli) fatto. Prossima: Pietra che Respira (51-60).
 - [ ] Altre storie, sempre diverse: ogni personaggio della folla con un mestiere può averne una (lavandaie, cordai, fornai, guardie, cortigiane, medici della peste).
 - [x] Lettere della posta del rifugio: tre lettere successive (21 nov).
 - [x] Seguiti: il seme d oro, il nome della diga, Pippo è sceso, Ilwen sulle mura (21 nov).
