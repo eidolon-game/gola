@@ -16,7 +16,7 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 6. Ogni voce chiusa va in commit. Ogni tanto mando a Brendon un prima/dopo.
 
 ## Corsia A — serve la RAM (in ordine)
-- [ ] Motore delle storie: compilato e provato il 22 nov (prova leggera con -storia=varro: 45 storie e 35 eventi letti, evento ritorno_ferito partito da solo, obiettivo della storia visibile sotto l OBIETTIVO). Manca: dialogo con una comparsa, scelte, esiti, battute (serve una prova più lunga con più RAM).
+- [x] Motore delle storie: compilato e provato il 22 nov. Prova automatica `-storia=nozze -storiaprova=nozze:0` (prova_leggera, camminata, 480 s): dialoghi con comparsa e personaggi, scelte condizionate nascoste, fasi 1-2-3-5, attesa dell evento. Resta da vedere in una partita lunga: esiti finali e battute.
 - [ ] Prestazioni di Soglia: ombre del sole a 11,5 ms (stanotte 3 ms). Una prova breve con `-dpcvars=r.EmitMeshDrawEvents=1` dice quali modelli pesano. Sospetti: abeti in città con aghi mascherati, capelli MakeHuman, terreno più fine.
 - [ ] Rimisurare gli fps con bosco a 2600 alberi e al massimo 85 abeti veri (obiettivo: almeno quelli di stanotte, 45-65).
 - [ ] Cascate nella Gola: una sporge ancora sopra la staccionata come un telo bianco (foto camminata del 22 nov, a sinistra dell argano). Verificare anche foschia nel pozzo, prato in città, monti col materiale a pendenza.

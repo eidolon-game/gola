@@ -91,3 +91,5 @@ Più otto cose che succedono: rissa al mercato, funerale con la bara vuota, ince
 - Serve ancora: un cane vero (modello), i corpi di nani ed elfi per le comparse, gli avversari del torneo.
 
 **Controllo**: dopo ogni nuova serie lancia `Tools\controlla_storie.ps1`. Trova dialoghi con personaggi inesistenti, scelte verso nodi mancanti, fasi inesistenti, comparse non dichiarate. Deve dare 0 errori.
+
+**Prova automatica** (22 nov): `-storia=<id> -storiaprova=<id>:<n>` avvia la storia e la gioca da sola scegliendo sempre la risposta n. Nel registro le righe `[PROVASTORIA]`. Esempio: `Tools\prova_leggera.ps1 -Modo "-camminata" -Extra "-storia=nozze -storiaprova=nozze:0" -Timeout 480`.

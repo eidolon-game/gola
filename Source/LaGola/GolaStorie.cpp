@@ -350,7 +350,8 @@ void GolaStorieTick(AGolaGameMode* GM)
 	if (!GM || !GM->GetWorld()) return; GsLeggi(); AGolaCharacter* P = GsPg(GM); const double Ora = GM->GetWorld()->GetTimeSeconds();
 	const bool bCitta = GM->CurrentFloor <= 0 && !GM->InInterior();
 	{ static bool MzForzata = false; FString MzSt; if (!MzForzata && bCitta && GM->GetWorld()->GetTimeSeconds() > 8.0 && FParse::Value(FCommandLine::Get(), TEXT("storia="), MzSt)) { MzForzata = true;   /* prova: -storia=<id> fa partire subito una storia */
-		if (FGsStoria* MzS = GsTrova(MzSt)) { UE_LOG(LogTemp, Warning, TEXT("[STORIE] prova: parte %s per comando"), *MzSt); for (const FGsComparsa& C : MzS->Comparse) if (C.Luogo != TEXT("assente")) GsComparsa(GM, *MzS, C); GsEntraFase(GM, *MzS, 1); } else UE_LOG(LogTemp, Warning, TEXT("[STORIE] prova: storia %s inesistente"), *MzSt); } }
+		if (FGsStoria* MzS = GsTrova(MzSt)) { UE_LOG(LogTemp, Warning, TEXT("[STORIE] prova: parte %s per comando"), *MzSt); for (const FGsComparsa& C : MzS->Comparse) if (C.Luogo != TEXT("assente")) GsComparsa(GM, *MzS, C); GsEntraFase(GM, *MzS, 1); } else UE_LOG(LogTemp, Warning, TEXT("[STORIE] prova: storia %s inesistente"), *MzSt);
+		{ FString MzAp; if (FParse::Value(FCommandLine::Get(), TEXT("storiaprova="), MzAp)) { FString MzId = MzAp, MzSc; MzAp.Split(TEXT(":"), &MzId, &MzSc); if (FGsStoria* MzP = GsTrova(MzId)) { if (GsFase(GM, MzId) == 0) { for (const FGsComparsa& C : MzP->Comparse) if (C.Luogo != TEXT("assente")) GsComparsa(GM, *MzP, C); GsEntraFase(GM, *MzP, 1); } extern void GsAutoGiocaEsterna(AGolaGameMode*, const FString&, int32); GsAutoGiocaEsterna(GM, MzId, FCString::Atoi(*MzSc)); } } }   /* prova automatica */ } }
 	for (FGsStoria& S : GsStorie) {
 		const int32 Fz = GsFase(GM, S.Id);
 		if (Fz == 0) {
@@ -541,3 +542,23 @@ void GolaStorieTickVeloce(AGolaGameMode* GM, float Dt)
 		if (FVector::Dist2D(L, P.Meta) < 200.f) { const FString Ev = P.Evento; GsAnima(A->GetSkeletalMeshComponent(), TEXT("CivIdle")); GsPedine.RemoveAt(i); GsEvento(GM, *S, Ev); }
 		else if (P.Lontano > 6.f) { const FString Chi = P.Chi; GsAnima(A->GetSkeletalMeshComponent(), TEXT("CivIdle")); GsPedine.RemoveAt(i); GsEvento(GM, *S, TEXT("perso ") + Chi); } }
 }
+
+// (22 nov) PROVA AUTOMATICA di una storia: -storiaprova=<id>[:<scelta>] la avvia e la "gioca" da sola: in ogni fase apre il primo dialogo
+// disponibile (personaggio o comparsa) e sceglie sempre la risposta numero <scelta> (0 di base; se non c'è, l'ultima), finché la storia finisce
+// o non ci sono più dialoghi (restano eventi da giocare a mano: piani, luoghi, timer). Nel registro: [PROVASTORIA] nodo per nodo.
+void GsAutoGioca(AGolaGameMode* GM, FGsStoria& S, int32 Scelta)
+{
+	for (int32 Giro = 0; Giro < 12; Giro++) {
+		const int32 Fz = GsFase(GM, S.Id); FGsFase* F = GsFaseDi(S, Fz);
+		if (!F) { UE_LOG(LogTemp, Warning, TEXT("[PROVASTORIA] %s: finita (%s)"), *S.Id, GM->Flags.Contains(S.Id + TEXT("_fine")) ? TEXT("con esito") : TEXT("senza fase")); return; }
+		const FGsDialogo* D = nullptr; for (const FGsDialogo& X : F->Dialoghi) if (GsCond(GM, X.Cond) && X.Nodi.Num()) { D = &X; break; }
+		if (!D) { FString Ev; for (const FGsQuando& Q : F->Quando) Ev += Q.Evento + TEXT(" | "); UE_LOG(LogTemp, Warning, TEXT("[PROVASTORIA] %s fase %d: nessun dialogo, aspetta: %s"), *S.Id, Fz, *Ev); return; }
+		const bool bNpc = GM->NpcById(D->Chi) != nullptr; const FString Chi = bNpc ? D->Chi : S.Id + TEXT(":") + D->Chi;
+		if (!GolaStorieParla(GM, Chi)) { UE_LOG(LogTemp, Warning, TEXT("[PROVASTORIA] %s fase %d: il dialogo con %s non si apre"), *S.Id, Fz, *D->Chi); return; }
+		for (int32 k = 0; k < 20 && GM->InDialogue(); k++) { const FGolaNode& Nd = GM->CurDlg.Nodes[GM->DlgNode];
+			UE_LOG(LogTemp, Warning, TEXT("[PROVASTORIA] %s fase %d | %s: %s"), *S.Id, Fz, *Nd.Speaker, *Nd.Line.Left(90));
+			if (Nd.Choices.Num() == 0) { GM->DlgNode = -1; break; }
+			const int32 c = FMath::Min(Scelta, Nd.Choices.Num() - 1); UE_LOG(LogTemp, Warning, TEXT("[PROVASTORIA]     -> %s"), *Nd.Choices[c].Text.Left(90)); GM->Choose(c); }
+		if (GsFase(GM, S.Id) == Fz && !GM->Flags.Contains(S.Id + TEXT("_fine"))) { UE_LOG(LogTemp, Warning, TEXT("[PROVASTORIA] %s: la fase %d non cambia dopo il dialogo (scelta %d)"), *S.Id, Fz, Scelta); return; } }
+}
+void GsAutoGiocaEsterna(AGolaGameMode* GM, const FString& Id, int32 Scelta) { if (FGsStoria* S = GsTrova(Id)) GsAutoGioca(GM, *S, Scelta); }
