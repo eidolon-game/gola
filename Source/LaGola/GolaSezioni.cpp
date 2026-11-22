@@ -1,0 +1,119 @@
+// (22 nov) IL DUNGEON A SEZIONI — Brendon (21 nov): "tante sezioni diverse disegnate prima e incollate tra loro, compatibili o con intermezzi naturali".
+// Progetto in Docs\DUNGEON_SEZIONI.md, sezioni in Content_Raw\Dati\sezioni_<bioma>.txt (oggi solo le Cripte di Sale, piani 1-10).
+// Il piano diventa una griglia 5x5 (senza gli angoli: 21 posti) di sezioni da 20x20 caselle disegnate a mano:
+//  - in alto al centro l'accampamento, in basso al centro l'uscita, due affacci, il resto aree; ogni sezione in una delle 8 varianti (rotazione x specchio);
+//  - le porte stanno in posizioni fisse sui bordi (caselle 8-11): si sceglie la variante con più porte che combaciano con i vicini;
+//  - dove due vicini non si parlano e servono per raggiungere tutto, si apre una strettoia nella fascia di roccia del bordo (l'intermezzo più semplice);
+//  - restituisce mappa, aree e stanze nello stesso formato del generatore di prima (Rooms[0] = accampamento, ultima = uscita), più gli arredi.
+// -nosezioni = generatore di prima.
+#include "CoreMinimal.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+
+void GolaStanzeArredoAggiungi(FIntPoint T, TCHAR C);   // GolaStanze.cpp
+
+namespace {
+constexpr int32 GszL = 20;
+struct FGszSez { FString Nome, Ruolo; TArray<FString> R; };
+TMap<int32, TArray<FGszSez>> GszPerBlocco; TSet<int32> GszLetti;
+const TCHAR* GszFile(int32 Blocco) { return Blocco == 0 ? TEXT("sezioni_cripte.txt") : nullptr; }
+void GszLeggi(int32 Blocco)
+{
+	if (GszLetti.Contains(Blocco)) return; GszLetti.Add(Blocco);
+	const TCHAR* Fn = GszFile(Blocco); if (!Fn) return;
+	TArray<FString> L; if (!FFileHelper::LoadFileToStringArray(L, *(FPaths::ProjectDir() / TEXT("Content_Raw/Dati") / Fn))) { UE_LOG(LogTemp, Warning, TEXT("[SEZIONI] manca %s"), Fn); return; }
+	TArray<FGszSez>& Out = GszPerBlocco.FindOrAdd(Blocco); FGszSez Cur; bool bIn = false;
+	auto Chiudi = [&]() { if (bIn && Cur.R.Num() >= GszL - 2) { while (Cur.R.Num() < GszL) Cur.R.Add(FString::ChrN(GszL, TEXT('#'))); for (FString& X : Cur.R) { while (X.Len() < GszL) X += TEXT("#"); X = X.Left(GszL); } Out.Add(Cur); } Cur = FGszSez(); bIn = false; };
+	for (FString Ln : L) { Ln.ReplaceInline(TEXT("\r"), TEXT(""));
+		if (Ln.StartsWith(TEXT("@"))) { Chiudi(); if (!Ln.StartsWith(TEXT("@sezione"))) continue;   // gli intermezzi si usano a parte
+			TArray<FString> P; Ln.Mid(9).ParseIntoArray(P, TEXT("|")); if (P.Num() < 2) continue; Cur.Nome = P[0].TrimStartAndEnd(); Cur.Ruolo = P[1].TrimStartAndEnd(); bIn = true; continue; }
+		if (!bIn) continue;
+		if (Ln.TrimStartAndEnd().IsEmpty()) { if (Cur.R.Num() >= GszL - 2) Chiudi(); continue; }
+		if (Cur.R.Num() < GszL && Ln.Len() >= GszL - 1 && !Ln.Contains(TEXT(" "))) Cur.R.Add(Ln.Left(GszL)); }
+	Chiudi();
+	UE_LOG(LogTemp, Log, TEXT("[SEZIONI] blocco %d: %d sezioni"), Blocco, Out.Num());
+}
+// variante: rotazione (0-3, oraria) e specchio orizzontale
+TCHAR GszCella(const FGszSez& S, int32 Rot, bool bSpec, int32 x, int32 y)
+{
+	int32 sx, sy; switch (Rot) { case 0: sx = x; sy = y; break; case 1: sx = y; sy = GszL - 1 - x; break; case 2: sx = GszL - 1 - x; sy = GszL - 1 - y; break; default: sx = GszL - 1 - y; sy = x; break; }
+	if (bSpec) sx = GszL - 1 - sx;
+	return S.R[sy][sx];
+}
+bool GszPieno(TCHAR C) { return C == TEXT('#') || C == TEXT('o') || C == TEXT('C') || C == TEXT('V') || C == TEXT(' '); }
+// porte della variante, dai bordi: 0 N (y=0), 1 E (x=19), 2 S (y=19), 3 O (x=0)
+uint8 GszPorte(const FGszSez& S, int32 Rot, bool bSpec)
+{
+	uint8 M = 0;
+	for (int32 k = 8; k <= 11; k++) {
+		if (!GszPieno(GszCella(S, Rot, bSpec, k, 0))) M |= 1; if (!GszPieno(GszCella(S, Rot, bSpec, GszL - 1, k))) M |= 2;
+		if (!GszPieno(GszCella(S, Rot, bSpec, k, GszL - 1))) M |= 4; if (!GszPieno(GszCella(S, Rot, bSpec, 0, k))) M |= 8; }
+	return M;
+}
+}
+
+bool GolaSezioniPiano(TArray<uint8>& Map, TArray<uint8>& ZoneMap, TArray<FIntRect>& Rooms, TArray<FIntRect>& ZoneRects, int32 MapN, int32 F)
+{
+	const int32 Blocco = FMath::Clamp((F - 1) / 10, 0, 9); GszLeggi(Blocco);
+	const TArray<FGszSez>* Tutte = GszPerBlocco.Find(Blocco); if (!Tutte || Tutte->Num() < 4) return false;
+	TArray<int32> Acc, Are, Aff, Usc; for (int32 i = 0; i < Tutte->Num(); i++) { const FString& Ru = (*Tutte)[i].Ruolo; (Ru == TEXT("accampamento") ? Acc : Ru == TEXT("uscita") ? Usc : Ru == TEXT("affaccio") ? Aff : Are).Add(i); }
+	if (!Acc.Num() || !Usc.Num() || !Are.Num()) return false;
+	const int32 G = 5; const FIntPoint O(MapN / 2 - G * GszL / 2, MapN / 2 - G * GszL / 2);
+	auto Valido = [&](int32 gx, int32 gy) { return gx >= 0 && gy >= 0 && gx < G && gy < G && !((gx == 0 || gx == G - 1) && (gy == 0 || gy == G - 1)); };
+	// ruoli dei posti
+	TMap<FIntPoint, int32> Ruolo;   // 0 area, 1 accampamento, 2 uscita, 3 affaccio
+	const FIntPoint Start(2, 0), Fine(2, G - 1); Ruolo.Add(Start, 1); Ruolo.Add(Fine, 2);
+	TArray<FIntPoint> Liberi; for (int32 y = 0; y < G; y++) for (int32 x = 0; x < G; x++) if (Valido(x, y) && !Ruolo.Contains(FIntPoint(x, y))) Liberi.Add(FIntPoint(x, y));
+	for (int32 a = 0; a < 2 && Aff.Num() && Liberi.Num(); a++) { const int32 k = FMath::RandRange(0, Liberi.Num() - 1); Ruolo.Add(Liberi[k], 3); Liberi.RemoveAt(k); }
+	for (const FIntPoint& Q : Liberi) Ruolo.Add(Q, 0);
+	// ordine di posa: dall'accampamento a onde
+	TArray<FIntPoint> Ordine; Ordine.Add(Start); for (int32 i = 0; i < Ordine.Num(); i++) { static const FIntPoint Dd[4] = { {0,-1},{1,0},{0,1},{-1,0} };
+		for (const FIntPoint& D : Dd) { const FIntPoint N = Ordine[i] + D; if (Valido(N.X, N.Y) && !Ordine.Contains(N)) Ordine.Add(N); } }
+	struct FPosto { int32 S = -1, Rot = 0; bool bSpec = false; uint8 Porte = 0; };
+	TMap<FIntPoint, FPosto> Posti; TMap<int32, int32> Usate;
+	static const FIntPoint DirV[4] = { {0,-1},{1,0},{0,1},{-1,0} };
+	for (const FIntPoint& Q : Ordine) {
+		const int32 Ru = Ruolo[Q]; const TArray<int32>& Pool = Ru == 1 ? Acc : Ru == 2 ? Usc : Ru == 3 ? (Aff.Num() ? Aff : Are) : Are;
+		FPosto Best; int32 BestP = -1000;
+		for (int32 t = 0; t < 40; t++) {
+			FPosto C; C.S = Pool[FMath::RandRange(0, Pool.Num() - 1)]; C.Rot = FMath::RandRange(0, 3); C.bSpec = FMath::RandBool(); C.Porte = GszPorte((*Tutte)[C.S], C.Rot, C.bSpec);
+			int32 Punti = -3 * Usate.FindRef(C.S) + FMath::RandRange(0, 1);
+			for (int32 d = 0; d < 4; d++) { const FIntPoint N = Q + DirV[d]; const bool bMia = (C.Porte >> d) & 1;
+				if (!Valido(N.X, N.Y)) { if (bMia) Punti -= 1; continue; }   // porta verso la roccia esterna: un vicolo, meglio di no
+				if (const FPosto* P = Posti.Find(N)) { const bool bSua = (P->Porte >> ((d + 2) % 4)) & 1; Punti += (bMia && bSua) ? 4 : (bMia != bSua ? -2 : 0); }
+				else if (bMia) Punti += 1; }
+			if (Punti > BestP) { BestP = Punti; Best = C; } }
+		Posti.Add(Q, Best); Usate.FindOrAdd(Best.S)++; }
+	// scrittura della mappa
+	auto Ix = [&](int32 x, int32 y) { return y * MapN + x; };
+	TArray<FIntPoint> Seq;   // ordine delle stanze: accampamento, poi aree, uscita per ultima
+	Seq.Add(Start); for (const FIntPoint& Q : Ordine) if (Q != Start && Q != Fine) Seq.Add(Q); Seq.Add(Fine);
+	for (int32 z = 0; z < Seq.Num(); z++) { const FIntPoint Q = Seq[z]; const FPosto& P = Posti[Q]; const FGszSez& S = (*Tutte)[P.S]; const FIntPoint B = O + Q * GszL;
+		for (int32 y = 0; y < GszL; y++) for (int32 x = 0; x < GszL; x++) { const int32 gx = B.X + x, gy = B.Y + y; if (gx < 1 || gy < 1 || gx >= MapN - 1 || gy >= MapN - 1) continue;
+			const TCHAR Ch = GszCella(S, P.Rot, P.bSpec, x, y); if (GszPieno(Ch)) continue;
+			Map[Ix(gx, gy)] = 1; ZoneMap[Ix(gx, gy)] = (uint8)(z + 1);
+			if (Ch == TEXT('T') || Ch == TEXT('B') || Ch == TEXT('L') || Ch == TEXT('A') || Ch == TEXT('S')) GolaStanzeArredoAggiungi(FIntPoint(gx, gy), Ch); }
+		const FIntRect R(B, B + FIntPoint(GszL, GszL)); Rooms.Add(R); ZoneRects.Add(R); }
+	// collegamenti: chi non e raggiungibile dall'accampamento viene unito al vicino gia raggiunto con una strettoia attraverso i bordi
+	TSet<FIntPoint> Visti; TArray<FIntPoint> Coda; Coda.Add(Start); Visti.Add(Start);
+	auto Aperto = [&](const FIntPoint& A, int32 d) { const FIntPoint N = A + DirV[d]; const FPosto* Pa = Posti.Find(A); const FPosto* Pn = Posti.Find(N); return Pa && Pn && ((Pa->Porte >> d) & 1) && ((Pn->Porte >> ((d + 2) % 4)) & 1); };
+	auto Scava = [&](const FIntPoint& A, int32 d) {   // dal centro del bordo comune, dentro le due sezioni finché si trova il pavimento
+		const FIntPoint N = A + DirV[d]; const FIntPoint Ba = O + A * GszL;
+		for (int32 w = 9; w <= 10; w++) for (int32 lato = 0; lato < 2; lato++) { const FIntPoint Q = lato == 0 ? A : N; const int32 dd = lato == 0 ? d : (d + 2) % 4; const FIntPoint Bq = O + Q * GszL;
+			for (int32 s = 0; s < GszL / 2; s++) { FIntPoint C; switch (dd) { case 0: C = FIntPoint(Bq.X + w, Bq.Y + s); break; case 1: C = FIntPoint(Bq.X + GszL - 1 - s, Bq.Y + w); break; case 2: C = FIntPoint(Bq.X + w, Bq.Y + GszL - 1 - s); break; default: C = FIntPoint(Bq.X + s, Bq.Y + w); break; }
+				if (s > 1 && Map[Ix(C.X, C.Y)]) break; Map[Ix(C.X, C.Y)] = 1; } }
+		(void)Ba; };
+	int32 Scavati = 0;
+	for (int32 giro = 0; giro < 40; giro++) {
+		while (Coda.Num()) { const FIntPoint A = Coda.Pop(); for (int32 d = 0; d < 4; d++) { const FIntPoint N = A + DirV[d]; if (Valido(N.X, N.Y) && !Visti.Contains(N) && Aperto(A, d)) { Visti.Add(N); Coda.Add(N); } } }
+		bool bFatto = false;
+		for (const FIntPoint& A : Ordine) { if (!Visti.Contains(A)) continue; for (int32 d = 0; d < 4 && !bFatto; d++) { const FIntPoint N = A + DirV[d]; if (!Valido(N.X, N.Y) || Visti.Contains(N)) continue;
+			Scava(A, d); Posti[A].Porte |= (1 << d); Posti[N].Porte |= (1 << ((d + 2) % 4)); Visti.Add(N); Coda.Add(N); Scavati++; bFatto = true; } if (bFatto) break; }
+		if (!bFatto) break; }
+	// anelli: qualche strettoia in piu tra vicini gia raggiungibili ma non collegati, per non avere un percorso unico
+	for (int32 k = 0; k < 3; k++) { const FIntPoint A = Ordine[FMath::RandRange(0, Ordine.Num() - 1)]; const int32 d = FMath::RandRange(0, 3); const FIntPoint N = A + DirV[d];
+		if (Valido(N.X, N.Y) && !Aperto(A, d)) { Scava(A, d); Posti[A].Porte |= (1 << d); Posti[N].Porte |= (1 << ((d + 2) % 4)); Scavati++; } }
+	FString Nomi; for (const FIntPoint& Q : Seq) Nomi += (*Tutte)[Posti[Q].S].Nome + TEXT(" / ");
+	UE_LOG(LogTemp, Log, TEXT("[SEZIONI] piano %d: %d sezioni, %d strettoie scavate: %s"), F, Seq.Num(), Scavati, *Nomi);
+	return true;
+}

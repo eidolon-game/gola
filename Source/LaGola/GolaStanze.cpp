@@ -54,6 +54,7 @@ bool GolaStanzaIncolla(TArray<uint8>& Map, int32 MapN, int32 Blocco, FIntPoint C
 	OutR = FIntRect(Min, Min + FIntPoint(W, H)); return true;
 }
 void GolaStanzeAzzera() { GStanzeArredi.Reset(); }
+void GolaStanzeArredoAggiungi(FIntPoint T, TCHAR C) { GStanzeArredi.Add({ T, C }); }   /* (22 nov) arredi delle sezioni a mano (GolaSezioni.cpp) */
 
 // Gli arredi delle stanze incollate: si mettono dopo la geometria (solo dove la casella è ancora pavimento).
 void GolaStanzeArreda(AGolaGameMode* GM, int32 F, FLinearColor Muro) {

@@ -603,7 +603,9 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 			else { GC.X = FMath::Clamp(GC.X + FMath::RandRange(-1, 1), 1, MapN - 2); GC.Y = FMath::Clamp(GC.Y + FMath::RandRange(-1, 1), 1, MapN - 2); } } GenPen(B.X, B.Y); };
 	// AREE STILE MONSTER HUNTER: 10-14 grandi zone naturali numerate (area 1 = accampamento, la più lontana = nido), collegate da passaggi naturali.
 	ZoneMap.Init(0, MapN * MapN); ZoneRects.Empty();
-	{ const int32 NZ = 10 + FMath::RandRange(0, 4); TArray<FIntPoint> Cz;
+	extern bool GolaSezioniPiano(TArray<uint8>&, TArray<uint8>&, TArray<FIntRect>&, TArray<FIntRect>&, int32, int32);   /* (22 nov) il dungeon a sezioni fatte a mano (GolaSezioni.cpp): per ora le Cripte di Sale */
+	const bool bMzSezioni = F >= 1 && F <= 10 && !FParse::Param(FCommandLine::Get(), TEXT("nosezioni")) && GolaSezioniPiano(Map, ZoneMap, Rooms, ZoneRects, MapN, F);
+	if (!bMzSezioni) { const int32 NZ = 10 + FMath::RandRange(0, 4); TArray<FIntPoint> Cz;
 	  Cz.Add(FIntPoint(MapN / 2, 18));   // area 1: l'accampamento, in alto al centro
 	  for (int32 t = 0; t < 12000 && Cz.Num() < NZ; t++) { const float Sp = t < 4000 ? 34.f : t < 8000 ? 30.f : 26.f;   // se non ci stanno, le aree si avvicinano un po': mai meno di 10
 		const FIntPoint Q(FMath::RandRange(22, MapN - 23), FMath::RandRange(22, MapN - 23)); bool bOk = (PitRT <= 0 || FVector2D(Q - PitC).Size() > PitRT + BF.ZMin + 3) && (!bAnello || NelCerchio(Q.X, Q.Y, (float)BF.ZMax + 2.f)); /* le aree stanno dentro il cerchio della Gola */ for (const FIntPoint& O : Cz) if (FVector2D(Q - O).Size() < Sp) { bOk = false; break; } if (bOk) Cz.Add(Q); }
@@ -624,7 +626,7 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 			if (FMath::FRand() < 0.78f) { if (Cc.X != Bt.X && (FMath::RandBool() || Cc.Y == Bt.Y)) Cc.X += Cc.X < Bt.X ? 1 : -1; else if (Cc.Y != Bt.Y) Cc.Y += Cc.Y < Bt.Y ? 1 : -1; } else { Cc.X = FMath::Clamp(Cc.X + FMath::RandRange(-1, 1), 2, MapN - 3); Cc.Y = FMath::Clamp(Cc.Y + FMath::RandRange(-1, 1), 2, MapN - 3); } } }
 	}
 	const int32 NZone = Rooms.Num();
-	for (int i = 0; i < NRooms; i++) {
+	for (int i = 0; i < (bMzSezioni ? 0 : NRooms); i++) {
 		const int32 Tipo = i % 9 == 4 ? 5 : FMath::RandRange(0, 9);   // 0-3 rettangolo, 4 tonda, 5 salone, 6 croce, 7 a L, 8 caverna, 9 rettangolo con buco
 		int w = FMath::RandRange(5, 13), h = FMath::RandRange(5, 13); if (Tipo == 5) { w = FMath::RandRange(18, 28); h = FMath::RandRange(14, 22); } if (Tipo == 8) { w = h = FMath::RandRange(12, 20); }
 		FIntRect R(FMath::RandRange(1, MapN - w - 2), FMath::RandRange(1, MapN - h - 2), 0, 0); R.Max = R.Min + FIntPoint(w, h);
@@ -651,11 +653,11 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 		{ int32 Bz = 0; float Bd = 1e9f; for (int32 z = 0; z < NZone; z++) { const float D = FVector2D(GenCentro(Rooms[z]) - GC).Size(); if (D < Bd) { Bd = D; Bz = z; } } if (NZone > 0) GenCorr(GenCentro(Rooms[Bz]), GC); else if (Rooms.Num() > 1) GenCorr(GenCentro(Rooms[Rooms.Num() - 2]), GC); }   // ogni nicchia si apre sull'area più vicina
 	}
 	// ANELLI: collegamenti extra tra stanze vicine, così non è un percorso unico
-	for (int32 k = 0; k < NRooms / 3; k++) { const int32 a = FMath::RandRange(0, Rooms.Num() - 1); int32 Best = -1; float Bd = 1e9f;
+	for (int32 k = 0; k < (bMzSezioni ? 0 : NRooms / 3); k++) { const int32 a = FMath::RandRange(0, Rooms.Num() - 1); int32 Best = -1; float Bd = 1e9f;
 		for (int32 b = 0; b < Rooms.Num(); b++) if (b != a && FMath::Abs(b - a) > 2) { const float D = FVector2D(GenCentro(Rooms[a]) - GenCentro(Rooms[b])).Size(); if (D < Bd) { Bd = D; Best = b; } }
 		if (Best >= 0 && Bd < MapN * 0.35f) GenCorr(GenCentro(Rooms[a]), GenCentro(Rooms[Best])); }
 	// l'ultima stanza (le scale) lontana dall'ingresso: scegli la stanza più lontana e mettila in fondo alla lista
-	{ int32 Far = Rooms.Num() - 1; float Fd = 0.f; for (int32 b = 1; b < FMath::Max(2, NZone); b++) {   // il nido è l'AREA più lontana dall'accampamento
+	if (!bMzSezioni) { int32 Far = Rooms.Num() - 1; float Fd = 0.f; for (int32 b = 1; b < FMath::Max(2, NZone); b++) {   // il nido è l'AREA più lontana dall'accampamento
 		if (!Rooms.IsValidIndex(b)) break; const float D = FVector2D(GenCentro(Rooms[b]) - GenCentro(Rooms[0])).Size(); if (D > Fd) { Fd = D; Far = b; } } Rooms.Swap(Far, Rooms.Num() - 1); }
 	// ---- ANELLO SUL VUOTO (Brendon, 8 nov): al centro di ogni piano il baratro della Gola. Niente muri verso il vuoto: una staccionata,
 	// e giù il buio con le luci dei piani di sotto. Alcuni PONTI lo attraversano da parte a parte (più ponti al Lago). ----
