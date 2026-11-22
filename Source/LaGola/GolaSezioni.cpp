@@ -17,7 +17,7 @@ constexpr int32 GszL = 20;
 TMap<TCHAR, TArray<FVector2D>> GszPunti;   // caselle speciali dell ultimo piano a sezioni, in coordinate del mondo (x,y)
 struct FGszSez { FString Nome, Ruolo; TArray<FString> R; };
 TMap<int32, TArray<FGszSez>> GszPerBlocco; TSet<int32> GszLetti;
-const TCHAR* GszFile(int32 Blocco) { return Blocco == 0 ? TEXT("sezioni_cripte.txt") : Blocco == 1 ? TEXT("sezioni_bosco.txt") : Blocco == 2 ? TEXT("sezioni_lago.txt") : Blocco == 3 ? TEXT("sezioni_caldera.txt") : Blocco == 4 ? TEXT("sezioni_mare.txt") : Blocco == 5 ? TEXT("sezioni_pietra.txt") : Blocco == 6 ? TEXT("sezioni_sole.txt") : Blocco == 7 ? TEXT("sezioni_tempo.txt") : Blocco == 8 ? TEXT("sezioni_ventre.txt") : nullptr; }   /* il lago (21-30) e pronto ma non ancora attivo in GolaGameMode */
+const TCHAR* GszFile(int32 Blocco) { return Blocco == 0 ? TEXT("sezioni_cripte.txt") : Blocco == 1 ? TEXT("sezioni_bosco.txt") : Blocco == 2 ? TEXT("sezioni_lago.txt") : Blocco == 3 ? TEXT("sezioni_caldera.txt") : Blocco == 4 ? TEXT("sezioni_mare.txt") : Blocco == 5 ? TEXT("sezioni_pietra.txt") : Blocco == 6 ? TEXT("sezioni_sole.txt") : Blocco == 7 ? TEXT("sezioni_tempo.txt") : Blocco == 8 ? TEXT("sezioni_ventre.txt") : Blocco == 9 ? TEXT("sezioni_bocca.txt") : nullptr; }   /* il lago (21-30) e pronto ma non ancora attivo in GolaGameMode */
 void GszLeggi(int32 Blocco)
 {
 	if (GszLetti.Contains(Blocco)) return; GszLetti.Add(Blocco);
