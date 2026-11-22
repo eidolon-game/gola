@@ -177,7 +177,7 @@ void GsEvento(AGolaGameMode* GM, FGsStoria& S, const FString& Ev)
 }
 void GsEntraFase(AGolaGameMode* GM, FGsStoria& S, int32 N)
 {
-	GsSetFase(GM, S.Id, N); FGsFase* F = GsFaseDi(S, N); if (!F) return;
+	GsSetFase(GM, S.Id, N); FGsFase* F = GsFaseDi(S, N); if (!F) return; UE_LOG(LogTemp, Warning, TEXT("[STORIE] %s: fase %d — %s"), *S.Id, N, *F->Obiettivo);
 	if (!S.bEvento && !F->Obiettivo.IsEmpty()) { GM->Msg(FString::Printf(TEXT("%s — %s"), *S.Titolo, *F->Obiettivo)); GM->Log.Insert(FString::Printf(TEXT("Storia: %s — %s"), *S.Titolo, *F->Obiettivo), 0); }
 	for (FGsQuando& Q : F->Quando) if (Q.Evento.StartsWith(TEXT("giorni "))) GM->Flags.Add(FString::Printf(TEXT("stogiorno:%s:%d=%d"), *S.Id, N, GM->World.Day));
 	GsEvento(GM, S, TEXT("inizio"));

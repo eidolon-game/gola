@@ -16,10 +16,10 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 6. Ogni voce chiusa va in commit. Ogni tanto mando a Brendon un prima/dopo.
 
 ## Corsia A — serve la RAM (in ordine)
-- [ ] Motore delle storie: COMPILATO il 22 nov al primo colpo. Manca la prova in gioco: `prova_leggera.ps1 -Modo "-foto -fotosolo=03,04" -Extra "-storia=varro"` (serve RAM: la prova del 22 nov si è fermata all avvio con 4 GB liberi).
+- [ ] Motore delle storie: compilato e provato il 22 nov (prova leggera con -storia=varro: 45 storie e 35 eventi letti, evento ritorno_ferito partito da solo, obiettivo della storia visibile sotto l OBIETTIVO). Manca: dialogo con una comparsa, scelte, esiti, battute (serve una prova più lunga con più RAM).
 - [ ] Prestazioni di Soglia: ombre del sole a 11,5 ms (stanotte 3 ms). Una prova breve con `-dpcvars=r.EmitMeshDrawEvents=1` dice quali modelli pesano. Sospetti: abeti in città con aghi mascherati, capelli MakeHuman, terreno più fine.
 - [ ] Rimisurare gli fps con bosco a 2600 alberi e al massimo 85 abeti veri (obiettivo: almeno quelli di stanotte, 45-65).
-- [ ] Verificare in foto: cascate nella Gola (non devono sporgere dall'orlo), foschia nel pozzo, prato in città, monti col materiale a pendenza.
+- [ ] Cascate nella Gola: una sporge ancora sopra la staccionata come un telo bianco (foto camminata del 22 nov, a sinistra dell argano). Verificare anche foschia nel pozzo, prato in città, monti col materiale a pendenza.
 - [ ] Il collaudo completo (134/137 stanotte) con le correzioni della Pietra del Ritorno e del primo passo.
 - [ ] Il materiale dell'erba resta grigio al primo avvio dopo una modifica: scaldare la cache degli shader con una camminata lunga dopo ogni cambio di materiale.
 - [ ] Case: muri piatti e sfocati, aspetto da cartone.
