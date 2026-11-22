@@ -2294,3 +2294,89 @@ dialogo gualtiero
   - (Resti in silenzio.) -> 2
 2. Gualtiero il campanaro: (Il vicario si alza, prende la corda e tira. Un colpo solo, nel pomeriggio, che fa voltare mezza Soglia.) Ecco, gli dice Gualtiero. Adesso l'avete suonato in due. (Poi, a te:) Prendi questa. È la prima corda che ho consumato. Se un giorno il tuo nome finisce nel registro, almeno sapremo come ti chiamavi.
   - Scrivi il mio nome per bene, allora. -> fine {fine campanaro_due oggetto "Corda consumata del campanile" affinita gualtiero +25 voce "Il Tempio ha una campana nuova nell'elenco: la campana di chi non ha nessuno, alle due di notte. La suona un vecchio con le mani fasciate. Certe notti, dicono, la suona il vicario."}
+
+@storia monelli | La banda dei Topi d'Orlo
+# Idea (22 nov): una banda di bambini dei Bassifondi gioca a "fare i Discensori": si calano con corde di stracci lungo la parete della Gola, per scommessa.
+# Il più piccolo è rimasto bloccato su una cengia sotto l'orlo. I grandi non vogliono dirlo a nessuno per paura delle botte. Avventura breve, tesa, con una scelta su chi punire.
+avvio giorno>=2 !flag monelli_fine
+comparsa nespola | Nespola | Umano_06_Ragazza | bassifondi | 9-19
+
+@fase 1 | Una ragazzina dei Bassifondi ti tira per la manica con la faccia di chi ha combinato un guaio.
+dialogo nespola
+1. Nespola: (Dieci anni, ginocchia sbucciate, una corda di stracci annodati arrotolata sulla spalla.) Tu sei un Discensore vero, sì? Con la placca? Bene. Non dirlo a nessuno, giuralo. Giuralo sulla Gola.
+  - Lo giuro. Cosa succede? -> 2
+  - Non giuro niente a scatola chiusa. -> 3
+2. Nespola: Siamo i Topi d'Orlo. Giochiamo a scendere, con le corde nostre. Chi arriva più giù vince il pane della settimana. Pulce ha vinto. Troppo. È sceso fino alla cengia dei nidi e la corda si è strappata. È lì da stamattina. Piange piano, per non farsi sentire dalle guardie.
+  - Portami lì. Subito. -> 4
+  - Perché non l'avete detto a un adulto? -> 5
+3. Nespola: (Si morde il labbro.) Va bene, niente giuramento. Ma muoviti. Pulce è appeso sotto l'orlo da stamattina e la corda si è rotta.
+  - Portami lì. -> 4
+5. Nespola: Perché l'ultima volta la guardia ha frustato il fratello di Rospo davanti a tutti. E perché se la Gilda lo sa, mette il cancello sull'orlo dei Bassifondi, e noi lì ci viviamo.
+  - Portami lì. -> 4
+4. Nespola: Dietro le palafitte, dove la staccionata è rotta. Corri. E porta una corda vera: le nostre si spezzano.
+  - (La segui.) -> fine {fase 2}
+
+@fase 2 | Raggiungi l'orlo dietro le palafitte dei Bassifondi, con una corda.
+quando luogo bassifondi {messaggio "Dietro le palafitte la staccionata è sfondata. Tre metri sotto l'orlo, su una cengia stretta piena di nidi, un bambino magrissimo si tiene alla roccia con tutte e due le mani. Ti cali con la corda, lo prendi in braccio: pesa come un gatto bagnato. Risalite insieme, mentre una decina di facce sporche vi guarda dall'alto senza fiatare." fase 3}
+
+@fase 3 | Pulce è salvo. Ma una guardia ha visto tutto dalle mura e sta arrivando.
+comparsa guardia_monelli | la guardia Corrado | Umano_01_UomoAdulto | bassifondi | 9-19
+dialogo guardia_monelli
+1. La guardia Corrado: (Arriva di corsa, con la frusta già in mano.) Lo sapevo. I Topi. Ancora. Chi è il capo? Chi ha avuto l'idea delle corde? Uno di voi stasera si prende dieci colpi, così gli altri imparano.
+  - Sono stato io. Li ho portati io sull'orlo per insegnargli. -> 2
+  - Il capo è lei. (Indichi Nespola.) -> 3
+  - Nessuno si prende colpi. Ci penso io a parlare con la Gilda. -> 4
+2. La guardia Corrado: (Ti squadra, guarda la placca.) Un Discensore che gioca con i mocciosi. (Sbuffa.) Non ti credo. Ma non frusto un rango della Gilda per dei bambini. (Rimette la frusta.) Che non vi veda più sull'orlo. Nessuno.
+  - (Lo guardi andare via.) -> fine {fase 5 onore +2}
+3. La guardia Corrado: (Afferra Nespola per il braccio. Lei non piange: ti guarda e basta.) Dieci colpi, stasera, in piazza. Così vediamo se le passa la voglia.
+  - (Te ne vai.) -> fine {fine monelli_tradita karma -1 voce "Nei Bassifondi i bambini hanno smesso di salutare i Discensori. Ce n'è una, con la schiena segnata, che quando ne passa uno sputa per terra."}
+4. La guardia Corrado: Con la Gilda? (Ride.) La Gilda metterà un cancello. E a me va bene: un cancello e niente più bambini da ripescare. (Ci pensa.) Va bene. Se la Gilda decide, io non frusto nessuno.
+  - (Vai alla Gilda.) -> fine {fase 4}
+
+@fase 4 | Parla alla Gilda dei Topi d'Orlo e decidi cosa chiedere.
+quando luogo gilda {messaggio "Il maestro dei ranghi ascolta la storia con le braccia incrociate. Alla fine dice: 'Un cancello costa meno di un bambino. Ma un bambino che sa calarsi a dieci anni costa meno di un Discensore da addestrare. Facciamo così: il cancello lo metto. E una volta alla settimana, al molo, qualcuno insegna a quei topi a usare una corda vera.'" fase 5}
+
+@fase 5 | Torna da Nespola nei Bassifondi.
+dialogo nespola
+1. Nespola: (Pulce le dorme in grembo, avvolto in una giacca troppo grande.) Non ci hai traditi. (Lo dice stupita, come si dice di un miracolo.) Tieni. È la corda di Pulce, quella che si è spezzata. Il pezzo che è rimasto. Noi i ricordi li teniamo così.
+  - La terrò. -> 2
+2. Nespola: E un'altra cosa. (Abbassa la voce.) Quando sarò grande, scenderò anch'io. Davvero. E quando arrivo in fondo, vengo a dirtelo. Promesso sulla Gola.
+  - Ti aspetto. -> fine {fine monelli_salvi oggetto "Pezzo della corda di Pulce" affinita nespola +30 voce "I Topi d'Orlo non si calano più dalla staccionata rotta. Il sabato vanno al molo della Gilda, e un vecchio Discensore insegna loro i nodi. La più brava è una ragazzina con le ginocchia sbucciate."}
+
+@storia scrivano | Le lettere che nessuno ritira
+# Idea (22 nov): lo scrivano della piazza scrive lettere per chi non sa scrivere. Da anni ne scrive una al mese per una vedova analfabeta: lettere del marito Discensore, morto.
+# Le inventa lui, perché lei non regga il colpo. Ora la vedova vuole rispondere e chiede di portare la risposta "giù". Scelta: dire la verità, o portare davvero la lettera nella Gola.
+avvio giorno>=6 !flag scrivano_fine
+comparsa ermete | Ermete lo scrivano | Umano_03_UomoAnziano | piazza | 8-18
+
+@fase 1 | Lo scrivano della piazza ti ferma: ha bisogno di un Discensore per una consegna strana.
+dialogo ermete
+1. Ermete lo scrivano: (Un banchetto sotto il portico, calamai, piume, un ombrello di tela cerata. Le dita sono nere d'inchiostro fino alle nocche.) Discensore. Una consegna. Pago bene. Una lettera da portare giù, il più giù che puoi, e da lasciare su una roccia.
+  - A chi è indirizzata? -> 2
+  - Una lettera per un morto? -> 2
+2. Ermete lo scrivano: A Bastiano Ferri, Discensore di rango C. Morto otto anni fa al ventesimo piano. Lo so perché la sua placca l'ho vista io, alla Gilda. (Abbassa la voce.) Sua moglie Agnese non sa leggere. Ogni mese viene da me e io le leggo una lettera di Bastiano. Le scrivo io. Da otto anni.
+  - Perché? -> 3
+  - È una cosa crudele. -> 4
+3. Ermete lo scrivano: Perché la prima volta, quando è venuta a chiedere notizie, aveva in braccio una bambina di due mesi. E io ho guardato quella bambina e ho scritto: "Sto bene, scendo ancora, torno a primavera". Poi è arrivata la primavera. Ne ho scritta un'altra.
+  - E adesso? -> 5
+4. Ermete lo scrivano: Lo so. (Non si difende.) Ma Agnese ha tirato su una figlia che crede che suo padre sia un eroe vivo. Forse è crudele. Forse è la cosa migliore che ho fatto in vita mia. Non lo so più.
+  - E adesso? -> 5
+5. Ermete lo scrivano: Adesso Agnese ha imparato a scrivere. Da sola, di notte, per otto anni. E gli ha scritto una risposta. (Tira fuori un foglio piegato, la grafia storta e grande di chi ha imparato tardi.) Vuole che arrivi giù. Io non ho il coraggio di aprirla, né di dirle la verità.
+  - Porterò la lettera nella Gola. -> fine {fase 2 oggetto "Lettera di Agnese"}
+  - Dobbiamo dirle la verità. -> fine {fase 4}
+
+@fase 2 | Porta la lettera di Agnese fino al ventesimo piano, dove è caduto Bastiano.
+quando piano 20 {messaggio "Trovi un sasso piatto vicino alla parete e ci appoggi la lettera, fermata da una pietra. Il vento della Gola la apre: dentro, in lettere storte, una sola riga. 'Bastiano, lo so da sei anni. Grazie lo stesso. La bambina si chiama come te. Agnese.' Il vento la porta via, verso il basso." fase 3}
+
+@fase 3 | Torna da Ermete lo scrivano in piazza.
+dialogo ermete
+1. Ermete lo scrivano: (Ascolta. Quando arrivi a "lo so da sei anni" posa la piuma e si copre la faccia con le mani nere d'inchiostro.) Sei anni. Faceva finta lei, per me. Per non togliermi le lettere. (Ride, piangendo.) Due vecchi scemi che si mentono per gentilezza.
+  - Smetterai di scriverle? -> 2
+2. Ermete lo scrivano: No. Le scriverò ancora, se lei vuole. Ma da domani le firmerò io. (Ti dà una piuma nera.) Prendila. È quella con cui ho scritto tutte le lettere di Bastiano. Non la voglio più, ma non riesco a buttarla.
+  - (La prendi.) -> fine {fine scrivano_sapeva oggetto "Piuma nera dello scrivano" affinita ermete +25 voce "Sotto il portico della piazza lo scrivano e una vedova bevono il tè insieme ogni primo del mese. Lui le legge le lettere che lei ha scritto, e le corregge gli errori."}
+
+@fase 4 | Vai con Ermete da Agnese e dille la verità.
+comparsa agnese | Agnese Ferri | Umano_04_DonnaAnziana | piazza | 8-18
+dialogo agnese
+1. Agnese Ferri: (Ascolta Ermete con le mani in grembo. Non piange.) Lo so da sei anni, Ermete. Da quando ho imparato a leggere abbastanza da vedere che la scrittura delle lettere era la tua, la stessa dei cartelli della piazza. (Gli prende le mani.) Non te l'ho detto perché scrivevi così bene. Bastiano non sapeva mettere due parole in fila.
+  - (Li lasci soli.) -> fine {fine scrivano_verita onore +1 affinita ermete +20 voce "La figlia della vedova Ferri ha cominciato a scendere nella Gola. Al collo porta la placca di suo padre. In tasca, dicono, un pacco di lettere che non sono sue."}
