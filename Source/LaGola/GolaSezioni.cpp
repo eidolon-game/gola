@@ -99,7 +99,7 @@ bool GolaSezioniPiano(TArray<uint8>& Map, TArray<uint8>& ZoneMap, TArray<FIntRec
 			const TCHAR Ch = GszCella(S, P.Rot, P.bSpec, x, y); if (Ch == TEXT('l')) GszPunti.FindOrAdd(Ch).Add(FVector2D((gx - MapN / 2) * 260.f, (gy - MapN / 2) * 260.f)); if (GszPieno(Ch)) continue;
 			Map[Ix(gx, gy)] = 1; ZoneMap[Ix(gx, gy)] = (uint8)(z + 1);
 			if (Ch == TEXT('T') || Ch == TEXT('B') || Ch == TEXT('L') || Ch == TEXT('A') || Ch == TEXT('S')) GolaStanzeArredoAggiungi(FIntPoint(gx, gy), Ch);
-			if (FCString::Strchr(TEXT("~*CRYrfwgnPHbqciGFJ"), Ch)) GszPunti.FindOrAdd(Ch).Add(FVector2D((gx - MapN / 2) * 260.f, (gy - MapN / 2) * 260.f)); }
+			if (FCString::Strchr(TEXT("~*CRYrfwgnPHbqciGFJxka"), Ch)) GszPunti.FindOrAdd(Ch).Add(FVector2D((gx - MapN / 2) * 260.f, (gy - MapN / 2) * 260.f)); }
 		const FIntRect R(B, B + FIntPoint(GszL, GszL)); Rooms.Add(R); ZoneRects.Add(R); }
 	// collegamenti: chi non e raggiungibile dall'accampamento viene unito al vicino gia raggiunto con una strettoia attraverso i bordi
 	TSet<FIntPoint> Visti; TArray<FIntPoint> Coda; Coda.Add(Start); Visti.Add(Start);
@@ -261,4 +261,28 @@ void GolaSezioniArredaCaldera(UWorld* W, TArray<AActor*>& FA, int32 F)
 				for (int32 s = -1; s <= 1; s += 2) { const FVector2D Pb(C[k].X + Ax.X * Off + Lat.X * s * 170.f, C[k].Y + Ax.Y * Off + Lat.Y * s * 170.f);
 					G->AddInstance(FTransform(FRotator(s * 28.f, Yaw + 90.f * s, R.FRandRange(-6.f, 6.f)), FVector(Pb.X, Pb.Y, GolaRilievoQuota(Pb.X, Pb.Y) - 30.f), FVector(Lun)), true); N++; } } } } }
 	UE_LOG(LogTemp, Log, TEXT("[SEZIONI] arredi della caldera, piano %d: %d pezzi"), F, N);
+}
+
+// (22 nov) ARREDI DEL MARE SEPOLTO (piani 41-50). Scritto con la RAM occupata: da compilare e provare.
+//  x  corallo fossile (grappoli di sassi chiari e spigolosi, bassi) | k  conchiglia gigante (masso liscio color madreperla, mezzo sepolto, con un riflesso)
+//  a  alghe (ciuffi alti verde scuro, piegati come se ci fosse ancora corrente)
+void GolaSezioniArredaMare(UWorld* W, TArray<AActor*>& FA, int32 F)
+{
+	if (!W || F < 41 || F > 50 || GszPunti.Num() == 0) return;
+	AActor* Host = W->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator); if (!Host) return;
+	USceneComponent* Rt = NewObject<USceneComponent>(Host, TEXT("MareRoot")); Host->SetRootComponent(Rt); Rt->RegisterComponent(); FA.Add(Host);
+	auto Gruppo = [&](UStaticMesh* M, UMaterialInterface* Mat, bool bCol, float Cull) -> UHierarchicalInstancedStaticMeshComponent* { if (!M) return nullptr;
+		UHierarchicalInstancedStaticMeshComponent* G = NewObject<UHierarchicalInstancedStaticMeshComponent>(Host); G->SetStaticMesh(M); G->SetupAttachment(Rt); G->SetMobility(EComponentMobility::Movable);
+		if (Mat) for (int32 s = 0; s < M->GetStaticMaterials().Num(); s++) G->SetMaterial(s, Mat);
+		G->SetCollisionEnabled(bCol ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision); G->SetCanEverAffectNavigation(bCol); G->SetCullDistances(0, Cull); G->RegisterComponent(); return G; };
+	FRandomStream R(F * 3301 + 7); int32 N = 0;
+	if (const TArray<FVector2D>* P = GszPunti.Find(TEXT('x'))) if (UHierarchicalInstancedStaticMeshComponent* G = Gruppo(GolaMeshPH(TEXT("rock_07")), GcmPBR(Host, TEXT("white_rough_plaster"), 60.f, FLinearColor(0.92f, 0.80f, 0.74f)), false, 7000.f))
+		for (const FVector2D& Q : *P) for (int32 k = 0; k < 5; k++) { const float X = Q.X + R.FRandRange(-100.f, 100.f), Y = Q.Y + R.FRandRange(-100.f, 100.f);
+			G->AddInstance(FTransform(FRotator(R.FRandRange(-40.f, 40.f), R.FRandRange(0.f, 360.f), R.FRandRange(-40.f, 40.f)), FVector(X, Y, GolaRilievoQuota(X, Y) - 4.f), FVector(R.FRandRange(0.15f, 0.32f), R.FRandRange(0.15f, 0.32f), R.FRandRange(0.3f, 0.6f))), true); N++; }
+	if (const TArray<FVector2D>* P = GszPunti.Find(TEXT('k'))) if (UHierarchicalInstancedStaticMeshComponent* G = Gruppo(GolaMeshPH(TEXT("boulder_01")), GcmPBR(Host, TEXT("white_rough_plaster"), 90.f, FLinearColor(0.95f, 0.88f, 0.86f)), true, 9000.f))
+		for (const FVector2D& Q : *P) { G->AddInstance(FTransform(FRotator(R.FRandRange(-15.f, 15.f), R.FRandRange(0.f, 360.f), R.FRandRange(-15.f, 15.f)), FVector(Q.X, Q.Y, GolaRilievoQuota(Q.X, Q.Y) - 25.f), FVector(0.55f, 0.75f, 0.35f)), true); N++; }
+	if (const TArray<FVector2D>* P = GszPunti.Find(TEXT('a'))) if (UHierarchicalInstancedStaticMeshComponent* G = Gruppo(GolaMeshPH(TEXT("grass_medium_02")), nullptr, false, 6000.f))
+		for (const FVector2D& Q : *P) for (int32 k = 0; k < 3; k++) { const float X = Q.X + R.FRandRange(-110.f, 110.f), Y = Q.Y + R.FRandRange(-110.f, 110.f);
+			G->AddInstance(FTransform(FRotator(R.FRandRange(8.f, 16.f), 35.f + R.FRandRange(-10.f, 10.f), 0.f), FVector(X, Y, GolaRilievoQuota(X, Y) - 6.f), FVector(1.3f, 1.3f, R.FRandRange(2.6f, 3.6f))), true); N++; }
+	UE_LOG(LogTemp, Log, TEXT("[SEZIONI] arredi del mare, piano %d: %d pezzi"), F, N);
 }
