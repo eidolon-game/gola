@@ -36,7 +36,15 @@ static float GtAltezzaGrezza(float X, float Y)
 	float H = GtFbm(P, 2600.f, 3) * 26.f;                                                     // ondulazione minuta ovunque
 	// terrazze dentro le mura: 5 ripiani larghi, raccordati da rampe dolci (~18 gradi)
 	{ const float Rn = R + GtFbm(P + FVector2D(-3100.f, 777.f), 3400.f, 2) * 900.f; /* (21 nov) terrazze non più cerchi perfetti (da sopra sembravano gradinate di uno stadio) */ const float t = FMath::Clamp((Rn - (GtRGola + 900.f)) / (GtRMura - GtRGola - 900.f), 0.f, 1.f) * 5.f; const float Fr = FMath::Frac(t);
-	  const float Rip = FMath::FloorToFloat(t) + FMath::Lerp(FMath::SmoothStep(0.58f, 1.f, Fr), Fr, 0.45f); H += Rip / 5.f * 1800.f; }   /* (21 nov) ripiani meno netti: metà terrazza, metà pendio dolce */
+	  const float Rip = FMath::FloorToFloat(t) + FMath::Lerp(FMath::SmoothStep(0.62f, 1.f, Fr), Fr, 0.25f); H += Rip / 5.f * 2600.f; }   /* (22 nov, IMBUTO) gradoni più netti e un dislivello maggiore (26 m): i ripiani restano piani per le case dritte */
+	// (22 nov) SOGLIA A IMBUTO (Brendon: "come se la Gola stesse risucchiando tutto"): solo il terreno scende, gli edifici restano dritti.
+	//  - vicino all orlo il terreno precipita (vortice): 6 m di caduta negli ultimi 22 m prima del pozzo;
+	//  - un'ondulazione a spirale logaritmica alta ~1,2 m che si stringe verso il centro, come acqua che gira nello scarico.
+	{ const float Ang = FMath::Atan2(P.Y - GtCentro.Y, P.X - GtCentro.X);
+	  const float Dentro = FMath::Clamp((R - GtRGola) / (GtRMura - GtRGola), 0.f, 1.f);
+	  const float Spirale = FMath::Sin(4.f * Ang + 7.f * FMath::Loge(FMath::Max(R, GtRGola) / GtRGola));
+	  H += Spirale * 120.f * FMath::SmoothStep(0.f, 0.12f, Dentro) * (1.f - FMath::SmoothStep(0.75f, 1.f, Dentro));
+	  H += FMath::SmoothStep(GtRGola, GtRGola + 2200.f, R) * 600.f; }   /* l orlo resta a quota zero (pozzo e massi sono a quota fissa): sale tutto il resto, ripido subito dopo l orlo */
 	// fuori le mura: campi in lieve salita, poi le montagne
 	const float Fu = R - GtRMura;
 	if (Fu > 0.f) {
@@ -58,7 +66,8 @@ float GolaTerrenoAltezza(float X, float Y)
 	const float D = FVector2D::Distance(FVector2D(X, Y), GtRip);
 	const float A = 1.f - FMath::SmoothStep(2150.f, 3500.f, D);
 	const float H = GtAltezzaGrezza(X, Y);
-	return A > 0.f ? FMath::Lerp(H, GtRipH, A) : H;
+	extern float GolaStagnoQuota(float, float, float, float); static const float GtStagnoH = GtAltezzaGrezza(-11879.4f, -1379.4f);   /* (22 nov) la conca dello stagno (GolaStagno.cpp) */
+	return GolaStagnoQuota(X, Y, A > 0.f ? FMath::Lerp(H, GtRipH, A) : H, GtStagnoH);
 }
 
 static FVector GtNormale(float X, float Y)
@@ -143,6 +152,12 @@ void GolaTerrenoApplica(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cu
 				float MzZ = GolaTerrenoAltezza(P.X, P.Y); const FVector MzSc = Tw.GetScale3D() * 50.f;   /* (20 nov) pezzi larghi (campi, prati, aie) sui pendii: alla quota del punto piu basso, mai sospesi; troppo ripidi = via */
 				if (FMath::Max(MzSc.X, MzSc.Y) > 250.f && MzSc.Z < 60.f && Rp > GtRMura + 300.f) {   /* solo in campagna: in citta le piattaforme sull orlo della Gola hanno il vuoto sotto un lato (il collaudo ci cadeva) */ float MzMin = MzZ, MzMax = MzZ; for (int32 Mc = 0; Mc < 4; Mc++) { const FVector MzO = Tw.GetRotation().RotateVector(FVector((Mc & 1) ? MzSc.X : -MzSc.X, (Mc & 2) ? MzSc.Y : -MzSc.Y, 0.f)); const float Hc = GolaTerrenoAltezza(P.X + MzO.X, P.Y + MzO.Y); MzMin = FMath::Min(MzMin, Hc); MzMax = FMath::Max(MzMax, Hc); }
 					if (MzMax - MzMin > 450.f) Tw.SetScale3D(FVector(0.001f)); MzZ = MzMin; }
+					else if (FMath::Max(MzSc.X, MzSc.Y) > 150.f && MzSc.Z < 8.f && P.Z < -30.f && Rp <= GtRMura + 300.f) {   /* (22 nov) in citta, sul terreno a imbuto, le lastre sottili (strade, vicoli, selciati) si inclinano col pendio: piatte bucavano il suolo e spuntavano a triangoli chiari */
+						const FVector MzFx = Tw.GetRotation().GetAxisX(), MzFy = Tw.GetRotation().GetAxisY();
+						const float MzHxp = GolaTerrenoAltezza(P.X + MzFx.X * MzSc.X, P.Y + MzFx.Y * MzSc.X), MzHxm = GolaTerrenoAltezza(P.X - MzFx.X * MzSc.X, P.Y - MzFx.Y * MzSc.X);
+						const float MzHyp = GolaTerrenoAltezza(P.X + MzFy.X * MzSc.Y, P.Y + MzFy.Y * MzSc.Y), MzHym = GolaTerrenoAltezza(P.X - MzFy.X * MzSc.Y, P.Y - MzFy.Y * MzSc.Y);
+						const FVector MzX2 = (MzFx * 2.f * MzSc.X + FVector(0, 0, MzHxp - MzHxm)).GetSafeNormal(), MzY2 = (MzFy * 2.f * MzSc.Y + FVector(0, 0, MzHyp - MzHym)).GetSafeNormal();
+						Tw.SetRotation(FRotationMatrix::MakeFromXY(MzX2, MzY2).ToQuat()); MzZ = (MzHxp + MzHxm + MzHyp + MzHym) * 0.25f + 3.f - P.Z; }   /* quota assoluta: 3 cm sopra il suolo */
 				Tw.AddToTranslation(FVector(0, 0, MzZ)); C->UpdateInstanceTransform(k, Tw, true, false, true); Istanze++; }
 			C->MarkRenderStateDirty(); }
 		if (bIst) continue;
@@ -151,12 +166,23 @@ void GolaTerrenoApplica(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cu
 		float MzZa = GolaTerrenoAltezza(L.X, L.Y); { FVector MzOr, MzEx; A->GetActorBounds(false, MzOr, MzEx); if (FMath::Max(MzEx.X, MzEx.Y) > 250.f && MzEx.Z < 60.f && R > GtRMura + 300.f) { float MzMn = MzZa, MzMx = MzZa;   /* (20 nov) lastre larghe: al punto piu basso */
 			for (int32 Mc = 0; Mc < 4; Mc++) { const float Hc = GolaTerrenoAltezza(MzOr.X + ((Mc & 1) ? MzEx.X : -MzEx.X), MzOr.Y + ((Mc & 2) ? MzEx.Y : -MzEx.Y)); MzMn = FMath::Min(MzMn, Hc); MzMx = FMath::Max(MzMx, Hc); }
 			if (MzMx - MzMn > 450.f) A->SetActorHiddenInGame(true); MzZa = MzMn; }
+		  else if (FMath::Max(MzEx.X, MzEx.Y) > 150.f && MzEx.Z < 12.f && L.Z < 0.f && R <= GtRMura + 300.f) {   /* (22 nov) lastre singole in citta (aree aperte, selciati): inclinate col pendio come le strade */
+			const FQuat MzQ = A->GetActorQuat(); const FVector MzS = A->GetActorScale3D() * 50.f; const FVector MzFx = MzQ.GetAxisX(), MzFy = MzQ.GetAxisY();
+			const float MzHxp = GolaTerrenoAltezza(L.X + MzFx.X * MzS.X, L.Y + MzFx.Y * MzS.X), MzHxm = GolaTerrenoAltezza(L.X - MzFx.X * MzS.X, L.Y - MzFx.Y * MzS.X);
+			const float MzHyp = GolaTerrenoAltezza(L.X + MzFy.X * MzS.Y, L.Y + MzFy.Y * MzS.Y), MzHym = GolaTerrenoAltezza(L.X - MzFy.X * MzS.Y, L.Y - MzFy.Y * MzS.Y);
+			A->SetActorRotation(FRotationMatrix::MakeFromXY((MzFx * 2.f * MzS.X + FVector(0, 0, MzHxp - MzHxm)).GetSafeNormal(), (MzFy * 2.f * MzS.Y + FVector(0, 0, MzHyp - MzHym)).GetSafeNormal()).ToQuat());
+			MzZa = (MzHxp + MzHxm + MzHyp + MzHym) * 0.25f + 4.f + MzEx.Z - L.Z; }
 		  else if (FMath::Max(MzEx.X, MzEx.Y) > 200.f && MzEx.Z >= 60.f && MzEx.Z < 900.f && R > GtRGola + 4000.f) {   /* lontano dall orlo: vicino alla Gola un angolo vede il fondo del buco */ float MzMn = MzZa, MzMx = MzZa;   /* (20 nov) muri sui pendii: dal punto piu basso e allungati fino a coprire il dislivello (prima salivano a scalini staccati) */
 			for (int32 Mc = 0; Mc < 4; Mc++) { const float Hc = GolaTerrenoAltezza(MzOr.X + ((Mc & 1) ? MzEx.X : -MzEx.X), MzOr.Y + ((Mc & 2) ? MzEx.Y : -MzEx.Y)); MzMn = FMath::Min(MzMn, Hc); MzMx = FMath::Max(MzMx, Hc); }
 			if (MzMx - MzMn > 40.f && MzMx - MzMn < 700.f) { const float Dh = MzMx - MzMn; FVector Sc3 = A->GetActorScale3D(); const float Fz = (2.f * MzEx.Z + Dh) / (2.f * MzEx.Z); A->SetActorScale3D(FVector(Sc3.X, Sc3.Y, Sc3.Z * Fz)); MzZa = MzMn + Dh * 0.5f; }   /* centro alzato di meta dislivello: base sul punto piu basso, cima sopra il piu alto */
 			} }
 		A->SetActorLocation(L + FVector(0, 0, MzZa), false, nullptr, ETeleportType::TeleportPhysics); Spostati++;
 	}
+	{ extern void GolaStagnoCostruisci(UWorld*, TArray<AActor*>&); GolaStagnoCostruisci(W, FloorActors); }
+	{ extern void GolaMoloCostruisci(UWorld*, TArray<AActor*>&); GolaMoloCostruisci(W, FloorActors); }
+	{ extern void GolaCordeCostruisci(UWorld*, TArray<AActor*>&); GolaCordeCostruisci(W, FloorActors); }
+	{ extern void GolaBaraccheCostruisci(UWorld*, TArray<AActor*>&); GolaBaraccheCostruisci(W, FloorActors); }
+	{ extern void GolaStradeCostruisci(UWorld*, TArray<AActor*>&); GolaStradeCostruisci(W, FloorActors); }   /* (22 nov) strade a nastro (GolaStrade.cpp) */   /* (22 nov) i Bassifondi sull orlo (GolaBaracche.cpp) */   /* (22 nov) la balza delle corde (GolaMolo.cpp) */   /* (22 nov) il molo dei Discensori (GolaMolo.cpp) */   /* (22 nov) lo stagno del Sale: acqua, riva, pontile (GolaStagno.cpp) */
 	{ /* (21 nov) IL BOSCO. Brendon: "rendi il paesaggio realistico, con sassi, foreste: pensa a un open world". Oltre le mura c'era una piana bruna e vuota.
 	     Abeti fotogrammetrici Poly Haven con Nanite (gola_natura_import.py): macchie fitte dove il rumore e alto, alberi radi altrove, mai sui pendii troppo ripidi;
 	     da 26 m oltre le mura fino ai fianchi delle montagne. gola.Bosco 0 = spento, N = numero di alberi. */

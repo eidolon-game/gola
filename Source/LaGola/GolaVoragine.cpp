@@ -65,19 +65,25 @@ void GolaVoragineCostruisci(UWorld* W, FVector GC, float RG, TArray<AActor*>& Fl
 		TArray<FVector> V; TArray<int32> T; TArray<FVector> N; TArray<FVector2D> UV; TArray<FLinearColor> Cl; TArray<FProcMeshTangent> Tg;
 		for (int32 j = 0; j <= NZ; j++) { const float Zj = -60.f + (Zfondo + 60.f) * j / NZ;
 			for (int32 i = 0; i <= NA; i++) { const float A = 360.f * i / NA; const float Ar = FMath::DegreesToRadians(A);
-				const float Rr = (j == NZ) ? 60.f : GvRaggio(RG, A, Zj) + 420.f + FMath::PerlinNoise2D(FVector2D(A / 9.f, Zj / 700.f)) * 260.f;
+				const float MzCost = FMath::Abs(FMath::PerlinNoise2D(FVector2D(A / 2.6f, Zj / 2600.f))) * 520.f;   /* (22 nov) costoloni verticali: la parete ha creste e canaloni, non e un cilindro liscio */
+				const float MzCenge = FMath::Frac(Zj / 900.f + FMath::PerlinNoise2D(FVector2D(A / 14.f, 3.3f)) * 0.4f) < 0.18f ? 140.f : 0.f;   /* cenge orizzontali che rientrano */
+				const float Rr = (j == NZ) ? 60.f : GvRaggio(RG, A, Zj) + 420.f + FMath::PerlinNoise2D(FVector2D(A / 9.f, Zj / 700.f)) * 330.f - MzCost + MzCenge;
 				V.Add(FVector(FMath::Cos(Ar) * Rr, FMath::Sin(Ar) * Rr, Zj)); N.Add(FVector(-FMath::Cos(Ar), -FMath::Sin(Ar), 0.f)); UV.Add(FVector2D(A / 20.f, Zj / 600.f)); Cl.Add(FLinearColor::White); Tg.Add(FProcMeshTangent(-FMath::Sin(Ar), FMath::Cos(Ar), 0.f)); } }
+		{ /* (22 nov) NORMALI VERE dalla superficie spostata: con le normali tutte orizzontali la luce era uniforme e la parete di fronte, vista dall orlo, sembrava un lago piatto */
+		  for (int32 j = 0; j <= NZ; j++) for (int32 i = 0; i <= NA; i++) { const int32 Ix = j * (NA + 1) + i; const int32 Il = j * (NA + 1) + (i == 0 ? NA - 1 : i - 1), Ir = j * (NA + 1) + (i == NA ? 1 : i + 1);
+			const int32 Iu = FMath::Max(j - 1, 0) * (NA + 1) + i, Id = FMath::Min(j + 1, NZ) * (NA + 1) + i;
+			FVector Nn = FVector::CrossProduct(V[Ir] - V[Il], V[Id] - V[Iu]).GetSafeNormal(); const FVector Dentro(-V[Ix].X, -V[Ix].Y, 0.f); if (FVector::DotProduct(Nn, Dentro) < 0.f) Nn = -Nn; if (!Nn.IsNearlyZero()) N[Ix] = Nn; } }
 		/* (21 nov) tre fasce: roccia nei primi 12 m, sempre piu scura fino a ~26 m, poi nero. Uniforme, il fondo illuminato a 75 m sembrava un pavimento piatto ("uno stagno") */
-		TArray<int32> TF[7]; auto Fascia = [&](int32 j) -> TArray<int32>& { const int32 q = FMath::Min(7, j / 3); return q == 0 ? T : TF[q - 1]; };   /* (21 nov, 2) cinque fasce che scuriscono piano: le pareti si vedono scendere fino a ~50 m e in fondo prendono il rosso */
+		TArray<int32> TF[7]; auto Fascia = [&](int32 j) -> TArray<int32>& { const int32 q = FMath::Min(7, j); return q == 0 ? T : TF[q - 1]; };   /* (22 nov) una fascia ogni 2,9 m: il buio arriva entro ~20 m */   /* (21 nov, 2) cinque fasce che scuriscono piano: le pareti si vedono scendere fino a ~50 m e in fondo prendono il rosso */
 		for (int32 j = 0; j < NZ; j++) for (int32 i = 0; i < NA; i++) { const int32 a = j * (NA + 1) + i, b = a + 1, c = a + NA + 1, d = c + 1; Fascia(j).Append({ a, b, c, b, d, c, a, c, b, b, c, d }); }   /* entrambe le facce: si vede da dentro comunque sia girata */
 		extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta);
-		UMaterialInterface* MzF[7]; { static const float MzT[7] = { 0.85f, 0.7f, 0.56f, 0.45f, 0.35f, 0.27f, 0.2f }; for (int32 q = 0; q < 7; q++) MzF[q] = GcmPBR(Host, TEXT("rock_wall_13"), 700.f, FLinearColor(MzT[q], MzT[q] * 0.92f, MzT[q] * 0.88f)); }
+		UMaterialInterface* MzF[7]; { static const float MzT[7] = { 0.55f, 0.32f, 0.18f, 0.1f, 0.055f, 0.03f, 0.016f };   /* (22 nov) caduta esponenziale della luce nel pozzo */ for (int32 q = 0; q < 7; q++) MzF[q] = GcmPBR(Host, TEXT("rock_wall_13"), 700.f, FLinearColor(MzT[q], MzT[q] * 0.92f, MzT[q] * 0.88f)); }
 		Tb->CreateMeshSection_LinearColor(0, V, T, N, UV, Cl, Tg, false); Tb->SetMaterial(0, MatRoccia);
 		{ for (int32 q = 0; q < 7; q++) { Tb->CreateMeshSection_LinearColor(q + 1, V, TF[q], N, UV, Cl, Tg, false); Tb->SetMaterial(q + 1, MzF[q] ? MzF[q] : MatRoccia); } }
 		Tb->RegisterComponent(); }
 	// 0b) (21 nov) CASCATE nella Gola sotto la città: tre getti che escono dall'orlo, scendono lungo la parete e si perdono nella foschia.
 	//     Da lontano sono il segno più chiaro che lì sotto c'è un vuoto profondo (prima sembrava uno stagno). Materiale M_GolaCascata (gola_acqua.py). gola.CascateGola 0 = spente.
-	{ static IConsoleVariable* CvCg = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.CascateGola"), 1, TEXT("Cascate dentro la Gola di Soglia"), ECVF_Default);
+	{ static IConsoleVariable* CvCg = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.CascateGola"), 0,   /* (22 nov) Brendon: niente cascate nella Gola, inutili */ TEXT("Cascate dentro la Gola di Soglia"), ECVF_Default);
 	  UMaterialInterface* MzMc = CvCg->GetInt() ? LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/Env/M_GolaCascata.M_GolaCascata"), nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
 	  UStaticMesh* MzPiano = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
 	  if (MzMc && MzPiano) { static const float MzAng[3] = { 25.f, 150.f, 255.f }; static const float MzLarg[3] = { 900.f, 600.f, 1300.f };

@@ -127,13 +127,14 @@ void AGolaGameMode::BuildBorgo(TSet<FIntPoint>& Used, TFunctionRef<void(FVector,
 		UE_LOG(LogTemp, Log, TEXT("[Gola] natura vera: abete %d, cespugli %d, erbe %d, rocce %d"), bAbeteVero ? 1 : 0, NatCespugli.Num(), NatErba.Num(), NatRocce.Num()); } }
 	int32 NatI = 0;
 	auto Tree = [&](const FVector& P, float Sc, bool bFrutto) {   // albero: quello vero se c'è, sennò tronco + due chiome sfalsate
+		{ extern bool GolaStagnoDentro(float, float, float); if (GolaStagnoDentro(P.X, P.Y, 350.f)) return; }   /* niente alberi nell acqua dello stagno */
 		TArray<UHierarchicalInstancedStaticMeshComponent*>& Ar = bFrutto && NatFrutto.Num() ? NatFrutto : NatAlberi;
 		if (Ar.Num() && bAbeteVero && ((NatI++) % 2 == 1)) { if (NatCespugli.Num()) Add(NatCespugli[NatI % NatCespugli.Num()], P, FVector(Sc * 1.4f), (NatI * 37) % 360); return; }   /* (22 nov) un abete su due diventa un cespuglio: gli aghi mascherati costavano 10 ms di scheda */
 		if (Ar.Num()) { Add(Ar[(NatI++) % Ar.Num()], P, FVector(Sc * (bAbeteVero ? 0.55f : 1.f) * (bFrutto ? 0.75f : 1.f)), (NatI * 53) % 360); return; }   /* l abete vero e alto 14,5 m */
 		Add(ITronco, P + FVector(0, 0, 160 * Sc), FVector(0.35f, 0.35f, 3.2f) * Sc);
 		Add(bFrutto ? IChioma2 : IChioma, P + FVector(0, 0, 380 * Sc), FVector(3.0f, 3.0f, 2.6f) * Sc);
 		Add(bFrutto ? IChioma2 : IChioma, P + FVector(60, -40, 470 * Sc), FVector(2.0f, 2.0f, 1.8f) * Sc); };
-	auto Bush = [&](const FVector& P, float Sc) { if (NatCespugli.Num()) { Add(NatCespugli[(NatI++) % NatCespugli.Num()], P, FVector(Sc * 0.8f), (NatI * 71) % 360); return; } Add(ICespuglio, P + FVector(0, 0, 40 * Sc), FVector(1.2f, 1.2f, 0.9f) * Sc); };
+	auto Bush = [&](const FVector& P, float Sc) { { extern bool GolaStagnoDentro(float, float, float); if (GolaStagnoDentro(P.X, P.Y, 250.f)) return; } if (NatCespugli.Num()) { Add(NatCespugli[(NatI++) % NatCespugli.Num()], P, FVector(Sc * 0.8f), (NatI * 71) % 360); return; } Add(ICespuglio, P + FVector(0, 0, 40 * Sc), FVector(1.2f, 1.2f, 0.9f) * Sc); };
 	auto Grass = [&](const FVector& P, float Sc) { if (NatErba.Num()) { for (int32 g = 0; g < 4; g++) Add(NatErba[(NatI++) % NatErba.Num()], P + FVector((g % 2) * 120.f * Sc - 60.f, (g / 2) * 120.f * Sc - 60.f, -45), FVector(0.45f), (NatI * 97) % 360); return; } Add(IErba, P + FVector(0, 0, -46), FVector(3.f * Sc, 3.f * Sc, 0.04f)); };
 	/* (20 nov) le case vere: generate pezzo per pezzo (GolaCasaProc.cpp) al posto dei modelli del vecchio kit; gola.CaseProc 0 = vecchio kit */
 	extern bool GolaCasaKit(UWorld* W, TArray<AActor*>& FloorActors, UObject* Outer, UStaticMesh* Cubo, UMaterialInterface* MatBase); extern void GolaCasaLotto(int32 Tipo, const FVector& P, float Yaw, uint32 Seme);
@@ -200,7 +201,7 @@ void AGolaGameMode::BuildBorgo(TSet<FIntPoint>& Used, TFunctionRef<void(FVector,
 		const FVector Rp = GC + D * RG; (void)Rp;
 		/* (20 nov) Brendon: "attorno alla Gola ci sono tutte le pietre: arrivando non capisci che e una gola, vedi un muro di sassi". Il parapetto era di 96 massi
 		   alti 2-3 m. Ora: una staccionata bassa di legno sull'orlo (qui sotto, dopo il giro) e solo qualche sasso piccolo, fuori dal bordo: si vedono l'orlo e il vuoto. */
-		if (NatRocce.Num() && k % 4 == 1) Add(NatRocce[k % NatRocce.Num()], GC + D * (RG + 260.f + (k % 3) * 90.f) + FVector(0, 0, 10), FVector(0.45f + (k % 3) * 0.15f), A + k * 37.f);
+		if (NatRocce.Num() && k % 4 == 1 && FMath::Abs(FMath::FindDeltaAngleDegrees(A, 270.f)) > 7.f) Add(NatRocce[k % NatRocce.Num()], GC + D * (RG + 260.f + (k % 3) * 90.f) + FVector(0, 0, 10), FVector(0.45f + (k % 3) * 0.15f), A + k * 37.f);
 		if (k % 12 == 6) {   // PIATTAFORMA di legno a sbalzo sul vuoto, con la ringhiera e una lanterna: da qui si guarda giù
 			const FVector Pf = GC + D * (RG - 250.f);
 			Add(ILegno, Pf + FVector(0, 0, 10), FVector(5.f, 3.f, 0.25f), A + 90.f);
@@ -213,6 +214,7 @@ void AGolaGameMode::BuildBorgo(TSet<FIntPoint>& Used, TFunctionRef<void(FVector,
 		const float Rf = RG - 40.f; const int32 NF = FMath::CeilToInt(2.f * PI * Rf / 300.f);
 		for (int32 f = 0; f < NF; f++) { const float MzAf = (f + 0.5f) / NF * 360.f; bool bVarco = false;
 			for (int32 Mzk = 6; Mzk < NR; Mzk += 12) { const float MzAp = Mzk / (float)NR * 360.f; if (FMath::Abs(FMath::FindDeltaAngleDegrees(MzAf, MzAp)) < 2.6f) bVarco = true; }
+			if (FMath::Abs(FMath::FindDeltaAngleDegrees(MzAf, 270.f)) < 3.6f) bVarco = true;   /* (22 nov) il varco del molo dei Discensori */
 			if (bVarco) continue;
 			const FVector MzDf = (BPol(1.f, MzAf) - BGola).GetSafeNormal2D(); const FVector MzPf = GC + MzDf * Rf;
 			if (IFence) Add(IFence, MzPf + FVector(0, 0, -45), FVector(1.f, 1.f, 1.f), MzDf.Rotation().Yaw + 90.f);
@@ -222,11 +224,18 @@ void AGolaGameMode::BuildBorgo(TSet<FIntPoint>& Used, TFunctionRef<void(FVector,
 	  Cartello(GC + FVector(RG + 900.f, 0, 0), TEXT("luogo:servizio"), TEXT("L'orlo della Gola — Nessuno ne ha mai visto il fondo. Il Concilio dice che è una miniera. Il vento che sale dice altro.")); }
 	// ---- 4) STRADE: quattro radiali dalle porte all'orlo, due anulari (la Via dell'Orlo dei vicoli e il Cerchio dei mercati)
 	const float AnelloA = 9850.f, AnelloB = 14350.f;
-	for (float A : { 0.f, 90.f, 180.f, 270.f }) for (float r = RG + 800.f; r < RMura + 9000.f; r += 1000.f) Add(IStrada, BPol(r, A) + FVector(0, 0, -49), FVector(4.f, 10.f, 0.04f), A + 90.f);
-	for (float Rr : { AnelloA, AnelloB }) { const int32 N = FMath::CeilToInt(2.f * PI * Rr / 1000.f); for (int32 k = 0; k < N; k++) Add(IStrada, BPol(Rr, k * 360.f / N) + FVector(0, 0, -49), FVector(10.5f, 4.f, 0.04f), k * 360.f / N + 90.f); }
+	/* (22 nov) SOGLIA A SPIRALE (Brendon: "come Uzumaki, un buco nero che risucchia"): le quattro strade non sono piu raggi ma bracci di spirale logaritmica.
+	   Partono dall orlo a sud (il molo dei Discensori), ovest (la balza delle corde), nord ed est, e girando salgono fino al margine della citta.
+	   Angolo del braccio = angolo all orlo + Spir(r); la spirale taglia i raggi sempre con lo stesso angolo (circa 44 gradi). */
+	const float MzSpTw = 55.f; auto Spir = [RG, MzSpTw](float Rq) { return MzSpTw * FMath::Loge(FMath::Max(Rq, RG) / RG); };
+	const float MzSpAlfa = FMath::RadiansToDegrees(FMath::Atan(FMath::DegreesToRadians(MzSpTw)));
+	extern bool GolaStradeNastro(); const bool MzNastro = GolaStradeNastro();   /* (22 nov) strade a nastro continuo (GolaStrade.cpp): niente lastre */
+	if (!MzNastro) for (float A : { 0.f, 90.f, 180.f, 270.f }) for (float r = RG + 300.f; r < RMura + 9000.f; r += 1000.f * FMath::Cos(FMath::DegreesToRadians(MzSpAlfa))) Add(IStrada, BPol(r, A + Spir(r)) + FVector(0, 0, -49), FVector(4.f, 10.5f, 0.04f), A + Spir(r) + MzSpAlfa + 90.f);
+	if (!MzNastro) for (float A : { 45.f, 135.f, 225.f, 315.f }) for (float r = RG + 300.f; r < RMura - 600.f; r += 1000.f * FMath::Cos(FMath::DegreesToRadians(MzSpAlfa))) Add(IStrada, BPol(r, A + Spir(r)) + FVector(0, 0, -49), FVector(2.8f, 10.5f, 0.04f), A + Spir(r) + MzSpAlfa + 90.f);   /* i vicoli a spirale tra un braccio e l altro */
+	if (!MzNastro) for (float Rr : { AnelloA, AnelloB }) { const int32 N = FMath::CeilToInt(2.f * PI * Rr / 1000.f); for (int32 k = 0; k < N; k++) Add(IStrada, BPol(Rr, k * 360.f / N) + FVector(0, 0, -49), FVector(10.5f, 4.f, 0.04f), k * 360.f / N + 90.f); }
 	auto SuStrada = [&](const FVector& P, float Margine) {
 		const FVector Dv = P - BGola; const float Rr = Dv.Size2D(); const float A = FMath::RadiansToDegrees(FMath::Atan2(Dv.Y, Dv.X));
-		for (float Ar : { 0.f, 90.f, 180.f, 270.f, 360.f, -90.f }) if (FMath::Abs(FMath::DegreesToRadians(A - Ar)) * Rr < 450.f + Margine) return true;
+		for (float Ar : { 0.f, 90.f, 180.f, 270.f, 45.f, 135.f, 225.f, 315.f }) if (FMath::Abs(FMath::DegreesToRadians(FMath::FindDeltaAngleDegrees(A, Ar + Spir(Rr)))) * Rr * FMath::Cos(FMath::DegreesToRadians(MzSpAlfa)) < (FMath::Fmod(Ar, 90.f) > 1.f ? 330.f : 450.f) + Margine && (FMath::Fmod(Ar, 90.f) < 1.f || Rr < RMura - 600.f)) return true;   /* distanza dal braccio di spirale */
 		return FMath::Abs(Rr - AnelloA) < 300.f + Margine || FMath::Abs(Rr - AnelloB) < 300.f + Margine; };
 	// ---- 5) LA CORTE: le mura cingono solo il quartiere dei nobili, attorno al castello (a nord-est, sul cerchio esterno).
 	//         Il resto della città è aperto: dalle strade radiali si esce nei campi da ogni parte. Una porta sola, verso la Gola, con le guardie
@@ -255,7 +264,7 @@ void AGolaGameMode::BuildBorgo(TSet<FIntPoint>& Used, TFunctionRef<void(FVector,
 	  Cartello(Pt + Dg * 700.f + Lt * 500.f, TEXT("luogo:servizio"), TEXT("La Corte — il quartiere dei nobili, attorno al castello. Le guardie lasciano passare chi ha affari a palazzo"));
 	  // le uscite verso la campagna restano dove finiscono le quattro strade (niente mura: solo un cippo)
 	  const float Porte[4] = { 90.f, 270.f, 0.f, 180.f };
-	  for (int32 s2 = 0; s2 < 4; s2++) { Prop(CylMesh, BPol(RMura, Porte[s2] + 2.5f) + FVector(0, 0, 90), FVector(0.8f, 0.8f, 1.8f), FLinearColor(0.45f, 0.42f, 0.38f)); CityDoors.Add(FString::Printf(TEXT("porta_%d"), s2), BPol(RMura, Porte[s2])); } }
+	  for (int32 s2 = 0; s2 < 4; s2++) { Prop(CylMesh, BPol(RMura, Porte[s2] + Spir(RMura) + 2.5f) + FVector(0, 0, 90), FVector(0.8f, 0.8f, 1.8f), FLinearColor(0.45f, 0.42f, 0.38f)); CityDoors.Add(FString::Printf(TEXT("porta_%d"), s2), BPol(RMura, Porte[s2] + Spir(RMura))); } }
 	// ---- 6) I LOTTI, ad anelli: più sei vicino alla Gola più sei povero. Le case guardano la voragine.
 	TArray<TPair<FVector, float>> Occ;   // edifici speciali, piazze, servizi: lì non si costruisce
 	for (const auto& Kv : CityDoors) if (!Kv.Key.StartsWith(TEXT("porta_"))) { static const TSet<FString> Grandi = { TEXT("arena"), TEXT("giardini"), TEXT("cimitero"), TEXT("caserma"), TEXT("addestramento"), TEXT("stalla_grande"), TEXT("mulino"), TEXT("teatro"), TEXT("tempio") };
@@ -270,8 +279,8 @@ void AGolaGameMode::BuildBorgo(TSet<FIntPoint>& Used, TFunctionRef<void(FVector,
 	for (float r = RG + 1500.f; r < RMura - 1100.f; r += 1450.f, Anello++) {
 		const int32 N = FMath::Max(8, FMath::FloorToInt(2.f * PI * r / 1850.f));
 		for (int32 k = 0; k < N; k++) {
-			const float A = (k + (Anello % 2) * 0.5f) * 360.f / N; const FVector P = BPol(r, A); if (!Libero(P)) continue;
-			const FVector Dc = (BGola - P).GetSafeNormal2D(); const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(Dc.X, -Dc.Y));   // la porta (-Y del modello) verso la Gola
+			const float A = (k + (Anello % 2) * 0.5f) * 360.f / N + Spir(r); const FVector P = BPol(r, A); if (!Libero(P)) continue;
+			const FVector Dc = (BGola - P).GetSafeNormal2D(); const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(Dc.X, -Dc.Y)) + 18.f;   // la porta (-Y del modello) verso la Gola
 			const float Roll = R.FRand();
 			if (r < AnelloA) {   // I VICOLI BASSI: baracche addossate tutt'intorno all'orlo, panni stesi, niente verde
 				for (int32 q = -1; q <= 1; q += 2) { const FVector Pq = P + FVector(-Dc.Y, Dc.X, 0) * (q * 420.f); HouseInst(IBar, Baracca, Pq, FVector(R.FRandRange(0.8f, 1.f)), Yaw + R.FRandRange(-12.f, 12.f)); Home(Pq + Dc * 330.f); }
@@ -304,7 +313,7 @@ void AGolaGameMode::BuildBorgo(TSet<FIntPoint>& Used, TFunctionRef<void(FVector,
 		}
 	}
 	// ---- 6a) (20 nov) I VICOLI tra un anello di case e l'altro: davanti alle porte un acciottolato largo 4,6 m (fango nei bassifondi). Prima era terra nuda.
-	if (bCaseProc) for (float r = RG + 1500.f; r < RMura - 1100.f; r += 1450.f) {
+	if (bCaseProc && !MzNastro) for (float r = RG + 1500.f; r < RMura - 1100.f; r += 1450.f) {
 		const float Rv = r - 725.f; const int32 N = FMath::CeilToInt(2.f * PI * Rv / 800.f);
 		for (int32 k = 0; k < N; k++) { const float A = k * 360.f / N; const FVector Pv = BPol(Rv, A);
 			bool bDentro = false; for (const auto& O : Occ) if (FVector::DistSquared2D(O.Key, Pv) < FMath::Square(O.Value - 200.f)) { bDentro = true; break; } if (bDentro) continue;
@@ -400,7 +409,8 @@ void AGolaGameMode::BuildBorgo(TSet<FIntPoint>& Used, TFunctionRef<void(FVector,
 				const float Ang = Rv.FRandRange(0.f, 360.f), Rr = Rv.FRandRange(RG + 700.f, RMura + 2500.f); const FVector Pv = BPol(Rr, Ang);
 				if (SuStrada(Pv, 260.f)) continue; if (FMath::Abs(Pv.X) < 3400.f && Pv.Y > -3400.f && Pv.Y < 3400.f) continue;   /* (13 nov) niente sterpaglia dentro la piazza vecchia né davanti alle sue porte */
 				bool bVicina = false; for (const FVector& HhV : CityHomes) if (FVector::DistSquared2D(HhV, Pv) < 650.f * 650.f) { bVicina = true; break; } if (bVicina) continue;
-				if (FVector::Dist2D(Pv, Corte) < RCorte - 300.f && Rv.FRand() < 0.7f) continue;   // nella Corte dei nobili il verde è curato: poca sterpaglia
+				if (FVector::Dist2D(Pv, Corte) < RCorte - 300.f && Rv.FRand() < 0.7f) continue;
+				{ extern bool GolaStagnoDentro(float, float, float); if (GolaStagnoDentro(Pv.X, Pv.Y, 700.f)) continue; }   /* (22 nov) lo stagno ha la sua riva (GolaStagno.cpp) */   // nella Corte dei nobili il verde è curato: poca sterpaglia
 				CV->AddInstance(FTransform(FRotator(0, Rv.FRandRange(0.f, 360.f), 0), Pv + FVector(0, 0, -3.f), FVector(Rv.FRandRange(V.S0, V.S1)))); Messi++; } }
 		UE_LOG(LogTemp, Log, TEXT("[Gola] vegetazione cupa di Soglia: %d piante"), Messi); } }
 	CityDoors.Add(TEXT("campi"), CampiPos.Num() ? CampiPos[0] : BPol(RMura + 4000.f, 270.f));

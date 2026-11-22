@@ -224,3 +224,6 @@ void GolaCasaLotto(int32 Tipo, const FVector& P, float Yaw, uint32 Seme) {
 }
 /* (20 nov) gli edifici speciali fatti con un modello (chiesa, torre, stalla): occupano il loro rettangolo, le file del borgo li evitano */
 void GolaCasaOccupa(const FVector& P, float Yaw, float Larg, float Prof) { if (GCk.bPronto) GCkImpronte.Add(CkImpronta(P, Yaw, Larg, Prof, 0.f)); }
+
+// (22 nov) per chi costruisce dopo le case (baracche dei Bassifondi): il rettangolo è libero da case ed edifici speciali?
+bool GolaCasaLibera(const FVector& P, float Yaw, float Larg, float Prof, float Margine) { return CkLibero(CkImpronta(P, Yaw, Larg, Prof, Margine), GCkImpronte.Num()); }

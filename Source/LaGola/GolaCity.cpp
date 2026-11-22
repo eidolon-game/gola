@@ -87,7 +87,7 @@ namespace {
 		{ TEXT("piacere"), TEXT("La Casa del Peccato"), 7, 2, FVector(7, 6, 3.4f), FLinearColor(0.5f, 0.18f, 0.3f) },
 		// POPOLO (sud): la casa del protagonista è vicino alla piazza
 		{ TEXT("canne"), TEXT("Bottega delle Canne — canne da pesca"), 1, 1, FVector(4, 4, 2.4f), FLinearColor(0.4f, 0.32f, 0.2f) },
-		{ TEXT("pesca"), TEXT("Stagno del Sale — si pesca solo con la canna"), 0, 1, FVector(14, 12, 0.2f), FLinearColor(0.15f, 0.25f, 0.3f) },
+		{ TEXT("pesca"), TEXT("Stagno del Sale — si pesca solo con la canna"), 0, 1, FVector(26, 22, 0.2f), FLinearColor(0.15f, 0.25f, 0.3f) },
 		{ TEXT("taverna"), TEXT("Taverna del Mulo Zoppo — alcol e piatti della Gola"), 5, 2, FVector(8, 6, 3.0f), FLinearColor(0.38f, 0.26f, 0.15f) },
 		{ TEXT("casa_mia"), TEXT("Casa tua"), 3, 3, FVector(6, 5, 2.8f), FLinearColor(0.45f, 0.38f, 0.3f) },
 		{ TEXT("orfanotrofio"), TEXT("Ospizio della Gola"), 4, 1, FVector(8, 6, 3), FLinearColor(0.5f, 0.48f, 0.42f) },
@@ -338,18 +338,14 @@ void AGolaGameMode::BuildCityDistricts(TFunctionRef<void(FVector, FVector, const
 			for (int32 t = 0; t < 4; t++) { const FVector T = C + FVector((t & 1) ? 1050.f : -1050.f, (t & 2) ? 1050.f : -1050.f, 0.f); if (Torre) Prop(Torre, T, FVector(1.8f), FLinearColor(1, 1, 1, 0)); else Prop(CylMesh, T + FVector(0, 0, 600), FVector(3.5f, 3.5f, 12.f), L.Wall); }
 			for (int32 s = 0; s < 4; s++) { if (s == 1) continue; const FVector Off = s == 0 ? FVector(0, 1050, 0) : s == 2 ? FVector(1050, 0, 0) : FVector(-1050, 0, 0); Prop(CubeMesh, C + Off + FVector(0, 0, 250), s == 0 ? FVector(21, 1.2f, 5) : FVector(1.2f, 21, 5), L.Wall); }
 		} else if (K == TEXT("addestramento") || K == TEXT("arena") || K == TEXT("giardini") || K == TEXT("cimitero") || K == TEXT("alimentari") || K == TEXT("mercatonero") || K == TEXT("pesca")) {   // spazi aperti
-			Prop(CubeMesh, C + FVector(0, 0, -45), FVector(L.Size.X, L.Size.Y, 0.15f), L.Wall);
+			if (K != TEXT("pesca")) Prop(CubeMesh, C + FVector(0, 0, -45), FVector(L.Size.X, L.Size.Y, 0.15f), L.Wall);   /* lo stagno non ha la lastra: è la conca del terreno (GolaStagno.cpp) */
 			if (K == TEXT("addestramento")) for (int32 d = 0; d < 6; d++) { Prop(CylMesh, C + FVector(-300 + (d % 3) * 300, d < 3 ? -200 : 200, 90), FVector(0.4f, 0.4f, 1.8f), FLinearColor(0.5f, 0.38f, 0.22f)); }   // manichini
 			if (K == TEXT("addestramento")) for (int32 b = 0; b < 3; b++) Prop(CylMesh, C + FVector(-300 + b * 300, 380, 130), FVector(1.2f, 1.2f, 0.08f), FLinearColor(0.75f, 0.2f, 0.15f))->SetActorRotation(FRotator(90, 0, 0));   // bersagli
 			if (K == TEXT("arena")) for (int32 i = 0; i < 16; i++) { const float a = i / 16.f * 2 * PI; Prop(CubeMesh, C + FVector(FMath::Cos(a) * 560, FMath::Sin(a) * 560, 110), FVector(2.4f, 0.6f, 2.2f), L.Wall)->SetActorRotation(FRotator(0, FMath::RadiansToDegrees(a) + 90, 0)); }
 			if (K == TEXT("cimitero")) for (int32 i = 0; i < 24; i++) Prop(CubeMesh, C + FVector(-400 + (i % 6) * 160, -300 + (i / 6) * 200, 40), FVector(0.5f, 0.15f, 0.8f), FLinearColor(0.4f, 0.4f, 0.42f));
-			if (K == TEXT("pesca")) {   // lo stagno: acqua scura, pontile, barche tirate in secca
-				Prop(CubeMesh, C + FVector(0, 120, -40), FVector(L.Size.X * 0.9f, L.Size.Y * 0.75f, 0.05f), FLinearColor(0.05f, 0.12f, 0.16f));
-				Prop(CubeMesh, C + FVector(0, -280, -20), FVector(1.6f, 4.5f, 0.12f), FLinearColor(0.42f, 0.3f, 0.18f));
-				for (int32 b = 0; b < 3; b++) Prop(CubeMesh, C + FVector(-500 + b * 500, -480, -10), FVector(2.2f, 0.9f, 0.4f), FLinearColor(0.35f, 0.25f, 0.15f))->SetActorRotation(FRotator(0, 15.f * b, 0));
-			}
+						if (K == TEXT("pesca")) { extern void GolaCasaOccupa(const FVector&, float, float, float); GolaCasaOccupa(C, 0.f, 3600.f, 3200.f); }   /* (22 nov) acqua, riva e pontile li fa GolaStagno.cpp dopo il terreno; qui solo l'impronta, perché le case non ci finiscano dentro */
 			if (K == TEXT("alimentari") || K == TEXT("mercatonero")) if (UStaticMesh* B = Env(TEXT("Soglia_Bancarella"))) for (int32 i = 0; i < 6; i++) Prop(B, C + FVector(-350 + (i % 3) * 350, i < 3 ? -200 : 200, 0), FVector(1), FLinearColor(1, 1, 1, 0));
-			AActor* Mark = Prop(CubeMesh, C + FVector(0, -L.Size.Y * 50 - 20, 60), FVector(0.6f, 0.2f, 1.2f), FLinearColor(0.3f, 0.22f, 0.12f), false);
+			AActor* Mark = Prop(CubeMesh, C + FVector(K == TEXT("pesca") ? 190.f : 0.f, -L.Size.Y * 50 - 20, 60), FVector(0.6f, 0.2f, 1.2f), FLinearColor(0.3f, 0.22f, 0.12f), false);
 			Interactables.Add({Mark, FString(TEXT("luogo:")) + K, FString(L.Label)});
 		} else House(C, L.Size, L.Kind, L.Label, L.Wall);
 		CityDoors.Add(K, C + FVector(0, -L.Size.Y * 50 - 120, 0));
