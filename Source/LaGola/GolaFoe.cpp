@@ -295,12 +295,24 @@ void AGolaFoe::UpdateAnim(float Dt) {
 	// i grossi si sentono arrivare: tonfi al ritmo del passo (più grave quanto più è grande)
 	if (Spd > 15.f && (Def.Scale > 1.5f || bBoss)) { FoeStepT -= Dt; if (FoeStepT <= 0.f) { FoeStepT = FMath::Clamp(240.f / Spd, 0.35f, 0.9f); GolaSfx(this, TEXT("Passo"), GetActorLocation() - FVector(0, 0, 80), FMath::Min(1.f, 0.3f * Def.Scale), FMath::Clamp(1.1f - Def.Scale * 0.25f, 0.4f, 0.9f), 0.1f); } } else FoeStepT = 0.f;
 }
+/* (22 nov) IL RATTO VERO: Brendon, "mostri che non hanno manco i colori della pelle, ' terribile". Il ratto di sale era un gatto bianco low-poly.
+   Ora e il ratto fotogrammetrico di Poly Haven (street_rat, CC0) con un animazione procedurale nel Tick: corsa a sobbalzi, annusare da fermo,
+   impennata prima del morso, tremito quando e colpito, zampe all aria da morto. */
+UStaticMesh* GolaMeshPH(const FString& Id);   // GolaAssetReali.cpp
+static UStaticMesh* GfRattoMesh = nullptr; static FVector GfRattoPos = FVector::ZeroVector; static FRotator GfRattoRot = FRotator::ZeroRotator;
 void AGolaFoe::Build() {
+	bool bRattoVero = false;
+	if (Def.Name.Contains(TEXT("Ratto")) && !FParse::Param(FCommandLine::Get(), TEXT("rattivecchi"))) { if (!GfRattoMesh) { GfRattoMesh = GolaMeshPH(TEXT("street_rat")); if (GfRattoMesh && !GfRattoMesh->IsRooted()) GfRattoMesh->AddToRoot(); }
+	  if (GfRattoMesh) { const FBox Bb = GfRattoMesh->GetBoundingBox(); const FVector Sz = Bb.GetSize(); const bool bLungoX = Sz.X >= Sz.Y; const float Lung = FMath::Max(1.f, (float)FMath::Max(Sz.X, Sz.Y));
+		const float Rel = 100.f / Lung;   /* x Def.Scale (0,6 il ratto, di piu la Madre) = 60 cm in gioco */
+		GfRattoRot = FRotator(0.f, bLungoX ? 0.f : -90.f, 0.f); GfRattoPos = FVector(0.f, 0.f, -GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() - Bb.Min.Z * Rel);
+		Body->SetStaticMesh(GfRattoMesh); Body->SetRelativeScale3D(FVector(Rel)); Body->SetRelativeLocation(GfRattoPos); Body->SetRelativeRotation(GfRattoRot); Body->SetVisibility(true);
+		Head->SetVisibility(false); GetMesh()->SetVisibility(false); bRigged = false; bRattoVero = true; } }
 	// corpo riggato se esiste l'asset di Blender v4, altrimenti la static mesh di prima
 	CreatureAsset = CreatureFor(BossName.IsEmpty() ? Def.Name : (bEvolved ? BossName : Def.Name)); if (CreatureAsset.IsEmpty()) CreatureAsset = CreatureFor(Def.Name);
 	if (Def.Name == TEXT("Regina delle Succubi") && !CreatureFor(BossName).IsEmpty()) CreatureAsset = CreatureFor(BossName);   // ogni regina ha il suo modello (capelli del suo elemento)
 	if (Def.Name == TEXT("Pesta")) { bRake = (GetTypeHash(this) % 2) == 0; CreatureAsset = bRake ? TEXT("Pesta_Rastrello") : TEXT("Pesta_Scopa"); }
-	if (!CreatureAsset.IsEmpty()) {
+	if (!bRattoVero && !CreatureAsset.IsEmpty()) {
 		// (8 nov) prima i NEMICI PROVVISORI animati (Quaternius CC0, /Game/LaGola/Nemici): si sostituiranno coi modelli veri; poi le creature di prima
 		auto LoadSK = [this](const FString& A) { USkeletalMesh* Sk = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Nemici/%s/SK_%s.SK_%s"), *A, *A, *A), nullptr, LOAD_NoWarn | LOAD_Quiet);
 			if (Sk) { CreatureRoot = TEXT("/Game/LaGola/Nemici"); return Sk; } CreatureRoot = TEXT("/Game/LaGola/Creatures"); return LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/SK_%s.SK_%s"), *A, *A, *A)); };
@@ -315,17 +327,17 @@ void AGolaFoe::Build() {
 			Body->SetVisibility(false); Head->SetVisibility(false); bRigged = true; CurAnim.Empty(); PlayAnim(TEXT("Idle"), true);
 		}
 	}
-	if (!bRigged) if (UStaticMesh* SM = MeshFor(BossName.IsEmpty() ? Def.Name : (bEvolved ? BossName : Def.Name))) { Body->SetStaticMesh(SM); Body->SetRelativeScale3D(FVector(0.6f)); /* FBX da Blender già in cm */ Body->SetRelativeLocation(FVector(0,0,-90)); Head->SetVisibility(false); }
+	if (!bRigged && !bRattoVero) if (UStaticMesh* SM = MeshFor(BossName.IsEmpty() ? Def.Name : (bEvolved ? BossName : Def.Name))) { Body->SetStaticMesh(SM); Body->SetRelativeScale3D(FVector(0.6f)); /* FBX da Blender già in cm */ Body->SetRelativeLocation(FVector(0,0,-90)); Head->SetVisibility(false); }
 	const bool bVelluto = CreatureAsset.StartsWith(TEXT("Succube")) || CreatureAsset.StartsWith(TEXT("Regina_")) || CreatureAsset.StartsWith(TEXT("Cortigiana_")) || CreatureAsset == TEXT("Morrigan") || CreatureAsset == TEXT("Marito") || CreatureAsset == TEXT("Matrona_Velluto");
 	if (bRigged) if (AGolaGameMode* GMt = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) {
 		AGolaGameMode::TexturizeCreature(GetMesh(), GMt->BaseMat, Def.Tint, bVelluto); }   // trama vera su pelle, ossa, stracci (anche sui modelli provvisori: prendono la tinta del mostro)
-	BodyMID = bRigged ? nullptr : Body->CreateAndSetMaterialInstanceDynamic(0);
+	BodyMID = (bRigged || bRattoVero) ? nullptr : Body->CreateAndSetMaterialInstanceDynamic(0);   /* il ratto vero tiene i suoi materiali fotografici */
 	if (BodyMID) BodyMID->SetVectorParameterValue("Color", Def.Tint);
 	if (UMaterialInstanceDynamic* HM = Head->CreateAndSetMaterialInstanceDynamic(0)) HM->SetVectorParameterValue("Color", Def.Tint * 0.6f);
 	RingMID = Ring->CreateAndSetMaterialInstanceDynamic(0);
 	SetActorScale3D(FVector(Def.Scale * (bElite ? 1.25f : 1.f)));
 	// placeholder shape variants (only when no FBX mesh)
-	if (Head->IsVisible() && !bRigged) switch (Def.Shape) {
+	if (Head->IsVisible() && !bRigged && !bRattoVero) switch (Def.Shape) {
 		case 1: Body->SetRelativeScale3D(FVector(1.3f, 1.3f, 1.0f)); break;             // squat beast
 		case 2: Body->SetRelativeScale3D(FVector(0.5f, 0.5f, 2.2f)); break;             // tall spirit
 		case 3: Head->SetRelativeScale3D(FVector(0.9f)); break;                           // big head (Annis)
@@ -488,7 +500,15 @@ void GolaBossRequisitoTick(class AGolaFoe* F, float Dt);   /* GolaBossVita.cpp *
 void GolaBossVelocita(class AGolaFoe* F);   /* GolaBossVita.cpp: il padrone è più veloce di tutti i mostri del suo piano */
 
 void GolaBossFirmaTick(AGolaFoe* F, float Dt);   /* GolaBossFirme.cpp */
-void AGolaFoe::Tick(float Dt) { GOLA_PROF("Mostri"); GfCaricaTick(this, Dt); if ((bBoss || bMini) && !bDead) GolaBossFirmaTick(this, Dt);
+void AGolaFoe::Tick(float Dt) { GOLA_PROF("Mostri");
+	if (GfRattoMesh && Body && Body->GetStaticMesh() == GfRattoMesh && Body->IsVisible()) {   /* il ratto vero: animazione procedurale */
+		const float MzV = GetVelocity().Size2D(); const float MzT = GetWorld()->GetTimeSeconds() + (GetUniqueID() % 97) * 0.173f; float MzP = 0.f, MzR = 0.f, MzZ = 0.f, MzX = 0.f;
+		if (bDead) { MzR = 165.f; MzZ = 14.f; }
+		else { if (MzV > 15.f) { const float F = 14.f + MzV / 45.f; const float A = FMath::Min(1.f, MzV / 320.f); MzZ = FMath::Abs(FMath::Sin(MzT * F)) * 7.f * A; MzP = FMath::Sin(MzT * F * 2.f) * 7.f * A; }
+		  else { MzP = FMath::Sin(MzT * 9.f) * 1.5f + (FMath::Frac(MzT * 0.35f) < 0.15f ? -8.f : 0.f); }   /* annusa, ogni tanto alza il muso */
+		  if (Windup > 0.f) { MzP = -22.f; MzX = -12.f; MzZ = 6.f; }   /* si impenna prima del morso */
+		  if (StaggerT > 0.f) MzR = FMath::Sin(MzT * 45.f) * 12.f; }
+		Body->SetRelativeRotation((FRotator(MzP, 0.f, MzR).Quaternion() * GfRattoRot.Quaternion()).Rotator()); Body->SetRelativeLocation(GfRattoPos + FVector(MzX, 0.f, MzZ)); } GfCaricaTick(this, Dt); if ((bBoss || bMini) && !bDead) GolaBossFirmaTick(this, Dt);
 	Super::Tick(Dt);
 	if ((bBoss || bMini || Def.Scale > 1.5f) && GetMesh()) if (APlayerController* CPcf = UGameplayStatics::GetPlayerController(this, 0)) if (CPcf->PlayerCameraManager) {   /* (13 nov) la camera dentro un mostro gigante (le ossa di Gashadokuro riempivano lo schermo): il corpo sparisce finché la camera non ne esce */
 		static TSet<TWeakObjectPtr<AGolaFoe>> Nascosti; const FBoxSphereBounds Bc = GetMesh()->Bounds; const FVector Cc = CPcf->PlayerCameraManager->GetCameraLocation();
