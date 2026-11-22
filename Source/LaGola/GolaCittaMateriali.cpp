@@ -63,6 +63,10 @@ void GolaCittaMateriali(TArray<AActor*>& FloorActors, UObject* Outer)
 			const FString Mn = SM->GetName(); if (!Mn.StartsWith(TEXT("SM_Soglia")) && !Mn.StartsWith(TEXT("SM_Borgo")) && !Mn.Contains(TEXT("Casa"))) continue;   // solo i modelli del vecchio kit della città
 			for (int32 i = 0; i < C->GetNumMaterials(); i++) { UMaterialInterface* M = C->GetMaterial(i); if (!M) continue; const FString N = M->GetName().ToLower();
 				if (N.StartsWith(TEXT("materialinstancedynamic"))) continue;   // già sostituito / colorato dal codice
+				if (Mn.Contains(TEXT("Torre")) || Mn.Contains(TEXT("Chiesa")) || Mn.Contains(TEXT("Castell")) || Mn.Contains(TEXT("Mura"))) {   /* (22 nov) torri, chiesa, castello: pietra squadrata scura e ardesia (con l intonaco chiaro sembravano di plastica accanto alle case vere) */
+					const bool bTetto = N.Contains(TEXT("tett")) || N.Contains(TEXT("roof")) || N.Contains(TEXT("tegol")) || N.Contains(TEXT("coppi")) || N.Contains(TEXT("tile")); const bool bMuro = !bTetto && (N.Contains(TEXT("intonac")) || N.Contains(TEXT("plaster")) || N.Contains(TEXT("muro")) || N.Contains(TEXT("wall")) || N.Contains(TEXT("pietr")) || N.Contains(TEXT("stone")) || N.Contains(TEXT("marmo")) || N.Contains(TEXT("bianco")) || N.Contains(TEXT("calce")));
+					if (bTetto || bMuro) { const FString Kt = (bTetto ? TEXT("#tetto_torre") : TEXT("#muro_torre")); UMaterialInterface** Gt = Fatti.Find(Kt); UMaterialInterface* Mt = Gt ? *Gt : (bTetto ? GcmPBR(Outer, TEXT("roof_slates_02"), 220.f, FLinearColor(0.5f, 0.5f, 0.52f)) : GcmPBR(Outer, TEXT("medieval_blocks_05"), 280.f, FLinearColor(0.62f, 0.62f, 0.62f)));
+						if (!Gt) Fatti.Add(Kt, Mt); if (Mt) { C->SetMaterial(i, Mt); Cambiati++; continue; } } }
 				UMaterialInterface** Gia = Fatti.Find(N); if (Gia) { if (*Gia) { C->SetMaterial(i, *Gia); Cambiati++; } continue; }
 				UMaterialInterface* Nuovo = nullptr;
 				for (const FRegola& R : Regole) { bool bOk = false; for (const TCHAR* K : R.Chiavi) if (N.Contains(K)) { bOk = true; break; } if (bOk) { Nuovo = GcmPBR(Outer, R.Id, R.Scala, R.Tinta); break; } }
