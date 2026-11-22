@@ -68,7 +68,10 @@ void GolaAlberiViviPiano(UWorld* W, TArray<AActor*>& FloorActors, const TArray<F
 	UMaterialInterface* Bagliore = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/VFX/M_VFX_Additivo.M_VFX_Additivo"));
 	FRandomStream R(F * 7717 + 3); const int32 N = 3 + (F % 3);
 	TArray<FVector> Presi;
-	for (int32 t = 0; t < 400 && Presi.Num() < N; t++) {
+	{ extern void GolaSezioniGruppi(TCHAR, float, TArray<FVector2D>&, TArray<float>&); TArray<FVector2D> MzG; TArray<float> MzR; GolaSezioniGruppi(TEXT('*'), 400.f, MzG, MzR);   /* (22 nov) piani a sezioni: gli alberi di sale stanno dove li ha disegnati la pianta */
+	  for (int32 k = 0; k < MzG.Num() && k < 10; k++) Presi.Add(FVector(MzG[k].X, MzG[k].Y, 0.f)); }
+	const bool bMzPianta = Presi.Num() > 0;
+	for (int32 t = 0; t < 400 && Presi.Num() < N && !bMzPianta; t++) {
 		const FVector C = Centri[R.RandRange(0, Centri.Num() - 1)]; bool bOk = true;
 		for (const FVector& Q : Presi) if (FVector::Dist2D(Q, C) < 3500.f) { bOk = false; break; }
 		if (bOk) Presi.Add(C);

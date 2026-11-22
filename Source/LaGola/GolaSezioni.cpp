@@ -14,6 +14,7 @@ void GolaStanzeArredoAggiungi(FIntPoint T, TCHAR C);   // GolaStanze.cpp
 
 namespace {
 constexpr int32 GszL = 20;
+TMap<TCHAR, TArray<FVector2D>> GszPunti;   // caselle speciali dell ultimo piano a sezioni, in coordinate del mondo (x,y)
 struct FGszSez { FString Nome, Ruolo; TArray<FString> R; };
 TMap<int32, TArray<FGszSez>> GszPerBlocco; TSet<int32> GszLetti;
 const TCHAR* GszFile(int32 Blocco) { return Blocco == 0 ? TEXT("sezioni_cripte.txt") : nullptr; }
@@ -40,7 +41,7 @@ TCHAR GszCella(const FGszSez& S, int32 Rot, bool bSpec, int32 x, int32 y)
 	if (bSpec) sx = GszL - 1 - sx;
 	return S.R[sy][sx];
 }
-bool GszPieno(TCHAR C) { return C == TEXT('#') || C == TEXT('o') || C == TEXT('C') || C == TEXT('V') || C == TEXT(' '); }
+bool GszPieno(TCHAR C) { return C == TEXT('#') || C == TEXT('o') || C == TEXT('V') || C == TEXT(' '); }   /* la colonna di sale C e un oggetto (GolaSezioniPunti), non un blocco di muri */
 // porte della variante, dai bordi: 0 N (y=0), 1 E (x=19), 2 S (y=19), 3 O (x=0)
 uint8 GszPorte(const FGszSez& S, int32 Rot, bool bSpec)
 {
@@ -54,6 +55,7 @@ uint8 GszPorte(const FGszSez& S, int32 Rot, bool bSpec)
 
 bool GolaSezioniPiano(TArray<uint8>& Map, TArray<uint8>& ZoneMap, TArray<FIntRect>& Rooms, TArray<FIntRect>& ZoneRects, int32 MapN, int32 F)
 {
+	GszPunti.Reset();
 	const int32 Blocco = FMath::Clamp((F - 1) / 10, 0, 9); GszLeggi(Blocco);
 	const TArray<FGszSez>* Tutte = GszPerBlocco.Find(Blocco); if (!Tutte || Tutte->Num() < 4) return false;
 	TArray<int32> Acc, Are, Aff, Usc; for (int32 i = 0; i < Tutte->Num(); i++) { const FString& Ru = (*Tutte)[i].Ruolo; (Ru == TEXT("accampamento") ? Acc : Ru == TEXT("uscita") ? Usc : Ru == TEXT("affaccio") ? Aff : Are).Add(i); }
@@ -92,7 +94,8 @@ bool GolaSezioniPiano(TArray<uint8>& Map, TArray<uint8>& ZoneMap, TArray<FIntRec
 		for (int32 y = 0; y < GszL; y++) for (int32 x = 0; x < GszL; x++) { const int32 gx = B.X + x, gy = B.Y + y; if (gx < 1 || gy < 1 || gx >= MapN - 1 || gy >= MapN - 1) continue;
 			const TCHAR Ch = GszCella(S, P.Rot, P.bSpec, x, y); if (GszPieno(Ch)) continue;
 			Map[Ix(gx, gy)] = 1; ZoneMap[Ix(gx, gy)] = (uint8)(z + 1);
-			if (Ch == TEXT('T') || Ch == TEXT('B') || Ch == TEXT('L') || Ch == TEXT('A') || Ch == TEXT('S')) GolaStanzeArredoAggiungi(FIntPoint(gx, gy), Ch); }
+			if (Ch == TEXT('T') || Ch == TEXT('B') || Ch == TEXT('L') || Ch == TEXT('A') || Ch == TEXT('S')) GolaStanzeArredoAggiungi(FIntPoint(gx, gy), Ch);
+			if (Ch == TEXT('~') || Ch == TEXT('*') || Ch == TEXT('C') || Ch == TEXT('R')) GszPunti.FindOrAdd(Ch).Add(FVector2D((gx - MapN / 2) * 260.f, (gy - MapN / 2) * 260.f)); }
 		const FIntRect R(B, B + FIntPoint(GszL, GszL)); Rooms.Add(R); ZoneRects.Add(R); }
 	// collegamenti: chi non e raggiungibile dall'accampamento viene unito al vicino gia raggiunto con una strettoia attraverso i bordi
 	TSet<FIntPoint> Visti; TArray<FIntPoint> Coda; Coda.Add(Start); Visti.Add(Start);
@@ -116,4 +119,18 @@ bool GolaSezioniPiano(TArray<uint8>& Map, TArray<uint8>& ZoneMap, TArray<FIntRec
 	FString Nomi; for (const FIntPoint& Q : Seq) Nomi += (*Tutte)[Posti[Q].S].Nome + TEXT(" / ");
 	UE_LOG(LogTemp, Log, TEXT("[SEZIONI] piano %d: %d sezioni, %d strettoie scavate: %s"), F, Seq.Num(), Scavati, *Nomi);
 	return true;
+}
+
+// le caselle speciali dell'ultimo piano a sezioni (salamoia ~, alberi di sale *, colonna di sale C, raccolta R), in coordinate del mondo
+const TArray<FVector2D>* GolaSezioniPunti(TCHAR C) { return GszPunti.Find(C); }
+void GolaSezioniAzzera() { GszPunti.Reset(); }
+// gruppi di caselle vicine (entro Dist): centro e raggio di ognuno
+void GolaSezioniGruppi(TCHAR C, float Dist, TArray<FVector2D>& Centri, TArray<float>& Raggi)
+{
+	Centri.Reset(); Raggi.Reset(); const TArray<FVector2D>* P = GszPunti.Find(C); if (!P) return;
+	TArray<int32> Gr; Gr.Init(-1, P->Num()); int32 Ng = 0;
+	for (int32 i = 0; i < P->Num(); i++) { if (Gr[i] >= 0) continue; Gr[i] = Ng; TArray<int32> Coda; Coda.Add(i);
+		while (Coda.Num()) { const int32 a = Coda.Pop(); for (int32 j = 0; j < P->Num(); j++) if (Gr[j] < 0 && FVector2D::Distance((*P)[a], (*P)[j]) <= Dist) { Gr[j] = Ng; Coda.Add(j); } } Ng++; }
+	for (int32 g = 0; g < Ng; g++) { FVector2D S(0, 0); int32 N = 0; for (int32 i = 0; i < P->Num(); i++) if (Gr[i] == g) { S += (*P)[i]; N++; } S /= FMath::Max(1, N);
+		float R = 0.f; for (int32 i = 0; i < P->Num(); i++) if (Gr[i] == g) R = FMath::Max(R, (float)FVector2D::Distance(S, (*P)[i])); Centri.Add(S); Raggi.Add(R + 150.f); }
 }
