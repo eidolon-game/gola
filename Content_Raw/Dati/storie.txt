@@ -1902,3 +1902,71 @@ dialogo giudice
 @battute sela
 [esito pastore=pastore_partita] La pecora con gli occhi di bambina? (Pausa lunga.) Gli elfi la chiamano "la lana del ritorno". Qualcuno, laggiù, manda i suoi a vedere il cielo. Non è un buon segno.
 [flag stelle_bambino] Un bambino nel pozzo a cui mancano le stelle. (Guarda in alto.) Nessun bambino dovrebbe aver bisogno di qualcuno che gliele racconti. Nessuno.
+
+@storia lavandaie | La camicia che torna pulita
+# Idea (22 nov): le lavandaie del lavatoio lavano anche i vestiti dei Discensori morti, per le famiglie. Una camicia di un morto torna ogni settimana nel mucchio,
+# sporca di sale fresco della Gola. Nessuno la porta. Chi la porta è vivo, o finge di essere morto, o è un altro che indossa i suoi panni.
+avvio giorno>=2 !flag lavandaie_fine
+comparsa nella | Nella del Lavatoio | Umano_02_DonnaAdulta | lavatoio | 7-16
+comparsa tobia | Un uomo col cappuccio | Umano_01_UomoAdulto | assente | 0-0
+
+@fase 1 | Al lavatoio le donne parlano a bassa voce di una camicia che non dovrebbe esserci.
+dialogo nella
+1. Nella del Lavatoio: Discensore. Guarda qui. (Ti mostra una camicia di lana grigia, col nome ricamato sul colletto: "Corrado".) Corrado è caduto al trentesimo piano due inverni fa. La sua camicia torna nel mio mucchio ogni settimana. Sporca di sale fresco.
+  - Qualcuno ve la porta di nascosto. -> 2
+  - Magari è un altro Corrado. -> 3
+  - Non sono affari miei. -> fine {rimanda}
+2. Nella del Lavatoio: Di notte, quando non c'è nessuno. Io non dormo più. Se fosse lui, vivo, sua moglie si è risposata. Se fosse un altro... perché la camicia di un morto?
+  - Stanotte resto io a guardare il lavatoio. -> fine {fase 2}
+3. Nella del Lavatoio: Con quel ricamo? L'ha fatto sua moglie. Riconoscerei i suoi punti in mezzo a mille.
+  - Stanotte resto io a guardare il lavatoio. -> fine {fase 2}
+
+@fase 2 | Aspetta al lavatoio, di notte, chi porta la camicia di Corrado.
+quando luogo lavatoio ore 22-4 {comparsa tobia lavatoio fase 3}
+
+@fase 3 | Un uomo incappucciato posa la camicia nel mucchio, sporca di sale. Parlagli prima che scappi.
+dialogo tobia
+1. Un uomo col cappuccio: (Fa un passo indietro.) Non sono un ladro. La lascio, non la prendo. (Si toglie il cappuccio: non è Corrado. È più giovane, con la stessa mascella.) Sono Tobia. Suo fratello.
+  - Perché porti i vestiti di un morto nella Gola? -> 2
+  - Sua moglie crede che sia lui. -> 3
+2. Un uomo col cappuccio: Perché giù, al trentesimo, c'è uno che lo conosceva. Un mostro che parla. Mi chiama "Corrado" e mi lascia passare. Con la sua camicia addosso torno vivo. Senza, no. Ogni settimana scendo a cercarlo: se è ancora laggiù, da qualche parte, lo riporto su.
+  - Corrado è morto, Tobia. -> 4
+  - Ti aiuto a cercarlo. -> fine {fine lavandaie_cerca flag tobia_al_trenta affinita nella +10 voce "Tobia il fratello di Corrado non porta più la camicia al lavatoio. Dice che adesso giù non scende da solo."}
+3. Un uomo col cappuccio: Lo so. Per questo la porto al lavatoio e non a casa. Lei non deve sapere niente finché non ho una risposta.
+  - Glielo dirò io, con calma. -> fine {fine lavandaie_vedova affinita nella +5 onore +3 voce "La vedova di Corrado ha ricamato un altro nome su una camicia nuova. Quello di Tobia."}
+  - Il segreto resta tra noi. -> 2
+4. Un uomo col cappuccio: (A lungo non dice niente.) Allora chi è quello che mi chiama col suo nome?
+  - Non lo so. Ma non scendere più con i suoi vestiti. -> fine {fine lavandaie_smette onore +2 voce "Al lavatoio non arriva più la camicia del morto. Nella dice che le manca, quasi."}
+  - Andiamo a scoprirlo insieme. -> fine {fine lavandaie_cerca flag tobia_al_trenta affinita nella +10}
+
+@storia cordaio | Le corde tagliate a metà
+# Idea (22 nov): il cordaio del mercato fa le corde per la Gilda. Da un mese qualcuno le taglia a metà dello spessore, di notte, all'argano:
+# reggono il primo giorno e cedono al terzo. Due Discensori sono già caduti. Il colpevole non è chi ci si aspetta.
+avvio giorno>=4 !flag cordaio_fine
+comparsa mariano | Mariano il Cordaio | Umano_01_UomoAdulto | mercato | 8-18
+comparsa garzone | Il garzone dell'argano | Umano_05_Ragazzo | assente | 0-0
+
+@fase 1 | Il cordaio del mercato ti ferma: le sue corde cedono, e non è colpa sua.
+dialogo mariano
+1. Mariano il Cordaio: Discensore! Tu scendi, vero? Allora guarda questa. (Ti porge un capo di canapa: è tagliato pulito a metà dello spessore, poi sfilacciato a mano per sembrare usura.) Le mie corde reggono un bue. Questa l'hanno ritrovata dopo che Ser Basco è caduto.
+  - Chi può arrivare alle corde della Gilda? -> 2
+  - Forse è la Gola che le rode. -> 3
+2. Mariano il Cordaio: Le lascio ogni sera all'argano, nella cassa. Il guardiano dorme, il garzone le arrotola all'alba. Tutti possono, di notte.
+  - Stanotte faccio la guardia all'argano. -> fine {fase 2}
+3. Mariano il Cordaio: La Gola rode, sì. Ma non con un coltello.
+  - Stanotte faccio la guardia all'argano. -> fine {fase 2}
+
+@fase 2 | Di notte, all'argano: scopri chi taglia le corde della Gilda.
+quando luogo argano ore 23-4 {comparsa garzone argano fase 3}
+
+@fase 3 | Il garzone dell'argano è chino sulla cassa delle corde, con un coltellino in mano.
+dialogo garzone
+1. Il garzone dell'argano: (Lascia cadere il coltello.) Non volevo che morisse nessuno! Le taglio poco, solo un po'. Così al terzo giorno si spezzano in alto, quando sono ancora vicini all'orlo. Così tornano su. Così non scendono più.
+  - Due uomini sono caduti, ragazzo. -> 2
+  - Perché non vuoi che scendano? -> 3
+2. Il garzone dell'argano: (Piange.) Erano scesi più in fretta del solito. Hanno usato le corde nuove il primo giorno. Io... io le tagliavo per mio padre.
+  - Raccontami di tuo padre. -> 3
+3. Il garzone dell'argano: Mio padre era un Discensore. È sceso con una corda di Mariano e non è più tornato. Ho pensato: se nessuno scende più, nessun altro figlio aspetta all'argano.
+  - Ti porto dal capitano Dorn. -> fine {fine cordaio_giustizia affinita dorn +10 rep Umani +1 voce "Il garzone dell'argano è nelle segrete. Mariano il cordaio ha chiesto di poterlo vedere. Non per rabbia, dicono."}
+  - Lo dirò a Mariano: decida lui. -> fine {fine cordaio_perdono affinita mariano +15 onore +3 voce "Mariano il cordaio ha preso il garzone come apprendista. Insegna a fare le corde a chi le tagliava."}
+  - Nessuno lo saprà, se smetti oggi. -> fine {fine cordaio_segreto flag garzone_debito voce "Le corde della Gilda non cedono più. Nessuno sa perché, e a nessuno importa chiederlo."}
