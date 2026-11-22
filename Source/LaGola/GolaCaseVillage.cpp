@@ -67,7 +67,8 @@ bool GolaCaseVillagePosa(UWorld* W, TArray<AActor*>& FA, const FVector& P, float
 	// quota: il punto più alto sotto i muri (la casa resta dritta); quanto scende il terreno sotto, lo copre lo zoccolo
 	float Zmax = -1e9f, Zmin = 1e9f;
 	for (int32 k = 0; k < 13; k++) { const float A = k * 2.f * PI / 12.f; const float Rr = k == 12 ? 0.f : K.RaggioMuri * 0.9f; const float H0 = GolaTerrenoAltezza(P.X + FMath::Cos(A) * Rr, P.Y + FMath::Sin(A) * Rr); Zmax = FMath::Max(Zmax, H0); Zmin = FMath::Min(Zmin, H0); }
-	const float Zb = Zmax + 5.f;
+	const float Zb = Zmax + 5.f - FMath::Min(120.f, (Zmax - Zmin) * 0.4f);   /* (22 nov) sui pendii il lato a monte si interra un poco (fino a 1,2 m): lo zoccolo a valle resta basso */
+	if (Zb - Zmin > 350.f) return true;   /* troppo ripido: niente casa (prima veniva uno zoccolo di pietra alto metri che chiudeva la vista) */
 	for (const FGcvPezzo& Pz : K.P) {
 		UHierarchicalInstancedStaticMeshComponent*& G = GcvIst.FindOrAdd(Pz.M);
 		if (!G) { G = NewObject<UHierarchicalInstancedStaticMeshComponent>(H); G->SetStaticMesh(Pz.M); G->SetupAttachment(H->GetRootComponent());
@@ -85,4 +86,32 @@ bool GolaCaseVillagePosa(UWorld* W, TArray<AActor*>& FA, const FVector& P, float
 		GcvZoccolo->AddInstance(FTransform(Ry, FVector(P.X, P.Y, Zb - Hz * 0.5f - 2.f), FVector(L / 100.f, L / 100.f, Hz / 100.f)), true); }
 	GcvPosate++; if (GcvPosate % 25 == 0) { int32 MzTot = 0; for (const auto& Kv : GcvIst) MzTot += Kv.Value->GetInstanceCount(); UE_LOG(LogTemp, Log, TEXT("[CASE] case del villaggio posate: %d (%d pezzi, %d mesh)"), GcvPosate, MzTot, GcvIst.Num()); }
 	return true;
+}
+
+// (22 nov) RIEMPIMENTO: i lotti ad anelli lasciavano quartieri di solo prato (le strade a spirale, i pendii e le sovrapposizioni ne scartano tanti).
+// Dopo il terreno si cercano posti liberi nella città: niente strade (bracci, anelli, vicoli), niente stagno, Gola, Corte; e un test fisico sopra il
+// suolo controlla che lì non ci sia già nulla (edifici speciali, case, alberi, bancarelle). La casa guarda il pozzo.
+bool GolaStagnoDentro(float X, float Y, float Margine);   // GolaStagno.cpp
+void GolaCasaOccupa(const FVector& P, float Yaw, float Larg, float Prof);   // GolaCasaProc.cpp
+bool GolaCasaLibera(const FVector& P, float Yaw, float Larg, float Prof, float Margine);
+void GolaCaseVillageRiempi(UWorld* W, TArray<AActor*>& FA, int32 Quante)
+{
+	if (!W || !GolaCaseVillageAttive()) return;
+	const FVector2D C(0.f, 10500.f); const float RG = 6000.f; FRandomStream R(5150); int32 Messe = 0; int32 NoStr = 0, NoImp = 0, NoFis = 0, NoAltro = 0;
+	for (int32 t = 0; t < 5000 && Messe < Quante; t++) {
+		const float Rr = R.FRandRange(RG + 1700.f, 18300.f), A = R.FRandRange(0.f, 360.f); const uint32 Seme = R.GetUnsignedInt(); const float Rv = GolaCaseVillageRaggio(Seme);
+		const FVector P(C.X + FMath::Cos(FMath::DegreesToRadians(A)) * Rr, C.Y + FMath::Sin(FMath::DegreesToRadians(A)) * Rr, 0.f);
+		bool bNo = false;
+		for (float A0 : { 0.f, 90.f, 180.f, 270.f, 45.f, 135.f, 225.f, 315.f }) { const float As = A0 + 55.f * FMath::Loge(Rr / RG); if (FMath::Abs(FMath::DegreesToRadians(FMath::FindDeltaAngleDegrees(A, As))) * Rr * 0.72f < Rv * 0.7f + 330.f) { bNo = true; break; } }
+		if (bNo || FMath::Abs(Rr - 9850.f) < Rv + 380.f || FMath::Abs(Rr - 14350.f) < Rv + 380.f) { NoStr++; continue; }
+		for (float Rk = RG + 1500.f - 725.f; Rk < 18400.f; Rk += 1450.f) if (FMath::Abs(Rr - Rk) < 200.f + Rv * 0.3f) { bNo = true; break; } if (bNo) { NoStr++; continue; }
+		if (FMath::Abs(P.X) < 4200.f && P.Y > -3800.f && P.Y < 4600.f) continue;   // la piazza vecchia
+		if (GolaStagnoDentro(P.X, P.Y, Rv + 500.f)) continue;
+		const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(C.Y - P.Y, C.X - P.X)) - 90.f;
+		if (!GolaCasaLibera(P, Yaw, Rv * 2.f, Rv * 2.f, 120.f)) { NoImp++; continue; }
+		const float Zc = GolaTerrenoAltezza(P.X, P.Y);
+		FCollisionQueryParams Qp(SCENE_QUERY_STAT(GcvRiempi), false); FCollisionObjectQueryParams Op; Op.AddObjectTypesToQuery(ECC_WorldStatic); Op.AddObjectTypesToQuery(ECC_WorldDynamic);
+		if (W->OverlapAnyTestByObjectType(FVector(P.X, P.Y, Zc + 520.f), FQuat::Identity, Op, FCollisionShape::MakeBox(FVector(Rv + 80.f, Rv + 80.f, 250.f)), Qp)) { NoFis++; continue; }
+		if (GolaCaseVillagePosa(W, FA, P, Yaw, Seme)) { GolaCasaOccupa(P, Yaw, Rv * 2.f, Rv * 2.f); Messe++; } }
+	UE_LOG(LogTemp, Log, TEXT("[CASE] riempimento: %d case del villaggio in piu (scartate: strade %d, impronte %d, ostacoli %d)"), Messe, NoStr, NoImp, NoFis); (void)NoAltro;
 }
