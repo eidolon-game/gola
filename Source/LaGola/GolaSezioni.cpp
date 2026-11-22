@@ -157,7 +157,7 @@ void GolaSezioniArredaBosco(UWorld* W, TArray<AActor*>& FA, int32 F)
 	USceneComponent* Rt = NewObject<USceneComponent>(Host, TEXT("BoscoRoot")); Host->SetRootComponent(Rt); Rt->RegisterComponent(); FA.Add(Host);
 	auto Gruppo = [&](UStaticMesh* M, bool bCol, float Cull, int32 MinLod) -> UHierarchicalInstancedStaticMeshComponent* { if (!M) return nullptr;
 		UHierarchicalInstancedStaticMeshComponent* G = NewObject<UHierarchicalInstancedStaticMeshComponent>(Host); G->SetStaticMesh(M); G->SetupAttachment(Rt); G->SetMobility(EComponentMobility::Movable);
-		G->SetCollisionEnabled(bCol ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision); G->SetCanEverAffectNavigation(bCol); G->SetCullDistances(0, Cull); G->MinLOD = MinLod; G->RegisterComponent(); return G; };
+		G->SetCollisionEnabled(bCol ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision); G->SetCanEverAffectNavigation(bCol); G->SetCullDistances(0, Cull); G->MinLOD = MinLod; G->SetCastShadow(Cull > 8000.f); G->RegisterComponent(); return G; };
 	FRandomStream R(F * 3331 + 7); int32 N = 0;
 	// felci: 3-5 ciuffi per casella
 	if (const TArray<FVector2D>* P = GszPunti.Find(TEXT('f'))) if (UHierarchicalInstancedStaticMeshComponent* G = Gruppo(GolaMeshPH(TEXT("fern_02")), false, 6000.f, 0))
