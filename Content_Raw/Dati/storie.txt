@@ -2535,3 +2535,69 @@ dialogo leandro
   - Cosa farai dell'abito? -> 2
 2. Leandro di Pietrafonda: Dillo alla sarta: l'abito lo voglio lo stesso. Lo porto giù e lo lascio sotto il nome di mio padre. Lui non ne ha mai avuto uno. (Ti stringe il braccio.) Ti devo una discesa, Discensore. Quando ti servirà qualcuno al tuo fianco laggiù, chiamami.
   - (Vai dalla sarta.) -> fine {fine sarta_sogno affinita leandro +30 affinita clotilde +15 oggetto "Ago d'argento di Clotilde" voce "Clotilde la sarta ha cucito il suo seicentounesimo abito, il primo per un uomo che è tornato. Dicono che Leandro di Pietrafonda lo abbia lasciato al cinquantunesimo piano, piegato su una roccia, sotto un nome inciso."}
+
+@storia armaiolo_spada | La spada che pesa di più
+# Idea (22 nov): l'armaiolo deve riforgiare la spada di un Discensore famoso, morto. La vedova vuole che diventi un'arma nuova per il figlio, che scenderà.
+# L'armaiolo scopre che nella lama c'è un messaggio inciso sotto la tempra, leggibile solo scaldandola: il padre non voleva che il figlio scendesse. Scelta: rivelarlo o no.
+avvio giorno>=6 !flag armaiolo_spada_fine
+comparsa dorotea | Dorotea l'armaiola | Umano_02_DonnaAdulta | fucina | 7-19
+
+@fase 1 | All'armeria c'è una spada rotta su un panno di velluto, e l'armaiola non riesce a decidersi a toccarla.
+dialogo dorotea
+1. Dorotea l'armaiola: (Una donna robusta, avambracci bruciacchiati, una treccia arrotolata sotto il fazzoletto. Indica la spada senza guardarla.) Lo sai di chi è? Di Marcello Volta. Rango A. Quello della statua sul molo. La vedova vuole che la rifonda e ne faccia una lama nuova per il figlio, Nico, che compie sedici anni e vuole scendere.
+  - Qual è il problema? -> 2
+  - Un onore, per un'armaiola. -> 2
+2. Dorotea l'armaiola: Ieri l'ho messa nel fuoco per ammorbidirla. Quando è diventata rossa sono comparse delle lettere sotto la tempra. Incise prima di temprarla, da chi l'ha forgiata. (Abbassa la voce.) Le ha incise Marcello stesso. Era stato apprendista fabbro, da ragazzo.
+  - Cosa dicono? -> 3
+3. Dorotea l'armaiola: Si leggono solo col fuoco. Ho visto la prima riga: "Per mio figlio, se mai vorrà questa spada". Poi si è raffreddata e ho avuto paura di andare avanti. Non sono affari miei, quello che un padre scrive a un figlio. Ma se la rifondo, sparisce per sempre.
+  - Scaldiamola insieme e leggiamo. -> 4
+  - Chiama il figlio, deve leggerla lui. -> 5
+
+4. Dorotea l'armaiola: (Esita, poi annuisce. Pompa il mantice finché la lama diventa rossa. Le lettere compaiono una a una, nere nel rosso.) "Per mio figlio, se mai vorrà questa spada. Non la volere. Io sono sceso perché non sapevo fare altro. Tu sai fare tutto. Resta sopra, e diventa vecchio per me." (La lama si scurisce. Dorotea non dice niente per un pezzo.)
+  - Dobbiamo dirlo a Nico. -> 6
+  - Rifondila. Il ragazzo ha diritto di scegliere senza il peso del padre. -> 7
+5. Dorotea l'armaiola: Giusto. È roba sua. (Si toglie il grembiule.) Va' a chiamarlo: sta sempre al molo, sotto la statua del padre. Io intanto tengo il fuoco acceso.
+  - (Vai al molo.) -> fine {fase 2}
+6. Dorotea l'armaiola: Allora chiamalo tu. Io non sono brava con le parole, solo col ferro. Lo trovi al molo, sotto la statua.
+  - (Vai al molo.) -> fine {fase 2}
+7. Dorotea l'armaiola: (Ti guarda con una durezza nuova.) Quindi decidi tu, per lui. Come ha fatto suo padre. (Prende la lama con le tenaglie.) ...Va bene. Ma non chiedermi di essere contenta.
+  - (La lasci lavorare.) -> fine {fine armaiolo_rifusa oggetto "Scheggia della spada di Marcello" karma -1 voce "Nico Volta è sceso nella Gola con una spada nuova, forgiata dalla lama del padre. L'armaiola, dicono, non ha voluto essere pagata."}
+
+@fase 2 | Porta Nico Volta all'armeria, dal molo dove sta la statua del padre.
+comparsa nico | Nico Volta | Umano_05_Ragazzo | argano | 8-20
+dialogo nico
+1. Nico Volta: (Sedici anni, già alto come il padre della statua, lo sguardo di chi si allena da solo tutte le mattine. Davanti alla forgia, legge le lettere nel rosso senza muovere un muscolo. Poi si gira.) Lo sapevo. Me lo diceva sempre, quando ero piccolo: "Tu resti sopra". Credevo fosse uno scherzo.
+  - Cosa farai? -> 2
+2. Nico Volta: (Guarda la lama che si raffredda.) Non lo so. (Lungo silenzio.) Sì, lo so. Non scenderò per lui. E non resterò per lui. Scenderò quando avrò deciso io, se lo decido. (A Dorotea:) Non rifonderla. Mettila in una teca, intera, con le parole sotto. Così ogni volta che vengo qui a scegliere, le leggo.
+  - È una buona scelta. -> fine {fine armaiolo_teca affinita nico +25 affinita dorotea +20 onore +1 oggetto "Martelletto di Dorotea" voce "All'armeria di Soglia c'è una teca con una spada rotta. Se paghi una moneta, l'armaiola la scalda e ti fa leggere cosa c'è scritto sotto. Dice che i soldi vanno agli orfani dei Discensori."}
+
+@storia stalliere | Il mulo che conosce la strada
+# Idea (22 nov): lo stalliere della grande stalla fuori dalle mura ha un mulo vecchio che ogni notte cerca di andare verso la Gola. Una volta portava i viveri al molo per i Discensori.
+# Il padrone del mulo, un mulattiere, è sceso anni fa con un carico ed è sparito. Storia breve e tenera; il mulo guida verso qualcosa che il giocatore deve decidere se rivelare.
+avvio giorno>=2 !flag stalliere_fine
+comparsa fiorenzo | Fiorenzo lo stalliere | Umano_03_UomoAnziano | campagna_est | 5-20
+
+@fase 1 | Alla grande stalla fuori dalle mura, lo stalliere sta riparando per la terza volta il recinto di un mulo.
+dialogo fiorenzo
+1. Fiorenzo lo stalliere: (Vecchio, la schiena piegata, le mani gonfie. Indica un mulo grigio con il muso bianco.) Garofano. Ventisei anni, che per un mulo è come cento. Ogni notte sfonda il recinto e si incammina verso la Gola. Ogni mattina lo vado a riprendere sulla strada del molo. Prima o poi lo trovo di sotto.
+  - Perché va verso la Gola? -> 2
+  - Forse vuole morire. -> 3
+2. Fiorenzo lo stalliere: Era il mulo di Basilio il mulattiere. Portava i viveri al molo per i Discensori, ogni giorno, per quindici anni. Poi Basilio ha accettato di scendere con un carico per un accampamento al decimo piano, perché pagavano bene. Garofano era troppo vecchio per la gabbia ed è rimasto sopra. Basilio non è tornato.
+  - E il mulo lo aspetta ancora. -> 4
+3. Fiorenzo lo stalliere: (Scuote la testa.) No. I muli che vogliono morire si sdraiano. Lui cammina. Cammina come uno che sa dove va. (Ti guarda.) Tu scendi, no? Al decimo piano c'è ancora l'accampamento dei Discensori?
+  - C'è un accampamento, sì. -> 4
+4. Fiorenzo lo stalliere: Stanotte lascio il recinto aperto. Seguilo. Se va solo fino all'orlo e si ferma, lo riporto indietro e lo lascio vivere in pace. Se invece cerca qualcosa... voglio saperlo.
+  - Lo seguirò. -> fine {fase 2}
+
+@fase 2 | Di notte, segui Garofano il mulo dalla stalla fino al molo della Gilda.
+quando luogo argano ore 21-4 {messaggio "Il mulo cammina lento ma senza esitare, per la strada a spirale, fino al molo della Gilda. Si ferma davanti alla gabbia e batte uno zoccolo tre volte sulle assi, come per chiamare. Poi resta immobile, le orecchie dritte verso il buio. Dalla gabbia vuota pende ancora un vecchio campanaccio da mulo, legato con un nodo da mulattiere." oggetto "Campanaccio di Basilio" fase 3}
+
+@fase 3 | Scendi all'accampamento del decimo piano e cerca un segno di Basilio il mulattiere.
+quando piano 10 {messaggio "All'accampamento, sotto una tenda sfondata, trovi una gerla da mulattiere piena di sacchi di farina diventati pietra. Sul bordo è inciso: BASILIO, CHE TORNA DA GAROFANO. Dentro, in una scatola di latta, una lettera mai spedita: 'Fiorenzo, se leggi è che non risalgo. Garofano è tuo. Non farlo lavorare più. Dagli le mele della mia pianta, che gli piacciono.'" oggetto "Lettera di Basilio" fase 4}
+
+@fase 4 | Torna da Fiorenzo alla stalla con la lettera.
+dialogo fiorenzo
+1. Fiorenzo lo stalliere: (Legge la lettera due volte, muovendo le labbra.) Le mele della sua pianta. (Si gratta il collo.) La pianta di Basilio è dietro casa sua, che è vuota da sei anni. Nessuno le raccoglie. (Guarda il mulo.) E tu, vecchio testone, andavi al molo a chiedergliele.
+  - Portiamogliele. -> 2
+2. Fiorenzo lo stalliere: (Il giorno dopo, Garofano mangia mele selvatiche da un cesto con una lentezza solenne. Non sfonda più il recinto.) Si è calmato. Come se gli avessi portato la risposta. (Indica il campanaccio che hai preso al molo.) Quello tienilo tu. Lui ormai sa che Basilio non torna. Tu invece scendi: suonalo ogni tanto, laggiù. Magari Basilio lo sente.
+  - Lo farò. -> fine {fine stalliere_mele affinita fiorenzo +25 voce "Nella grande stalla fuori dalle mura c'è un mulo grigio che non lavora più. Ogni mattina lo stalliere gli porta un cesto di mele selvatiche da un albero dietro una casa vuota. Il mulo le mangia guardando verso la Gola."}
