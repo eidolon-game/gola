@@ -2220,3 +2220,77 @@ dialogo maschera
   - (Vai dall'erborista.) -> fine {fine medico_ricetta oggetto "Ricetta della febbre di sale" onore +2 voce "L'erborista vende un infuso nuovo contro la febbre di sale: costa poco, nei Bassifondi lo chiamano l'acqua del dottore. Una bambina, laggiù, non ce l'ha fatta ad aspettarlo."}
 4. Il medico col becco: Adesso posso smettere il giro. (Si toglie il becco e lo posa sul tavolo della baracca. Il fumo esce, si allunga verso la Gola, e si dissolve.) Tienilo tu. Se mai qualcuno avrà bisogno di un medico nei Bassifondi, mettilo sul chiodo della porta: verrà qualcuno.
   - (Prendi la maschera.) -> fine {fine medico_bambina oggetto "Maschera a becco del dottor Vey" affinita maschera +20 voce "Nei Bassifondi c'è una bambina che va in giro con un mantello nero troppo grande e dice che da grande farà il medico. Dice che il primo l'ha conosciuto, e non aveva la faccia."}
+
+@storia pescatore | Il pesce con gli occhi
+# Idea (22 nov): allo Stagno del Sale un vecchio pesca da quarant'anni sempre lo stesso pesce, che ributta in acqua ogni volta. Il pesce ha occhi umani.
+# Non è una maledizione da spezzare con la spada: è un patto tra il vecchio e suo fratello, annegato da ragazzo. La scelta è se rompere il patto o lasciarlo com'è.
+avvio giorno>=3 !flag pescatore_fine
+comparsa osvaldo | Osvaldo dello Stagno | Umano_03_UomoAnziano | pesca | 5-12
+
+@fase 1 | Allo Stagno del Sale c'è un vecchio che pesca ogni mattina e non porta mai a casa niente.
+dialogo osvaldo
+1. Osvaldo dello Stagno: (Seduto in fondo al pontile, la canna ferma. Non si volta.) Abbassa la voce. Sta arrivando. (Il filo si tende. Tira su un pesce grigio, grosso come un braccio, e lo tiene un momento sopra l'acqua. Poi lo ributta.) Ecco. Anche oggi.
+  - Perché lo ributti? -> 2
+  - Hai visto i suoi occhi? -> 3
+2. Osvaldo dello Stagno: Perché è mio fratello. (Lo dice come si dice che piove.) Tobia. Annegato qui quando avevamo dodici anni. Una settimana dopo ho preso quel pesce, e mi ha guardato con i suoi occhi. Da allora ci vediamo ogni mattina.
+  - Quarant'anni? -> 4
+3. Osvaldo dello Stagno: Li hai visti anche tu, allora. Marroni, con una pagliuzza d'oro nel sinistro. Tobia aveva quella pagliuzza. (Si gratta la barba bianca.) Il prete dice che è il demonio. Il demonio non mi aspetterebbe tutte le mattine.
+  - Quarant'anni? -> 4
+4. Osvaldo dello Stagno: Quarantuno. Ma adesso ho un problema. Mi fanno male le mani, presto non terrò più la canna. E se non vengo, lui aspetta. Lo so che aspetta. Nella Gola c'è un'erba, dicono i Discensori, che fa parlare i morti per una notte. Si chiama lingua di sale. Cresce nelle Cripte, sulle tombe dei bambini.
+  - Te la porto. -> fine {fase 2}
+  - Forse è ora di lasciarlo andare. -> 5
+5. Osvaldo dello Stagno: (Ti guarda per la prima volta. Ha gli occhi uguali al pesce, pagliuzza compresa.) Forse. Ma prima voglio chiedergli una cosa. Una sola. Portami la lingua di sale, poi decidiamo.
+  - Va bene. -> fine {fase 2}
+
+@fase 2 | Cerca la lingua di sale nelle Cripte, sulle tombe dei bambini.
+quando piano 4 {messaggio "In una nicchia bassa, tra tre piccole bare di pietra, cresce una pianta grigia con foglie spesse come lingue. Al tatto è fredda, e per un istante ti sembra di sentire una risata di bambino." oggetto "Lingua di sale" fase 3}
+
+@fase 3 | Porta la lingua di sale a Osvaldo, allo stagno, di mattina presto.
+dialogo osvaldo
+1. Osvaldo dello Stagno: (Mastica la foglia con una smorfia. Poi lancia la lenza. Il pesce sale subito, quasi da solo, e resta a galla vicino al pontile. Una voce sottile, bagnata, esce dall'acqua.) Osvi. Sei diventato vecchio.
+  - (Resti in silenzio e ascolti.) -> 2
+2. Osvaldo dello Stagno: (Con la voce rotta.) Tobia. Quel giorno ti ho spinto io. Per gioco. Non sapevo che non tornavi su. È questo che volevo chiederti: lo sapevi che ero stato io? (L'acqua resta ferma a lungo.) Una voce: Lo sapevo. Ti aspettavo per dirti che non importa. Eri tu che non mi lasciavi andare, Osvi. Non io.
+  - Lascialo andare, Osvaldo. -> 3
+  - Potete restare così. Non c'è niente di sbagliato. -> 4
+3. Osvaldo dello Stagno: (Annuisce piano. Tocca l'acqua con la mano aperta.) Va', Tobia. Domani non vengo. (Il pesce gira una volta attorno alla sua mano, poi scende e non risale più.) ...Tieni la canna. Io non ne ho più bisogno. Pesca qualcosa che si possa mangiare.
+  - (Prendi la canna.) -> fine {fine pescatore_libero oggetto "Canna di Osvaldo" affinita osvaldo +25 voce "Osvaldo dello Stagno non pesca più. La mattina va al pontile lo stesso, si siede e guarda l'acqua. Dice che adesso è vuota, e che è una bella cosa."}
+4. Osvaldo dello Stagno: (Sorride, e per un attimo ha dodici anni.) No, eh? Allora domani torno. E quando non potrò più tenere la canna... (Ti guarda.) Verrai tu a buttare la lenza, ogni tanto? Non serve prenderlo. Basta che sappia che qualcuno c'è.
+  - Verrò. -> fine {fine pescatore_patto flag pescatore_lenza affinita osvaldo +20 onore +1 voce "Allo Stagno del Sale, certe mattine, si vede un Discensore in fondo al pontile con la lenza in acqua. Non porta mai a casa niente."}
+
+@storia campanaro | Le campane per nessuno
+# Idea (22 nov): il campanaro del Tempio suona ogni notte una campana in più dopo la mezzanotte, una che non è nell'elenco della Fiamma Vigile.
+# Il Tempio vuole che smetta. Lui dice che suona per i Discensori che non hanno nessuno che li pianga. La scelta tocca il culto: obbedire o difendere un'usanza nata per pietà.
+avvio giorno>=5 !flag campanaro_fine
+comparsa gualtiero | Gualtiero il campanaro | Umano_03_UomoAnziano | tempio | 21-4
+
+@fase 1 | Ogni notte, dopo la mezzanotte, dal Tempio suona una campana che non dovrebbe suonare.
+dialogo gualtiero
+1. Gualtiero il campanaro: (Un uomo piccolo con le braccia enormi, le mani fasciate di corda. Ha un registro aperto sulle ginocchia, pieno di nomi scritti fitti.) La campana delle due? Sono io, sì. Non è nell'elenco. La Fiamma suona le ore, le messe e i morti di Soglia. Non suona per quelli che muoiono laggiù senza nessuno.
+  - Chi sono quelli nel registro? -> 2
+  - Il Tempio sa che lo fai? -> 3
+2. Gualtiero il campanaro: Discensori. Quelli che la Gilda segna come "non rientrati" e che nessuno viene a chiedere. Niente famiglia, niente amici, a volte nemmeno un nome vero. Ogni notte ne leggo uno e suono un colpo. Uno solo. Così almeno una volta qualcuno l'ha detto ad alta voce.
+  - Quanti ne hai letti? -> 4
+3. Gualtiero il campanaro: Lo sa da ieri. Il vicario dice che la campana sveglia i fedeli e che "i morti senza preghiera non sono affare della Fiamma". Domani mi toglie le chiavi del campanile.
+  - Quanti ne hai letti? -> 4
+4. Gualtiero il campanaro: Milleduecentotrenta, in undici anni. (Chiude il registro.) Se ti interessa, parla col vicario. Oppure no: tu sei un Discensore. Magari un giorno il tuo nome finisce qui dentro. Pensaci, prima di decidere da che parte stai.
+  - Parlerò col vicario. -> fine {fase 2}
+  - Non sono affari miei. -> fine
+
+@fase 2 | Il vicario del Tempio vuole togliere le chiavi a Gualtiero. Decidi cosa fare.
+comparsa vicario | il vicario Anselmo | Umano_01_UomoAdulto | tempio | 8-20
+dialogo vicario
+1. Il vicario Anselmo: (Giovane, pulito, la fiamma ricamata sul petto.) Il campanaro. Sì. È un brav'uomo, ma la regola è la regola: la Fiamma Vigile veglia su chi crede. Quelli laggiù hanno scelto la Gola, non la Fiamma. Se suoniamo per tutti, la campana non vale più niente.
+  - La campana vale proprio perché suona anche per loro. -> 2
+  - Hai ragione. La regola è la regola. -> 3
+  - (Gli mostri la tua placca della Gilda.) Io scendo ogni giorno. Anch'io ho scelto la Gola. -> 2
+2. Il vicario Anselmo: (Si irrigidisce. Poi guarda verso il campanile, dove la corda pende immobile.) ...Mio fratello è sceso sei anni fa. Non è rientrato. Non è mai venuto nessuno a chiedere di lui, perché l'unico che poteva ero io, e io avevo la tonaca. (Silenzio.) Dirò al campanaro che può tenere le chiavi. Ma il registro voglio leggerlo. Voglio vedere se c'è.
+  - (Lo accompagni al campanile.) -> fine {fase 3 onore +1}
+3. Il vicario Anselmo: Grazie. Lo sapevo che un Discensore avrebbe capito: voi conoscete il valore delle regole. (Ti dà una piccola fiamma di bronzo.) Benedizione del Tempio. Le chiavi le ritiro stasera.
+  - (La prendi.) -> fine {fine campanaro_tace oggetto "Fiamma di bronzo del Tempio" onore -1 voce "Dal Tempio, dopo la mezzanotte, non suona più niente. Il vecchio campanaro passa le notti sul muretto dell'orlo, con un registro in mano, e legge i nomi a bassa voce."}
+
+@fase 3 | Accompagna il vicario al campanile, da Gualtiero.
+dialogo gualtiero
+1. Gualtiero il campanaro: (Il vicario sfoglia il registro con le dita che tremano. A metà si ferma. Gualtiero guarda il nome sopra il suo dito e annuisce.) Ruggero di Valsecca. Rango D. Quattro anni fa, una notte di vento. L'ho suonato io.
+  - (Resti in silenzio.) -> 2
+2. Gualtiero il campanaro: (Il vicario si alza, prende la corda e tira. Un colpo solo, nel pomeriggio, che fa voltare mezza Soglia.) Ecco, gli dice Gualtiero. Adesso l'avete suonato in due. (Poi, a te:) Prendi questa. È la prima corda che ho consumato. Se un giorno il tuo nome finisce nel registro, almeno sapremo come ti chiamavi.
+  - Scrivi il mio nome per bene, allora. -> fine {fine campanaro_due oggetto "Corda consumata del campanile" affinita gualtiero +25 voce "Il Tempio ha una campana nuova nell'elenco: la campana di chi non ha nessuno, alle due di notte. La suona un vecchio con le mani fasciate. Certe notti, dicono, la suona il vicario."}
