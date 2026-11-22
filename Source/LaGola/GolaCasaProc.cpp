@@ -200,11 +200,11 @@ void GolaCasaProc(const FVector& P, float Yaw, float Larg, float Prof, int32 Pia
  */
 void GolaCasaLotto(int32 Tipo, const FVector& P, float Yaw, uint32 Seme) {
 	if (GCkW.IsValid() && GCkFA) {   /* (22 nov) al posto della fila di case procedurali, una casa vera del Medieval Village (palazzetti di pietra esclusi) */
-		extern bool GolaCaseVillageAttive(); extern float GolaCaseVillageRaggio(uint32); extern bool GolaCaseVillagePosa(UWorld*, TArray<AActor*>&, const FVector&, float, uint32);
+		extern bool GolaCaseVillageAttive(); extern float GolaCaseVillageRaggio(uint32); extern bool GolaCaseVillagePosa(UWorld*, TArray<AActor*>&, const FVector&, float, uint32, float);
 		if (GolaCaseVillageAttive()) {   /* le file di citta (schiera, bifamiliare, bottega, casa) diventano due case vere affiancate lungo la strada */
 			const int32 Nv = (Tipo <= 2 || Tipo == 7) ? 2 : 1; const FVector AxV = FRotator(0.f, Yaw, 0.f).RotateVector(FVector(1, 0, 0)); int32 Fatte = 0;
 			for (int32 v = 0; v < Nv; v++) { const uint32 Sv = Seme + v * 7919u; const float Rv = GolaCaseVillageRaggio(Sv); const FVector Pv = Nv == 1 ? P : P + AxV * ((v == 0 ? -1.f : 1.f) * (Rv + 60.f));
-				if (CkLibero(CkImpronta(Pv, Yaw, Rv * 2.f, Rv * 2.f, 60.f), GCkImpronte.Num()) && GolaCaseVillagePosa(GCkW.Get(), *GCkFA, Pv, Yaw, Sv)) { GCkImpronte.Add(CkImpronta(Pv, Yaw, Rv * 2.f, Rv * 2.f, 0.f)); Fatte++; } }
+				if (CkLibero(CkImpronta(Pv, Yaw, Rv * 2.f, Rv * 2.f, 60.f), GCkImpronte.Num()) && GolaCaseVillagePosa(GCkW.Get(), *GCkFA, Pv, Yaw, Sv, 1.f)) { GCkImpronte.Add(CkImpronta(Pv, Yaw, Rv * 2.f, Rv * 2.f, 0.f)); Fatte++; } }
 			if (Fatte > 0) return; } }
 	FRandomStream R((int32)Seme);
 	const FRotator Ry(0.f, Yaw, 0.f); const FVector Ax = Ry.RotateVector(FVector(1, 0, 0));

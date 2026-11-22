@@ -55,7 +55,7 @@ bool GolaCaseVillageAttive() { static IConsoleVariable* Cv = IConsoleManager::Ge
 float GolaCaseVillageRaggio(uint32 Seme) { GcvLeggi(); return GcvCase.Num() ? GcvCase[Seme % GcvCase.Num()].RaggioMuri : 500.f; }
 
 // posa una casa del villaggio con il centro in P; Yaw = verso la strada. Ritorna false se non ci sono case caricate.
-bool GolaCaseVillagePosa(UWorld* W, TArray<AActor*>& FA, const FVector& P, float Yaw, uint32 Seme)
+bool GolaCaseVillagePosa(UWorld* W, TArray<AActor*>& FA, const FVector& P, float Yaw, uint32 Seme, float Scala)
 {
 	if (!W || !GolaCaseVillageAttive()) return false;
 	if (GcvMondo.Get() != W || !GcvHost.IsValid()) {   // nuova città: nuovo contenitore delle istanze
@@ -68,7 +68,7 @@ bool GolaCaseVillagePosa(UWorld* W, TArray<AActor*>& FA, const FVector& P, float
 	const FRotator Ry(0.f, Yaw + (Seme % 4) * 90.f, 0.f);   // ogni casa ha un lato "bello" diverso: la si gira di un quarto a caso
 	// quota: il punto più alto sotto i muri (la casa resta dritta); quanto scende il terreno sotto, lo copre lo zoccolo
 	float Zmax = -1e9f, Zmin = 1e9f;
-	for (int32 k = 0; k < 13; k++) { const float A = k * 2.f * PI / 12.f; const float Rr = k == 12 ? 0.f : K.RaggioMuri * 0.9f; const float H0 = GolaTerrenoAltezza(P.X + FMath::Cos(A) * Rr, P.Y + FMath::Sin(A) * Rr); Zmax = FMath::Max(Zmax, H0); Zmin = FMath::Min(Zmin, H0); }
+	for (int32 k = 0; k < 13; k++) { const float A = k * 2.f * PI / 12.f; const float Rr = k == 12 ? 0.f : K.RaggioMuri * 0.9f * Scala; const float H0 = GolaTerrenoAltezza(P.X + FMath::Cos(A) * Rr, P.Y + FMath::Sin(A) * Rr); Zmax = FMath::Max(Zmax, H0); Zmin = FMath::Min(Zmin, H0); }
 	const float Zb = Zmax + 5.f - FMath::Min(120.f, (Zmax - Zmin) * 0.4f);   /* (22 nov) sui pendii il lato a monte si interra un poco (fino a 1,2 m): lo zoccolo a valle resta basso */
 	if (Zb - Zmin > 350.f) return true;   /* troppo ripido: niente casa (prima veniva uno zoccolo di pietra alto metri che chiudeva la vista) */
 	for (const FGcvPezzo& Pz : K.P) {
@@ -77,14 +77,14 @@ bool GolaCaseVillagePosa(UWorld* W, TArray<AActor*>& FA, const FVector& P, float
 			const FBox Bb = Pz.M->GetBoundingBox(); const float Dim = Bb.GetSize().Size();
 			G->SetCullDistances(0, Pz.bPaglia ? 7000.f : FMath::Clamp(Dim * 28.f, 3500.f, 30000.f)); G->SetCastShadow(!Pz.bPaglia && Dim > 220.f);   /* (22 nov) ombre solo dai pezzi grandi, la paglia sta sopra un tetto che la fa gia */ G->bAffectDistanceFieldLighting = false;
 			G->SetCollisionEnabled(Dim > 150.f && !Pz.bPaglia ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision); G->SetCanEverAffectNavigation(Dim > 150.f && !Pz.bPaglia); G->RegisterComponent(); }
-		const FVector Wp = P + Ry.RotateVector(FVector(Pz.D.X, Pz.D.Y, 0.f)) + FVector(0.f, 0.f, Zb + Pz.D.Z);
+		const FVector Wp = P + Ry.RotateVector(FVector(Pz.D.X, Pz.D.Y, 0.f) * Scala) + FVector(0.f, 0.f, Zb + Pz.D.Z * Scala);
 		const FQuat Q = Ry.Quaternion() * Pz.R.Quaternion();
-		G->AddInstance(FTransform(Q, Wp, Pz.S), true); }
+		G->AddInstance(FTransform(Q, Wp, Pz.S * Scala), true); }
 	// lo zoccolo di pietra a secco, se il terreno scende più di 25 cm
 	if (Zb - Zmin > 25.f) {
 		if (!GcvZoccolo) { GcvZoccolo = NewObject<UHierarchicalInstancedStaticMeshComponent>(H); GcvZoccolo->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"))); GcvZoccolo->SetupAttachment(H->GetRootComponent());
 			if (UMaterialInterface* Mz = GcmPBR(H, TEXT("stacked_stone_wall"), 200.f, FLinearColor(0.7f, 0.68f, 0.64f))) GcvZoccolo->SetMaterial(0, Mz); GcvZoccolo->SetCullDistances(0, 30000.f); GcvZoccolo->RegisterComponent(); }
-		const float Hz = Zb - Zmin + 20.f; const float L = K.RaggioMuri * 1.5f;
+		const float Hz = Zb - Zmin + 20.f; const float L = K.RaggioMuri * 1.5f * Scala;
 		GcvZoccolo->AddInstance(FTransform(Ry, FVector(P.X, P.Y, Zb - Hz * 0.5f - 2.f), FVector(L / 100.f, L / 100.f, Hz / 100.f)), true); }
 	GcvPosate++; if (GcvPosate % 25 == 0) { int32 MzTot = 0; for (const auto& Kv : GcvIst) MzTot += Kv.Value->GetInstanceCount(); UE_LOG(LogTemp, Log, TEXT("[CASE] case del villaggio posate: %d (%d pezzi, %d mesh)"), GcvPosate, MzTot, GcvIst.Num()); }
 	return true;
@@ -114,6 +114,6 @@ void GolaCaseVillageRiempi(UWorld* W, TArray<AActor*>& FA, int32 Quante)
 		const float Zc = GolaTerrenoAltezza(P.X, P.Y);
 		FCollisionQueryParams Qp(SCENE_QUERY_STAT(GcvRiempi), false); FCollisionObjectQueryParams Op; Op.AddObjectTypesToQuery(ECC_WorldStatic); Op.AddObjectTypesToQuery(ECC_WorldDynamic);
 		if (W->OverlapAnyTestByObjectType(FVector(P.X, P.Y, Zc + 520.f), FQuat::Identity, Op, FCollisionShape::MakeBox(FVector(Rv + 80.f, Rv + 80.f, 250.f)), Qp)) { NoFis++; continue; }
-		if (GolaCaseVillagePosa(W, FA, P, Yaw, Seme)) { GolaCasaOccupa(P, Yaw, Rv * 2.f, Rv * 2.f); Messe++; } }
+		if (GolaCaseVillagePosa(W, FA, P, Yaw, Seme, 1.f)) { GolaCasaOccupa(P, Yaw, Rv * 2.f, Rv * 2.f); Messe++; } }
 	UE_LOG(LogTemp, Log, TEXT("[CASE] riempimento: %d case del villaggio in piu (scartate: strade %d, impronte %d, ostacoli %d)"), Messe, NoStr, NoImp, NoFis); (void)NoAltro;
 }

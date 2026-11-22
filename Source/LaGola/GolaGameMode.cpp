@@ -391,12 +391,16 @@ void AGolaGameMode::BuildCity() {
 				: K == TEXT("stable") ? TEXT("Soglia_Stalla") : K.StartsWith(TEXT("casa_")) ? TEXT("Soglia_Baracca") : nullptr;
 			if (Sp) if (UStaticMesh* SM = Env(Sp)) HM = SM;
 		}
-		bool bMzProcFatto = false;
+		bool bMzProcFatto = false; bool MzVillageSpeciale = false;
 		{ /* (20 nov) gli edifici speciali con le case generate: Gilda ricca a tre piani, locanda e botteghe con tettoia, case private del popolo */
 		  extern bool GolaCasaKit(UWorld* W, TArray<AActor*>& FloorActors, UObject* Outer, UStaticMesh* Cubo, UMaterialInterface* MatBase); extern void GolaCasaProc(const FVector& P, float Yaw, float Larg, float Prof, int32 Piani, int32 Stile, uint32 Seme); extern float GolaTerrenoAltezza(float X, float Y);
 		  const FString Kp = Kind ? FString(Kind) : FString(); static IConsoleVariable* MzCvP = IConsoleManager::Get().FindConsoleVariable(TEXT("gola.CaseProc"));
 		  const bool bProcSp = !bTemple && !bTower && Kp != TEXT("stable") && Kp != TEXT("castello") && (!MzCvP || MzCvP->GetInt() != 0) && GolaCasaKit(GetWorld(), FloorActors, this, CubeMesh, BaseMat);
-		  if (bProcSp) { const int32 MzSt = Kp == TEXT("guild") || Kp == TEXT("castello") ? 3 : (Kp == TEXT("inn") || Kp == TEXT("shop") || Kp == TEXT("smith") || Kp.Contains(TEXT("negozio"))) ? 2 : 0;
+		  bool bMzVillage = false;   /* (22 nov) botteghe, Gilda, Locanda e case private: una casa vera del Medieval Village (GolaCaseVillage.cpp), piu grande per Gilda e Locanda */
+		  if (bProcSp) { extern bool GolaCaseVillageAttive(); extern bool GolaCaseVillagePosa(UWorld*, TArray<AActor*>&, const FVector&, float, uint32, float); extern void GolaCasaOccupa(const FVector& P, float Yaw, float Larg, float Prof);
+			if (GolaCaseVillageAttive() && GolaCaseVillagePosa(GetWorld(), FloorActors, P, 0.f, GetTypeHash(Kp) ^ GetTypeHash(FIntPoint((int32)P.X, (int32)P.Y)), (Kp == TEXT("guild") || Kp == TEXT("inn")) ? 1.3f : 1.1f)) {
+				GolaCasaOccupa(P, 0.f, 1500.f, 1500.f); bMzVillage = true; bMzProcFatto = true; MzVillageSpeciale = true; } }
+		  if (bProcSp && !bMzVillage) { const int32 MzSt = Kp == TEXT("guild") || Kp == TEXT("castello") ? 3 : (Kp == TEXT("inn") || Kp == TEXT("shop") || Kp == TEXT("smith") || Kp.Contains(TEXT("negozio"))) ? 2 : 0;
 			const int32 MzPi = Kp == TEXT("guild") || Kp == TEXT("inn") || Kp == TEXT("castello") ? 3 : 2;
 			GolaCasaProc(FVector(P.X, P.Y, GolaTerrenoAltezza(P.X, P.Y) - 8.f), 0.f, FMath::Max(500.f, S.X * 100.f), FMath::Max(500.f, S.Y * 100.f), MzPi, MzSt, GetTypeHash(Kp) ^ GetTypeHash(FIntPoint((int32)P.X, (int32)P.Y))); bMzProcFatto = true; }
 		  else if ((!MzCvP || MzCvP->GetInt() != 0) && GolaCasaKit(GetWorld(), FloorActors, this, CubeMesh, BaseMat)) { extern void GolaCasaOccupa(const FVector& P, float Yaw, float Larg, float Prof); GolaCasaOccupa(P, 0.f, S.X * 115.f, S.Y * 115.f); }   /* chiesa, torre, stalla: le file del borgo non ci entrano dentro */ }
@@ -415,7 +419,7 @@ void AGolaGameMode::BuildCity() {
 		const FString KS = Kind ? FString(Kind) : FString();
 		const bool bEnterable = !KS.IsEmpty() && KS != TEXT("stable") && KS != TEXT("prigione");   // città grande: in quasi tutti gli edifici si entra
 		if (Kind) Interactables.Add({Door, bEnterable ? TEXT("door:") + KS : KS, bEnterable ? FString(TEXT("Entra — ")) + Label : FString(Label)});
-		if (bEnterable && HM) {   // (13 nov) una PORTA VERA dove prima c'era solo il segnaposto invisibile: legno fotografico 1,4 x 2,4 m sulla facciata
+		if (bEnterable && HM && !MzVillageSpeciale) {   // (13 nov) una PORTA VERA dove prima c'era solo il segnaposto invisibile: legno fotografico 1,4 x 2,4 m sulla facciata
 			const FVector DoorAt = P + FVector(0, -S.Y * 50 - 6, 0);
 			if (UStaticMesh* DM = GolaMeshPH(TEXT("large_castle_door"))) {
 				const FBox Bd = DM->GetBoundingBox(); const FVector Ed = Bd.GetExtent(); const bool bSottileX = Ed.X < Ed.Y;   // la faccia larga della porta deve stare lungo X (facciata a -Y)
