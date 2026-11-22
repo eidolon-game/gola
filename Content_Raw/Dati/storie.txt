@@ -1970,3 +1970,66 @@ dialogo garzone
   - Ti porto dal capitano Dorn. -> fine {fine cordaio_giustizia affinita dorn +10 rep Umani +1 voce "Il garzone dell'argano è nelle segrete. Mariano il cordaio ha chiesto di poterlo vedere. Non per rabbia, dicono."}
   - Lo dirò a Mariano: decida lui. -> fine {fine cordaio_perdono affinita mariano +15 onore +3 voce "Mariano il cordaio ha preso il garzone come apprendista. Insegna a fare le corde a chi le tagliava."}
   - Nessuno lo saprà, se smetti oggi. -> fine {fine cordaio_segreto flag garzone_debito voce "Le corde della Gilda non cedono più. Nessuno sa perché, e a nessuno importa chiederlo."}
+
+@storia fornaio | Il pane per quaranta
+# Idea (22 nov): il fornaio dei Bassifondi cuoce ogni notte pane per quaranta bocche, ma di giorno ne vende per dieci. Il resto sparisce nelle fogne.
+# Laggiù vivono famiglie di Discensori disertori che il Concilio dà per morti. Il fornaio li sfama da anni, coi suoi debiti.
+avvio giorno>=3 !flag fornaio_fine
+comparsa bruno | Bruno il Fornaio | Umano_01_UomoAdulto | bassifondi | 4-14
+comparsa vecchia_esule | La vecchia delle fogne | Umano_02_DonnaAdulta | assente | 0-0
+
+@fase 1 | Il fornaio dei Bassifondi ha gli occhi di chi non dorme, e un forno sempre acceso.
+dialogo bruno
+1. Bruno il Fornaio: Pane nero, Discensore? Due monete. (Dietro di lui, sui ripiani, ci sono pagnotte per un reggimento.) Non guardare lì. Sono ordini.
+  - Ordini di chi? Nei Bassifondi nessuno ha soldi per tanto pane. -> 2
+  - Prendo una pagnotta e me ne vado. -> fine {monete -2 rimanda}
+2. Bruno il Fornaio: (Abbassa la voce.) Se ti dico di chi, devi giurarmi sulla Fiamma che non lo saprà il Concilio. E nemmeno la Gilda.
+  - Lo giuro. -> 3
+  - Non giuro su niente. -> fine {rimanda}
+3. Bruno il Fornaio: Stanotte porto le ceste giù dalla grata dietro il forno. Vieni con me. Vedrai coi tuoi occhi.
+  - Ci sarò. -> fine {fase 2}
+
+@fase 2 | Di notte, nelle fogne, segui le ceste di pane del fornaio.
+quando luogo fogne ore 23-4 {comparsa vecchia_esule fogne fase 3}
+
+@fase 3 | In una cisterna asciutta vivono quaranta persone, tra cui bambini. Una vecchia con la placca della Gilda ti viene incontro.
+dialogo vecchia_esule
+1. La vecchia delle fogne: Rango D, sessant'anni fa. Mi chiamavano Ada l'Ostinata. Siamo Discensori che si sono rifiutati di scendere sotto il cinquantesimo. Il Concilio ci ha dichiarati morti per non pagare le pensioni. Siamo morti da trent'anni, figliolo. Mangiamo il pane di Bruno.
+  - Perché non uscite allo scoperto? -> 2
+  - Bruno si sta rovinando per voi. -> 3
+2. La vecchia delle fogne: Perché un morto che torna è un debito. E il Concilio i debiti li salda col rogo.
+  - Porterò la vostra storia alla Gilda. -> fine {fine fornaio_gilda rep Umani +3 affinita orwen +10 voce "La Gilda ha riaperto i registri dei Discensori dati per morti trent'anni fa. Al forno di Bruno c'è la fila."}
+  - Allora vi aiuto io, in silenzio. -> fine {monete -150 fine fornaio_segreto affinita bruno +20 onore +5 voce "Il forno di Bruno ha pagato tutti i debiti in una notte. Nessuno sa con quali soldi."}
+3. La vecchia delle fogne: Lo sappiamo. Per questo alcuni di noi vorrebbero tornare su, a qualunque prezzo. Anche consegnandosi.
+  - Dite tutto alla Chiesa: Padre Aldo vi proteggerà. -> fine {fine fornaio_chiesa affinita padre_aldo +10 voce "Padre Aldo ha celebrato una messa per quaranta vivi dichiarati morti. L'Alto Lettore non ha detto una parola."}
+  - Resistete. Troverò un modo. -> fine {fine fornaio_segreto affinita bruno +10}
+
+@storia levatrice | Gli occhi grigi
+# Idea (22 nov): da qualche mese i bambini dei Bassifondi nascono con gli occhi grigio cenere, gli stessi dei Discensori tornati "sbagliati" dalla Gola.
+# La levatrice teme di essere lei la causa. La causa è l'acqua del pozzo del quartiere, che sale dalla Gola. O forse no.
+avvio giorno>=5 !flag levatrice_fine
+comparsa rosa | Rosa la Levatrice | Umano_02_DonnaAdulta | bassifondi | 6-20
+
+@fase 1 | Una levatrice dei Bassifondi ti chiede un favore che non è un favore.
+dialogo rosa
+1. Rosa la Levatrice: Ho fatto nascere tre bambini questo mese. Tutti con gli occhi grigi. Grigio cenere, come i Discensori che tornano su senza ricordarsi i nomi. Le madri dicono che è colpa mia, delle mie mani. Ho cinquant'anni di mani, Discensore, e non sono cambiate.
+  - Cos'è cambiato, allora? -> 2
+  - Forse è una benedizione. -> 3
+2. Rosa la Levatrice: L'acqua. Da quando hanno chiuso la fonte della piazza, nei Bassifondi beviamo dal pozzo vecchio. Quello che scende verso la Gola.
+  - Porterò un secchio d'acqua del pozzo a Maud. -> fine {fase 2}
+3. Rosa la Levatrice: Dillo alle madri. Una ha già provato a lavarli con la cenere della Fiamma.
+  - Porterò un secchio d'acqua del pozzo a Maud. -> fine {fase 2}
+
+@fase 2 | Porta un secchio d'acqua del pozzo vecchio dei Bassifondi a Maud l'erborista.
+quando luogo fonte {fase 3}
+
+@fase 3 | Maud ha guardato l'acqua controluce a lungo prima di parlare.
+dialogo maud
+1. Maud: In quest'acqua c'è sale della Gola, quello grigio. Poco. Non avvelena. Però... (Gira il secchio.) Mia nonna diceva che gli occhi grigi li ha chi la Gola ha già guardato. Non è una malattia. È un segno.
+  - Che segno? -> 2
+  - Si può fermare? -> 3
+2. Maud: Di chi scenderà. Tutti quei bambini, un giorno, la Gola li chiamerà.
+  - Allora facciamo riaprire la fonte della piazza. -> fine {fine levatrice_fonte rep Umani +4 affinita rosa +15 voce "La fonte della piazza è stata riaperta per i Bassifondi. Le madri portano i bambini a bere lì, e li guardano negli occhi ogni mattina."}
+  - Lascia che li chiami. Saranno Discensori migliori di noi. -> fine {fine levatrice_segno karma -1 voce "Nei Bassifondi dicono che i bambini dagli occhi grigi non piangono mai quando passano davanti alla Gola."}
+3. Maud: Si può cambiare acqua. Il segno resta, ma la Gola dimentica in fretta chi non le somiglia.
+  - Allora facciamo riaprire la fonte della piazza. -> fine {fine levatrice_fonte rep Umani +4 affinita rosa +15}
