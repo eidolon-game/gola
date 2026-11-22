@@ -96,10 +96,10 @@ bool GolaSezioniPiano(TArray<uint8>& Map, TArray<uint8>& ZoneMap, TArray<FIntRec
 	Seq.Add(Start); for (const FIntPoint& Q : Ordine) if (Q != Start && Q != Fine) Seq.Add(Q); Seq.Add(Fine);
 	for (int32 z = 0; z < Seq.Num(); z++) { const FIntPoint Q = Seq[z]; const FPosto& P = Posti[Q]; const FGszSez& S = (*Tutte)[P.S]; const FIntPoint B = Orig[Q];
 		for (int32 y = 0; y < GszL; y++) for (int32 x = 0; x < GszL; x++) { const int32 gx = B.X + x, gy = B.Y + y; if (gx < 1 || gy < 1 || gx >= MapN - 1 || gy >= MapN - 1) continue;
-			const TCHAR Ch = GszCella(S, P.Rot, P.bSpec, x, y); if (GszPieno(Ch)) continue;
+			const TCHAR Ch = GszCella(S, P.Rot, P.bSpec, x, y); if (Ch == TEXT('l')) GszPunti.FindOrAdd(Ch).Add(FVector2D((gx - MapN / 2) * 260.f, (gy - MapN / 2) * 260.f)); if (GszPieno(Ch)) continue;
 			Map[Ix(gx, gy)] = 1; ZoneMap[Ix(gx, gy)] = (uint8)(z + 1);
 			if (Ch == TEXT('T') || Ch == TEXT('B') || Ch == TEXT('L') || Ch == TEXT('A') || Ch == TEXT('S')) GolaStanzeArredoAggiungi(FIntPoint(gx, gy), Ch);
-			if (FCString::Strchr(TEXT("~*CRYrfwgnPHbq"), Ch)) GszPunti.FindOrAdd(Ch).Add(FVector2D((gx - MapN / 2) * 260.f, (gy - MapN / 2) * 260.f)); }
+			if (FCString::Strchr(TEXT("~*CRYrfwgnPHbqciGFJ"), Ch)) GszPunti.FindOrAdd(Ch).Add(FVector2D((gx - MapN / 2) * 260.f, (gy - MapN / 2) * 260.f)); }
 		const FIntRect R(B, B + FIntPoint(GszL, GszL)); Rooms.Add(R); ZoneRects.Add(R); }
 	// collegamenti: chi non e raggiungibile dall'accampamento viene unito al vicino gia raggiunto con una strettoia attraverso i bordi
 	TSet<FIntPoint> Visti; TArray<FIntPoint> Coda; Coda.Add(Start); Visti.Add(Start);
@@ -215,4 +215,50 @@ void GolaSezioniArredaLago(UWorld* W, TArray<AActor*>& FA, int32 F)
 	if (const TArray<FVector2D>* P = GszPunti.Find(TEXT('b'))) if (UHierarchicalInstancedStaticMeshComponent* G = Gruppo(GolaMeshPH(TEXT("brass_pot_01")), nullptr, true, 9000.f))
 		for (const FVector2D& Q : *P) G->AddInstance(FTransform(FRotator(180.f + R.FRandRange(-25.f, 25.f), R.FRandRange(0.f, 360.f), R.FRandRange(-20.f, 20.f)), FVector(Q.X, Q.Y, GolaRilievoQuota(Q.X, Q.Y) + 20.f), FVector(2.4f)), true), N++;
 	UE_LOG(LogTemp, Log, TEXT("[SEZIONI] arredi del lago, piano %d: %d pezzi"), F, N);
+}
+
+// (22 nov) ARREDI DELLA CALDERA BIANCA (piani 31-40). Scritto con la RAM occupata: da compilare e provare.
+//  l  lava (le caselle restano piene di roccia: per ogni gruppo una luce arancio bassa che pulsa dal basso, come lava dietro le rocce)
+//  c  crosta (lastre di basalto scuro spezzate, con il bagliore che filtra dalle fessure) | i  ghiaccio (lastre lisce azzurre, leggermente rialzate)
+//  G/F geyser e fumarole (un anello di massi chiari attorno allo sfiato) | J  ossa di gigante (archi di tronchi morti sbiancati: una cassa toracica)
+#include "Components/PointLightComponent.h"
+void GolaSezioniArredaCaldera(UWorld* W, TArray<AActor*>& FA, int32 F)
+{
+	if (!W || F < 31 || F > 40 || GszPunti.Num() == 0) return;
+	AActor* Host = W->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator); if (!Host) return;
+	USceneComponent* Rt = NewObject<USceneComponent>(Host, TEXT("CalderaRoot")); Host->SetRootComponent(Rt); Rt->RegisterComponent(); FA.Add(Host);
+	auto Gruppo = [&](UStaticMesh* M, UMaterialInterface* Mat, bool bCol, float Cull) -> UHierarchicalInstancedStaticMeshComponent* { if (!M) return nullptr;
+		UHierarchicalInstancedStaticMeshComponent* G = NewObject<UHierarchicalInstancedStaticMeshComponent>(Host); G->SetStaticMesh(M); G->SetupAttachment(Rt); G->SetMobility(EComponentMobility::Movable);
+		if (Mat) for (int32 s = 0; s < M->GetStaticMaterials().Num(); s++) G->SetMaterial(s, Mat);
+		G->SetCollisionEnabled(bCol ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision); G->SetCanEverAffectNavigation(bCol); G->SetCullDistances(0, Cull); G->RegisterComponent(); return G; };
+	FRandomStream R(F * 7717 + 3); int32 N = 0;
+	UStaticMesh* Cubo = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	// lava: luci basse arancio, al massimo 6 per piano (le ombre le gestisce il gestore delle luci puntiformi)
+	{ TArray<FVector2D> C; TArray<float> Rg; GolaSezioniGruppi(TEXT('l'), 300.f, C, Rg); int32 Nl = 0;
+	  for (int32 k = 0; k < C.Num() && Nl < 6; k++) { if (Rg[k] < 200.f) continue;
+		UPointLightComponent* L = NewObject<UPointLightComponent>(Host); L->SetupAttachment(Rt); L->SetMobility(EComponentMobility::Movable);
+		L->SetWorldLocation(FVector(C[k].X, C[k].Y, GolaRilievoQuota(C[k].X, C[k].Y) + 60.f)); L->SetLightColor(FLinearColor(1.f, 0.32f, 0.06f));
+		L->SetIntensity(9000.f); L->SetAttenuationRadius(FMath::Clamp(Rg[k] * 2.f + 900.f, 900.f, 2400.f)); L->SetCastShadows(false); L->RegisterComponent(); Nl++; N++; } }
+	// crosta: lastre di basalto inclinate, con fessure larghe 6-14 cm fra l'una e l'altra
+	if (const TArray<FVector2D>* P = GszPunti.Find(TEXT('c'))) if (UHierarchicalInstancedStaticMeshComponent* G = Gruppo(Cubo, GcmPBR(Host, TEXT("burned_ground_01"), 220.f, FLinearColor(0.16f, 0.15f, 0.15f)), false, 9000.f))
+		for (const FVector2D& Q : *P) for (int32 k = 0; k < 4; k++) { const float Dx = (k & 1) ? 65.f : -65.f, Dy = (k & 2) ? 65.f : -65.f, X = Q.X + Dx, Y = Q.Y + Dy;
+			G->AddInstance(FTransform(FRotator(R.FRandRange(-3.f, 3.f), R.FRandRange(-12.f, 12.f), R.FRandRange(-3.f, 3.f)), FVector(X, Y, GolaRilievoQuota(X, Y) + 3.f), FVector(R.FRandRange(1.12f, 1.24f), R.FRandRange(1.12f, 1.24f), 0.07f)), true); N++; }
+	// ghiaccio: lastre azzurre sottili
+	if (const TArray<FVector2D>* P = GszPunti.Find(TEXT('i'))) if (UHierarchicalInstancedStaticMeshComponent* G = Gruppo(Cubo, GcmPBR(Host, TEXT("slate_floor_02"), 300.f, FLinearColor(1.15f, 1.30f, 1.45f)), false, 9000.f))
+		for (const FVector2D& Q : *P) { G->AddInstance(FTransform(FRotator(R.FRandRange(-1.5f, 1.5f), R.FRandRange(0.f, 90.f), R.FRandRange(-1.5f, 1.5f)), FVector(Q.X, Q.Y, GolaRilievoQuota(Q.X, Q.Y) + 2.f), FVector(2.5f, 2.5f, 0.04f)), true); N++; }
+	// geyser e fumarole: anello di 6 sassi chiari attorno allo sfiato
+	if (UHierarchicalInstancedStaticMeshComponent* G = Gruppo(GolaMeshPH(TEXT("namaqualand_boulder_03")), GcmPBR(Host, TEXT("dry_ground_rocks"), 160.f, FLinearColor(0.78f, 0.76f, 0.72f)), true, 9000.f))
+		for (const TCHAR Sym : { TEXT('G'), TEXT('F') }) if (const TArray<FVector2D>* P = GszPunti.Find(Sym))
+			for (const FVector2D& Q : *P) for (int32 k = 0; k < 6; k++) { const float A = k * 60.f + R.FRandRange(-12.f, 12.f), Rr = R.FRandRange(70.f, 95.f);
+				const float X = Q.X + Rr * FMath::Cos(FMath::DegreesToRadians(A)), Y = Q.Y + Rr * FMath::Sin(FMath::DegreesToRadians(A));
+				G->AddInstance(FTransform(FRotator(R.FRandRange(-20.f, 20.f), R.FRandRange(0.f, 360.f), R.FRandRange(-20.f, 20.f)), FVector(X, Y, GolaRilievoQuota(X, Y) - 8.f), FVector(R.FRandRange(0.35f, 0.6f))), true); N++; }
+	// ossa di gigante: per ogni gruppo J, 5 coppie di costole (tronchi morti sbiancati, piegati verso il centro) lungo l'asse più lungo
+	{ TArray<FVector2D> C; TArray<float> Rg; GolaSezioniGruppi(TEXT('J'), 300.f, C, Rg);
+	  if (UHierarchicalInstancedStaticMeshComponent* G = Gruppo(GolaMeshPH(TEXT("dead_tree_trunk_02")), GcmPBR(Host, TEXT("white_rough_plaster"), 140.f, FLinearColor(0.86f, 0.83f, 0.74f)), true, 15000.f)) {
+		const FBox Bb = G->GetStaticMesh()->GetBoundingBox(); const float H = FMath::Max(1.f, (float)Bb.GetSize().GetMax());
+		for (int32 k = 0; k < C.Num(); k++) { const float Yaw = R.FRandRange(0.f, 180.f); const FVector Ax = FRotator(0.f, Yaw, 0.f).Vector(), Lat = FRotator(0.f, Yaw + 90.f, 0.f).Vector();
+			for (int32 j = 0; j < 5; j++) { const float Off = (j - 2) * FMath::Max(90.f, Rg[k] * 0.45f), Lun = (520.f - FMath::Abs(j - 2) * 90.f) / H;
+				for (int32 s = -1; s <= 1; s += 2) { const FVector2D Pb(C[k].X + Ax.X * Off + Lat.X * s * 170.f, C[k].Y + Ax.Y * Off + Lat.Y * s * 170.f);
+					G->AddInstance(FTransform(FRotator(s * 28.f, Yaw + 90.f * s, R.FRandRange(-6.f, 6.f)), FVector(Pb.X, Pb.Y, GolaRilievoQuota(Pb.X, Pb.Y) - 30.f), FVector(Lun)), true); N++; } } } } }
+	UE_LOG(LogTemp, Log, TEXT("[SEZIONI] arredi della caldera, piano %d: %d pezzi"), F, N);
 }
