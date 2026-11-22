@@ -178,3 +178,41 @@ void GolaSezioniArredaBosco(UWorld* W, TArray<AActor*>& FA, int32 F)
 			if (Gr) Gr->AddInstance(FTransform(FRotator(180.f, R.FRandRange(0.f, 360.f), 0.f), FVector(C[k].X, C[k].Y, Z + (Bb.Max.Z - Bb.Min.Z) * S - 10.f), FVector(R.FRandRange(2.5f, 3.5f))), true); N++; } } }
 	UE_LOG(LogTemp, Log, TEXT("[SEZIONI] arredi del bosco, piano %d: %d pezzi"), F, N);
 }
+
+// (22 nov) ARREDI DEL LAGO DEGLI ANNEGATI dalle piante delle sezioni (piani 21-30). Scritto con la RAM occupata: da compilare e provare.
+//  q  canneto (ciuffi d'erba stirati in alto, come i giunchi dello stagno di Soglia) | P  pontile di assi vecchie, una per una, sopra l'acqua
+//  H  tetti delle case sommerse (i tetti veri del Medieval Village, inclinati e affondati fino alla gronda) | b  campane sommerse che affiorano
+UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta);   // GolaCittaMateriali.cpp
+void GolaSezioniArredaLago(UWorld* W, TArray<AActor*>& FA, int32 F)
+{
+	if (!W || F < 21 || F > 30 || GszPunti.Num() == 0) return;
+	AActor* Host = W->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator); if (!Host) return;
+	USceneComponent* Rt = NewObject<USceneComponent>(Host, TEXT("LagoRoot")); Host->SetRootComponent(Rt); Rt->RegisterComponent(); FA.Add(Host);
+	auto Gruppo = [&](UStaticMesh* M, UMaterialInterface* Mat, bool bCol, float Cull) -> UHierarchicalInstancedStaticMeshComponent* { if (!M) return nullptr;
+		UHierarchicalInstancedStaticMeshComponent* G = NewObject<UHierarchicalInstancedStaticMeshComponent>(Host); G->SetStaticMesh(M); G->SetupAttachment(Rt); G->SetMobility(EComponentMobility::Movable);
+		if (Mat) G->SetMaterial(0, Mat); G->SetCollisionEnabled(bCol ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision); G->SetCanEverAffectNavigation(bCol); G->SetCullDistances(0, Cull); G->RegisterComponent(); return G; };
+	FRandomStream R(F * 4241 + 11); int32 N = 0;
+	// canneto
+	if (const TArray<FVector2D>* P = GszPunti.Find(TEXT('q'))) if (UHierarchicalInstancedStaticMeshComponent* G = Gruppo(GolaMeshPH(TEXT("grass_medium_01")), nullptr, false, 6000.f))
+		for (const FVector2D& Q : *P) for (int32 k = 0; k < 4; k++) { const float X = Q.X + R.FRandRange(-120.f, 120.f), Y = Q.Y + R.FRandRange(-120.f, 120.f);
+			G->AddInstance(FTransform(FRotator(0.f, R.FRandRange(0.f, 360.f), 0.f), FVector(X, Y, GolaRilievoQuota(X, Y) - 6.f), FVector(R.FRandRange(1.f, 1.4f), R.FRandRange(1.f, 1.4f), R.FRandRange(2.2f, 3.2f))), true); N++; }
+	// pontile: per ogni casella P, 10 assi trasversali larghe 24 cm a 40 cm sopra il suolo (l'acqua bassa è sotto)
+	if (const TArray<FVector2D>* P = GszPunti.Find(TEXT('P'))) {
+		UStaticMesh* Cubo = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+		if (UHierarchicalInstancedStaticMeshComponent* G = Gruppo(Cubo, GcmPBR(Host, TEXT("old_planks_02"), 160.f, FLinearColor(0.62f, 0.56f, 0.48f)), true, 9000.f))
+			for (const FVector2D& Q : *P) { const float Z = GolaRilievoQuota(Q.X, Q.Y) + 40.f;
+				for (int32 k = 0; k < 10; k++) { if (R.FRand() < 0.06f) continue; const float Off = -117.f + k * 26.f;
+					G->AddInstance(FTransform(FRotator(R.FRandRange(-1.f, 1.f), R.FRandRange(-1.5f, 1.5f), R.FRandRange(-1.f, 1.f)), FVector(Q.X, Q.Y + Off, Z + R.FRandRange(-2.f, 2.f)), FVector(2.55f, 0.24f, 0.05f)), true); N++; } } }
+	// tetti sommersi: un tetto per gruppo di caselle H
+	{ TArray<FVector2D> C; TArray<float> Rg; GolaSezioniGruppi(TEXT('H'), 300.f, C, Rg);
+	  static const TCHAR* Tetti[] = { TEXT("/Game/Meshes/Houses/Roofs/House02_Roof/SM_House02_Roof.SM_House02_Roof"), TEXT("/Game/Meshes/Houses/Roofs/House04_Roof/SM_House04.SM_House04"), TEXT("/Game/Meshes/Houses/Roofs/House08_Roof/SM_House08_Roof.SM_House08_Roof") };
+	  TArray<UHierarchicalInstancedStaticMeshComponent*> Gt; for (const TCHAR* Pt : Tetti) if (UHierarchicalInstancedStaticMeshComponent* G = Gruppo(LoadObject<UStaticMesh>(nullptr, Pt, nullptr, LOAD_NoWarn | LOAD_Quiet), nullptr, true, 15000.f)) Gt.Add(G);
+	  if (Gt.Num()) for (int32 k = 0; k < C.Num(); k++) { UHierarchicalInstancedStaticMeshComponent* G = Gt[R.RandRange(0, Gt.Num() - 1)]; const FBox Bb = G->GetStaticMesh()->GetBoundingBox();
+		const float S = FMath::Clamp(Rg[k] * 2.2f / FMath::Max(1.f, (float)FMath::Max(Bb.GetSize().X, Bb.GetSize().Y)), 0.4f, 1.2f);
+		const float Z = GolaRilievoQuota(C[k].X, C[k].Y) - Bb.GetSize().Z * S * 0.55f;   // affondato oltre la metà: spunta solo il colmo
+		G->AddInstance(FTransform(FRotator(R.FRandRange(-9.f, 9.f), R.FRandRange(0.f, 360.f), R.FRandRange(-9.f, 9.f)), FVector(C[k].X, C[k].Y, Z - Bb.Min.Z * S), FVector(S)), true); N++; } }
+	// campane sommerse: un paiolo d'ottone rovesciato e inclinato, mezzo affondato
+	if (const TArray<FVector2D>* P = GszPunti.Find(TEXT('b'))) if (UHierarchicalInstancedStaticMeshComponent* G = Gruppo(GolaMeshPH(TEXT("brass_pot_01")), nullptr, true, 9000.f))
+		for (const FVector2D& Q : *P) G->AddInstance(FTransform(FRotator(180.f + R.FRandRange(-25.f, 25.f), R.FRandRange(0.f, 360.f), R.FRandRange(-20.f, 20.f)), FVector(Q.X, Q.Y, GolaRilievoQuota(Q.X, Q.Y) + 20.f), FVector(2.4f)), true), N++;
+	UE_LOG(LogTemp, Log, TEXT("[SEZIONI] arredi del lago, piano %d: %d pezzi"), F, N);
+}
