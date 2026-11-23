@@ -11,7 +11,9 @@ LAVORI = {"Pellegrino_Senza_Volto": (R + "/meshes/sk_stickman.fbx", {
     "Attack": R + "/animations/a_stickman_attack_01.fbx", "Attack1": R + "/animations/a_stickman_attack_01.fbx", "Attack2": R + "/animations/a_stickman_attack_02.fbx",
     "Hurt": R + "/animations/a_stickman_hit_body_left.fbx", "Hit": R + "/animations/a_stickman_hit_body_right.fbx", "Death": R + "/animations/a_stickman_death.fbx",
     "Special": R + "/animations/a_stickman_taunt.fbx", "Roar": R + "/animations/a_stickman_look.fbx"}),
-    "Bakunawa": ("D:/Fab_Download/Fab_FBX/Sakura_Dragon/dragon_sakura_fbx_x/Dragon_Sakura_FBX/SK_Dragon_Sakura.fbx", "D:/Fab_Download/Fab_FBX/Sakura_Dragon/dragon_sakura_fbx_x/Dragon_Sakura_FBX/SK_Dragon_Sakura_Anims.fbx")}
+    "Bakunawa": ("D:/Fab_Download/Fab_FBX/Sakura_Dragon/dragon_sakura_fbx_x/Dragon_Sakura_FBX/SK_Dragon_Sakura.fbx", "D:/Fab_Download/Fab_FBX/Sakura_Dragon/dragon_sakura_fbx_x/Dragon_Sakura_FBX/SK_Dragon_Sakura_Anims.fbx"),
+}
+# scartato il 23 nov: "Hobgoblin" = Muscle Orc (low poly da cartone, stona con lo stile realistico)
 # un solo file con tutte le clip: si riconoscono dal nome (la prima parola chiave che compare)
 PAROLE = [("Death", ["death", "die", "dead"]), ("Hit", ["hit", "hurt", "damage", "react"]), ("Attack2", ["attack_02", "attack2", "bite", "claw"]), ("Attack1", ["attack_01", "attack1", "attack", "breath", "fire"]),
           ("Run", ["run", "fly_fast", "sprint"]), ("Walk", ["walk", "fly"]), ("Roar", ["roar", "scream", "taunt"]), ("Idle", ["idle", "rest", "breathe"])]
@@ -52,10 +54,10 @@ for nome, (mesh, clips) in LAVORI.items():
     if isinstance(clips, str):   # file unico con tutte le clip
         importa(clips, tmp + "/A", skel); nomi = [p.split(".")[0] for p in EAL.list_assets(tmp + "/A", recursive=True) if isinstance(EAL.load_asset(p), unreal.AnimSequence)]
         log(f"  clip nel file: {[n.split('/')[-1] for n in nomi]}"); prese = {}
-        for n in nomi:
-            low = n.split("/")[-1].lower()
-            for clip, parole in PAROLE:
-                if clip not in prese and any(w in low for w in parole): prese[clip] = n; break
+        for clip, parole in PAROLE:   # per ogni clip le parole in ordine di priorita; i movimenti non prendono mai un attacco
+            for w in parole:
+                cand = [n for n in nomi if w in n.split("/")[-1].lower() and n not in prese.values() and (clip.startswith("Attack") or clip == "Roar" or "attack" not in n.lower())]
+                if cand: prese[clip] = sorted(cand, key=len)[0]; break
         if "Run" not in prese and "Walk" in prese: prese["Run"] = prese["Walk"]
         if "Walk" not in prese and "Run" in prese: prese["Walk"] = prese["Run"]
         if "Attack2" not in prese and "Attack1" in prese: prese["Attack2"] = prese["Attack1"]

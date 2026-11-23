@@ -14,8 +14,9 @@ MASTER = "/Game/LaGola/Materials/M_Gola_Creatura"
 LAVORI = {
     "Pellegrino_Senza_Volto": ("D:/Fab_Download/Fab_FBX/ROG_Creatures_Stickman/rog_stickman_fbx_x/rog_stickman_fbx/textures", "stickman_01_", None),
     "Bakunawa": ("D:/Fab_Download/Fab_FBX/Sakura_Dragon/dragon_sakura_fbx_x/Dragon_Sakura_FBX/Textures/Unreal_Packed_DirectX", "T_Sakura_M_{G}_", ["Body", "Head", "Wings", "Details"]),
+    # "Hobgoblin": scartato il 23 nov (Muscle Orc: low poly da cartone)  ("D:/Fab_Download/Fab_FBX/Muscle_Orc/source_x", "T_Orc_", None),
 }
-CHIAVI = {"BaseColor": ["basecolor", "BaseColor", "albedo", "diffuse"], "Normal": ["normal", "Normal"], "ORM": ["orm", "OcclusionRoughnessMetallic", "ORM"], "Emissive": ["emissive", "Emissive"]}
+CHIAVI = {"BaseColor": ["basecolor", "BaseColor", "albedo", "diffuse", "Main"], "Normal": ["normal", "Normal"], "ORM": ["orm", "OcclusionRoughnessMetallic", "ORM"], "Emissive": ["emissive", "Emissive"]}
 
 def master():
     if EAL.does_asset_exist(MASTER): return EAL.load_asset(MASTER)
@@ -59,6 +60,7 @@ def crea_mi(nome_mi, dest, tex):
     MEL.set_material_instance_parent(mi, M)
     for ruolo, a in tex.items():
         if a: MEL.set_material_instance_texture_parameter_value(mi, ruolo, a)
+    MEL.set_material_instance_scalar_parameter_value(mi, "MetalloForza", 1.0 if "ORM" in tex else 0.0)   # senza ORM la riserva bianca farebbe tutto di metallo
     MEL.set_material_instance_scalar_parameter_value(mi, "EmissivoForza", 1.0 if "Emissive" in tex else 0.0)
     EAL.save_loaded_asset(mi); return mi
 
