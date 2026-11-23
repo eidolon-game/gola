@@ -263,6 +263,7 @@ def lod_scheletriche():
                     continue
                 if fatte >= int(os.environ.get("GOLA_LOD_MAX", "999999")):   # (13 nov) a lotti: oltre ~100 la memoria del commandlet si riempie
                     log("raggiunto il limite di questo giro (GOLA_LOD_MAX): rilanciare per continuare")
+                    salva(modificati)   # (24 nov) prima usciva senza salvare: a ogni giro rifaceva le stesse 15
                     return
                 esito = rigenera_lod_scheletrica(mesh)
                 if esito is None:
