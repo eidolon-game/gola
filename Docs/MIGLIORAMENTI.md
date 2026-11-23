@@ -16,6 +16,8 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 6. Ogni voce chiusa va in commit. Ogni tanto mando a Brendon un prima/dopo.
 
 ## Corsia A — serve la RAM (in ordine)
+- [ ] SUCCUBI E CORTIGIANE (Brendon, 23 nov sera): umane al 99%, molto attraenti, coda e cornine piccole aggiunte, abiti corti e scuri da cortigiana (outfit MetaHuman Leather Cat / Stockings da aggiungere dal launcher domattina con lui). NON il Vampire (resta solo la Strzyga). Sempre vestite.
+- [ ] Modelli scartati da Brendon (non cupi): Swamp goblin, Reptile, Skeleton Necromancer, Muscle Orc. Trovare alternative cupe e realistiche per goblin e scheletri.
 - [ ] SOGLIA A IMBUTO (Brendon, 22 nov notte): 1) terreno a spirale che scende verso la Gola; 2) molo della Gilda dei Discensori sul vuoto (gru, gabbia, catene, banco); 3) piazzola delle corde (arrivo della risalita); 4) Bassifondi sull orlo (baracche, palafitte, panni, lanterne). Ogni pezzo verificato in foto.
   - 22 nov 03:50: scritti (da provare in foto) stagno del Sale (GolaStagno.cpp: conca nel terreno, riva, giunchi, pontile, barche), molo dei Discensori (GolaMolo.cpp: pontile a sbalzo, portale, gabbia, verricello, cavi), balza delle corde (GolaMolo.cpp, arrivo dalla corda del piano 1), baracche dei Bassifondi (GolaBaracche.cpp). -fotozona accetta piu zone separate da ;
   - ORDINE DI BRENDON (22 nov): Soglia completa -> per ogni 10 piani mostri+padrone poi ambiente -> fino al 100 -> covo della setta, intermezzi, rifugio-villaggio degli avventurieri.
