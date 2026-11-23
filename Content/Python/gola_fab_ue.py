@@ -18,6 +18,19 @@ LAVORI = {
     "Kraken_Cento_Braccia": ("/Game/Kraken/Meshes/KRAKEN", "/Game/Kraken/Animations/KRAKEN_", {
         "Idle": "idle", "Walk": "walk", "Run": "walk", "Attack": "sweepSmashAttack3HitCombo", "Attack1": "sweepSmashAttack3HitCombo", "Attack2": "sweepAttack2HitCombo", "Attack3": "smashAttackForward",
         "Hurt": "getHit", "Hit": "getHit", "Death": "death", "Special": "turn45RightSmashAttack", "Roar": "turn45LeftSmashAttack"}),
+    # Quadruped Fantasy Creatures (Protofactor): il Barghest ha criniera e coda come mesh a parte (qui solo il corpo)
+    "Barghest": ("/Game/QuadrapedCreatures/Barghest/Meshes/SK_BARGHEST", "/Game/QuadrapedCreatures/Barghest/Animations/BARGHEST_", {
+        "Idle": "idleBreathe", "Walk": "walk", "Run": "run", "Attack": "biteNormal", "Attack1": "biteNormal", "Attack2": "jumpBiteNormal", "Attack3": "runBite",
+        "Hurt": "getHitNormal", "Hit": "getHitNormal", "Death": "deathNormal", "Special": "jumpBiteAggressive", "Roar": "idleLookAround"}),
+    "Lupo_Basalto": ("/Game/QuadrapedCreatures/Barghest/Meshes/SK_BARGHEST", "/Game/QuadrapedCreatures/Barghest/Animations/BARGHEST_", {
+        "Idle": "idleAggressive", "Walk": "walk", "Run": "run", "Attack": "biteAggressive", "Attack1": "biteAggressive", "Attack2": "jumpBiteAggressive", "Attack3": "runBite",
+        "Hurt": "getHitAggressive", "Hit": "getHitAggressive", "Death": "deathAggressive", "Special": "jumpBiteAggressive", "Roar": "idleAggressive"}),
+    "Peluda": ("/Game/QuadrapedCreatures/MountainDragon/Meshes/SK_MOUNTAIN_DRAGON", "/Game/QuadrapedCreatures/MountainDragon/Animations/ANIM_MOUNTAIN_DRAGON_", {
+        "Idle": "idleBreathe", "Walk": "walk", "Run": "run", "Attack": "bite", "Attack1": "bite", "Attack2": "LeftClawsAttackForward", "Attack3": "ClawsAttack2HitComboForward",
+        "Hurt": "getHitFront", "Hit": "getHitLeft", "Death": "death", "Special": "spreadFire", "Roar": "spitFireBall"}),
+    "Chimera": ("/Game/QuadrapedCreatures/Griffon/Meshes/SK_Griffon", "/Game/QuadrapedCreatures/Griffon/Animations/ANIM_Griffon_", {
+        "Idle": "Idle", "Walk": "Walk", "Run": "Gallop", "Attack": "BiteAttack", "Attack1": "BiteAttack", "Attack2": "LeftClawsAttack", "Attack3": "2HitComboAttack",
+        "Hurt": "GetHit1", "Hit": "GetHit2", "Death": "Death", "Special": "3HitComboAttack", "Roar": "RightClawsAttack"}),
     "Strzyga": ("/Game/Vampyr/Base_Mesh/SK_Vampyr", "/Game/Vampyr/Animations/Anim_Vampyr_", {
         "Idle": "Iddle_1", "Walk": "Walking", "Run": "Run", "Attack": "Attack_1", "Attack1": "Attack_1", "Attack2": "Attack_2", "Attack3": "Attack_3",
         "Hurt": "Gethit_1", "Hit": "Gethit_2", "Death": "Dead_1", "Special": "Attack_4", "Roar": "Iddle_2"}),
