@@ -1384,7 +1384,7 @@ void AGolaGameMode::EnterInterior(const FString& Kind, const FString& Label, AAc
 	if (!bTemple && !bPiacere && InteriorActors.Num() >= MzI0 + 6) {   /* (15 nov) INTERNI FOTOGRAFICI: pietra o intonaco, assi o lastricato, travi a vista, intelaiatura di legno, finestre con la luce */
 		const bool bPietra = bGuild || bSmith;
 		auto Rivesti = [&](int32 k, const TCHAR* Id, float Sc, FLinearColor T) { if (AStaticMeshActor* Sm = Cast<AStaticMeshActor>(InteriorActors[MzI0 + k])) if (UMaterialInterface* Mm = GcmPBR(Sm, Id, Sc, T)) Sm->GetStaticMeshComponent()->SetMaterial(0, Mm); };
-		Rivesti(0, bGuild ? TEXT("monastery_stone_floor") : bSmith ? TEXT("dirt_floor") : TEXT("weathered_peeling_timber"), bGuild ? 260.f : 140.f, bPietra ? FLinearColor::White : FLinearColor(0.72f, 0.58f, 0.46f));
+		Rivesti(0, bGuild ? TEXT("stone_pathway") : bSmith ? TEXT("dirt_floor") : TEXT("weathered_peeling_timber"), bGuild ? 220.f : 140.f, bGuild ? FLinearColor(0.62f, 0.6f, 0.56f) : bPietra ? FLinearColor::White : FLinearColor(0.72f, 0.58f, 0.46f));   /* (23 nov) monastery_stone_floor a lastre chiare sembrava una scacchiera */
 		Rivesti(1, TEXT("weathered_peeling_timber"), 160.f, FLinearColor(0.45f, 0.36f, 0.28f));
 		for (int32 k = 2; k < 6; k++) Rivesti(k, bPietra ? TEXT("old_stone_wall") : TEXT("worn_mossy_plasterwall"), 300.f, bPietra ? FLinearColor(0.9f, 0.88f, 0.85f) : FLinearColor(0.85f, 0.8f, 0.72f));
 		UMaterialInterface* MzLegno = GcmPBR(this, TEXT("weathered_peeling_timber"), 140.f, FLinearColor(0.55f, 0.42f, 0.32f));
