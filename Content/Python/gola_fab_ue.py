@@ -9,6 +9,9 @@ LAVORI = {
     "Ghoul": ("/Game/Whisper/Base_Mesh/SK_Whisper", "/Game/Whisper/Animations/Anim_Whisper_", {
         "Idle": "Idle1", "Walk": "Walk1", "Run": "Run", "Attack": "Attack1", "Attack1": "Attack1", "Attack2": "Attack2", "Attack3": "Attack3",
         "Hurt": "Taking_Damage1", "Hit": "Taking_Damage2", "Death": "Death", "Special": "Idle3", "Roar": "Idle4"}),
+    "Ghoul_Anziano": ("/Game/Whisper/Base_Mesh/SK_Whisper", "/Game/Whisper/Animations/Anim_Whisper_", {   # il capo dei ghoul: stesso corpo, altre pose
+        "Idle": "Idle2", "Walk": "Walk2", "Run": "Run", "Attack": "Attack2", "Attack1": "Attack2", "Attack2": "Attack3", "Attack3": "Attack1",
+        "Hurt": "Taking_Damage2", "Hit": "Taking_Damage1", "Death": "Death", "Special": "Idle4", "Roar": "Idle3"}),
     "Strzyga": ("/Game/Vampyr/Base_Mesh/SK_Vampyr", "/Game/Vampyr/Animations/Anim_Vampyr_", {
         "Idle": "Iddle_1", "Walk": "Walking", "Run": "Run", "Attack": "Attack_1", "Attack1": "Attack_1", "Attack2": "Attack_2", "Attack3": "Attack_3",
         "Hurt": "Gethit_1", "Hit": "Gethit_2", "Death": "Dead_1", "Special": "Attack_4", "Roar": "Iddle_2"}),
