@@ -12,6 +12,12 @@ LAVORI = {
     "Ghoul_Anziano": ("/Game/Whisper/Base_Mesh/SK_Whisper", "/Game/Whisper/Animations/Anim_Whisper_", {   # il capo dei ghoul: stesso corpo, altre pose
         "Idle": "Idle2", "Walk": "Walk2", "Run": "Run", "Attack": "Attack2", "Attack1": "Attack2", "Attack2": "Attack3", "Attack3": "Attack1",
         "Hurt": "Taking_Damage2", "Hit": "Taking_Damage1", "Death": "Death", "Special": "Idle4", "Roar": "Idle3"}),
+    "Kraken_Giovane": ("/Game/Kraken/Meshes/KRAKEN", "/Game/Kraken/Animations/KRAKEN_", {
+        "Idle": "idle", "Walk": "walk", "Run": "walk", "Attack": "smashAttack", "Attack1": "smashAttack", "Attack2": "sweepAttack", "Attack3": "smashAttackForward",
+        "Hurt": "getHit", "Hit": "getHit", "Death": "death", "Special": "sweepAttack2HitCombo", "Roar": "turn45Left"}),
+    "Kraken_Cento_Braccia": ("/Game/Kraken/Meshes/KRAKEN", "/Game/Kraken/Animations/KRAKEN_", {
+        "Idle": "idle", "Walk": "walk", "Run": "walk", "Attack": "sweepSmashAttack3HitCombo", "Attack1": "sweepSmashAttack3HitCombo", "Attack2": "sweepAttack2HitCombo", "Attack3": "smashAttackForward",
+        "Hurt": "getHit", "Hit": "getHit", "Death": "death", "Special": "turn45RightSmashAttack", "Roar": "turn45LeftSmashAttack"}),
     "Strzyga": ("/Game/Vampyr/Base_Mesh/SK_Vampyr", "/Game/Vampyr/Animations/Anim_Vampyr_", {
         "Idle": "Iddle_1", "Walk": "Walking", "Run": "Run", "Attack": "Attack_1", "Attack1": "Attack_1", "Attack2": "Attack_2", "Attack3": "Attack_3",
         "Hurt": "Gethit_1", "Hit": "Gethit_2", "Death": "Dead_1", "Special": "Attack_4", "Roar": "Iddle_2"}),

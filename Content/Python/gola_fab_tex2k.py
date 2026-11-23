@@ -2,7 +2,7 @@
 creature grigie per un minuto e RAM a 6 GB). Log [TEX2K]."""
 import unreal
 EAL = unreal.EditorAssetLibrary
-PACCHETTI = ["/Game/Whisper", "/Game/Vampyr"]
+PACCHETTI = ["/Game/Whisper", "/Game/Vampyr", "/Game/Kraken"]
 n = 0
 for c in PACCHETTI:
     for p in EAL.list_assets(c, recursive=True):
