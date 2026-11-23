@@ -324,6 +324,11 @@ void AGolaFoe::Build() {
 		if (USkeletalMesh* SK = bGiaFatto ? nullptr : SKf) {
 			GetMesh()->SetSkeletalMesh(SK); GetMesh()->SetVisibility(true); GetMesh()->SetAnimationMode(EAnimationMode::AnimationSingleNode);
 			GetMesh()->SetRelativeLocation(FVector(0, 0, -GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight())); GetMesh()->SetRelativeRotation(FRotator(0, -90, 0));
+			{ /* (23 nov) creature scaricate da Fab (materiali MI_Fab o figli di M_Gola_Creatura): hanno la loro misura vera, diversa dai provvisori. Si portano a 1,9 m e poi vale Def.Scale */
+			  bool bMzFab = false; for (const FSkeletalMaterial& Sm : SK->GetMaterials()) { UMaterialInterface* Mi = Sm.MaterialInterface; if (Mi && (Mi->GetName().StartsWith(TEXT("MI_Fab_")) || (Mi->GetBaseMaterial() && Mi->GetBaseMaterial()->GetName() == TEXT("M_Gola_Creatura")))) bMzFab = true; }
+			  float MzRel = 1.f; if (bMzFab) { const FBoxSphereBounds Bs = SK->GetBounds(); const float Hs = FMath::Max(10.f, (float)Bs.BoxExtent.Z * 2.f); MzRel = 190.f / Hs;
+				GetMesh()->SetRelativeLocation(FVector(0, 0, -GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() - (Bs.Origin.Z - Bs.BoxExtent.Z) * MzRel)); }
+			  GetMesh()->SetRelativeScale3D(FVector(MzRel)); }
 			Body->SetVisibility(false); Head->SetVisibility(false); bRigged = true; CurAnim.Empty(); PlayAnim(TEXT("Idle"), true);
 		}
 	}
