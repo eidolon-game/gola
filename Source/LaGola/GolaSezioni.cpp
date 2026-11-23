@@ -306,12 +306,13 @@ void GolaSezioniArredaPietra(UWorld* W, TArray<AActor*>& FA, int32 F)
 	FRandomStream R(F * 9133 + 5); int32 N = 0, Nl = 0;
 	auto Luce = [&](const FVector& P, const FLinearColor& C, float I, float Rad) { if (Nl >= 10) return; UPointLightComponent* L = NewObject<UPointLightComponent>(Host); L->SetupAttachment(Rt); L->SetMobility(EComponentMobility::Movable);
 		L->SetWorldLocation(P); L->SetLightColor(C); L->SetIntensity(I); L->SetAttenuationRadius(Rad); L->SetCastShadows(false); L->RegisterComponent(); Nl++; };
-	if (Bagliore && Cubo) { UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Bagliore, Host); M->SetVectorParameterValue(TEXT("Colore"), FLinearColor(1.f, 0.62f, 0.2f)); M->SetScalarParameterValue(TEXT("Forza"), 0.9f);
+	if (Bagliore && Cubo) { UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Bagliore, Host); M->SetVectorParameterValue(TEXT("Colore"), FLinearColor(1.f, 0.45f, 0.1f)); M->SetScalarParameterValue(TEXT("Forza"), 1.6f);
 		UHierarchicalInstancedStaticMeshComponent* G = NewObject<UHierarchicalInstancedStaticMeshComponent>(Host); G->SetStaticMesh(Cubo); G->SetupAttachment(Rt); G->SetMaterial(0, M);
 		G->SetCollisionEnabled(ECollisionEnabled::NoCollision); G->SetCastShadow(false); G->SetCullDistances(0, 12000.f); G->RegisterComponent();
 		if (const TArray<FVector2D>* P = GszPunti.Find(TEXT('v'))) for (const FVector2D& Q : *P) {
-			for (int32 k = 0; k < 3; k++) { const float X = Q.X + R.FRandRange(-90.f, 90.f), Y = Q.Y + R.FRandRange(-90.f, 90.f);   /* crepe sottili e storte: lunghe 0,6-1,8 m, larghe 4-9 cm */
-				G->AddInstance(FTransform(FRotator(0.f, R.FRandRange(0.f, 360.f), 0.f), FVector(X, Y, GolaRilievoQuota(X, Y) + 1.f), FVector(R.FRandRange(0.6f, 1.8f), R.FRandRange(0.04f, 0.09f), 0.01f)), true); N++; }
+			{ FVector2D Pc(Q.X + R.FRandRange(-100.f, 100.f), Q.Y + R.FRandRange(-100.f, 100.f)); float Yaw = R.FRandRange(0.f, 360.f);   /* (23 nov) una crepa a zigzag: 7 tratti corti concatenati, larghi 3-7 cm */
+			  for (int32 k = 0; k < 7; k++) { const float Lu = R.FRandRange(25.f, 55.f); Yaw += R.FRandRange(-40.f, 40.f); const FVector2D Dv(FMath::Cos(FMath::DegreesToRadians(Yaw)), FMath::Sin(FMath::DegreesToRadians(Yaw))); const FVector2D Mc = Pc + Dv * Lu * 0.5f;
+				G->AddInstance(FTransform(FRotator(0.f, Yaw, 0.f), FVector(Mc.X, Mc.Y, GolaRilievoQuota(Mc.X, Mc.Y) + 3.f), FVector(Lu / 100.f, R.FRandRange(0.03f, 0.07f), 0.01f)), true); Pc += Dv * Lu; N++; } }
 			if (R.FRand() < 0.18f) Luce(FVector(Q.X, Q.Y, GolaRilievoQuota(Q.X, Q.Y) + 40.f), FLinearColor(1.f, 0.6f, 0.25f), 2500.f, 900.f); } }
 	if (const TArray<FVector2D>* P = GszPunti.Find(TEXT('s'))) if (UStaticMesh* Ms = GolaMeshPH(TEXT("namaqualand_boulder_03"))) {
 		UHierarchicalInstancedStaticMeshComponent* G = NewObject<UHierarchicalInstancedStaticMeshComponent>(Host); G->SetStaticMesh(Ms); G->SetupAttachment(Rt);
