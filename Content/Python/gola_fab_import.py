@@ -14,7 +14,7 @@ MASTER = "/Game/LaGola/Materials/M_Gola_Creatura"
 LAVORI = {
     "Pellegrino_Senza_Volto": ("D:/Fab_Download/Fab_FBX/ROG_Creatures_Stickman/rog_stickman_fbx_x/rog_stickman_fbx/textures", "stickman_01_", None),
     "Bakunawa": ("D:/Fab_Download/Fab_FBX/Sakura_Dragon/dragon_sakura_fbx_x/Dragon_Sakura_FBX/Textures/Unreal_Packed_DirectX", "T_Sakura_M_{G}_", ["Body", "Head", "Wings", "Details"]),
-    "Goblin": ("D:/Fab_Download/Fab_FBX/Goblin_Dark/tex_all", "T_Goblin_{G}_", ["Body", "Gauntlet", "Helmet", "LipRim", "MouthV3", "Neck"]),
+    "Goblin": ("D:/Fab_Download/Fab_FBX/Goblin_Dark/x/tex_all", "T_Goblin_{G}_", ["Body", "Gauntlet", "Helmet", "LipRim", "MouthV3", "Neck"]),
     # "Hobgoblin": scartato il 23 nov (Muscle Orc: low poly da cartone)  ("D:/Fab_Download/Fab_FBX/Muscle_Orc/source_x", "T_Orc_", None),
 }
 CHIAVI = {"BaseColor": ["basecolor", "BaseColor", "albedo", "diffuse", "Main"], "Normal": ["normal", "Normal"], "ORM": ["orm", "OcclusionRoughnessMetallic", "ORM"], "Emissive": ["emissive", "Emissive"]}
@@ -74,7 +74,7 @@ def trova_tex(cart, pref, dest):
     return tex
 
 # tinte per gruppo (23 nov sera, Brendon: goblin verde spento, coerente con le Cripte; mai fosforescente)
-TINTE = {("Goblin", "Body"): (0.62, 0.74, 0.5), ("Goblin", "Neck"): (0.62, 0.74, 0.5), ("Goblin", "LipRim"): (0.62, 0.74, 0.5)}
+TINTE = {("Goblin", "Body"): (0.17, 0.25, 0.11), ("Goblin", "Neck"): (0.17, 0.25, 0.11), ("Goblin", "LipRim"): (0.17, 0.25, 0.11), ("Goblin", "Helmet"): (0.17, 0.25, 0.11), ("Goblin", "Gauntlet"): (0.3, 0.36, 0.24)}
 _s = os.path.join(unreal.SystemLibrary.get_project_directory(), "Saved", "fab_solo.txt")
 SOLO = [l.strip() for l in open(_s).read().splitlines() if l.strip()] if os.path.exists(_s) else []
 M = master()
@@ -86,7 +86,7 @@ for nome, (cart, pref, gruppi) in LAVORI.items():
     if gruppi:
         for g in gruppi: mis[g.lower()] = crea_mi(f"MI_Fab_{nome}_{g}", dest, trova_tex(cart, pref.replace("{G}", g), dest))
         for g in gruppi:
-            if (nome, g) in TINTE: t = TINTE[(nome, g)]; MEL.set_material_instance_vector_parameter_value(mis[g.lower()], "Tint", unreal.LinearColor(t[0], t[1], t[2], 1)); EAL.save_loaded_asset(mis[g.lower()])
+            if (nome, g) in TINTE: t = TINTE[(nome, g)]; MEL.set_material_instance_vector_parameter_value(mis[g.lower()], "Tint", unreal.LinearColor(t[0], t[1], t[2], 1)); MEL.set_material_instance_scalar_parameter_value(mis[g.lower()], "MetalloForza", 0.0); EAL.save_loaded_asset(mis[g.lower()])   # pelle: niente metallo (schiariva tutto)
     mi0 = list(mis.values())[0] if mis else crea_mi(f"MI_Fab_{nome}_0", dest, trova_tex(cart, pref, dest))
     tex = list(CHIAVI)
     # ogni slot: il gruppo che compare nel nome dello slot o del materiale importato, altrimenti il primo

@@ -36,7 +36,7 @@ def importa(fbx, dest, skel=None):
     o.import_as_skeletal = True; o.import_mesh = not anim; o.import_animations = anim; o.import_materials = not anim; o.import_textures = False; o.create_physics_asset = not anim
     if skel: o.skeleton = skel
     o.skeletal_mesh_import_data.set_editor_property("import_morph_targets", False)
-    if CONVERTI_UNITA: o.skeletal_mesh_import_data.set_editor_property("convert_scene_unit", True); o.anim_sequence_import_data.set_editor_property("convert_scene_unit", True)   # FBX in metri (Bento Pack): senza, il modello esce 100 volte piu piccolo
+    if CONVERTI_UNITA: o.skeletal_mesh_import_data.set_editor_property("convert_scene_unit", True); o.anim_sequence_import_data.set_editor_property("convert_scene_unit", True); o.anim_sequence_import_data.set_editor_property("import_uniform_scale", 100.0)   # FBX in metri: la conversione vale per il modello ma non per le clip, che restano in metri (bacino a 0,64 cm) -> x100; (Bento Pack): senza, il modello esce 100 volte piu piccolo
     o.anim_sequence_import_data.set_editor_property("import_bone_tracks", True)
     o.anim_sequence_import_data.set_editor_property("animation_length", unreal.FBXAnimationLengthImportType.FBXALIT_EXPORTED_TIME)
     t.options = o
@@ -46,7 +46,7 @@ def importa(fbx, dest, skel=None):
 
 for nome, (mesh, clips) in LAVORI.items():
     if SOLO and nome not in SOLO: continue
-    CONVERTI_UNITA = nome in ("Goblin",)
+    CONVERTI_UNITA = False   # (23 nov notte) il goblin resta in metri: modello e clip coerenti; lo porta alla misura il gioco (GolaFoe, creature Fab a 1,9 m)
     dest = f"/Game/LaGola/Nemici/{nome}"; tmp = f"/Game/LaGola/_FabD/{nome}"
     if EAL.does_directory_exist(dest):   # il modello vecchio non si cancella: va in Nemici_Vecchi (se non c e gia)
         if not EAL.does_directory_exist(f"/Game/LaGola/Nemici_Vecchi/{nome}"): EAL.rename_directory(dest, f"/Game/LaGola/Nemici_Vecchi/{nome}")
