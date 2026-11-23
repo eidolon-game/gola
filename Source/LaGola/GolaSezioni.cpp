@@ -99,7 +99,7 @@ bool GolaSezioniPiano(TArray<uint8>& Map, TArray<uint8>& ZoneMap, TArray<FIntRec
 			const TCHAR Ch = GszCella(S, P.Rot, P.bSpec, x, y); if (Ch == TEXT('l')) GszPunti.FindOrAdd(Ch).Add(FVector2D((gx - MapN / 2) * 260.f, (gy - MapN / 2) * 260.f)); if (GszPieno(Ch)) continue;
 			Map[Ix(gx, gy)] = 1; ZoneMap[Ix(gx, gy)] = (uint8)(z + 1);
 			if (Ch == TEXT('T') || Ch == TEXT('B') || Ch == TEXT('L') || Ch == TEXT('A') || Ch == TEXT('S')) GolaStanzeArredoAggiungi(FIntPoint(gx, gy), Ch);
-			if (FCString::Strchr(TEXT("~*CRYrfwgnPHbqciGFJxka"), Ch)) GszPunti.FindOrAdd(Ch).Add(FVector2D((gx - MapN / 2) * 260.f, (gy - MapN / 2) * 260.f)); }
+			if (FCString::Strchr(TEXT("~*CRYrfwgnPHbqciGFJxkavs"), Ch)) GszPunti.FindOrAdd(Ch).Add(FVector2D((gx - MapN / 2) * 260.f, (gy - MapN / 2) * 260.f)); }
 		const FIntRect R(B, B + FIntPoint(GszL, GszL)); Rooms.Add(R); ZoneRects.Add(R); }
 	// collegamenti: chi non e raggiungibile dall'accampamento viene unito al vicino gia raggiunto con una strettoia attraverso i bordi
 	TSet<FIntPoint> Visti; TArray<FIntPoint> Coda; Coda.Add(Start); Visti.Add(Start);
@@ -292,4 +292,32 @@ void GolaSezioniArredaMare(UWorld* W, TArray<AActor*>& FA, int32 F)
 		for (const FVector2D& Q : *P) for (int32 k = 0; k < 3; k++) { const float X = Q.X + R.FRandRange(-110.f, 110.f), Y = Q.Y + R.FRandRange(-110.f, 110.f);
 			G->AddInstance(FTransform(FRotator(R.FRandRange(8.f, 16.f), 35.f + R.FRandRange(-10.f, 10.f), 0.f), FVector(X, Y, GolaRilievoQuota(X, Y) - 6.f), FVector(1.3f, 1.3f, R.FRandRange(2.6f, 3.6f))), true); N++; }
 	UE_LOG(LogTemp, Log, TEXT("[SEZIONI] arredi del mare, piano %d: %d pezzi"), F, N);
+}
+
+// (23 nov) ARREDI DELLA PIETRA CHE RESPIRA (piani 51-60): le vene luminose "v" sono l'unica luce della caverna (strisce di minerale che brillano
+// d'ambra, a volte azzurre, più qualche luce puntiforme bassa); gli sfiati "s" sono anelli di sassi chiari con una luce fioca calda dentro.
+void GolaSezioniArredaPietra(UWorld* W, TArray<AActor*>& FA, int32 F)
+{
+	if (!W || F < 51 || F > 60 || GszPunti.Num() == 0) return;
+	AActor* Host = W->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator); if (!Host) return;
+	USceneComponent* Rt = NewObject<USceneComponent>(Host, TEXT("PietraRoot")); Host->SetRootComponent(Rt); Rt->RegisterComponent(); FA.Add(Host);
+	UStaticMesh* Cubo = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	UMaterialInterface* Bagliore = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/VFX/M_VFX_Additivo.M_VFX_Additivo"));
+	FRandomStream R(F * 9133 + 5); int32 N = 0, Nl = 0;
+	auto Luce = [&](const FVector& P, const FLinearColor& C, float I, float Rad) { if (Nl >= 10) return; UPointLightComponent* L = NewObject<UPointLightComponent>(Host); L->SetupAttachment(Rt); L->SetMobility(EComponentMobility::Movable);
+		L->SetWorldLocation(P); L->SetLightColor(C); L->SetIntensity(I); L->SetAttenuationRadius(Rad); L->SetCastShadows(false); L->RegisterComponent(); Nl++; };
+	if (Bagliore && Cubo) { UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Bagliore, Host); M->SetVectorParameterValue(TEXT("Colore"), FLinearColor(1.f, 0.62f, 0.2f)); M->SetScalarParameterValue(TEXT("Forza"), 0.9f);
+		UHierarchicalInstancedStaticMeshComponent* G = NewObject<UHierarchicalInstancedStaticMeshComponent>(Host); G->SetStaticMesh(Cubo); G->SetupAttachment(Rt); G->SetMaterial(0, M);
+		G->SetCollisionEnabled(ECollisionEnabled::NoCollision); G->SetCastShadow(false); G->SetCullDistances(0, 12000.f); G->RegisterComponent();
+		if (const TArray<FVector2D>* P = GszPunti.Find(TEXT('v'))) for (const FVector2D& Q : *P) {
+			for (int32 k = 0; k < 3; k++) { const float X = Q.X + R.FRandRange(-90.f, 90.f), Y = Q.Y + R.FRandRange(-90.f, 90.f);   /* crepe sottili e storte: lunghe 0,6-1,8 m, larghe 4-9 cm */
+				G->AddInstance(FTransform(FRotator(0.f, R.FRandRange(0.f, 360.f), 0.f), FVector(X, Y, GolaRilievoQuota(X, Y) + 1.f), FVector(R.FRandRange(0.6f, 1.8f), R.FRandRange(0.04f, 0.09f), 0.01f)), true); N++; }
+			if (R.FRand() < 0.18f) Luce(FVector(Q.X, Q.Y, GolaRilievoQuota(Q.X, Q.Y) + 40.f), FLinearColor(1.f, 0.6f, 0.25f), 2500.f, 900.f); } }
+	if (const TArray<FVector2D>* P = GszPunti.Find(TEXT('s'))) if (UStaticMesh* Ms = GolaMeshPH(TEXT("namaqualand_boulder_03"))) {
+		UHierarchicalInstancedStaticMeshComponent* G = NewObject<UHierarchicalInstancedStaticMeshComponent>(Host); G->SetStaticMesh(Ms); G->SetupAttachment(Rt);
+		G->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics); G->SetCullDistances(0, 9000.f); G->RegisterComponent();
+		for (const FVector2D& Q : *P) { for (int32 k = 0; k < 7; k++) { const float A = FMath::DegreesToRadians(k * 51.4f + R.FRandRange(-10.f, 10.f)), Rr = R.FRandRange(60.f, 85.f); const float X = Q.X + Rr * FMath::Cos(A), Y = Q.Y + Rr * FMath::Sin(A);
+				G->AddInstance(FTransform(FRotator(R.FRandRange(-20.f, 20.f), R.FRandRange(0.f, 360.f), R.FRandRange(-20.f, 20.f)), FVector(X, Y, GolaRilievoQuota(X, Y) - 6.f), FVector(R.FRandRange(0.3f, 0.5f))), true); N++; }
+			Luce(FVector(Q.X, Q.Y, GolaRilievoQuota(Q.X, Q.Y) + 30.f), FLinearColor(1.f, 0.45f, 0.2f), 1800.f, 700.f); } }
+	UE_LOG(LogTemp, Log, TEXT("[SEZIONI] arredi della pietra, piano %d: %d pezzi, %d luci"), F, N, Nl);
 }
