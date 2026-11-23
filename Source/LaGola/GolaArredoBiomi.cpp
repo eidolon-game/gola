@@ -32,10 +32,11 @@ void GolaArredoBioma(UWorld* W, TArray<AActor*>& FA, const TArray<FVector>& Cent
 		const FVector C = Centri[R.RandRange(0, Centri.Num() - 1)]; const FVector P(C.X + R.FRandRange(-110.f, 110.f), C.Y + R.FRandRange(-110.f, 110.f), GolaRilievoQuota(C.X, C.Y));
 		switch (B) {
 		case 6: {   // SOLE NERO: schegge d'ossidiana
-			static UStaticMesh* Cono = nullptr; if (!Cono) { Cono = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone")); if (Cono) Cono->AddToRoot(); }
+			static UStaticMesh* Cono = nullptr; if (!Cono) { Cono = GolaMeshPH(TEXT("rock_07")); if (!Cono) Cono = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone")); if (Cono) Cono->AddToRoot(); }   /* (23 nov) roccia vera stirata: i coni lisci sembravano plastica */
 			static UMaterialInterface* Oss = nullptr; if (!Oss) { Oss = GcmPBR(W->GetWorldSettings(), TEXT("old_stone_wall"), 90.f, FLinearColor(0.04f, 0.035f, 0.06f)); if (Oss) Oss->AddToRoot(); }   /* con radice: il GC la liberava */
 			const float H = R.FRandRange(120.f, 420.f);
-			Metti(Cono, FTransform(FRotator(R.FRandRange(-25.f, 25.f), R.FRandRange(0.f, 360.f), R.FRandRange(-25.f, 25.f)), P + FVector(0, 0, H * 0.4f), FVector(H * 0.22f / 100.f, H * 0.22f / 100.f, H / 100.f)), Oss, true); N++;
+			{ const FVector Bs = Cono ? Cono->GetBoundingBox().GetSize() : FVector(100.f); const FVector Sc(H * 0.28f / FMath::Max(1.f, (float)Bs.X), H * 0.28f / FMath::Max(1.f, (float)Bs.Y), H / FMath::Max(1.f, (float)Bs.Z));
+			  Metti(Cono, FTransform(FRotator(R.FRandRange(-25.f, 25.f), R.FRandRange(0.f, 360.f), R.FRandRange(-25.f, 25.f)), P + FVector(0, 0, -H * 0.1f), Sc), Oss, true); } N++;
 			break; }
 		case 7: {   // ROVESCIO DEL TEMPO: massi fermi a mezz'aria e colonne spezzate inclinate
 			if (R.FRand() < 0.6f) { UStaticMesh* Mb = GolaMeshPH(R.FRand() < 0.5f ? TEXT("namaqualand_boulder_02") : TEXT("namaqualand_boulder_05"));
