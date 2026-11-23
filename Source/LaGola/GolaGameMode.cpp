@@ -606,6 +606,9 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 	extern bool GolaSezioniPiano(TArray<uint8>&, TArray<uint8>&, TArray<FIntRect>&, TArray<FIntRect>&, int32, int32);   /* (22 nov) il dungeon a sezioni fatte a mano (GolaSezioni.cpp): per ora le Cripte di Sale */
 	const bool bMzSezioni = F >= 1 && F <= 100 && F != 69 && !FParse::Param(FCommandLine::Get(), TEXT("nosezioni")) && GolaSezioniPiano(Map, ZoneMap, Rooms, ZoneRects, MapN, F);
 	if (!bMzSezioni) { extern void GolaSezioniAzzera(); GolaSezioniAzzera(); }
+	bool bMzLava = false;   /* (23 nov) Caldera: le caselle di lava "l" diventano vuoto (niente muro, bordo invisibile che blocca), il disco di lava di GolaAcqua.cpp le riempie */
+	if (bMzSezioni && F >= 31 && F <= 40) { extern const TArray<FVector2D>* GolaSezioniPunti(TCHAR C); if (const TArray<FVector2D>* MzLp = GolaSezioniPunti(TEXT('l')))
+		for (const FVector2D& Q : *MzLp) { const int32 x = FMath::RoundToInt(Q.X / 260.f) + MapN / 2, y = FMath::RoundToInt(Q.Y / 260.f) + MapN / 2; if (x > 0 && y > 0 && x < MapN - 1 && y < MapN - 1 && Map[y * MapN + x] == 0) { VoidMap[y * MapN + x] = 1; bMzLava = true; } } }
 	if (!bMzSezioni) { const int32 NZ = 10 + FMath::RandRange(0, 4); TArray<FIntPoint> Cz;
 	  Cz.Add(FIntPoint(MapN / 2, 18));   // area 1: l'accampamento, in alto al centro
 	  for (int32 t = 0; t < 12000 && Cz.Num() < NZ; t++) { const float Sp = t < 4000 ? 34.f : t < 8000 ? 30.f : 26.f;   // se non ci stanno, le aree si avvicinano un po': mai meno di 10
@@ -941,7 +944,7 @@ if (!bKitGS && F >= 1 && F <= 10 && CentriTutti.Num()) { { extern void GolaSezio
 	if (F == 69) BuildVelluto(Rooms);   // il piano delle succubi: reception all'ingresso, salottini, tende di velluto, divanetti
 	// walls as runs
 	// l'ORLO del baratro: collisione invisibile alta (non si cade) che non blocca la camera (si vede giù); i muri veri non vanno sul vuoto
-	if (PitR > 0 || BuchiVuoto.Num()) for (int y = 0; y < MapN; y++) { int run = -1; for (int x = 0; x <= MapN; x++) { const bool W = (x < MapN) && VoidMap[y*MapN+x] != 0 && [&]{ for (int dy=-1; dy<=1; dy++) for (int dx=-1; dx<=1; dx++) if (Walk(FIntPoint(x+dx, y+dy))) return true; return false; }();
+	if (PitR > 0 || BuchiVuoto.Num() || bMzLava) for (int y = 0; y < MapN; y++) { int run = -1; for (int x = 0; x <= MapN; x++) { const bool W = (x < MapN) && VoidMap[y*MapN+x] != 0 && [&]{ for (int dy=-1; dy<=1; dy++) for (int dx=-1; dx<=1; dx++) if (Walk(FIntPoint(x+dx, y+dy))) return true; return false; }();
 		if (W && run < 0) run = x; if (!W && run >= 0) { const float cx = (run + x - 1) / 2.f; AActor* OA = Prop(CubeMesh, FVector((cx - MapN/2) * Tile, (y - MapN/2) * Tile, 180), FVector((x - run) * Tile / 100.f, Tile / 100.f, 4.6f), Wall);
 			if (UStaticMeshComponent* OC = OA->FindComponentByClass<UStaticMeshComponent>()) { OC->SetVisibility(false); OC->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore); OC->SetCanEverAffectNavigation(true); } run = -1; } } }
 	for (int y = 0; y < MapN; y++) { int run = -1; for (int x = 0; x <= MapN; x++) { const bool W = (x < MapN) && Map[y*MapN+x] == 0 && VoidMap[y*MapN+x] == 0 && !IsNicchia(FIntPoint(x, y)) && [&]{ for (int dy=-1; dy<=1; dy++) for (int dx=-1; dx<=1; dx++) { FIntPoint N(x+dx, y+dy); if (Walk(N)) return true; } return false; }();
