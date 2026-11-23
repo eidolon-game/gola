@@ -28,6 +28,7 @@ ALIAS = {"Attack1": ["Attack"], "Hit": ["Hurt"], "Roar": ["Special"]}
 _s = os.path.join(unreal.SystemLibrary.get_project_directory(), "Saved", "fab_solo.txt")
 SOLO = [l.strip() for l in open(_s).read().splitlines() if l.strip()] if os.path.exists(_s) else []
 
+CONVERTI_UNITA = False
 def importa(fbx, dest, skel=None):
     t = unreal.AssetImportTask(); t.filename = fbx; t.destination_path = dest; t.replace_existing = True; t.automated = True; t.save = True
     o = unreal.FbxImportUI(); anim = skel is not None
@@ -35,6 +36,7 @@ def importa(fbx, dest, skel=None):
     o.import_as_skeletal = True; o.import_mesh = not anim; o.import_animations = anim; o.import_materials = not anim; o.import_textures = False; o.create_physics_asset = not anim
     if skel: o.skeleton = skel
     o.skeletal_mesh_import_data.set_editor_property("import_morph_targets", False)
+    if CONVERTI_UNITA: o.skeletal_mesh_import_data.set_editor_property("convert_scene_unit", True); o.anim_sequence_import_data.set_editor_property("convert_scene_unit", True)   # FBX in metri (Bento Pack): senza, il modello esce 100 volte piu piccolo
     o.anim_sequence_import_data.set_editor_property("import_bone_tracks", True)
     o.anim_sequence_import_data.set_editor_property("animation_length", unreal.FBXAnimationLengthImportType.FBXALIT_EXPORTED_TIME)
     t.options = o
@@ -44,6 +46,7 @@ def importa(fbx, dest, skel=None):
 
 for nome, (mesh, clips) in LAVORI.items():
     if SOLO and nome not in SOLO: continue
+    CONVERTI_UNITA = nome in ("Goblin",)
     dest = f"/Game/LaGola/Nemici/{nome}"; tmp = f"/Game/LaGola/_FabD/{nome}"
     if EAL.does_directory_exist(dest):   # il modello vecchio non si cancella: va in Nemici_Vecchi (se non c e gia)
         if not EAL.does_directory_exist(f"/Game/LaGola/Nemici_Vecchi/{nome}"): EAL.rename_directory(dest, f"/Game/LaGola/Nemici_Vecchi/{nome}")

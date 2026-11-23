@@ -191,6 +191,16 @@ void AGolaCharacter::PhotoTick(float Dt) {
 		if (PhotoStep > 0 && PhotoT >= Attesa && PhotoT - Dt < Attesa) Shot(*FString::Printf(TEXT("mostro_%s_%d"), *MzNomi[MzI], MzSub + 1));
 		if (PhotoT >= Attesa + 0.6f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
 		return; } }
+	// (23 nov notte) -foto -clipmare=A|B: clip del cielo del Mare Sepolto (piano 41) per Brendon, 10 fotogrammi al secondo per 12 s in Saved/Video/mare_<A|B>
+	// (A = solo la cupola dipinta; B = con la superficie d'acqua vera sopra la testa). La camera guarda in alto e gira piano.
+	{ static FString MzCm; static const bool bMzCm = FParse::Value(FCommandLine::Get(), TEXT("clipmare="), MzCm, false); static int32 MzCf = 0, MzCn = 0; static float MzCt = 0.f, MzCr = 0.f;
+	  if (bMzCm && GM) { bGodMode = true; MzCt += Dt;
+		if (MzCf == 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); GM->EnterFloor(41); MzCf = 1; MzCt = 0.f; }
+		else if (MzCf == 1 && MzCt > 18.f) { MzCf = 2; MzCt = 0.f; }
+		else if (MzCf == 2) { FreeCam(GetActorLocation() + FVector(0, 0, 170.f), FRotator(38.f, GetActorRotation().Yaw + MzCt * 7.f, 0.f));
+			if ((MzCr -= Dt) <= 0.f && MzCn < 120) { MzCr = 0.1f; FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Video") / (TEXT("mare_") + MzCm) / FString::Printf(TEXT("f%04d.png"), MzCn++), false, false); }
+			if (MzCn >= 120 && MzCt > 13.f) { UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE clip mare %s"), *MzCm); PC->ConsoleCommand(TEXT("quit")); } }
+		return; } }
 	if (FParse::Param(FCommandLine::Get(), TEXT("fotofolla")) && GM) {
 		static TArray<TWeakObjectPtr<AActor>> MzFila; static const FVector MzSt(-52000.f, -52000.f, 0.f);
 		if (PhotoStep >= 3 + MzFila.Num() && PhotoStep > 3) { PhotoStep = -1; UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE")); PC->ConsoleCommand(TEXT("quit")); return; }

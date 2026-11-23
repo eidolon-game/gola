@@ -953,6 +953,7 @@ if (!bKitGS && F >= 1 && F <= 10 && CentriTutti.Num()) { { extern void GolaSezio
 	for (const FBox2D& Bv : BuchiVuoto) {   // sotto ogni affaccio: il fondo buio molto più giù, con le luci dei piani di sotto del colore del bioma
 		const FVector Cw = TileToWorld(FIntPoint(FMath::RoundToInt(Bv.GetCenter().X - 0.5f), FMath::RoundToInt(Bv.GetCenter().Y - 0.5f))); const float Lato = (Bv.GetSize().GetMax() + 6.f) * Tile;
 		Prop(CubeMesh, Cw + FVector(0, 0, -6000.f), FVector(Lato / 100.f, Lato / 100.f, 1.f), FLinearColor(0.004f, 0.004f, 0.006f), false);
+		if (F == 40) { extern void GolaMareSotto(UWorld*, TArray<AActor*>&, const FVector&, float); GolaMareSotto(GetWorld(), FloorActors, Cw + FVector(0, 0, -3200.f), Lato); }   /* (23 nov notte) dal 40 si vede laggiù il mare che dal 41 sta sopra la testa */
 		for (int32 k = 0; k < 7; k++) Prop(SphereMesh, Cw + FVector(FMath::FRandRange(-0.4f, 0.4f) * Lato, FMath::FRandRange(-0.4f, 0.4f) * Lato, -FMath::FRandRange(1500.f, 5500.f)), FVector(FMath::FRandRange(0.15f, 0.4f)), BF.Fondo, false);
 		if (APointLight* Pl = GetWorld()->SpawnActor<APointLight>(Cw + FVector(0, 0, -2500.f), FRotator::ZeroRotator)) { Pl->PointLightComponent->SetIntensity(40000.f); Pl->PointLightComponent->SetAttenuationRadius(4000.f);
 			Pl->PointLightComponent->SetLightColor(BF.Fondo); Pl->PointLightComponent->SetCastShadows(false); FloorActors.Add(Pl); } }

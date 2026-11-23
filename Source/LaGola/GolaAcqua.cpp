@@ -12,6 +12,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 float GolaRilievoQuota(float X, float Y);   // GolaPavimento.cpp
 UStaticMesh* GolaMeshPH(const FString& Id);   // GolaAssetReali.cpp
@@ -100,3 +102,38 @@ void GolaAcquaPiano(UWorld* W, TArray<AActor*>& FA, const TArray<FVector>& Centr
 
 // per le foto di prova: un lago se c'è
 bool GolaAcquaLago(FVector& Pos) { if (!GaLaghi.Num()) return false; Pos = FVector(GaLaghi[0].C.X, GaLaghi[0].C.Y, GaLaghi[0].Z); return true; }
+
+// (23 nov notte) MARE SOPRA IL MARE — Brendon: "sembra davvero che sopra il cielo c'è il mare"; nel piano di sopra "una parte di mare".
+// Piano 40: in fondo a ogni affaccio, al posto del buio, il mare (lo stesso che dal 41 in giù sta sopra la testa).
+// Piani 41-50: una superficie d'acqua enorme a 60 m d'altezza, girata verso il basso (si vede da sotto), che segue la camera come il cielo.
+namespace { TWeakObjectPtr<AStaticMeshActor> GaSoffitto; }
+static UMaterialInstanceDynamic* GaMidMare(UObject* Outer, float Opac, float Scala = 1.f, float Vel = 1.f)
+{
+	static UMaterialInterface* MAcq = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/Env/M_GolaAcqua.M_GolaAcqua")); if (MAcq && !MAcq->IsRooted()) MAcq->AddToRoot();
+	if (!MAcq) return nullptr;
+	UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(MAcq, Outer);
+	M->SetVectorParameterValue(TEXT("ColoreFondo"), FLinearColor(0.008f, 0.05f, 0.075f)); M->SetVectorParameterValue(TEXT("ColoreRiva"), FLinearColor(0.1f, 0.28f, 0.34f));
+	M->SetScalarParameterValue(TEXT("Opacita"), Opac); M->SetScalarParameterValue(TEXT("Onde"), 1.3f); M->SetScalarParameterValue(TEXT("Scala"), Scala); M->SetScalarParameterValue(TEXT("Velocita"), Vel); return M;
+}
+void GolaMareSotto(UWorld* W, TArray<AActor*>& FA, const FVector& C, float Lato)
+{
+	static UStaticMesh* PianoM = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")); if (PianoM && !PianoM->IsRooted()) PianoM->AddToRoot();
+	if (!W || !PianoM) return;
+	GaPezzo(W, FA, PianoM, FTransform(FRotator::ZeroRotator, C, FVector(Lato / 100.f, Lato / 100.f, 1.f)), GaMidMare(W->GetWorldSettings(), 0.96f, 8.f, 0.5f), false);
+}
+void GolaMareSoffitto(UWorld* W, int32 F, bool bAperto)
+{
+	if (!W) return;
+	static const bool bMzSoloCielo = [] { FString V; return FParse::Value(FCommandLine::Get(), TEXT("clipmare="), V) && V == TEXT("A"); }();   /* clip A per Brendon: solo la cupola dipinta */
+	const bool bOn = bAperto && F >= 41 && F <= 50 && !bMzSoloCielo;
+	if (bOn && !GaSoffitto.IsValid()) {
+		static UStaticMesh* PianoM = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")); if (PianoM && !PianoM->IsRooted()) PianoM->AddToRoot();
+		TArray<AActor*> MzFA;
+		if (AStaticMeshActor* A = GaPezzo(W, MzFA, PianoM, FTransform(FRotator(0.f, 0.f, 180.f), FVector(0, 0, 6000.f), FVector(3000.f, 3000.f, 1.f)), GaMidMare(W->GetWorldSettings(), 0.6f, 22.f, 0.35f), false)) {
+			UStaticMeshComponent* Mc = A->GetStaticMeshComponent(); Mc->LDMaxDrawDistance = 0.f; Mc->bNeverDistanceCull = true; Mc->SetCullDistance(0.f);
+			GaSoffitto = A; UE_LOG(LogTemp, Log, TEXT("[Gola] mare sul soffitto acceso"));
+		}
+	}
+	if (GaSoffitto.IsValid()) GaSoffitto->SetActorHiddenInGame(!bOn);
+}
+void GolaMareSoffittoSegui(const FVector& Cam) { if (AStaticMeshActor* A = GaSoffitto.Get()) if (!A->IsHidden()) A->SetActorLocation(FVector(Cam.X, Cam.Y, 6000.f)); }

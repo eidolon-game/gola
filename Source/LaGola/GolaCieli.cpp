@@ -47,9 +47,13 @@ FVector GolaCieloSoleDir(int32 F)
 	return FVector(FMath::Cos(El) * FMath::Cos(Az), FMath::Cos(El) * FMath::Sin(Az), FMath::Sin(El));
 }
 
+void GolaMareSoffitto(UWorld* W, int32 F, bool bAperto);   // GolaAcqua.cpp
+void GolaMareSoffittoSegui(const FVector& Cam);
+
 void GolaCieloStrato(UWorld* W, int32 F, bool bAperto)
 {
 	if (!W) return;
+	GolaMareSoffitto(W, F, bAperto);   /* (23 nov notte) Mare Sepolto: il mare sopra la testa */
 	const bool bOn = F > 0 && bAperto;
 	{ /* (21 nov) NUVOLE VOLUMETRICHE su Soglia: il cielo della città era un gradiente azzurro vuoto. Materiale semplice del motore, campioni ridotti per la 1660 Ti
 	     (scheda in città a ~12 ms: c'è margine). Si accendono solo in città (F <= 0); i piani hanno la cupola fotografica. gola.Nuvole 0 le spegne. */

@@ -24,7 +24,7 @@ def collega(m, cu, mappa):
 
 # ---------------- M_GolaAcqua ----------------
 ONDE = r"""
-float2 p = WP.xy / 100.0;
+float2 p = WP.xy / (100.0 * max(Scala, 0.01));   // (23 nov) Scala: 1 per le pozze, decine per il mare sopra la testa
 float t = T * Vel;
 float2 g = float2(0,0);
 // somma di onde direzionali: derivate analitiche -> normale
@@ -48,11 +48,12 @@ tm = mel.create_material_expression(m, unreal.MaterialExpressionTime, -1000, -30
 lp = mel.create_material_expression(m, unreal.MaterialExpressionLocalPosition, -1000, -200)
 vel = par(m, unreal.MaterialExpressionScalarParameter, "Velocita", -100, 1.0)
 onde = par(m, unreal.MaterialExpressionScalarParameter, "Onde", 0, 1.0)
+scala = par(m, unreal.MaterialExpressionScalarParameter, "Scala", 50, 1.0)
 cf = par(m, unreal.MaterialExpressionVectorParameter, "ColoreFondo", 100, unreal.LinearColor(0.02, 0.08, 0.1, 1))
 cr = par(m, unreal.MaterialExpressionVectorParameter, "ColoreRiva", 250, unreal.LinearColor(0.12, 0.22, 0.2, 1))
 op = par(m, unreal.MaterialExpressionScalarParameter, "Opacita", 400, 0.82)
-cn = custom(m, ONDE, unreal.CustomMaterialOutputType.CMOT_FLOAT3, ["WP", "T", "Vel", "Onde"], -500, -300)
-collega(m, cn, [(wp, "WP"), (tm, "T"), (vel, "Vel"), (onde, "Onde")])
+cn = custom(m, ONDE, unreal.CustomMaterialOutputType.CMOT_FLOAT3, ["WP", "T", "Vel", "Onde", "Scala"], -500, -300)
+collega(m, cn, [(wp, "WP"), (tm, "T"), (vel, "Vel"), (onde, "Onde"), (scala, "Scala")])
 mel.connect_material_property(cn, "", unreal.MaterialProperty.MP_NORMAL)
 cb = custom(m, BORDO, unreal.CustomMaterialOutputType.CMOT_FLOAT1, ["LP"], -500, 300)
 collega(m, cb, [(lp, "LP")])
