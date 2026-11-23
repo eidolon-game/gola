@@ -62,3 +62,4 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 - 23 nov 02:05: Sole Nero (61-70) a sezioni provato: struttura ok; suolo burned_ground ripetuto visibile dall alto, spuntoni neri, manichini viola/gialli come mostri.
 - 23 nov 02:40: Tempo (71), Ventre (81), Bocca (91) a sezioni generati senza crash. Ventre: fango rosso scuro al posto del suolo ripetuto. DIFETTO TRASVERSALE: sfere/cupole verdi tonde in molti biomi (Lago, Tempo, Ventre, Bocca): da identificare con -fotodiag e sostituire.
 - 23 nov 02:50: sfere verdi sostituite: piante carnivore = anthurium Poly Haven, piante commestibili (pianta_su) = cespuglio shrub_04 (stessi tag di gioco). Ne resta qualcuna (altra fonte da cercare).
+- 23 nov 03:25: giro dei biomi con le sezioni accese: piani 11-27 in 21 minuti, 0 crash, 0 morti, 11 blocchi brevi del giocatore automatico contro nemici.
