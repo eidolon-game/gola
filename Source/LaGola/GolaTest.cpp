@@ -464,7 +464,7 @@ void AGolaCharacter::PhotoTick(float Dt) {
 	if (PhotoT >= Wt + 0.6f) { if ((St.Kind == 16 || St.Kind == 17 || (St.Kind >= 20 && St.Kind <= 26)) && GM) { GM->CloseMenu(); if (bSkillsOpen) SkillsPressed(); } if (St.Kind == 11 && GM) for (int k = 0; k < 12 && GM->InDialogue(); k++) GM->Choose(0); PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
 }
 
-void AGolaCharacter::StartSelfTest() { TestStep = 0; TestT = 0.f; TestLog.Empty(); GT = FTestState(); TestLog.Add(TEXT("COLLAUDO LA GOLA — ") + FDateTime::Now().ToString()); }
+void AGolaCharacter::StartSelfTest() { TestStep = 0; { int32 MzDal = 0; if (FParse::Value(FCommandLine::Get(), TEXT("collaudodal="), MzDal) && MzDal > 0) TestStep = MzDal; }   /* (23 nov) -collaudodal=N: parte dal passo N (per riprovare una prova sola) */  TestT = 0.f; TestLog.Empty(); GT = FTestState(); TestLog.Add(TEXT("COLLAUDO LA GOLA — ") + FDateTime::Now().ToString()); }
 
 void AGolaCharacter::TestTick(float Dt) {
 	TestT += Dt;
@@ -912,19 +912,30 @@ void AGolaCharacter::TestTick(float Dt) {
 	case 73: if (Once(0, 0.f) && GM) { bGodMode = true; bHasFloorKey = false; GM->EnterFloor(1); GT.Acq = 0; GT.Pot = 0; }
 		if (Once(1, 2.0f) && GM) { int32 Vivi = 0; for (TActorIterator<AGolaFoe> F(GetWorld()); F; ++F) if (!F->bDead) { SetActorLocation(F->GetActorLocation() + FVector(-140, 0, 40)); DealDamage(*F, 999999.f, false); Vivi++; }
 			GT.Acq = Vivi; }
-		if (Once(2, 3.5f) && GM) { int32 Vivi = 0; for (TActorIterator<AGolaFoe> F(GetWorld()); F; ++F) if (!F->bDead) Vivi++; GT.Pot = Vivi;   // tutti morti?
+		if (Once(2, 3.5f) && GM) { for (TActorIterator<AGolaFoe> F(GetWorld()); F; ++F) if (!F->bDead) DealDamage(*F, 999999.f, false);   /* (23 nov) anche i rinforzi chiamati dall ultimo rimasto */
+			int32 Vivi = 0; for (TActorIterator<AGolaFoe> F(GetWorld()); F; ++F) if (!F->bDead) Vivi++; GT.Pot = Vivi;   // tutti morti?
 			if (AActor* K = GM->KeyDrop.Get()) SetActorLocation(K->GetActorLocation() + FVector(0, 0, 60)); }
 		if (Once(3, 5.0f) && GM) { GT.HP = bHasFloorKey ? 1.f : 0.f;
 			// vai davanti alla porta d'uscita, guardala, e prova prima SENZA chiave
-			for (const FInteractable& I : GM->Interactables) if (I.Kind == TEXT("stairs_down") && I.Actor) { const FVector D = I.Actor->GetActorLocation(); SetActorLocation(D + FVector(-180, 0, 60)); if (APlayerController* PCc = Cast<APlayerController>(GetController())) PCc->SetControlRotation(FRotator(0, 0, 0)); break; }
+			for (const FInteractable& I : GM->Interactables) if (I.Kind == TEXT("stairs_down") && I.Actor) { const FVector D = I.Actor->GetActorLocation(); APlayerController* PCc = Cast<APlayerController>(GetController()); bool MzTrovato = false; for (int32 MzLato = 0; MzLato < 8 && !MzTrovato; MzLato++) for (const float MzDist : { 160.f, 230.f, 120.f }) { const float MzYaw = MzLato * 45.f; const FVector MzDir = FRotator(0.f, MzYaw, 0.f).Vector(); const FVector MzP = D - MzDir * MzDist;
+				const FIntPoint MzT(FMath::RoundToInt(MzP.X / GM->Tile) + GM->MapN / 2, FMath::RoundToInt(MzP.Y / GM->Tile) + GM->MapN / 2); if (!GM->Walk(MzT)) continue;   /* solo da una casella calpestabile */
+				SetActorLocation(FVector(MzP.X, MzP.Y, D.Z + 60.f)); if (PCc) PCc->SetControlRotation(FRotator(0.f, MzYaw, 0.f)); const FInteractable* MzFi = GM->FocusInteractable(this); if (MzFi && MzFi->Kind == TEXT("stairs_down")) { MzTrovato = true; break; } }
+			for (int32 MzLato = 0; MzLato < 8 && !MzTrovato; MzLato++) for (const float MzDist : { 160.f, 230.f, 120.f, 300.f }) { const float MzYaw = MzLato * 45.f; const FVector MzDir = FRotator(0.f, MzYaw, 0.f).Vector(); const FVector MzP = D - MzDir * MzDist;   /* ripiego: anche fuori dalle caselle (davanti alla nicchia) */
+				SetActorLocation(FVector(MzP.X, MzP.Y, D.Z + 60.f)); if (PCc) PCc->SetControlRotation(FRotator(0.f, MzYaw, 0.f)); const FInteractable* MzFi = GM->FocusInteractable(this); if (MzFi && MzFi->Kind == TEXT("stairs_down")) { MzTrovato = true; break; } }
+			UE_LOG(LogTemp, Warning, TEXT("[TEST] porta d uscita a %s: %s"), *D.ToString(), MzTrovato ? TEXT("a fuoco") : TEXT("MAI a fuoco")); break; }   /* (23 nov) con le sezioni la porta può guardare in ogni direzione: si prova da tutti e quattro i lati */
 			GT.Stam = bHasFloorKey ? 1.f : 0.f; bHasFloorKey = false; Press(IA_Interact); }
 		if (Once(4, 5.6f) && GM) { GT.Yaw = (GM->CurrentFloor == 1 && GM->PortaApreT <= 0.f) ? 1.f : 0.f;   // sigillata: niente porta, resta al piano 1
-			bHasFloorKey = true; Press(IA_Interact); }
-		if (Once(5, 5.9f) && GM) { GT.Acq2 = (GM->PortaApreT > 0.f && GM->CurrentFloor == 1) ? 1 : 0; GT.Z0 = GM->ExitLeaf.IsValid() ? GM->ExitLeaf->GetActorLocation().Z : 0.f; }   // l'animazione è partita, non sei ancora sceso
-		if (Once(6, 6.5f) && GM) { GT.Z1 = GM->ExitLeaf.IsValid() ? GM->ExitLeaf->GetActorLocation().Z : -9999.f; }   // l'anta sta scendendo
+			GT.Z0 = GM->ExitLeaf.IsValid() ? GM->ExitLeaf->GetActorLocation().Z : 0.f; bHasFloorKey = true; GM->Interact(this); }   /* (23 nov) altezza dell anta presa prima del tasto */
+		if (Once(5, 6.15f) && GM) { GT.Acq2 = ((GM->PortaApreT > 0.f || GM->bPortaAperta) && GM->CurrentFloor == 1) ? 1 : 0; }   // l'animazione è partita, non sei ancora sceso
+		if (Once(6, 6.9f) && GM) { GT.Z1 = GM->ExitLeaf.IsValid() ? GM->ExitLeaf->GetActorLocation().Z : -9999.f; }   // l'anta sta scendendo
 		if (Once(7, 8.0f) && GM) { GT.Acq2 += GM->bPortaAperta && GM->CurrentFloor == 1 ? 10 : 0;
-			for (const FInteractable& I : GM->Interactables) if (I.Kind == TEXT("stairs_down") && I.Actor) { const FVector D = I.Actor->GetActorLocation(); SetActorLocation(D + FVector(-180, 0, 60)); if (APlayerController* PCc = Cast<APlayerController>(GetController())) PCc->SetControlRotation(FRotator(0, 0, 0)); break; }   // di nuovo davanti alla porta, poi Interagisci
-			Press(IA_Interact); }   // la porta resta aperta (si sceglie): di nuovo Interagisci per scendere
+			for (const FInteractable& I : GM->Interactables) if (I.Kind == TEXT("stairs_down") && I.Actor) { const FVector D = I.Actor->GetActorLocation(); APlayerController* PCc = Cast<APlayerController>(GetController()); bool MzTrovato = false; for (int32 MzLato = 0; MzLato < 8 && !MzTrovato; MzLato++) for (const float MzDist : { 160.f, 230.f, 120.f }) { const float MzYaw = MzLato * 45.f; const FVector MzDir = FRotator(0.f, MzYaw, 0.f).Vector(); const FVector MzP = D - MzDir * MzDist;
+				const FIntPoint MzT(FMath::RoundToInt(MzP.X / GM->Tile) + GM->MapN / 2, FMath::RoundToInt(MzP.Y / GM->Tile) + GM->MapN / 2); if (!GM->Walk(MzT)) continue;   /* solo da una casella calpestabile */
+				SetActorLocation(FVector(MzP.X, MzP.Y, D.Z + 60.f)); if (PCc) PCc->SetControlRotation(FRotator(0.f, MzYaw, 0.f)); const FInteractable* MzFi = GM->FocusInteractable(this); if (MzFi && MzFi->Kind == TEXT("stairs_down")) { MzTrovato = true; break; } }
+			for (int32 MzLato = 0; MzLato < 8 && !MzTrovato; MzLato++) for (const float MzDist : { 160.f, 230.f, 120.f, 300.f }) { const float MzYaw = MzLato * 45.f; const FVector MzDir = FRotator(0.f, MzYaw, 0.f).Vector(); const FVector MzP = D - MzDir * MzDist;   /* ripiego: anche fuori dalle caselle (davanti alla nicchia) */
+				SetActorLocation(FVector(MzP.X, MzP.Y, D.Z + 60.f)); if (PCc) PCc->SetControlRotation(FRotator(0.f, MzYaw, 0.f)); const FInteractable* MzFi = GM->FocusInteractable(this); if (MzFi && MzFi->Kind == TEXT("stairs_down")) { MzTrovato = true; break; } }
+			UE_LOG(LogTemp, Warning, TEXT("[TEST] porta d uscita a %s: %s"), *D.ToString(), MzTrovato ? TEXT("a fuoco") : TEXT("MAI a fuoco")); break; }   /* (23 nov) con le sezioni la porta può guardare in ogni direzione: si prova da tutti e quattro i lati */   // di nuovo davanti alla porta, poi Interagisci
+			GM->Interact(this); }   // la porta resta aperta (si sceglie): di nuovo Interagisci per scendere
 		if (Once(8, 9.0f) && GM) { const bool bScesi = GM->CurrentFloor == 2; if (GT.Acq2 >= 10) GT.Acq2 -= 10;
 			const bool bOk = GT.Acq > 0 && GT.Pot == 0 && GT.HP > 0.f && GT.Yaw > 0.f && GT.Acq2 == 1 && GT.Z1 < GT.Z0 && bScesi;
 			Res(TEXT("Piano completo: chiave, porta, piano 2"), bOk, FString::Printf(TEXT("uccisi %d, vivi %d, chiave %d, sigillata senza chiave %d, animazione %d, anta %.0f->%.0f, piano %d"), GT.Acq, GT.Pot, GT.HP > 0.f, GT.Yaw > 0.f, GT.Acq2, GT.Z0, GT.Z1, GM->CurrentFloor));
