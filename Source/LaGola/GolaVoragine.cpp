@@ -123,6 +123,10 @@ void GolaVoragineCostruisci(UWorld* W, FVector GC, float RG, TArray<AActor*>& Fl
 			for (int32 c = 0; c < 4; c++) { const float A = A0 + c * 1.6f; const float Ar = FMath::DegreesToRadians(A); const FVector D(FMath::Cos(Ar), FMath::Sin(Ar), 0.f);
 				const float L = R.FRandRange(900.f, 2600.f); const float Sz = L / Hc;
 				Inst(Catena, FTransform(FRotator(0, A, 0), GC + D * (RG - 380.f) + FVector(0, 0, -300.f - L * 0.5f), FVector(1.f, 1.f, Sz)), 14000.f); } } }
+	// (23 nov) FIACCOLE SULLA PARETE: 10 luci calde a 4-9 m sotto l orlo, appoggiate alla roccia: la parete si vede scendere prima di sparire nel buio
+	for (int32 k = 0; k < 10; k++) { const float Ar = FMath::DegreesToRadians(k * 36.f + R.FRandRange(-10.f, 10.f)); const FVector D(FMath::Cos(Ar), FMath::Sin(Ar), 0.f);
+		if (APointLight* Lf = W->SpawnActor<APointLight>(GC + D * (RG - 260.f) + FVector(0, 0, -R.FRandRange(400.f, 900.f)), FRotator::ZeroRotator)) { UPointLightComponent* Pc = Lf->PointLightComponent;
+			Pc->SetMobility(EComponentMobility::Movable); Pc->SetLightColor(FLinearColor(1.f, 0.55f, 0.25f)); Pc->SetIntensity(14000.f); Pc->SetAttenuationRadius(1800.f); Pc->SetCastShadows(false); Lf->Tags.Add(TEXT("GolaNoTerreno")); Lf->Tags.Add(TEXT("torcia")); FloorActors.Add(Lf); } }
 	// 4) LA NEBBIA nel pozzo: riempie dal basso, color cenere con un velo rosso; dall'orlo si vede sparire tutto nel latte
 	if (ALocalFogVolume* F = W->SpawnActor<ALocalFogVolume>(GC + FVector(0, 0, -3600.f), FRotator::ZeroRotator)) {   /* (21 nov, 2) di nuovo vicina all orlo ma NERA e densa: le pareti si vedono nei primi metri e poi spariscono nel buio (prima il fondo illuminato a 75 m sembrava un pavimento) */   /* (20 nov) prima la cima era a -3 m: dall orlo il pozzo sembrava un lago piatto e scuro. Ora parte a ~-32 m: si vedono le pareti scendere */
 		const float Sc = (RG * 0.95f) / ULocalFogVolumeComponent::GetBaseVolumeSize();   /* la base (500) e il raggio: il volume resta dentro il pozzo */
