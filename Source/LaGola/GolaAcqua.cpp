@@ -61,7 +61,8 @@ void GolaAcquaPiano(UWorld* W, TArray<AActor*>& FA, const TArray<FVector>& Centr
 		M->SetVectorParameterValue(TEXT("ColoreFondo"), S.Fondo); M->SetVectorParameterValue(TEXT("ColoreRiva"), S.Riva); M->SetScalarParameterValue(TEXT("Opacita"), S.Opac * OpacMul); M->SetScalarParameterValue(TEXT("Onde"), S.Onde); return M; };
 	FRandomStream R(F * 6007 + 13); int32 NPozze = 0, NCascate = 0;
 	UMaterialInstanceDynamic* MPozza = Mid(1.f);
-	{ extern void GolaSezioniGruppi(TCHAR, float, TArray<FVector2D>&, TArray<float>&); TArray<FVector2D> MzG; TArray<float> MzR; GolaSezioniGruppi(TEXT('~'), 300.f, MzG, MzR);   /* (22 nov) piani a sezioni: la salamoia sta dove la pianta la disegna */
+	{ extern void GolaSezioniGruppi(TCHAR, float, TArray<FVector2D>&, TArray<float>&); TArray<FVector2D> MzG; TArray<float> MzR; GolaSezioniGruppi(TEXT('~'), 300.f, MzG, MzR);
+	  if (F >= 21 && F <= 30) for (const TCHAR MzSym : { TEXT('H'), TEXT('b') }) { TArray<FVector2D> MzG2; TArray<float> MzR2; GolaSezioniGruppi(MzSym, 300.f, MzG2, MzR2); for (int32 j = 0; j < MzG2.Num(); j++) { MzG.Add(MzG2[j]); MzR.Add(FMath::Max(MzR2[j] * 1.7f + 200.f, 320.f)); } }   /* (23 nov) Lago: i tetti sommersi e le campane stanno nell acqua, non sulla sabbia */   /* (22 nov) piani a sezioni: la salamoia sta dove la pianta la disegna */
 	  for (int32 k = 0; k < MzG.Num(); k++) { const float Rr = FMath::Clamp(MzR[k], 220.f, 1400.f);
 		GaPezzo(W, FA, Disco, FTransform(FRotator(0.f, R.FRandRange(0.f, 360.f), 0.f), FVector(MzG[k].X, MzG[k].Y, GolaRilievoQuota(MzG[k].X, MzG[k].Y) + 4.f), FVector(Rr / 50.f, Rr / 50.f * R.FRandRange(0.8f, 1.f), 0.01f)), MPozza, false); NPozze++; }
 	  if (MzG.Num()) NPozze = FMath::Max(NPozze, S.Pozze - 3); }   /* poche pozze a caso in piu */
