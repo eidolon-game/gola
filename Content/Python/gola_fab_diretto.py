@@ -10,7 +10,15 @@ LAVORI = {"Pellegrino_Senza_Volto": (R + "/meshes/sk_stickman.fbx", {
     "Idle": R + "/animations/a_stickman_idle.fbx", "Walk": R + "/animations/a_stickman_walk.fbx", "Run": R + "/animations/a_stickman_walk.fbx",
     "Attack": R + "/animations/a_stickman_attack_01.fbx", "Attack1": R + "/animations/a_stickman_attack_01.fbx", "Attack2": R + "/animations/a_stickman_attack_02.fbx",
     "Hurt": R + "/animations/a_stickman_hit_body_left.fbx", "Hit": R + "/animations/a_stickman_hit_body_right.fbx", "Death": R + "/animations/a_stickman_death.fbx",
-    "Special": R + "/animations/a_stickman_taunt.fbx", "Roar": R + "/animations/a_stickman_look.fbx"})}
+    "Special": R + "/animations/a_stickman_taunt.fbx", "Roar": R + "/animations/a_stickman_look.fbx"}),
+    "Bakunawa": ("D:/Fab_Download/Fab_FBX/Sakura_Dragon/dragon_sakura_fbx_x/Dragon_Sakura_FBX/SK_Dragon_Sakura.fbx", "D:/Fab_Download/Fab_FBX/Sakura_Dragon/dragon_sakura_fbx_x/Dragon_Sakura_FBX/SK_Dragon_Sakura_Anims.fbx")}
+# un solo file con tutte le clip: si riconoscono dal nome (la prima parola chiave che compare)
+PAROLE = [("Death", ["death", "die", "dead"]), ("Hit", ["hit", "hurt", "damage", "react"]), ("Attack2", ["attack_02", "attack2", "bite", "claw"]), ("Attack1", ["attack_01", "attack1", "attack", "breath", "fire"]),
+          ("Run", ["run", "fly_fast", "sprint"]), ("Walk", ["walk", "fly"]), ("Roar", ["roar", "scream", "taunt"]), ("Idle", ["idle", "rest", "breathe"])]
+ALIAS = {"Attack1": ["Attack"], "Hit": ["Hurt"], "Roar": ["Special"]}
+# solo alcuni: un nome per riga in Saved/fab_solo.txt (vuoto = tutti)
+_s = os.path.join(unreal.SystemLibrary.get_project_directory(), "Saved", "fab_solo.txt")
+SOLO = [l.strip() for l in open(_s).read().splitlines() if l.strip()] if os.path.exists(_s) else []
 
 def importa(fbx, dest, skel=None):
     t = unreal.AssetImportTask(); t.filename = fbx; t.destination_path = dest; t.replace_existing = True; t.automated = True; t.save = True
@@ -27,8 +35,11 @@ def importa(fbx, dest, skel=None):
     return list(t.imported_object_paths or [])
 
 for nome, (mesh, clips) in LAVORI.items():
+    if SOLO and nome not in SOLO: continue
     dest = f"/Game/LaGola/Nemici/{nome}"; tmp = f"/Game/LaGola/_FabD/{nome}"
-    if EAL.does_directory_exist(dest): EAL.delete_directory(dest)
+    if EAL.does_directory_exist(dest):   # il modello vecchio non si cancella: va in Nemici_Vecchi (se non c e gia)
+        if not EAL.does_directory_exist(f"/Game/LaGola/Nemici_Vecchi/{nome}"): EAL.rename_directory(dest, f"/Game/LaGola/Nemici_Vecchi/{nome}")
+        else: EAL.delete_directory(dest)
     got = importa(mesh, tmp)
     sk = next((p.split(".")[0] for p in got if isinstance(EAL.load_asset(p), unreal.SkeletalMesh)), None)
     if not sk: log(f"{nome}: modello NON importato {got}"); continue
@@ -38,6 +49,20 @@ for nome, (mesh, clips) in LAVORI.items():
         a = EAL.load_asset(p)
         if isinstance(a, (unreal.MaterialInterface, unreal.Texture)): EAL.rename_asset(p.split(".")[0], dest + "/" + p.split("/")[-1].split(".")[0])
     skel = EAL.load_asset(f"{dest}/SK_{nome}_Skeleton"); log(f"{nome}: modello ok, ossa scheletro {len(skel.get_editor_property('bone_tree')) if skel else '?'}")
+    if isinstance(clips, str):   # file unico con tutte le clip
+        importa(clips, tmp + "/A", skel); nomi = [p.split(".")[0] for p in EAL.list_assets(tmp + "/A", recursive=True) if isinstance(EAL.load_asset(p), unreal.AnimSequence)]
+        log(f"  clip nel file: {[n.split('/')[-1] for n in nomi]}"); prese = {}
+        for n in nomi:
+            low = n.split("/")[-1].lower()
+            for clip, parole in PAROLE:
+                if clip not in prese and any(w in low for w in parole): prese[clip] = n; break
+        if "Run" not in prese and "Walk" in prese: prese["Run"] = prese["Walk"]
+        if "Walk" not in prese and "Run" in prese: prese["Walk"] = prese["Run"]
+        if "Attack2" not in prese and "Attack1" in prese: prese["Attack2"] = prese["Attack1"]
+        for clip, n in prese.items():
+            for c in [clip] + ALIAS.get(clip, []):
+                EAL.duplicate_asset(n, f"{dest}/A_{nome}_{c}"); log(f"  {c} <- {n.split('/')[-1]}")
+        clips = {}
     fatte = {}
     for clip, f in clips.items():
         if f in fatte: EAL.duplicate_asset(fatte[f], f"{dest}/A_{nome}_{clip}"); continue

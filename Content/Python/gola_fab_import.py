@@ -9,9 +9,13 @@ EAL = unreal.EditorAssetLibrary; AT = unreal.AssetToolsHelpers.get_asset_tools()
 def log(s): unreal.log_warning("[FAB] " + str(s))
 MASTER = "/Game/LaGola/Materials/M_Gola_Creatura"
 # nome nel gioco -> cartella delle texture e prefisso dei file (basecolor, normal, orm, emissive)
+# (cartella, prefisso, gruppi): con i gruppi ogni slot prende le texture del gruppo che compare nel nome dello slot (Body, Head, Wings...);
+# il prefisso puo' contenere {G} al posto del gruppo. Le chiavi dei file si cercano in CHIAVI (basecolor/normal/orm/emissive con i loro sinonimi).
 LAVORI = {
-    "Pellegrino_Senza_Volto": ("D:/Fab_Download/Fab_FBX/ROG_Creatures_Stickman/rog_stickman_fbx_x/rog_stickman_fbx/textures", "stickman_01_"),
+    "Pellegrino_Senza_Volto": ("D:/Fab_Download/Fab_FBX/ROG_Creatures_Stickman/rog_stickman_fbx_x/rog_stickman_fbx/textures", "stickman_01_", None),
+    "Bakunawa": ("D:/Fab_Download/Fab_FBX/Sakura_Dragon/dragon_sakura_fbx_x/Dragon_Sakura_FBX/Textures/Unreal_Packed_DirectX", "T_Sakura_M_{G}_", ["Body", "Head", "Wings", "Details"]),
 }
+CHIAVI = {"BaseColor": ["basecolor", "BaseColor", "albedo", "diffuse"], "Normal": ["normal", "Normal"], "ORM": ["orm", "OcclusionRoughnessMetallic", "ORM"], "Emissive": ["emissive", "Emissive"]}
 
 def master():
     if EAL.does_asset_exist(MASTER): return EAL.load_asset(MASTER)
@@ -49,36 +53,40 @@ def importa_tex(f, dest, normal=False, lineare=False):
         a.set_editor_property("max_texture_size", 2048); EAL.save_loaded_asset(a)
     return a
 
-M = master()
-for nome, (cart, pref) in LAVORI.items():
-    dest = f"/Game/LaGola/Nemici/{nome}"; sk = EAL.load_asset(f"{dest}/SK_{nome}")
-    if not sk: log(f"{nome}: manca SK_{nome}"); continue
-    tex = {}
-    for ruolo, chiave in (("BaseColor", "basecolor"), ("Normal", "normal"), ("ORM", "orm"), ("Emissive", "emissive")):
-        fs = glob.glob(os.path.join(cart, pref + chiave + ".*"))
-        if fs: tex[ruolo] = importa_tex(fs[0], dest + "/Tex", normal=ruolo == "Normal", lineare=ruolo == "ORM")
-    mi = EAL.load_asset(f"{dest}/MI_Fab_{nome}_0") if EAL.does_asset_exist(f"{dest}/MI_Fab_{nome}_0") else AT.create_asset(f"MI_Fab_{nome}_0", dest, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())   # (se esiste, create_asset restituisce None)
+def crea_mi(nome_mi, dest, tex):
+    p = f"{dest}/{nome_mi}"
+    mi = EAL.load_asset(p) if EAL.does_asset_exist(p) else AT.create_asset(nome_mi, dest, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())   # (se esiste, create_asset restituisce None)
     MEL.set_material_instance_parent(mi, M)
     for ruolo, a in tex.items():
         if a: MEL.set_material_instance_texture_parameter_value(mi, ruolo, a)
     MEL.set_material_instance_scalar_parameter_value(mi, "EmissivoForza", 1.0 if "Emissive" in tex else 0.0)
-    EAL.save_loaded_asset(mi)
-    # gli slot del mesh restano sui materiali creati dall'import (MI_Stickman_01 ecc.): riscrivere la lista "materials" o consolidare
-    # da commandlet non funziona. Quindi quei materiali (istanze) passano sotto M_Gola_Creatura con le texture del pacchetto.
-    for sm in sk.get_editor_property("materials"):
-        m = sm.get_editor_property("material_interface")
-        if isinstance(m, unreal.MaterialInstanceConstant) and m != mi:
-            MEL.set_material_instance_parent(m, M)
-            for ruolo, a in tex.items():
-                if a: MEL.set_material_instance_texture_parameter_value(m, ruolo, a)
-            MEL.set_material_instance_scalar_parameter_value(m, "EmissivoForza", 1.0 if "Emissive" in tex else 0.0)
-            EAL.save_loaded_asset(m)
-    # il vecchio importatore FBX crea MATERIALI semplici (non istanze): lo slot va puntato a MI_Fab, elemento per elemento
+    EAL.save_loaded_asset(mi); return mi
+
+def trova_tex(cart, pref, dest):
+    tex = {}
+    for ruolo, chiavi in CHIAVI.items():
+        for ch in chiavi:
+            fs = glob.glob(os.path.join(cart, pref + ch + ".*"))
+            if fs: tex[ruolo] = importa_tex(fs[0], dest + "/Tex", normal=ruolo == "Normal", lineare=ruolo == "ORM"); break
+    return tex
+
+M = master()
+for nome, (cart, pref, gruppi) in LAVORI.items():
+    dest = f"/Game/LaGola/Nemici/{nome}"; sk = EAL.load_asset(f"{dest}/SK_{nome}")
+    if not sk: log(f"{nome}: manca SK_{nome}"); continue
+    mis = {}
+    if gruppi:
+        for g in gruppi: mis[g.lower()] = crea_mi(f"MI_Fab_{nome}_{g}", dest, trova_tex(cart, pref.replace("{G}", g), dest))
+    mi0 = list(mis.values())[0] if mis else crea_mi(f"MI_Fab_{nome}_0", dest, trova_tex(cart, pref, dest))
+    tex = list(CHIAVI)
+    # ogni slot: il gruppo che compare nel nome dello slot o del materiale importato, altrimenti il primo
+    # (il vecchio importatore FBX crea materiali semplici; riscrivere gli elementi della lista "materials" uno per uno funziona)
     arr = sk.get_editor_property("materials")
     for i in range(len(arr)):
-        s = arr[i]
-        if not isinstance(s.get_editor_property("material_interface"), unreal.MaterialInstanceConstant):
-            s.set_editor_property("material_interface", mi); arr[i] = s
+        s = arr[i]; m = s.get_editor_property("material_interface")
+        chiave = (str(s.get_editor_property("material_slot_name")) + " " + (m.get_name() if m else "")).lower()
+        scelto = next((v for g, v in mis.items() if g in chiave), mi0)
+        s.set_editor_property("material_interface", scelto); arr[i] = s
     sk.set_editor_property("materials", arr); sk.modify(); EAL.save_loaded_asset(sk, only_if_is_dirty=False)
     EAL.save_directory(dest, only_if_is_dirty=False)
     sk2 = EAL.load_asset(f"{dest}/SK_{nome}")
