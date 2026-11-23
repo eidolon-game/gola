@@ -604,7 +604,7 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 	// AREE STILE MONSTER HUNTER: 10-14 grandi zone naturali numerate (area 1 = accampamento, la più lontana = nido), collegate da passaggi naturali.
 	ZoneMap.Init(0, MapN * MapN); ZoneRects.Empty();
 	extern bool GolaSezioniPiano(TArray<uint8>&, TArray<uint8>&, TArray<FIntRect>&, TArray<FIntRect>&, int32, int32);   /* (22 nov) il dungeon a sezioni fatte a mano (GolaSezioni.cpp): per ora le Cripte di Sale */
-	const bool bMzSezioni = F >= 1 && F <= 70 && F != 69 && !FParse::Param(FCommandLine::Get(), TEXT("nosezioni")) && GolaSezioniPiano(Map, ZoneMap, Rooms, ZoneRects, MapN, F);
+	const bool bMzSezioni = F >= 1 && F <= 100 && F != 69 && !FParse::Param(FCommandLine::Get(), TEXT("nosezioni")) && GolaSezioniPiano(Map, ZoneMap, Rooms, ZoneRects, MapN, F);
 	if (!bMzSezioni) { extern void GolaSezioniAzzera(); GolaSezioniAzzera(); }
 	if (!bMzSezioni) { const int32 NZ = 10 + FMath::RandRange(0, 4); TArray<FIntPoint> Cz;
 	  Cz.Add(FIntPoint(MapN / 2, 18));   // area 1: l'accampamento, in alto al centro
