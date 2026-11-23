@@ -43,6 +43,7 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 - [x] Tre storie nuove (23 nov sera): la gatta delle offerte (orme fino alle fogne, bambina di un Discensore disperso), il registro dell usuraio (furtivo al magazzino del sale, scelta morale a tre vie), la corda del vecchio Remo (duello di bastone sulle mura). Da provare in partita.
 - [x] Quattro eventi di strada nuovi (23 nov sera): gattino sul campanile del Tempio, camicia di un Discensore al lavatoio, gabbia risalita vuota con la fune tagliata (verbale da firmare), cantastorie che gonfia la tua discesa. Da provare in partita.
 - [x] Due storie nuove (23 nov sera): chi cancella i nomi dalla lavagna dei dispersi (pedinamento notturno, scandalo della Gilda), l anello alla fonte del settimo (oggetto nascosto nel piano 7). Da provare in partita.
+- [x] Terza serie di incontri nel dungeon (23 nov sera), uno per bioma: sarto di sale, pioggia in su, barcaiolo muto, ombra calda, conchiglia dei nomi, statua con la mano tesa, mercante di ombre, lettera dal futuro, il digiunatore, la voce che chiama il tuo nome. Da provare in partita.
 - [x] Incontri per bioma, piani 51-100 (10 incontri, 21 nov).
 - [x] Storie per Ghorza, Nerys, Tam, Hilde, Vedova Irma (21 nov).
 - [x] Confidenze per Orwen, Padre Aldo, Sela, Brannock, Hilde (21 nov).
