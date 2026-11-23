@@ -65,7 +65,11 @@ void GolaAcquaPiano(UWorld* W, TArray<AActor*>& FA, const TArray<FVector>& Centr
 	  if (F >= 21 && F <= 30) for (const TCHAR MzSym : { TEXT('H'), TEXT('b') }) { TArray<FVector2D> MzG2; TArray<float> MzR2; GolaSezioniGruppi(MzSym, 300.f, MzG2, MzR2); for (int32 j = 0; j < MzG2.Num(); j++) { MzG.Add(MzG2[j]); MzR.Add(FMath::Max(MzR2[j] * 1.7f + 200.f, 320.f)); } }   /* (23 nov) Lago: i tetti sommersi e le campane stanno nell acqua, non sulla sabbia */   /* (22 nov) piani a sezioni: la salamoia sta dove la pianta la disegna */
 	  for (int32 k = 0; k < MzG.Num(); k++) { const float Rr = FMath::Clamp(MzR[k], 220.f, 1400.f);
 		GaPezzo(W, FA, Disco, FTransform(FRotator(0.f, R.FRandRange(0.f, 360.f), 0.f), FVector(MzG[k].X, MzG[k].Y, GolaRilievoQuota(MzG[k].X, MzG[k].Y) + 4.f), FVector(Rr / 50.f, Rr / 50.f * R.FRandRange(0.8f, 1.f), 0.01f)), MPozza, false); NPozze++; }
-	  if (MzG.Num()) NPozze = FMath::Max(NPozze, S.Pozze - 3); }   /* poche pozze a caso in piu */
+	  if (MzG.Num()) NPozze = FMath::Max(NPozze, S.Pozze - 3); }
+	if (F >= 31 && F <= 40) { extern void GolaSezioniGruppi(TCHAR, float, TArray<FVector2D>&, TArray<float>&); TArray<FVector2D> MzL; TArray<float> MzRl; GolaSezioniGruppi(TEXT('l'), 300.f, MzL, MzRl);   /* (23 nov) Caldera: la lava delle sezioni = lo stesso disco d acqua, ma rosso cupo con la riva arancio, opaco e lento */
+	  UMaterialInstanceDynamic* MLava = UMaterialInstanceDynamic::Create(MAcqua, Outer); MLava->SetVectorParameterValue(TEXT("ColoreFondo"), FLinearColor(0.35f, 0.03f, 0.f)); MLava->SetVectorParameterValue(TEXT("ColoreRiva"), FLinearColor(1.f, 0.35f, 0.04f)); MLava->SetScalarParameterValue(TEXT("Opacita"), 1.f); MLava->SetScalarParameterValue(TEXT("Onde"), 0.15f);
+	  for (int32 k = 0; k < MzL.Num(); k++) { const float Rr = FMath::Clamp(MzRl[k] + 160.f, 220.f, 1600.f);
+		GaPezzo(W, FA, Disco, FTransform(FRotator(0.f, R.FRandRange(0.f, 360.f), 0.f), FVector(MzL[k].X, MzL[k].Y, GolaRilievoQuota(MzL[k].X, MzL[k].Y) - 25.f), FVector(Rr / 50.f, Rr / 50.f * R.FRandRange(0.85f, 1.f), 0.01f)), MLava, false); } }   /* poche pozze a caso in piu */
 	// POZZE sul suolo: dischi appena sopra il terreno, un po' ovali, mai una sopra l'altra
 	TArray<FVector> Prese;
 	for (int32 t = 0; t < 300 && NPozze < S.Pozze; t++) {

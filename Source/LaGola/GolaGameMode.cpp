@@ -604,7 +604,7 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 	// AREE STILE MONSTER HUNTER: 10-14 grandi zone naturali numerate (area 1 = accampamento, la più lontana = nido), collegate da passaggi naturali.
 	ZoneMap.Init(0, MapN * MapN); ZoneRects.Empty();
 	extern bool GolaSezioniPiano(TArray<uint8>&, TArray<uint8>&, TArray<FIntRect>&, TArray<FIntRect>&, int32, int32);   /* (22 nov) il dungeon a sezioni fatte a mano (GolaSezioni.cpp): per ora le Cripte di Sale */
-	const bool bMzSezioni = F >= 1 && F <= 30 && !FParse::Param(FCommandLine::Get(), TEXT("nosezioni")) && GolaSezioniPiano(Map, ZoneMap, Rooms, ZoneRects, MapN, F);
+	const bool bMzSezioni = F >= 1 && F <= 50 && !FParse::Param(FCommandLine::Get(), TEXT("nosezioni")) && GolaSezioniPiano(Map, ZoneMap, Rooms, ZoneRects, MapN, F);
 	if (!bMzSezioni) { extern void GolaSezioniAzzera(); GolaSezioniAzzera(); }
 	if (!bMzSezioni) { const int32 NZ = 10 + FMath::RandRange(0, 4); TArray<FIntPoint> Cz;
 	  Cz.Add(FIntPoint(MapN / 2, 18));   // area 1: l'accampamento, in alto al centro
@@ -796,7 +796,7 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 		UHierarchicalInstancedStaticMeshComponent*& C = KitISM.FindOrAdd(M);
 		if (!C) { C = NewObject<UHierarchicalInstancedStaticMeshComponent>(KitActor); C->SetMobility(EComponentMobility::Movable); C->SetStaticMesh(M); C->SetCullDistances(0, 9000);   // (14 nov) 90 m: oltre la nebbia del piano non si vede comunque. costruito tutto, ma oltre ~140 m non si disegna
 			 C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetupAttachment(KitRoot); C->RegisterComponent();
-			 if (bMuroK && (!bKitFab || bKitGS)) { extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta); UMaterialInterface* Tm = GolaCieloAperto(F) ? GcmPBR(KitActor, (F >= 11 && F <= 30) ? TEXT("rock_wall_10") : TEXT("rock_wall_13"), 520.f, (F >= 11 && F <= 20) ? FLinearColor(0.55f, 0.62f, 0.5f) : (F <= 30) ? FLinearColor(0.42f, 0.48f, 0.46f) : FLinearColor(0.75f, 0.75f, 0.7f)) : nullptr;   /* (14 nov) piani aperti: pareti di roccia, non muri di mattoni */
+			 if (bMuroK && (!bKitFab || bKitGS)) { extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta); UMaterialInterface* Tm = GolaCieloAperto(F) ? GcmPBR(KitActor, TEXT("rock_wall_10"), 520.f, (F >= 11 && F <= 20) ? FLinearColor(0.55f, 0.62f, 0.5f) : (F <= 30) ? FLinearColor(0.42f, 0.48f, 0.46f) : FLinearColor(0.75f, 0.75f, 0.7f)) : nullptr;   /* (14 nov) piani aperti: pareti di roccia, non muri di mattoni */
 			   if (!Tm) Tm = TexMatFor(KitActor, Wall, FVector(4, 1, 4), 20 + FMath::Clamp((F - 1) / 10, 0, 9)); if (Tm) for (int32 i = 0; i < C->GetNumMaterials(); i++) C->SetMaterial(i, Tm); }
 			 if (M == SoffittoGS) if (UMaterialInterface* Ts = TexMatFor(KitActor, Wall * 0.6f, FVector(4, 1, 4), 20 + FMath::Clamp((F - 1) / 10, 0, 9))) for (int32 i = 0; i < C->GetNumMaterials(); i++) C->SetMaterial(i, Ts);   /* soffitto grezzo: roccia del bioma */
 			 if (bPavK && bKitGS) { extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta);

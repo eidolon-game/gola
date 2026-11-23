@@ -240,9 +240,16 @@ void GolaSezioniArredaCaldera(UWorld* W, TArray<AActor*>& FA, int32 F)
 		L->SetWorldLocation(FVector(C[k].X, C[k].Y, GolaRilievoQuota(C[k].X, C[k].Y) + 60.f)); L->SetLightColor(FLinearColor(1.f, 0.32f, 0.06f));
 		L->SetIntensity(9000.f); L->SetAttenuationRadius(FMath::Clamp(Rg[k] * 2.f + 900.f, 900.f, 2400.f)); L->SetCastShadows(false); L->RegisterComponent(); Nl++; N++; } }
 	// crosta: lastre di basalto inclinate, con fessure larghe 6-14 cm fra l'una e l'altra
-	if (const TArray<FVector2D>* P = GszPunti.Find(TEXT('c'))) if (UHierarchicalInstancedStaticMeshComponent* G = Gruppo(Cubo, GcmPBR(Host, TEXT("burned_ground_01"), 220.f, FLinearColor(0.16f, 0.15f, 0.15f)), false, 9000.f))
-		for (const FVector2D& Q : *P) for (int32 k = 0; k < 4; k++) { const float Dx = (k & 1) ? 65.f : -65.f, Dy = (k & 2) ? 65.f : -65.f, X = Q.X + Dx, Y = Q.Y + Dy;
-			G->AddInstance(FTransform(FRotator(R.FRandRange(-3.f, 3.f), R.FRandRange(-12.f, 12.f), R.FRandRange(-3.f, 3.f)), FVector(X, Y, GolaRilievoQuota(X, Y) + 3.f), FVector(R.FRandRange(1.12f, 1.24f), R.FRandRange(1.12f, 1.24f), 0.07f)), true); N++; }
+	/* (23 nov) crosta: lastre irregolari (girate a caso, misure diverse) di roccia scura; sotto, il bagliore della lava che filtra */
+	UMaterialInterface* Bagliore = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/VFX/M_VFX_Additivo.M_VFX_Additivo"));
+	UMaterialInstanceDynamic* MLava = Bagliore ? UMaterialInstanceDynamic::Create(Bagliore, Host) : nullptr; if (MLava) { MLava->SetVectorParameterValue(TEXT("Colore"), FLinearColor(0.85f, 0.16f, 0.02f)); MLava->SetScalarParameterValue(TEXT("Forza"), 0.55f); }
+	MLava = nullptr;   /* (23 nov) le chiazze additive sembravano schegge arancioni: la lava ora e un disco in GolaAcqua.cpp */
+	if (UHierarchicalInstancedStaticMeshComponent* Gl = MLava ? Gruppo(Cubo, MLava, false, 12000.f) : nullptr) { Gl->SetCastShadow(false);
+		if (const TArray<FVector2D>* P = GszPunti.Find(TEXT('l'))) for (const FVector2D& Q : *P) for (int32 k = 0, Nk = R.RandRange(2, 4); k < Nk; k++)   /* chiazze di lava girate a caso: tra l una e l altra resta il buio della roccia */
+			Gl->AddInstance(FTransform(FRotator(0.f, R.FRandRange(0.f, 360.f), 0.f), FVector(Q.X + R.FRandRange(-70.f, 70.f), Q.Y + R.FRandRange(-70.f, 70.f), GolaRilievoQuota(Q.X, Q.Y) - 15.f + k), FVector(R.FRandRange(0.8f, 1.6f), R.FRandRange(0.5f, 1.2f), 0.02f)), true); }
+	if (const TArray<FVector2D>* P = GszPunti.Find(TEXT('c'))) if (UHierarchicalInstancedStaticMeshComponent* G = Gruppo(Cubo, GcmPBR(Host, TEXT("dry_ground_rocks"), 160.f, FLinearColor(0.26f, 0.24f, 0.23f)), false, 9000.f))
+		for (const FVector2D& Q : *P) for (int32 k = 0, Nk = R.RandRange(3, 5); k < Nk; k++) { const float X = Q.X + R.FRandRange(-80.f, 80.f), Y = Q.Y + R.FRandRange(-80.f, 80.f);
+			G->AddInstance(FTransform(FRotator(R.FRandRange(-4.f, 4.f), R.FRandRange(0.f, 360.f), R.FRandRange(-4.f, 4.f)), FVector(X, Y, GolaRilievoQuota(X, Y) + 2.f), FVector(R.FRandRange(0.7f, 1.3f), R.FRandRange(0.5f, 1.1f), R.FRandRange(0.05f, 0.12f))), true); N++; }
 	// ghiaccio: lastre azzurre sottili
 	if (const TArray<FVector2D>* P = GszPunti.Find(TEXT('i'))) if (UHierarchicalInstancedStaticMeshComponent* G = Gruppo(Cubo, GcmPBR(Host, TEXT("slate_floor_02"), 300.f, FLinearColor(1.15f, 1.30f, 1.45f)), false, 9000.f))
 		for (const FVector2D& Q : *P) { G->AddInstance(FTransform(FRotator(R.FRandRange(-1.5f, 1.5f), R.FRandRange(0.f, 90.f), R.FRandRange(-1.5f, 1.5f)), FVector(Q.X, Q.Y, GolaRilievoQuota(Q.X, Q.Y) + 2.f), FVector(2.5f, 2.5f, 0.04f)), true); N++; }
