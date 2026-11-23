@@ -183,8 +183,10 @@ void AGolaCharacter::PhotoTick(float Dt) {
 						FreeCam(Cl, (Mid + FVector(0.f, 0.f, Hh * 0.25f) - Cl).Rotation()); UE_LOG(LogTemp, Warning, TEXT("[MOSTRO] %s nel gioco: scala %.2f, alto %.0f cm"), *N, Fo->GetActorScale3D().X, Ex.Z * 2.f); }
 					else UE_LOG(LogTemp, Warning, TEXT("[MOSTRO] %s: nessuna definizione nel gioco"), *N); }
 				if (MzMa.IsValid() && MzSub < 4) { FVector Mn, Ex; MzMa->GetActorBounds(false, Mn, Ex); const float Hh = FMath::Max(80.f, Ex.Z * 2.f); const FVector Cc = Mn + FVector(0.f, 0.f, Ex.Z);
-					const FVector Dir = MzSub == 1 ? FVector(1.f, 0.f, 0.f) : FVector(0.f, -1.f, 0.f); const float D = MzSub == 2 ? Hh * 0.8f + 60.f : Hh * 1.25f + 150.f;
-					const FVector Tg = MzSub == 2 ? Cc + FVector(0.f, 0.f, Ex.Z * 0.45f) : Cc; const FVector Cl = Tg + Dir * D + FVector(0.f, 0.f, MzSub == 2 ? 0.f : Hh * 0.1f); FreeCam(Cl, (Tg - Cl).Rotation()); } } }
+					const FVector Dir = MzSub != 0 ? FVector(1.f, 0.f, 0.f) : FVector(0.f, -1.f, 0.f); const float D = MzSub == 2 ? Hh * 0.15f + 90.f : Hh * 1.25f + 150.f;   /* il mostro guarda verso +X */
+					FVector Tg = MzSub == 2 ? Cc + FVector(0.f, 0.f, Ex.Z * 0.45f) : Cc;
+					if (MzSub == 2) { USkeletalMeshComponent* MzSc = MzMa->GetSkeletalMeshComponent(); TArray<FName> MzOssa; MzSc->GetBoneNames(MzOssa);   /* da vicino: la testa */
+						for (const FName& Bo : MzOssa) if (Bo.ToString().Equals(TEXT("head"), ESearchCase::IgnoreCase) || Bo.ToString().EndsWith(TEXT("_Head"), ESearchCase::IgnoreCase)) { Tg = MzSc->GetBoneLocation(Bo); break; } } const FVector Cl = Tg + Dir * D + FVector(0.f, 0.f, MzSub == 2 ? 0.f : Hh * 0.1f); FreeCam(Cl, (Tg - Cl).Rotation()); } } }
 		const float Attesa = PhotoStep == 0 ? 10.f : 3.f;
 		if (PhotoStep > 0 && PhotoT >= Attesa && PhotoT - Dt < Attesa) Shot(*FString::Printf(TEXT("mostro_%s_%d"), *MzNomi[MzI], MzSub + 1));
 		if (PhotoT >= Attesa + 0.6f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
