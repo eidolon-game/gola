@@ -15,6 +15,7 @@ AT = unreal.AssetToolsHelpers.get_asset_tools(); EAL = unreal.EditorAssetLibrary
 ALIAS_CODICE = True
 CLIPS = ["Attack1", "Attack2", "Attack3", "Special", "Death", "Idle", "Walk", "Run", "Hit", "Roar"]
 ALIAS = {"Attack1": "Attack", "Hit": "Hurt"}
+SCALA = {}   # (23 nov) creature Fab: modelli Unreal passati da Blender, cento volte piu piccoli
 EVOLUTE = {   # forma evoluta (nome asset del codice) -> FBX di base
     "Annis_dalle_Mille_Dita": "Annis_Faccia_Blu", "Re_delle_Ossa_Cave": "Gashadokuro", "Leshy_dalle_Radici_Nere": "Leshy_Antico",
     "Chimera_dai_Tre_Cuori": "Chimera", "Bukavac_delle_Sei_Corna": "Bukavac_Urlante", "Nuckelavee_Scorticato": "Nuckelavee",
@@ -42,6 +43,7 @@ def import_one(dest_name, fbx):
     o.set_editor_property("mesh_type_to_import", unreal.FBXImportType.FBXIT_SKELETAL_MESH)
     o.set_editor_property("create_physics_asset", True)
     o.skeletal_mesh_import_data.set_editor_property("use_t0_as_ref_pose", False)
+    if dest_name in SCALA: o.skeletal_mesh_import_data.set_editor_property("import_uniform_scale", SCALA[dest_name])   # (23 nov) creature Fab passate da Blender: centimetri diventati metri
     o.skeletal_mesh_import_data.set_editor_property("import_morph_targets", False)
     o.anim_sequence_import_data.set_editor_property("import_bone_tracks", True)
     o.anim_sequence_import_data.set_editor_property("animation_length", unreal.FBXAnimationLengthImportType.FBXALIT_EXPORTED_TIME)

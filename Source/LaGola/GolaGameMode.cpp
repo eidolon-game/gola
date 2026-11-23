@@ -1981,6 +1981,7 @@ void AGolaGameMode::TexturizeCreature(UMeshComponent* K, UMaterialInterface* Bas
 		UMaterialInterface* Cur = K->GetMaterial(i); FString N = (Slots.IsValidIndex(i) ? Slots[i].ToString() : FString()) + TEXT(" ") + (Cur ? Cur->GetName() : FString()); N = N.ToLower();
 		const bool bLuce = N.Contains(TEXT("occhi")) || N.Contains(TEXT("eye")) || N.Contains(TEXT("glow")) || N.Contains(TEXT("fiamma")) || N.Contains(TEXT("luce")) || N.Contains(TEXT("brace")) || N.Contains(TEXT("emiss"));
 		if (bLuce) continue;   // occhi e bagliori restano quelli del modello
+		if (N.Contains(TEXT("mi_fab_")) || (Cur && Cur->GetBaseMaterial() && Cur->GetBaseMaterial()->GetName() == TEXT("M_Gola_Creatura"))) continue;   /* (23 nov) creature scaricate da Fab: tengono i loro materiali veri (gola_fab_import.py) */
 		float Til = 3.f; const TCHAR* Tx = TexForSlot(N, Til); if (!Tx) { Tx = TEXT("Pelle"); Til = 3.f; }   // il resto del corpo: pelle di bestia (prima restava il grigio dell'import)
 		FLinearColor C; const bool bMat = MatColor(Cur, C);
 		if (bColoriPropri) {   // il colore è scritto nel nome del materiale (_cRRGGBB): i materiali importati non lo espongono come parametro

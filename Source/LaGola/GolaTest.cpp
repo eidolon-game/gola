@@ -155,6 +155,33 @@ void AGolaCharacter::PhotoTick(float Dt) {
 			Shot(*(MzZs.Num() > 1 ? FString::Printf(TEXT("zona%d_%d"), MzZi + 1, MzSub) : FString::Printf(TEXT("zona_%d"), MzSub))); }
 		if (PhotoT >= Attesa + 0.6f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
 		return; } }
+	// (23 nov) -foto -fotomostro=Nome1,Nome2: ogni creatura di /Game/LaGola/Nemici nel camerino, con i suoi materiali: di fronte (Idle), di lato (Walk), da vicino e mentre attacca
+	{ static FString MzMo; static bool bMzMo = FParse::Value(FCommandLine::Get(), TEXT("fotomostro="), MzMo, false); static TWeakObjectPtr<ASkeletalMeshActor> MzMa; static TArray<FString> MzNomi;
+	  if (bMzMo && GM) { if (MzNomi.Num() == 0) MzMo.ParseIntoArray(MzNomi, TEXT(","));
+		const int32 MzI = PhotoStep <= 0 ? 0 : (PhotoStep - 1) / 4, MzSub = PhotoStep <= 0 ? 0 : (PhotoStep - 1) % 4;
+		if (MzI >= MzNomi.Num()) { PhotoStep = -1; UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE")); PC->ConsoleCommand(TEXT("quit")); return; }
+		bGodMode = true; static const FVector MzSt(-52000.f, -52000.f, 0.f);
+		auto MzAnim = [&](const FString& N, const TCHAR* Clip) { UAnimSequence* S = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Nemici/%s/A_%s_%s.A_%s_%s"), *N, *N, Clip, *N, Clip), nullptr, LOAD_NoWarn | LOAD_Quiet);
+			if (S && MzMa.IsValid()) {
+#if WITH_EDITOR
+				S->WaitOnExistingCompression(true); if (!S->IsCompressedDataValid()) return;
+#endif
+				S->AddToRoot(); MzMa->GetSkeletalMeshComponent()->PlayAnimation(S, true); } };
+		if (!bPhotoPrepared) { bPhotoPrepared = true;
+			if (PhotoStep == 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); if (GM->CurrentFloor > 0) GM->EnterCity(); }
+			else { const FString N = MzNomi[MzI];
+				if (MzSub == 0) { EnterCreatorStage(true); if (MzMa.IsValid()) MzMa->Destroy();
+					USkeletalMesh* Sk = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Nemici/%s/SK_%s.SK_%s"), *N, *N, *N), nullptr, LOAD_NoWarn | LOAD_Quiet);
+					if (ASkeletalMeshActor* A = Sk ? GetWorld()->SpawnActor<ASkeletalMeshActor>(MzSt + FVector(0.f, 450.f, 0.f), FRotator(0.f, -90.f, 0.f)) : nullptr) { A->GetSkeletalMeshComponent()->SetSkeletalMesh(Sk); A->GetSkeletalMeshComponent()->SetAnimationMode(EAnimationMode::AnimationSingleNode); MzMa = A; }
+					UE_LOG(LogTemp, Warning, TEXT("[MOSTRO] %s: %s"), *N, MzMa.IsValid() ? TEXT("caricato") : TEXT("SK MANCANTE")); MzAnim(N, TEXT("Idle")); }
+				else if (MzSub == 1) MzAnim(N, TEXT("Walk")); else if (MzSub == 3) MzAnim(N, TEXT("Attack1"));
+				if (MzMa.IsValid()) { FVector Mn, Ex; MzMa->GetActorBounds(false, Mn, Ex); const float Hh = FMath::Max(80.f, Ex.Z * 2.f); const FVector Cc = Mn + FVector(0.f, 0.f, Ex.Z);
+					const FVector Dir = MzSub == 1 ? FVector(1.f, 0.f, 0.f) : FVector(0.f, -1.f, 0.f); const float D = MzSub == 2 ? Hh * 0.45f : Hh * 1.25f + 150.f;
+					const FVector Tg = MzSub == 2 ? Cc + FVector(0.f, 0.f, Ex.Z * 0.75f) : Cc; const FVector Cl = Tg + Dir * D + FVector(0.f, 0.f, MzSub == 2 ? 0.f : Hh * 0.1f); FreeCam(Cl, (Tg - Cl).Rotation()); } } }
+		const float Attesa = PhotoStep == 0 ? 10.f : 3.f;
+		if (PhotoStep > 0 && PhotoT >= Attesa && PhotoT - Dt < Attesa) Shot(*FString::Printf(TEXT("mostro_%s_%d"), *MzNomi[MzI], MzSub + 1));
+		if (PhotoT >= Attesa + 0.6f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
+		return; } }
 	if (FParse::Param(FCommandLine::Get(), TEXT("fotofolla")) && GM) {
 		static TArray<TWeakObjectPtr<AActor>> MzFila; static const FVector MzSt(-52000.f, -52000.f, 0.f);
 		if (PhotoStep >= 3 + MzFila.Num() && PhotoStep > 3) { PhotoStep = -1; UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE")); PC->ConsoleCommand(TEXT("quit")); return; }

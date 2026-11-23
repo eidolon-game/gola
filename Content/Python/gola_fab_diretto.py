@@ -1,0 +1,50 @@
+"""La Gola (23 nov) - creature Fab importate DIRETTAMENTE dai file FBX originali (esportati da Unreal), senza passare da Blender,
+con il vecchio importatore FBX (Interchange scarta le ossa senza pesi, es. thigh_twist, e poi le animazioni non trovano le tracce).
+Modello -> /Game/LaGola/Nemici/<Nome>/SK_<Nome>; animazioni -> A_<Nome>_<Clip>. Poi gola_fab_import.py mette i materiali. Log [FABD]."""
+import unreal, os
+EAL = unreal.EditorAssetLibrary; AT = unreal.AssetToolsHelpers.get_asset_tools()
+def log(s): unreal.log_warning("[FABD] " + str(s))
+unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX 0")
+R = "D:/Fab_Download/Fab_FBX/ROG_Creatures_Stickman/rog_stickman_fbx_x/rog_stickman_fbx"
+LAVORI = {"Pellegrino_Senza_Volto": (R + "/meshes/sk_stickman.fbx", {
+    "Idle": R + "/animations/a_stickman_idle.fbx", "Walk": R + "/animations/a_stickman_walk.fbx", "Run": R + "/animations/a_stickman_walk.fbx",
+    "Attack": R + "/animations/a_stickman_attack_01.fbx", "Attack1": R + "/animations/a_stickman_attack_01.fbx", "Attack2": R + "/animations/a_stickman_attack_02.fbx",
+    "Hurt": R + "/animations/a_stickman_hit_body_left.fbx", "Hit": R + "/animations/a_stickman_hit_body_right.fbx", "Death": R + "/animations/a_stickman_death.fbx",
+    "Special": R + "/animations/a_stickman_taunt.fbx", "Roar": R + "/animations/a_stickman_look.fbx"})}
+
+def importa(fbx, dest, skel=None):
+    t = unreal.AssetImportTask(); t.filename = fbx; t.destination_path = dest; t.replace_existing = True; t.automated = True; t.save = True
+    o = unreal.FbxImportUI(); anim = skel is not None
+    o.set_editor_property("mesh_type_to_import", unreal.FBXImportType.FBXIT_ANIMATION if anim else unreal.FBXImportType.FBXIT_SKELETAL_MESH)
+    o.import_as_skeletal = True; o.import_mesh = not anim; o.import_animations = anim; o.import_materials = not anim; o.import_textures = False; o.create_physics_asset = not anim
+    if skel: o.skeleton = skel
+    o.skeletal_mesh_import_data.set_editor_property("import_morph_targets", False)
+    o.anim_sequence_import_data.set_editor_property("import_bone_tracks", True)
+    o.anim_sequence_import_data.set_editor_property("animation_length", unreal.FBXAnimationLengthImportType.FBXALIT_EXPORTED_TIME)
+    t.options = o
+    try: AT.import_asset_tasks([t])
+    except Exception as e: log(f"  errore {os.path.basename(fbx)}: {e}")
+    return list(t.imported_object_paths or [])
+
+for nome, (mesh, clips) in LAVORI.items():
+    dest = f"/Game/LaGola/Nemici/{nome}"; tmp = f"/Game/LaGola/_FabD/{nome}"
+    if EAL.does_directory_exist(dest): EAL.delete_directory(dest)
+    got = importa(mesh, tmp)
+    sk = next((p.split(".")[0] for p in got if isinstance(EAL.load_asset(p), unreal.SkeletalMesh)), None)
+    if not sk: log(f"{nome}: modello NON importato {got}"); continue
+    for suf in ("", "_Skeleton", "_PhysicsAsset"):
+        if EAL.does_asset_exist(sk + suf): EAL.rename_asset(sk + suf, f"{dest}/SK_{nome}{suf}")
+    for p in EAL.list_assets(tmp, recursive=True):   # materiali creati dall'import
+        a = EAL.load_asset(p)
+        if isinstance(a, (unreal.MaterialInterface, unreal.Texture)): EAL.rename_asset(p.split(".")[0], dest + "/" + p.split("/")[-1].split(".")[0])
+    skel = EAL.load_asset(f"{dest}/SK_{nome}_Skeleton"); log(f"{nome}: modello ok, ossa scheletro {len(skel.get_editor_property('bone_tree')) if skel else '?'}")
+    fatte = {}
+    for clip, f in clips.items():
+        if f in fatte: EAL.duplicate_asset(fatte[f], f"{dest}/A_{nome}_{clip}"); continue
+        out = importa(f, tmp + "/A", skel)
+        an = next((p.split(".")[0] for p in out if isinstance(EAL.load_asset(p), unreal.AnimSequence)), None)
+        if not an: log(f"  {clip}: nessuna animazione"); continue
+        dst = f"{dest}/A_{nome}_{clip}"; EAL.rename_asset(an, dst); fatte[f] = dst; log(f"  {clip} ok")
+    EAL.save_directory(dest, only_if_is_dirty=False)
+    if EAL.does_directory_exist("/Game/LaGola/_FabD"): EAL.delete_directory("/Game/LaGola/_FabD")
+log("FINE")
