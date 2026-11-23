@@ -40,6 +40,7 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 - [ ] Scheda DIARIO nel menu (quinta scheda: storie in corso e concluse con l esito). Tocca GolaHUD.h e l input dei menu: va fatta quando si può provare.
 
 ## Corsia B — senza RAM (in ordine)
+- [x] Tre storie nuove (23 nov sera): la gatta delle offerte (orme fino alle fogne, bambina di un Discensore disperso), il registro dell usuraio (furtivo al magazzino del sale, scelta morale a tre vie), la corda del vecchio Remo (duello di bastone sulle mura). Da provare in partita.
 - [x] Incontri per bioma, piani 51-100 (10 incontri, 21 nov).
 - [x] Storie per Ghorza, Nerys, Tam, Hilde, Vedova Irma (21 nov).
 - [x] Confidenze per Orwen, Padre Aldo, Sela, Brannock, Hilde (21 nov).
