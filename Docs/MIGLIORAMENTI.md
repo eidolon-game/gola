@@ -16,6 +16,7 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 6. Ogni voce chiusa va in commit. Ogni tanto mando a Brendon un prima/dopo.
 
 ## Corsia A — serve la RAM (in ordine)
+- [ ] MARE SOPRA IL MARE (Brendon, 23 nov sera): nel Mare Sepolto (41-50) il cielo azzurro diventa il fondo del mare visto da sotto (superficie d acqua sul soffitto, luce ondulata, caustiche). Il piano sopra (40, fine della Caldera) ha una parte di mare vero (non tutto il piano): chi scende ritrova quel mare sul soffitto. Annegati (Coro, Annegata, Annegato Sospeso) nei biomi d acqua e di un blu cadaverico.
 - [ ] SUCCUBI E CORTIGIANE (Brendon, 23 nov sera): umane al 99%, molto attraenti, coda e cornine piccole aggiunte, abiti corti e scuri da cortigiana (outfit MetaHuman Leather Cat / Stockings da aggiungere dal launcher domattina con lui). NON il Vampire (resta solo la Strzyga). Sempre vestite.
 - [ ] Modelli scartati da Brendon (non cupi): Swamp goblin, Reptile, Skeleton Necromancer, Muscle Orc. Trovare alternative cupe e realistiche per goblin e scheletri.
 - [ ] SOGLIA A IMBUTO (Brendon, 22 nov notte): 1) terreno a spirale che scende verso la Gola; 2) molo della Gilda dei Discensori sul vuoto (gru, gabbia, catene, banco); 3) piazzola delle corde (arrivo della risalita); 4) Bassifondi sull orlo (baracche, palafitte, panni, lanterne). Ogni pezzo verificato in foto.

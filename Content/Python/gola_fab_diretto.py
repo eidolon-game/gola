@@ -6,11 +6,17 @@ EAL = unreal.EditorAssetLibrary; AT = unreal.AssetToolsHelpers.get_asset_tools()
 def log(s): unreal.log_warning("[FABD] " + str(s))
 unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX 0")
 R = "D:/Fab_Download/Fab_FBX/ROG_Creatures_Stickman/rog_stickman_fbx_x/rog_stickman_fbx"
+GB = "D:/Fab_Download/Fab_FBX/Goblin_Dark/x/BentoPack_Goblin_Free/05_Goblin/Character/Goblin"   # goblin dark fantasy (Bento Pack), 23 nov sera
 LAVORI = {"Pellegrino_Senza_Volto": (R + "/meshes/sk_stickman.fbx", {
     "Idle": R + "/animations/a_stickman_idle.fbx", "Walk": R + "/animations/a_stickman_walk.fbx", "Run": R + "/animations/a_stickman_walk.fbx",
     "Attack": R + "/animations/a_stickman_attack_01.fbx", "Attack1": R + "/animations/a_stickman_attack_01.fbx", "Attack2": R + "/animations/a_stickman_attack_02.fbx",
     "Hurt": R + "/animations/a_stickman_hit_body_left.fbx", "Hit": R + "/animations/a_stickman_hit_body_right.fbx", "Death": R + "/animations/a_stickman_death.fbx",
     "Special": R + "/animations/a_stickman_taunt.fbx", "Roar": R + "/animations/a_stickman_look.fbx"}),
+    "Goblin": (GB + "/FBX/SK_Goblin.fbx", {
+        "Idle": GB + "/FBX/Animations/Idle/A_Goblin_idle_inplace.fbx", "Walk": GB + "/FBX/Animations/Locomotion/A_Goblin_km_walk_forward_inplace.fbx", "Run": GB + "/FBX/Animations/Locomotion/A_Goblin_km_run_forward_inplace.fbx",
+        "Attack": GB + "/FBX/Animations/Combat_Attack/A_Goblin_km_attack_slash.fbx", "Attack1": GB + "/FBX/Animations/Combat_Attack/A_Goblin_km_attack_slash.fbx", "Attack2": GB + "/FBX/Animations/Combat_Attack/A_Goblin_km_attack_thrust.fbx",
+        "Hurt": GB + "/FBX/Animations/HitReactions/A_Goblin_km_hit_front_inplace.fbx", "Hit": GB + "/FBX/Animations/HitReactions/A_Goblin_hit_to_body_01.fbx", "Death": GB + "/FBX/Animations/Death/A_Goblin_km_death_forward_inplace.fbx",
+        "Special": GB + "/FBX/Animations/Combat_Attack/A_Goblin_km_attack_overhead.fbx", "Roar": GB + "/FBX/Animations/Emotes/A_Goblin_roar.fbx"}),
     "Bakunawa": ("D:/Fab_Download/Fab_FBX/Sakura_Dragon/dragon_sakura_fbx_x/Dragon_Sakura_FBX/SK_Dragon_Sakura.fbx", "D:/Fab_Download/Fab_FBX/Sakura_Dragon/dragon_sakura_fbx_x/Dragon_Sakura_FBX/SK_Dragon_Sakura_Anims.fbx"),
 }
 # scartato il 23 nov: "Hobgoblin" = Muscle Orc (low poly da cartone, stona con lo stile realistico)
