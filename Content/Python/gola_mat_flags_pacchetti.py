@@ -7,7 +7,7 @@ AR = unreal.AssetRegistryHelpers.get_asset_registry()
 def log(*a): unreal.log_warning(" ".join(str(x) for x in ("MATPACK",) + a))
 CARTELLE = ["/Game/BillemotdonggulLavaTubePack", "/Game/MedievalDungeon", "/Game/SoulCave", "/Game/Scene_OldMine", "/Game/UndergroundTunnel",
             "/Game/RockSample", "/Game/ApexNature", "/Game/LavaMat", "/Game/Magma_Material", "/Game/Megaplant_Library", "/Game/TA_Sample_Statue",
-            "/Game/Burlap_Sacks", "/Game/Hanseatic_Barrel", "/Game/Monster", "/Game/TorchFire", "/Game/LaGola/PH", "/Game/LaGola/VFX", "/Game/LaGola/PH_unisci", "/Game/LaGola/Natura", "/Game/Megascans", "/Game/Meshes"]
+            "/Game/Burlap_Sacks", "/Game/Hanseatic_Barrel", "/Game/Monster", "/Game/TorchFire", "/Game/LaGola/PH", "/Game/Human_Skeleton", "/Game/LaGola/VFX", "/Game/LaGola/PH_unisci", "/Game/LaGola/Natura", "/Game/Megascans", "/Game/Meshes"]
 filtro = unreal.ARFilter(class_paths=[unreal.TopLevelAssetPath("/Script/Engine", "Material")], package_paths=CARTELLE, recursive_paths=True)
 cambiati = 0; tot = 0
 for ad in AR.get_assets(filtro):

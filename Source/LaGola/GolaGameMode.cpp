@@ -1447,6 +1447,20 @@ void AGolaGameMode::EnterInterior(const FString& Kind, const FString& Label, AAc
 	  if (Kind == TEXT("casa_mia")) { Ph(TEXT("old_bed_frame"), FVector(-Hw + 140, Hd - 130, 0), 0.f, 1.f, true); Ph(TEXT("wooden_bookshelf_worn"), FVector(Hw - 40, 0, 0), -90.f, 0.8f, true); } }
 	// (13 nov) PERSONE DENTRO GLI EDIFICI: avventori, fedeli, apprendisti e qualche volto noto di Soglia. Seduti, che bevono, mangiano, parlano o lavorano.
 	{ auto Persona = [&](const TCHAR* As, FVector L, float Yaw, const TCHAR* Anim, const FString& Chi) {
+		if ((FString(As).StartsWith(TEXT("Cittadino")) || FString(As).StartsWith(TEXT("NPC_"))) && FPackageName::DoesPackageExist(TEXT("/Game/LaGola/NPC/Umani/Anim2/A_Umano_CivIdle"))) {   /* (23 nov) persone dentro gli edifici sui corpi MakeHuman: i vecchi Cittadino tinti di blu e verde sembravano manichini */
+			static const TCHAR* MzBody[] = { TEXT("Umano_01_UomoAdulto"), TEXT("Umano_02_DonnaAdulta"), TEXT("Umano_03_UomoAnziano"), TEXT("Umano_04_DonnaAnziana"), TEXT("Umano_05_Ragazzo"), TEXT("Umano_06_Ragazza") };
+			const FString MzB = MzBody[GetTypeHash(Chi) % 6u]; USkeletalMesh* MzSK = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/NPC/Umani/SK_%s.SK_%s"), *MzB, *MzB), nullptr, LOAD_NoWarn | LOAD_Quiet);
+			if (MzSK) { ASkeletalMeshActor* MzSA = GetWorld()->SpawnActor<ASkeletalMeshActor>(O + L, FRotator(0, Yaw, 0)); if (!MzSA) return;
+				USkeletalMeshComponent* MzK = MzSA->GetSkeletalMeshComponent(); MzK->SetSkeletalMesh(MzSK); MzK->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				if (USkeleton* MzSk = MzSK->GetSkeleton()) for (int32 Bi = 0; Bi < MzSk->GetReferenceSkeleton().GetNum(); Bi++) MzSk->SetBoneTranslationRetargetingMode(Bi, EBoneTranslationRetargetingMode::Skeleton);
+				MzK->SetAnimationMode(EAnimationMode::AnimationBlueprint); MzK->SetAnimInstanceClass(UGolaAnimInstance::StaticClass()); MzK->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered; GolaGroundRig(MzSA, 0.f);
+				static const TCHAR* MzIdle[] = { TEXT("CivIdle"), TEXT("CivIdle2"), TEXT("CivIdle3"), TEXT("CivIdle4") }; const TCHAR* MzI = MzIdle[(GetTypeHash(Chi) >> 4) % 4u];
+				if (UAnimSequence* MzAn = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/LaGola/NPC/Umani/Anim2/A_Umano_%s.A_Umano_%s"), MzI, MzI), nullptr, LOAD_NoWarn | LOAD_Quiet)) {
+#if WITH_EDITOR
+					MzAn->WaitOnExistingCompression(true); if (MzAn->IsCompressedDataValid())
+#endif
+					{ MzAn->AddToRoot(); GolaAnimGioca(MzK, MzAn, true, 0.f); } }
+				InteriorActors.Add(MzSA); FloorActors.Add(MzSA); Interactables.Add({ MzSA, TEXT("avventore:") + Chi, TEXT("Parla — ") + Chi }); return; } }
 		USkeletalMesh* SK = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/SK_%s.SK_%s"), As, As, As), nullptr, LOAD_NoWarn | LOAD_Quiet); if (!SK) return;
 		ASkeletalMeshActor* SA = GetWorld()->SpawnActor<ASkeletalMeshActor>(O + L, FRotator(0, Yaw, 0)); if (!SA) return;
 		USkeletalMeshComponent* K = SA->GetSkeletalMeshComponent(); K->SetSkeletalMesh(SK); K->SetCollisionEnabled(ECollisionEnabled::NoCollision); K->SetAnimationMode(EAnimationMode::AnimationSingleNode);
@@ -2239,11 +2253,13 @@ void AGolaGameMode::NpcPlay(const FString& Id, const FString& Act) {
 static FString NpcUmano(const FGolaNpcState& N)
 {
 	static IConsoleVariable* CvNu = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.NpcUmani"), 1, TEXT("1 = personaggi umani con un nome sui corpi MakeHuman"), ECVF_Default);
-	if (CvNu->GetInt() == 0 || N.Specie != EGolaSpecie::Umano) return FString();
+	if (CvNu->GetInt() == 0 || N.Specie == EGolaSpecie::Orco || N.Specie == EGolaSpecie::Demone) return FString();   /* (23 nov) anche elfi, nani e fate sui corpi MakeHuman: i vecchi corpi tinti piatti sembravano manichini (orchi e demoni restano finché non ci sono corpi loro) */
 	static const TMap<FString, FString> M = { {TEXT("dorn"), TEXT("Umano_01_UomoAdulto")}, {TEXT("oste"), TEXT("Umano_01_UomoAdulto")}, {TEXT("brannoc"), TEXT("Umano_01_UomoAdulto")},
 		{TEXT("orwen"), TEXT("Umano_02_DonnaAdulta")}, {TEXT("padre_aldo"), TEXT("Umano_03_UomoAnziano")}   /* Orwen è la Maestra di Gilda */, {TEXT("maud"), TEXT("Umano_04_DonnaAnziana")}, {TEXT("vedova_irma"), TEXT("Umano_04_DonnaAnziana")},
 		{TEXT("tam"), TEXT("Umano_05_Ragazzo")}, {TEXT("nerys"), TEXT("Umano_06_Ragazza")}, {TEXT("sela"), TEXT("Umano_02_DonnaAdulta")}, {TEXT("ysolde"), TEXT("Umano_02_DonnaAdulta")}, {TEXT("hilde"), TEXT("Umano_02_DonnaAdulta")} };
-	const FString* F = M.Find(N.Id); if (!F) return FString();
+	const FString* F = M.Find(N.Id); if (!F) { static const TCHAR* MzF[] = { TEXT("Umano_02_DonnaAdulta"), TEXT("Umano_06_Ragazza"), TEXT("Umano_04_DonnaAnziana") }; static const TCHAR* MzM[] = { TEXT("Umano_01_UomoAdulto"), TEXT("Umano_03_UomoAnziano"), TEXT("Umano_05_Ragazzo") };
+		const bool bF = N.Id.EndsWith(TEXT("a")) || N.Id.EndsWith(TEXT("e")); const uint32 MzH = GetTypeHash(N.Id) % 3u; static FString MzOut; MzOut = bF ? MzF[MzH] : MzM[MzH];   /* nome che finisce in a/e: donna (Ghorza, Ysolde...) */
+		return FPackageName::DoesPackageExist(FString::Printf(TEXT("/Game/LaGola/NPC/Umani/SK_%s"), *MzOut)) ? MzOut : FString(); }
 	return FPackageName::DoesPackageExist(FString::Printf(TEXT("/Game/LaGola/NPC/Umani/SK_%s"), **F)) ? *F : FString();
 }
 void AGolaGameMode::BuildNpcFigures() {
@@ -2264,6 +2280,7 @@ void AGolaGameMode::BuildNpcFigures() {
 				if (!Mh.IsEmpty()) { GNpcMH.Add(N.Id); SA->GetSkeletalMeshComponent()->SetAnimationMode(EAnimationMode::AnimationBlueprint); SA->GetSkeletalMeshComponent()->SetAnimInstanceClass(UGolaAnimInstance::StaticClass());
 				  if (USkeleton* MzSk = SK->GetSkeleton()) for (int32 Bi = 0; Bi < MzSk->GetReferenceSkeleton().GetNum(); Bi++) MzSk->SetBoneTranslationRetargetingMode(Bi, EBoneTranslationRetargetingMode::Skeleton); }   /* come la folla: dalle animazioni solo le rotazioni */
 				SA->GetSkeletalMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				if (!Mh.IsEmpty() && (N.Specie == EGolaSpecie::Nano || N.Specie == EGolaSpecie::Fata)) SA->SetActorScale3D(FVector(N.Specie == EGolaSpecie::Nano ? 0.74f : 0.86f));   /* nani e fate più bassi */
 				GolaGroundRig(SA, A->GetActorLocation().Z - 90.f);   // piedi a terra: alcuni NPC erano mezzi dentro il pavimento
 				SA->AttachToActor(A, FAttachmentTransformRules::KeepWorldTransform); FloorActors.Add(SA); NpcRigs.Add(N.Id, SA); NpcPlay(N.Id, TEXT("Idle"));
 				{ const uint32 Hs = GetTypeHash(N.Id); if (Mh.IsEmpty()) TintByName(SA->GetSkeletalMeshComponent(), BaseMat, Hs, FLinearColor::MakeFromHSV8((uint8)(Hs % 255), 150, 120)); }
