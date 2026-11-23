@@ -156,7 +156,7 @@ void AGolaCharacter::PhotoTick(float Dt) {
 		if (PhotoT >= Attesa + 0.6f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
 		return; } }
 	// (23 nov) -foto -fotomostro=Nome1,Nome2: ogni creatura di /Game/LaGola/Nemici nel camerino, con i suoi materiali: di fronte (Idle), di lato (Walk), da vicino e mentre attacca
-	{ static FString MzMo; static bool bMzMo = FParse::Value(FCommandLine::Get(), TEXT("fotomostro="), MzMo, false); static TWeakObjectPtr<ASkeletalMeshActor> MzMa; static TArray<FString> MzNomi;
+	{ static FString MzMo; static bool bMzMo = FParse::Value(FCommandLine::Get(), TEXT("fotomostro="), MzMo, false); static TWeakObjectPtr<ASkeletalMeshActor> MzMa; static TWeakObjectPtr<AGolaFoe> MzFo; static TArray<FString> MzNomi;
 	  if (bMzMo && GM) { if (MzNomi.Num() == 0) MzMo.ParseIntoArray(MzNomi, TEXT(","));
 		const int32 MzI = PhotoStep <= 0 ? 0 : (PhotoStep - 1) / 5, MzSub = PhotoStep <= 0 ? 0 : (PhotoStep - 1) % 5;   /* 5 scatti: fermo, cammina, da vicino, attacco, e il mostro VERO del gioco accanto al personaggio */
 		if (MzI >= MzNomi.Num()) { PhotoStep = -1; UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE")); PC->ConsoleCommand(TEXT("quit")); return; }
@@ -170,7 +170,7 @@ void AGolaCharacter::PhotoTick(float Dt) {
 		if (!bPhotoPrepared) { bPhotoPrepared = true;
 			if (PhotoStep == 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); if (GM->CurrentFloor > 0) GM->EnterCity(); }
 			else { const FString N = MzNomi[MzI];
-				if (MzSub == 0) { EnterCreatorStage(true); if (MzMa.IsValid()) MzMa->Destroy();
+				if (MzSub == 0) { EnterCreatorStage(true); if (MzMa.IsValid()) MzMa->Destroy(); if (MzFo.IsValid()) MzFo->Destroy();   /* il mostro vero dello scatto 5 non resta nelle foto del successivo */
 					USkeletalMesh* Sk = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Nemici/%s/SK_%s.SK_%s"), *N, *N, *N), nullptr, LOAD_NoWarn | LOAD_Quiet);
 					if (ASkeletalMeshActor* A = Sk ? GetWorld()->SpawnActor<ASkeletalMeshActor>(MzSt + FVector(0.f, 450.f, 0.f), FRotator(0.f, -90.f, 0.f)) : nullptr) { A->GetSkeletalMeshComponent()->SetSkeletalMesh(Sk); A->GetSkeletalMeshComponent()->SetAnimationMode(EAnimationMode::AnimationSingleNode); MzMa = A; }
 					UE_LOG(LogTemp, Warning, TEXT("[MOSTRO] %s: %s"), *N, MzMa.IsValid() ? TEXT("caricato") : TEXT("SK MANCANTE")); MzAnim(N, TEXT("Idle")); }
@@ -178,13 +178,13 @@ void AGolaCharacter::PhotoTick(float Dt) {
 				if (MzSub == 4) { if (MzMa.IsValid()) MzMa->Destroy(); const FString Nn = N.Replace(TEXT("_"), TEXT(" ")); const FGolaMobDef* Df = nullptr;
 					for (const FGolaMobDef& Md : GM->Mobs) if (Md.Name == Nn) Df = &Md; for (const FGolaBossDef& Bd : GM->Bosses) if (!Df && Bd.Mob.Name == Nn) Df = &Bd.Mob;
 					const FVector Pp = GetActorLocation(); const FTransform Tf(FRotator(0.f, 180.f, 0.f), Pp + FVector(0.f, 400.f, 150.f));
-					if (Df) if (AGolaFoe* Fo = GetWorld()->SpawnActorDeferred<AGolaFoe>(AGolaFoe::StaticClass(), Tf)) { Fo->Init(*Df, 70, false); Fo->bHostile = false; Fo->FinishSpawning(Tf);
+					if (Df) if (AGolaFoe* Fo = GetWorld()->SpawnActorDeferred<AGolaFoe>(AGolaFoe::StaticClass(), Tf)) { Fo->Init(*Df, 70, false); Fo->bHostile = false; Fo->FinishSpawning(Tf); MzFo = Fo;
 						FVector Mn, Ex; Fo->GetActorBounds(true, Mn, Ex); const float Hh = FMath::Max(200.f, Ex.Z * 2.f); const FVector Mid = (Pp + Fo->GetActorLocation()) * 0.5f; const FVector Cl = Mid + FVector(Hh * 1.4f + 400.f, 0.f, Hh * 0.35f);
 						FreeCam(Cl, (Mid + FVector(0.f, 0.f, Hh * 0.25f) - Cl).Rotation()); UE_LOG(LogTemp, Warning, TEXT("[MOSTRO] %s nel gioco: scala %.2f, alto %.0f cm"), *N, Fo->GetActorScale3D().X, Ex.Z * 2.f); }
 					else UE_LOG(LogTemp, Warning, TEXT("[MOSTRO] %s: nessuna definizione nel gioco"), *N); }
 				if (MzMa.IsValid() && MzSub < 4) { FVector Mn, Ex; MzMa->GetActorBounds(false, Mn, Ex); const float Hh = FMath::Max(80.f, Ex.Z * 2.f); const FVector Cc = Mn + FVector(0.f, 0.f, Ex.Z);
-					const FVector Dir = MzSub == 1 ? FVector(1.f, 0.f, 0.f) : FVector(0.f, -1.f, 0.f); const float D = MzSub == 2 ? Hh * 0.45f : Hh * 1.25f + 150.f;
-					const FVector Tg = MzSub == 2 ? Cc + FVector(0.f, 0.f, Ex.Z * 0.7f) : Cc; const FVector Cl = Tg + Dir * D + FVector(0.f, 0.f, MzSub == 2 ? 0.f : Hh * 0.1f); FreeCam(Cl, (Tg - Cl).Rotation()); } } }
+					const FVector Dir = MzSub == 1 ? FVector(1.f, 0.f, 0.f) : FVector(0.f, -1.f, 0.f); const float D = MzSub == 2 ? Hh * 0.8f + 60.f : Hh * 1.25f + 150.f;
+					const FVector Tg = MzSub == 2 ? Cc + FVector(0.f, 0.f, Ex.Z * 0.45f) : Cc; const FVector Cl = Tg + Dir * D + FVector(0.f, 0.f, MzSub == 2 ? 0.f : Hh * 0.1f); FreeCam(Cl, (Tg - Cl).Rotation()); } } }
 		const float Attesa = PhotoStep == 0 ? 10.f : 3.f;
 		if (PhotoStep > 0 && PhotoT >= Attesa && PhotoT - Dt < Attesa) Shot(*FString::Printf(TEXT("mostro_%s_%d"), *MzNomi[MzI], MzSub + 1));
 		if (PhotoT >= Attesa + 0.6f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }

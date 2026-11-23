@@ -1,6 +1,7 @@
 """La Gola (23 nov) - creature Fab arrivate in formato UNREAL (dal launcher, in /Game/<Pacchetto>): copia modello e animazioni in
 /Game/LaGola/Nemici/<Nome> con i nomi che il gioco cerca (SK_<Nome>, A_<Nome>_<Clip>). Il vecchio modello va in /Game/LaGola/Nemici_Vecchi.
-I materiali restano quelli originali del pacchetto (il codice non ridipinge i materiali fuori da /Game/LaGola). Log [FABUE]."""
+I materiali restano quelli originali del pacchetto (il codice non ridipinge i materiali fuori da /Game/LaGola). Log [FABUE].
+Una creatura gia' fatta (SK_<Nome> che viene dallo stesso pacchetto) si salta; per rifarla cancella la sua cartella."""
 import unreal
 EAL = unreal.EditorAssetLibrary
 def log(s): unreal.log_warning("[FABUE] " + str(s))
@@ -8,16 +9,26 @@ LAVORI = {
     "Ghoul": ("/Game/Whisper/Base_Mesh/SK_Whisper", "/Game/Whisper/Animations/Anim_Whisper_", {
         "Idle": "Idle1", "Walk": "Walk1", "Run": "Run", "Attack": "Attack1", "Attack1": "Attack1", "Attack2": "Attack2", "Attack3": "Attack3",
         "Hurt": "Taking_Damage1", "Hit": "Taking_Damage2", "Death": "Death", "Special": "Idle3", "Roar": "Idle4"}),
+    "Strzyga": ("/Game/Vampyr/Base_Mesh/SK_Vampyr", "/Game/Vampyr/Animations/Anim_Vampyr_", {
+        "Idle": "Iddle_1", "Walk": "Walking", "Run": "Run", "Attack": "Attack_1", "Attack1": "Attack_1", "Attack2": "Attack_2", "Attack3": "Attack_3",
+        "Hurt": "Gethit_1", "Hit": "Gethit_2", "Death": "Dead_1", "Special": "Attack_4", "Roar": "Iddle_2"}),
 }
+def copia(src, dst):
+    if EAL.does_asset_exist(dst): EAL.delete_asset(dst)
+    return EAL.duplicate_asset(src, dst)
 for nome, (sk, pref, clips) in LAVORI.items():
-    dest = f"/Game/LaGola/Nemici/{nome}"
-    if EAL.does_directory_exist(dest):
-        if not EAL.does_directory_exist(f"/Game/LaGola/Nemici_Vecchi/{nome}"): EAL.rename_directory(dest, f"/Game/LaGola/Nemici_Vecchi/{nome}")
-        else: EAL.delete_directory(dest)
-    if not EAL.duplicate_asset(sk, f"{dest}/SK_{nome}"): log(f"{nome}: copia del modello fallita ({sk})"); continue
+    dest = f"/Game/LaGola/Nemici/{nome}"; pacchetto = sk.split("/")[2]
+    if EAL.does_asset_exist(f"{dest}/SK_{nome}") and EAL.does_asset_exist(f"{dest}/A_{nome}_Idle"):
+        s = EAL.load_asset(f"{dest}/SK_{nome}").get_editor_property("skeleton")
+        if s and s.get_path_name().split("/")[2] == pacchetto: log(f"{nome}: gia fatto"); continue
+    if EAL.does_directory_exist(dest) and not EAL.does_directory_exist(f"/Game/LaGola/Nemici_Vecchi/{nome}"):
+        EAL.rename_directory(dest, f"/Game/LaGola/Nemici_Vecchi/{nome}")
+    elif EAL.does_directory_exist(dest):   # (cancellare la cartella intera e poi ricopiare fallisce: gli asset restano in memoria)
+        for p in EAL.list_assets(dest, recursive=True): EAL.delete_asset(p.split(".")[0])
+    if not copia(sk, f"{dest}/SK_{nome}") and not EAL.load_asset(f"{dest}/SK_{nome}"): log(f"{nome}: copia del modello fallita ({sk})"); continue
     n = 0
     for clip, src in clips.items():
-        if EAL.duplicate_asset(pref + src, f"{dest}/A_{nome}_{clip}"): n += 1
+        if copia(pref + src, f"{dest}/A_{nome}_{clip}"): n += 1
         else: log(f"  {clip}: manca {pref + src}")
     EAL.save_directory(dest, only_if_is_dirty=False); log(f"{nome}: modello e {n} animazioni")
 log("FINE")
