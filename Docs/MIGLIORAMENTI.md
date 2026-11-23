@@ -65,3 +65,4 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 - 23 nov 03:25: giro dei biomi con le sezioni accese: piani 11-27 in 21 minuti, 0 crash, 0 morti, 11 blocchi brevi del giocatore automatico contro nemici.
 - 23 nov 04:30: altri due giri dei biomi con le sezioni: piani 48-64 e 80-96, 0 crash, 0 morti. In tutto 50 piani provati su tutti i biomi tranne Tempo 65-79 (Tempo provato in foto al 71).
 - 23 nov 04:45: FATTO lava della Caldera visibile: le caselle l diventano vuoto (niente muro, bordo invisibile che blocca, staccionata), disco di lava scuro con riva arancio e luce dal basso. Da migliorare quando ci sarà un materiale emissivo vero per la lava (ora riflette la luce delle luci puntiformi).
+- 23 nov 05:15: FATTO cielo del Mare più profondo e scuro (blu notte, meno acquario). Il disegno delle onde resta visibile: da sostituire con una vera superficie d acqua vista da sotto quando possibile.

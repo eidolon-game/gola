@@ -30,7 +30,7 @@ const FGcStrato GcStrati[10] = {
 	{ TEXT("qwantani_late_afternoon_puresky"),  1.f, FLinearColor(1.f, 0.84f, 0.6f),   FLinearColor(1.f, 0.78f, 0.42f),  20.f,  37.f, 0.85f },   // Bosco Rovesciato
 	{ TEXT("kloofendal_overcast_puresky"),      2.f, FLinearColor(0.6f, 0.72f, 0.75f), FLinearColor(0.42f, 0.5f, 0.52f), 30.f,  34.f, 0.8f },   // Lago degli Annegati
 	{ TEXT("qwantani_night_puresky"),           3.f, FLinearColor(0.8f, 0.9f, 1.1f),   FLinearColor(1.2f, 1.f, 1.f),     35.f, 300.f, 1.4f },   // Caldera Bianca
-	{ TEXT("kloppenheim_02_puresky"),           4.f, FLinearColor(0.85f, 0.95f, 1.f),  FLinearColor(0.03f, 0.2f, 0.27f), 72.f,  90.f, 1.0f },   // Mare Sepolto
+	{ TEXT("kloppenheim_02_puresky"),           4.f, FLinearColor(0.6f, 0.72f, 0.8f),  FLinearColor(0.012f, 0.07f, 0.1f), 72.f,  90.f, 0.9f },   /* (23 nov) mare sopra la testa più profondo e scuro: chiaro sembrava un acquario */   // Mare Sepolto
 	{ TEXT("wasteland_clouds_puresky"),         5.f, FLinearColor(0.75f, 0.75f, 0.85f),FLinearColor(0.65f, 0.8f, 1.f),   14.f,  44.f, 0.9f },   // Selva di Pietra viva
 	{ TEXT("qwantani_moonrise_puresky"),        6.f, FLinearColor(0.5f, 0.45f, 0.6f),  FLinearColor(1.f, 0.85f, 0.55f),  34.f, 200.f, 1.0f },   // Sole Nero
 	{ TEXT("the_sky_is_on_fire"),               7.f, FLinearColor(0.85f, 0.8f, 0.75f), FLinearColor(1.f, 0.55f, 0.2f),   12.f, 105.f, 0.9f },   // Rovescio del Tempo
