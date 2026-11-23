@@ -1980,8 +1980,8 @@ void AGolaGameMode::TexturizeCreature(UMeshComponent* K, UMaterialInterface* Bas
 			{ static int32 LogV = 0; if (LogV++ < 40) UE_LOG(LogTemp, Warning, TEXT("[VELLUTO] slot '%s' -> colore %s (%s)"), *N, *C.ToString(), bHex ? TEXT("trovato") : TEXT("NON trovato")); }
 			if (N.Contains(TEXT("pelle"))) { Tx = TEXT("PelleUmana"); Til = 5.f; }
 			C.A = 1.f; if (UMaterialInstanceDynamic* D = SkinMID(K, nullptr, Tx, C, Til)) { K->SetMaterial(i, D); nTex++; } continue; }   // abiti e capelli col loro colore
-		C = bMat ? FLinearColor::LerpUsingHSV(C, Tint, 0.55f) : FLinearColor::LerpUsingHSV(FLinearColor(0.35f, 0.3f, 0.26f), Tint, 0.75f);   // la tinta del mostro conta di più: niente "robe grigie"
-		{ FLinearColor H = C.LinearRGBToHSV(); H.G = FMath::Clamp(H.G * 1.35f + 0.08f, 0.f, 0.85f); H.B = FMath::Clamp(H.B, 0.12f, 0.9f); C = H.HSVToLinearRGB(); }
+		C = bMat ? FLinearColor::LerpUsingHSV(C, Tint, 0.4f) : FLinearColor::LerpUsingHSV(FLinearColor(0.35f, 0.3f, 0.26f), Tint, 0.45f);   /* (23 nov) tinta del mostro più leggera: a 0,75 uscivano manichini giallo limone e viola acceso */
+		{ FLinearColor H = C.LinearRGBToHSV(); H.G = FMath::Clamp(H.G * 0.85f + 0.05f, 0.f, 0.42f); H.B = FMath::Clamp(H.B, 0.1f, 0.7f);   /* colori di pelle, osso, terra: saturazione bassa */ C = H.HSVToLinearRGB(); }
 		C.A = 1.f; if (UMaterialInstanceDynamic* D = SkinMID(K, nullptr, Tx, C, Til)) { K->SetMaterial(i, D); nTex++; }
 	}
 	static int32 Logged = 0; if (Logged++ < 6) UE_LOG(LogTemp, Log, TEXT("[Gola] texture creatura %s: %d slot su %d"), *GetNameSafe(K->GetOwner()), nTex, K->GetNumMaterials());
