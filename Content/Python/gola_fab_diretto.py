@@ -7,6 +7,8 @@ def log(s): unreal.log_warning("[FABD] " + str(s))
 unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX 0")
 R = "D:/Fab_Download/Fab_FBX/ROG_Creatures_Stickman/rog_stickman_fbx_x/rog_stickman_fbx"
 GB = "D:/Fab_Download/Fab_FBX/Goblin_Dark/x/BentoPack_Goblin_Free/05_Goblin/Character/Goblin"   # goblin dark fantasy (Bento Pack), 23 nov sera
+import glob as _glob
+def gb(n): r = _glob.glob(GB + "/FBX/Animations/**/A_Goblin_" + n + ".fbx", recursive=True); return r[0].replace("\\", "/") if r else ""
 LAVORI = {"Pellegrino_Senza_Volto": (R + "/meshes/sk_stickman.fbx", {
     "Idle": R + "/animations/a_stickman_idle.fbx", "Walk": R + "/animations/a_stickman_walk.fbx", "Run": R + "/animations/a_stickman_walk.fbx",
     "Attack": R + "/animations/a_stickman_attack_01.fbx", "Attack1": R + "/animations/a_stickman_attack_01.fbx", "Attack2": R + "/animations/a_stickman_attack_02.fbx",
@@ -17,6 +19,11 @@ LAVORI = {"Pellegrino_Senza_Volto": (R + "/meshes/sk_stickman.fbx", {
         "Attack": GB + "/FBX/Animations/Combat_Attack/A_Goblin_km_attack_slash.fbx", "Attack1": GB + "/FBX/Animations/Combat_Attack/A_Goblin_km_attack_slash.fbx", "Attack2": GB + "/FBX/Animations/Combat_Attack/A_Goblin_km_attack_thrust.fbx",
         "Hurt": GB + "/FBX/Animations/HitReactions/A_Goblin_km_hit_front_inplace.fbx", "Hit": GB + "/FBX/Animations/HitReactions/A_Goblin_hit_to_body_01.fbx", "Death": GB + "/FBX/Animations/Death/A_Goblin_km_death_forward_inplace.fbx",
         "Special": GB + "/FBX/Animations/Combat_Attack/A_Goblin_km_attack_overhead.fbx", "Roar": GB + "/FBX/Animations/Emotes/A_Goblin_roar.fbx"}),
+    # (24 nov) Hobgoblin e Re dei Goblin: lo stesso corpo del goblin dark fantasy, con pose e attacchi diversi (e la pelle di un altro verde, in gola_fab_import)
+    "Hobgoblin": (GB + "/FBX/SK_Goblin.fbx", {k: gb(v) for k, v in {"Idle": "km_warrior_idle_level_v2_inplace", "Walk": "swagger_inplace", "Run": "km_sprint_inplace", "Attack": "chop", "Attack1": "chop", "Attack2": "km_attack_combo",
+        "Hurt": "km_hit_back_inplace", "Hit": "hit_to_head", "Death": "km_death_backward_inplace", "Special": "km_leap_attack_inplace", "Roar": "km_battle_cry"}.items()}),
+    "Re_dei_Goblin": (GB + "/FBX/SK_Goblin.fbx", {k: gb(v) for k, v in {"Idle": "km_idle_relaxed", "Walk": "swagger_inplace", "Run": "run_inplace", "Attack": "km_attack_overhead", "Attack1": "km_attack_overhead", "Attack2": "km_stab_frenzy",
+        "Hurt": "hit_to_stomach", "Hit": "hit_to_side", "Death": "fall_inplace", "Special": "km_battle_cry", "Roar": "roar"}.items()}),
     "Bakunawa": ("D:/Fab_Download/Fab_FBX/Sakura_Dragon/dragon_sakura_fbx_x/Dragon_Sakura_FBX/SK_Dragon_Sakura.fbx", "D:/Fab_Download/Fab_FBX/Sakura_Dragon/dragon_sakura_fbx_x/Dragon_Sakura_FBX/SK_Dragon_Sakura_Anims.fbx"),
 }
 # scartato il 23 nov: "Hobgoblin" = Muscle Orc (low poly da cartone, stona con lo stile realistico)

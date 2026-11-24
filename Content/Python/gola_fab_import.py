@@ -15,6 +15,8 @@ LAVORI = {
     "Pellegrino_Senza_Volto": ("D:/Fab_Download/Fab_FBX/ROG_Creatures_Stickman/rog_stickman_fbx_x/rog_stickman_fbx/textures", "stickman_01_", None),
     "Bakunawa": ("D:/Fab_Download/Fab_FBX/Sakura_Dragon/dragon_sakura_fbx_x/Dragon_Sakura_FBX/Textures/Unreal_Packed_DirectX", "T_Sakura_M_{G}_", ["Body", "Head", "Wings", "Details"]),
     "Goblin": ("D:/Fab_Download/Fab_FBX/Goblin_Dark/x/tex_all", "T_Goblin_{G}_", ["Body", "Gauntlet", "Helmet", "LipRim", "MouthV3", "Neck"]),
+    "Hobgoblin": ("D:/Fab_Download/Fab_FBX/Goblin_Dark/x/tex_all", "T_Goblin_{G}_", ["Body", "Gauntlet", "Helmet", "LipRim", "MouthV3", "Neck"]),
+    "Re_dei_Goblin": ("D:/Fab_Download/Fab_FBX/Goblin_Dark/x/tex_all", "T_Goblin_{G}_", ["Body", "Gauntlet", "Helmet", "LipRim", "MouthV3", "Neck"]),
     # "Hobgoblin": scartato il 23 nov (Muscle Orc: low poly da cartone)  ("D:/Fab_Download/Fab_FBX/Muscle_Orc/source_x", "T_Orc_", None),
 }
 CHIAVI = {"BaseColor": ["basecolor", "BaseColor", "albedo", "diffuse", "Main"], "Normal": ["normal", "Normal"], "ORM": ["orm", "OcclusionRoughnessMetallic", "ORM"], "Emissive": ["emissive", "Emissive"]}
@@ -74,7 +76,9 @@ def trova_tex(cart, pref, dest):
     return tex
 
 # tinte per gruppo (23 nov sera, Brendon: goblin verde spento, coerente con le Cripte; mai fosforescente)
-TINTE = {("Goblin", "Body"): (0.17, 0.25, 0.11), ("Goblin", "Neck"): (0.17, 0.25, 0.11), ("Goblin", "LipRim"): (0.17, 0.25, 0.11), ("Goblin", "Helmet"): (0.17, 0.25, 0.11), ("Goblin", "Gauntlet"): (0.3, 0.36, 0.24)}
+TINTE = {("Hobgoblin", "Body"): (0.13, 0.15, 0.08), ("Hobgoblin", "Neck"): (0.13, 0.15, 0.08), ("Hobgoblin", "LipRim"): (0.13, 0.15, 0.08), ("Hobgoblin", "Helmet"): (0.13, 0.15, 0.08), ("Hobgoblin", "Gauntlet"): (0.25, 0.25, 0.2),
+         ("Re_dei_Goblin", "Body"): (0.24, 0.24, 0.17), ("Re_dei_Goblin", "Neck"): (0.24, 0.24, 0.17), ("Re_dei_Goblin", "LipRim"): (0.24, 0.24, 0.17), ("Re_dei_Goblin", "Helmet"): (0.24, 0.24, 0.17), ("Re_dei_Goblin", "Gauntlet"): (0.35, 0.3, 0.22),
+         ("Goblin", "Body"): (0.17, 0.25, 0.11), ("Goblin", "Neck"): (0.17, 0.25, 0.11), ("Goblin", "LipRim"): (0.17, 0.25, 0.11), ("Goblin", "Helmet"): (0.17, 0.25, 0.11), ("Goblin", "Gauntlet"): (0.3, 0.36, 0.24)}
 _s = os.path.join(unreal.SystemLibrary.get_project_directory(), "Saved", "fab_solo.txt")
 SOLO = [l.strip() for l in open(_s).read().splitlines() if l.strip()] if os.path.exists(_s) else []
 M = master()
@@ -95,7 +99,7 @@ for nome, (cart, pref, gruppi) in LAVORI.items():
     for i in range(len(arr)):
         s = arr[i]; m = s.get_editor_property("material_interface")
         chiave = (str(s.get_editor_property("material_slot_name")) + " " + (m.get_name() if m else "")).lower()
-        scelto = next((v for g, v in mis.items() if g in chiave), m if (gruppi and m and nome == "Goblin") else mi0)   # goblin: denti, lingua e bocca restano i loro (tinte unite, senza texture)
+        scelto = next((v for g, v in mis.items() if g in chiave), m if (gruppi and m and "Goblin" in nome) else mi0)   # goblin: denti, lingua e bocca restano i loro (tinte unite, senza texture)
         s.set_editor_property("material_interface", scelto); arr[i] = s
     sk.set_editor_property("materials", arr); sk.modify(); EAL.save_loaded_asset(sk, only_if_is_dirty=False)
     EAL.save_directory(dest, only_if_is_dirty=False)
