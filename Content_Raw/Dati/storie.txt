@@ -2986,3 +2986,66 @@ dialogo novizio
   - (Gli stringi la spalla.) -> fine {onore +1 gola +1 fine rimasto voce "Della prima squadra di ieri mancava un novizio. Un corvo, dicono. La squadra non è ancora risalita."}
 4. Pietro il novizio: (Si arrampica sulla grondaia, scivola, si riprende, resta appeso con una mano. Il corvo, divertito, gli lascia cadere il distintivo in testa.) ...Preso!
   - Adesso sai cadere. Sei pronto. -> fine {onore +2 rep Umani +1 fine sceso}
+
+# ---- IL MUGNAIO (24 nov) ----
+
+@storia mugnaio | La macina dispari
+# Idea: il mugnaio Bartolo macina ogni notte un sacco che nessuno gli ha portato. La farina è buona e sfama gli esuli, ma è grano cresciuto sulle fosse del cimitero. Sua figlia Lia lo semina per non far morire di fame i vivi. Tre esiti: tacere, dirlo al becchino (che lo sapeva), fermarla.
+avvio piano>=4 giorno>=5 !flag mugnaio_fine
+comparsa bartolo | Bartolo il mugnaio | Umano_01_UomoAdulto | mercato | 7-13
+comparsa lia_mugnaia | Lia | Umano_06_Ragazza | assente | 0-24
+comparsa becchino_fosse | Il becchino | Umano_03_UomoAnziano | assente | 0-24
+
+@fase 1 | Al mercato un mugnaio conta i sacchi e il conto non torna.
+dialogo bartolo
+1. Bartolo il mugnaio: Undici. (Riconta, toccandoli uno a uno.) Undici. Ne ho pagati dieci. Non è il mercante che sbaglia a suo danno: quello non sbaglia. È così da quaranta notti.
+  - Ti lamenti perché hai farina in più? -> 2
+2. Bartolo il mugnaio: Mi lamento perché la macina parla. Trent'anni che l'ascolto. Il grano di pianura fa un rumore di pioggia. Questo, l'undicesimo, fa un rumore come di denti. (Abbassa la voce.) Ma il pane che ne viene è il più buono della città. Lo do agli esuli, che non chiedono.
+  - Chi ha le chiavi del mulino? -> 3
+3. Bartolo il mugnaio: Io. E mia figlia Lia, che di notte dorme. Così dice. (Si guarda le mani bianche.) Le trovo la terra sotto le unghie. Terra nera. Al mulino non ce n'è.
+  - In città la terra nera c'è in un posto solo. -> fine {fase 2}
+  - Scoprirò da dove viene. -> fine {fase 2}
+
+@fase 2 | Cerca terra nera: va' a vedere al cimitero.
+quando luogo cimitero {messaggio "Dietro l'ultima fila di fosse, dove le lapidi non hanno nome, cresce del grano. È alto, dritto, fitto. Non c'è vento, eppure si piega verso chi gli parla. Una ragazza lo taglia con un falcetto, canticchiando." comparsa lia_mugnaia cimitero comparsa becchino_fosse cimitero fase 3}
+
+@fase 3 | Parla con Lia tra il grano del cimitero.
+dialogo lia_mugnaia
+1. Lia: (Non si ferma.) Se sei venuto a pregare, le croci sono di là. Se sei venuto a urlare, fallo piano: qui sotto c'è la signora Benedetta, che ha sempre avuto il sonno leggero.
+  - Semini sulle tombe. -> 2
+  - Li conosci tutti? -> 3
+2. Lia: Semino dove cresce. Ho provato nei campi: niente, tre anni di niente. Ho provato qui una notte, per disperazione, con un pugno di chicchi. Dopo una settimana erano alti così. (Lega un fascio.) Gli esuli avevano mangiato le cinture, quell'inverno.
+  - E loro, i morti, cosa ne pensano? -> 3
+3. Lia: Queste sono le fosse di chi è morto di fame, l'anno della gabbia rotta. Li ho scelti apposta. Ho chiesto a ognuno. Ad alta voce, mi sentivo una scema. Poi ho pensato: se potessero tornare a fare una cosa sola, questa la farebbero. (Ti guarda per la prima volta.) Se ho sbagliato, dimmelo tu. A mio padre non ho il coraggio.
+  - Continua. Non lo saprà da me. -> 4
+  - Tuo padre ha diritto di saperlo. Ti accompagno. -> fine {comparsa lia_mugnaia mercato fase 4}
+  - [spirito>=9] (Appoggi l'orecchio alla terra e ascolti.) -> 5
+4. Lia: (Espira, come se avesse trattenuto il fiato per quaranta notti.) Allora tieni. Una spiga. Non per mangiarla: per ricordarti che l'hai detto.
+  - La terrò. -> fine {fine taciuto onore +1 gola +1 oggetto "Spiga delle fosse" voce "Agli esuli il pane non manca, quest'inverno. Nessuno domanda di chi sia il grano."}
+5. Lia: (Aspetta, pallida.) Cosa dicono?
+  - Contano i fasci. E quando ne tagli uno, ridono piano. -> 6
+  - Niente. Dormono. -> 4
+6. Lia: (Si siede in mezzo al grano e piange, a lungo, con il falcetto in grembo.) Ridono. (Si asciuga il naso.) Dovevi dirmelo prima che prendessi l'abitudine di chiedere scusa a ogni taglio.
+  - (La aiuti a finire la fila.) -> fine {fine ridono onore +3 gola +2 oggetto "Spiga delle fosse" voce "Dal cimitero, di notte, si sente una ragazza cantare. Il becchino giura che non è sola e che a lui non dà fastidio."}
+dialogo becchino_fosse
+1. Il becchino: (Appoggiato alla pala, a distanza, di spalle al grano.) Io non vedo niente. Sono quaranta notti che non vedo niente. Sai quanta fatica fa uno che scava, a seppellire chi muore di fame? Pesano poco, sì. È proprio quello.
+  - (Torni da Lia.) -> fine
+
+@fase 4 | Di' la verità a Bartolo, al mercato.
+dialogo bartolo
+1. Bartolo il mugnaio: (Vede la figlia accanto a te, e le unghie nere, e capisce prima che qualcuno parli.) Sul cimitero. (Una pausa lunga quanto una macinata.) Nella terza fila c'è tua madre, Lia.
+  - Non l'ho mai seminata, lei. -> 2
+  - Ha seminato solo dove sono i morti di fame. -> 2
+2. Bartolo il mugnaio: Lo so che non l'hai seminata. (Si siede sull'undicesimo sacco.) Perché non l'hai seminata? Ha passato la vita a dare da mangiare a tutta la via. Sarà offesa a morte.
+  - Allora il mulino continua? -> 3
+  - Dovete smettere, tutti e due. È la Gola che fa crescere quel grano. -> 4
+3. Bartolo il mugnaio: (Porge alla figlia la seconda chiave, quella grande.) Continua. Ma da stanotte porto io il falcetto: a lei è sempre piaciuto come lo tenevo.
+  - (Li lasci soli.) -> fine {fine padre_figlia onore +4 rep Umani +2 monete +40 voce "Il mugnaio Bartolo macina di notte con sua figlia. Dice che la macina ha smesso di fare rumore di denti."}
+4. Bartolo il mugnaio: (Guarda le mani della figlia, poi le proprie.) La Gola. Già. Non dà mai niente per niente. (Rovescia l'undicesimo sacco nel fango. Lia non dice una parola.) Agli esuli lo spieghi tu.
+  - Lo spiegherò io. -> fine {fine fermato onore -2 rep Umani -2 voce "Agli esuli è finito il pane buono. Dicono che è stato un Discensore a decidere che era maledetto. Lui aveva mangiato."}
+
+@battute bartolo
+[esito mugnaio=taciuto] Undici. Sempre undici. Ho smesso di contare: mi sa che è meglio per tutti.
+[esito mugnaio=padre_figlia] Dodici sacchi, adesso. Mia moglie non è mai stata una che si tira indietro.
+[esito mugnaio=fermato] Dieci. Il conto torna. (Non sembra contento.)
+[esito mugnaio=ridono] Mia figlia fischietta. Erano quaranta notti che non la sentivo.
