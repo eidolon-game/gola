@@ -241,4 +241,4 @@ Parla sempre **italiano**. Brendon fa il tester e dà review; il codice lo scriv
 ## 24 nov (pomeriggio) — perché la partita di Brendon scattava
 - **Pulizia di Zen in partita**: partiva ogni 6 ore (78 s di disco fisso occupato al piano 10). Ora ogni 30 giorni (`[Zen.AutoLaunch] ExtraArgs` in DefaultEngine.ini); da verificare al prossimo avvio nel log (`Launching executable`).
 - **Asset nuovi mai avviati**: i gatti e i maiali hanno costruito mesh e texture durante la sua partita. Regola: dopo aver aggiunto asset al gioco, avvisalo o fai un giro tu prima che giochi.
-- Primo avvio a disco freddo: 9 minuti (registro degli asset 110 s; nelle prove 140-280 s in tutto). Aperto.
+- Primo avvio a disco freddo: 9 minuti (registro degli asset 110 s; nelle prove 140-280 s in tutto). Tolti 7000 file di attori delle mappe demo (`__ExternalActors__`, `Maps` → `D:Fab_DownloadNonUsati`): per rifare `gola_village_estrai.py` vanno rimessi in Content. Da rimisurare.
