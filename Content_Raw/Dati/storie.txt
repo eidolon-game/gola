@@ -2927,3 +2927,62 @@ dialogo digiunatore
 @evento bocca_eco_tuo_nome | piano | 0-24 | 0.15 | qui>=91 qui<=100
 quando inizio {messaggio "Dal fondo della Bocca qualcuno chiama il tuo nome. Non urla: lo dice piano, come una madre che sveglia un figlio. La voce sale da sotto i piedi." timer eco_nome 30}
 quando timer eco_nome finito {messaggio "La voce smette. Al suo posto, una risata di bambino, piccola, felice, che si allontana verso il basso. Abel. Per un momento, sei sicuro che sia Abel." flag abel_sentito fine visto}
+
+# ---- EVENTI DI STRADA CON GLI ANIMALI (24 nov): uno per specie, ognuno con una situazione sua ----
+
+@evento corvi_in_fila | cimitero | 6-9 | 0.10 | piano>=3 ripeti 9
+# I corvi si mettono in fila sul muro quando sta per tornare una gabbia con dei morti. Il becchino li conta per sapere quante fosse scavare.
+comparsa becchino_corvi | Nello il becchino | Umano_03_UomoAnziano | cimitero | 5-10
+quando inizio {messaggio "Sul muro del cimitero ci sono dei corvi, uno accanto all'altro, immobili. Un becchino li conta puntando il dito e poi guarda la pala."}
+dialogo becchino_corvi
+1. Nello il becchino: Quattro. (Sputa.) Quando sono sparsi, mangiano. Quando sono in fila, aspettano la gabbia. Trentun anni che li conto: non hanno mai sbagliato in difetto.
+  - E in eccesso? -> 2
+  - (Ne scacci uno con un sasso.) -> 3
+2. Nello il becchino: Due volte. Ho scavato una fossa in più e l'ho lasciata aperta. Tutte e due le volte, entro la settimana, ci è finito qualcuno che rideva dei corvi. (Ti porge la pala.) Mi aiuti? Non per me. Per la schiena.
+  - (Scavi con lui fino al mattino.) -> fine {onore +3 monete +12 fine scavato voce "Al cimitero c'erano quattro fosse pronte prima che salisse la gabbia. Ne sono servite quattro."}
+  - Non oggi. -> fine {fine visto}
+3. Nello il becchino: (Il corvo fa un giro largo e torna a posarsi. Nella stessa fila, allo stesso posto.) Visto? Non è lui che decide.
+  - (Te ne vai in silenzio.) -> fine {gola +1 fine scacciato}
+
+@evento maiale_banditore | mercato | 9-15 | 0.10 | giorno>=3 ripeti 11
+# Un maiale è scappato con il collare del padrone: attaccata al collare c'è la borsa delle tasse del quartiere.
+comparsa porcaro | Agosto il porcaro | Umano_01_UomoAdulto | mercato | 8-16
+quando inizio {folla mercato porcaro 7 messaggio "Al mercato un uomo corre in tondo gridando un nome da donna: Contessa! Contessa! La gente ride. Contessa è un maiale, e ha una borsa di cuoio legata al collo."}
+dialogo porcaro
+1. Agosto il porcaro: L'ho legata a lei perché ai maiali nessuno fruga addosso. Geniale, no? Sono le decime di tutta la via. Se le perdo, mi pelano prima di lei.
+  - Dove va di solito quando scappa? -> 2
+  - (Fischi forte, come al rancio dei Discensori.) -> 3
+2. Agosto il porcaro: Dove si mangia meglio di casa mia. Cioè ovunque. (Si ferma.) No. Dal fornaio. Quando mia moglie era viva, la portava lì.
+  - (La trovate dal fornaio, che le sta dando del pane.) -> fine {onore +2 rep Umani +1 monete +8 fine fornaio voce "Contessa, la scrofa di Agosto, va da sola dal fornaio ogni mattina. Nessuno le ha più legato niente al collo."}
+3. Agosto il porcaro: (Da dietro un banco sbuca una scrofa enorme, la borsa al collo. Si siede davanti a te e aspetta.) ...A te ubbidisce. A me, in sei anni, mai.
+  - (Le togli la borsa e la dai ad Agosto.) -> fine {onore +3 rep Umani +1 fine ubbidito}
+  - (Le togli la borsa e conti cosa c'è dentro.) -> fine {monete +60 onore -6 gola +1 fine rubato voce "Le decime della via dei conciatori sono sparite. Agosto il porcaro giura che è stato un maiale. Nessuno gli crede."}
+
+@evento gatto_della_vedova | piazza | 17-21 | 0.09 | giorno>=4 ripeti 13
+# Un gatto segue il giocatore fino a una porta. Dentro, una vecchia lo chiama col nome del marito morto: ogni gatto che entra, per lei, è lui.
+comparsa vedova_gatto | Donna Clemenza | Umano_04_DonnaAnziana | piazza | 16-22
+quando inizio {messaggio "Un gatto grigio ti passa tra gli stivali, si volta, aspetta. Quando lo raggiungi riparte. Si ferma davanti a una vecchia seduta su un gradino, che gli dice: sei in ritardo, Amerigo."}
+dialogo vedova_gatto
+1. Donna Clemenza: Non è Amerigo, lo so. Amerigo è sceso nel trentanove e non è tornato. Ma i gatti vanno e vengono dalla Gola senza gabbia e senza corda. Se uno di loro l'ha visto, me lo dirà.
+  - Cosa le direbbe, un gatto? -> 2
+  - Signora, i gatti non parlano. -> 3
+2. Donna Clemenza: Niente. Ma quello che l'ha visto non avrà fame. (Il gatto annusa il piattino di latte e non lo tocca. Lei smette di sorridere.) ...Da dove vieni, tu?
+  - (Guardi le zampe del gatto: sono bianche di sale.) Viene dalle Cripte. -> fine {gola +1 materiale "Sale nero" +1 fine sale voce "Donna Clemenza ha lavato le zampe a un gatto e ha messo da parte l'acqua. Dice che è salata."}
+  - Non ha fame perché è sazio. Tutto qui. -> fine {onore +2 fine pietoso}
+3. Donna Clemenza: Nemmeno lui parlava molto. (Accarezza il gatto, che si lascia fare.) È per questo che li confondo.
+  - (Resti seduto con lei finché fa buio.) -> fine {onore +3 fine compagnia}
+
+@evento corvo_ladro | gilda | 8-18 | 0.08 | piano>=5 ripeti 12
+# Un corvo ruba il distintivo di un novizio della Gilda, che senza non può scendere. Il corvo lo scambia solo con qualcosa che brilla di più.
+comparsa novizio | Pietro il novizio | Umano_05_Ragazzo | gilda | 7-19
+dialogo novizio
+1. Pietro il novizio: Non ridere. Ce l'ha lui. (Sul tetto della Gilda un corvo ha nel becco un distintivo di rango F.) Scendo tra un'ora con la mia prima squadra. Senza distintivo mi cancellano, e devo aspettare un anno.
+  - [monete>=20] (Lanci al corvo una moneta lucida.) -> 2
+  - Forse il corvo ti sta facendo un favore. -> 3
+  - Prendilo tu, è la tua prima prova. -> 4
+2. Pietro il novizio: (Il corvo lascia cadere il distintivo, prende la moneta al volo e la guarda da un occhio solo, soddisfatto.) Non so come ringraziarti. Cioè, lo so: torno e ti pago da bere.
+  - Torna, e basta. -> fine {monete -20 onore +2 fine sceso voce "Il novizio Pietro è sceso con la sua prima squadra. Ha un distintivo con i segni di un becco."}
+3. Pietro il novizio: (Guarda il corvo. Guarda il molo. Sta zitto a lungo.) Mia madre dice la stessa cosa. (Si siede sul gradino.) L'anno prossimo, allora.
+  - (Gli stringi la spalla.) -> fine {onore +1 gola +1 fine rimasto voce "Della prima squadra di ieri mancava un novizio. Un corvo, dicono. La squadra non è ancora risalita."}
+4. Pietro il novizio: (Si arrampica sulla grondaia, scivola, si riprende, resta appeso con una mano. Il corvo, divertito, gli lascia cadere il distintivo in testa.) ...Preso!
+  - Adesso sai cadere. Sei pronto. -> fine {onore +2 rep Umani +1 fine sceso}

@@ -49,6 +49,7 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 - [ ] Scheda DIARIO nel menu (quinta scheda: storie in corso e concluse con l esito). Tocca GolaHUD.h e l input dei menu: va fatta quando si può provare.
 
 ## Corsia B — senza RAM (in ordine)
+- [ ] Quattro eventi con gli animali (24 nov: corvi in fila, maiale con le decime, gatto della vedova, corvo ladro): formato valido, da giocare.
 - [ ] Storie del 23 nov: dialoghi provati nel motore il 24 nov (-camminata -storia=.. -storiaprova=..): gatta, registro, corda, cancellanomi, anello si aprono e aspettano la parte giocata. Da giocare a mano: orme, furtivo, duello, pedinamento, oggetto al piano 7, finali. I 4 eventi di strada e i 10 incontri: solo formato controllato.
 - [x] (24 nov: riscritti con meccanismi esistenti; implementato anche "ripeti N", prima ignorato in 9 eventi; compilato, da provare in gioco) Eventi di strada vecchi che non potevano finire: incendio_notte (evento "entra") e bambino_perso (evento "arrivato", azione "variante"): il motore delle storie non li ha. Controllo offline del file: perl Tools/valida_storie.pl < Content_Raw/Dati/storie.txt
 - [x] Tre storie nuove (23 nov sera): la gatta delle offerte (orme fino alle fogne, bambina di un Discensore disperso), il registro dell usuraio (furtivo al magazzino del sale, scelta morale a tre vie), la corda del vecchio Remo (duello di bastone sulle mura). Da provare in partita.
