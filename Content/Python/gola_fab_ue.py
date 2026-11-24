@@ -28,6 +28,9 @@ LAVORI = {
     "Peluda": ("/Game/QuadrapedCreatures/MountainDragon/Meshes/SK_MOUNTAIN_DRAGON", "/Game/QuadrapedCreatures/MountainDragon/Animations/ANIM_MOUNTAIN_DRAGON_", {
         "Idle": "idleBreathe", "Walk": "walk", "Run": "run", "Attack": "bite", "Attack1": "bite", "Attack2": "LeftClawsAttackForward", "Attack3": "ClawsAttack2HitComboForward",
         "Hurt": "getHitFront", "Hit": "getHitLeft", "Death": "death", "Special": "spreadFire", "Roar": "spitFireBall"}),
+    "Salamandra_Brina": ("/Game/QuadrapedCreatures/MountainDragon/Meshes/SK_MOUNTAIN_DRAGON", "/Game/QuadrapedCreatures/MountainDragon/Animations/ANIM_MOUNTAIN_DRAGON_", {   # (24 nov) prima gatti lilla provvisori
+        "Idle": "idleLookAround", "Walk": "walk", "Run": "run", "Attack": "rightClawsAttackForward", "Attack1": "rightClawsAttackForward", "Attack2": "bite", "Attack3": "biteGrabThrow",
+        "Hurt": "getHitRight", "Hit": "getHitFront", "Death": "deathHitTheGround", "Special": "spitFireBall", "Roar": "idleBreathe"}),
     "Chimera": ("/Game/QuadrapedCreatures/Griffon/Meshes/SK_Griffon", "/Game/QuadrapedCreatures/Griffon/Animations/ANIM_Griffon_", {
         "Idle": "Idle", "Walk": "Walk", "Run": "Gallop", "Attack": "BiteAttack", "Attack1": "BiteAttack", "Attack2": "LeftClawsAttack", "Attack3": "2HitComboAttack",
         "Hurt": "GetHit1", "Hit": "GetHit2", "Death": "Death", "Special": "3HitComboAttack", "Roar": "RightClawsAttack"}),
