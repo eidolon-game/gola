@@ -186,4 +186,8 @@ void GolaSuoniPrepara() {
 	static bool bFattoSp = false; if (bFattoSp) return; bFattoSp = true;
 	TArray<FString> Fl; IFileManager::Get().FindFiles(Fl, *(FPaths::ProjectContentDir() / TEXT("LaGola/Audio/S_*.uasset")), true, false);
 	for (const FString& F : Fl) GolaCaricaDopo(TEXT("/Game/LaGola/Audio/") + FPaths::GetBaseFilename(F), [](UObject*) {});
+	/* le animazioni del giocatore e della folla: senza, ogni gesto nuovo si leggeva dal disco a meta partita (e il garbage collector le buttava) */
+	for (const TCHAR* Cart : { TEXT("LaGola/Creatures/Gola_Corpo"), TEXT("LaGola/NPC/Umani/Anim2") }) {
+		TArray<FString> An; IFileManager::Get().FindFiles(An, *(FPaths::ProjectContentDir() / Cart / TEXT("A_*.uasset")), true, false);
+		for (const FString& F : An) GolaCaricaDopo(FString(TEXT("/Game/")) + Cart + TEXT("/") + FPaths::GetBaseFilename(F), [](UObject*) {}); }
 }
