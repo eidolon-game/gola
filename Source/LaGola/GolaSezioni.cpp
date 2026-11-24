@@ -170,7 +170,7 @@ void GolaSezioniArredaBosco(UWorld* W, TArray<AActor*>& FA, int32 F)
 	// alberi a testa in giu: un albero ogni gruppo di Y (le caselle Y vicine sono lo stesso tronco)
 	{ TArray<FVector2D> C; TArray<float> Rg; GolaSezioniGruppi(TEXT('Y'), 300.f, C, Rg);
 	  UStaticMesh* Ab = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LaGola/Natura/SM_Abete_C_LOD.SM_Abete_C_LOD"), nullptr, LOAD_NoWarn | LOAD_Quiet);
-	  UHierarchicalInstancedStaticMeshComponent* Ga = Gruppo(Ab, true, 20000.f, 1); UHierarchicalInstancedStaticMeshComponent* Gr = Gruppo(GolaMeshPH(TEXT("root_cluster_01")), false, 15000.f, 0);
+	  UHierarchicalInstancedStaticMeshComponent* Ga = Gruppo(Ab, true, 20000.f, 1); if (Ga) Ga->MinLOD = 2;   /* (24 nov) 100 abeti da 505.000 triangoli con le ombre: meta del fotogramma del Bosco */ UHierarchicalInstancedStaticMeshComponent* Gr = Gruppo(GolaMeshPH(TEXT("root_cluster_01")), false, 15000.f, 0);
 	  if (Ga) { const FBox Bb = Ab->GetBoundingBox(); const float H = FMath::Max(1.f, (float)Bb.GetSize().Z);
 		for (int32 k = 0; k < C.Num(); k++) { const float S = R.FRandRange(900.f, 1300.f) / H; const float Z = GolaRilievoQuota(C[k].X, C[k].Y);
 			// girato di 180 gradi: la cima (Bb.Max.Z) va a terra, la base sale a quota H*S

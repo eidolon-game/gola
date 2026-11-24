@@ -17,7 +17,7 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 
 ## Corsia A — serve la RAM (in ordine)
 - [ ] DA PROVARE appena il PC e libero (24 nov, tutto compilato): -foto -fotoanimali (gatti, corvi, maiali di Soglia); -fotomostro=Jotun_Caldera,Medusa_Pendula,Yuki_Onna; -fotocieli -fotocielida=8 (osso del Ventre, palato della Bocca); LOD delle tre creature (gola_lod.py). Poi: TEUTHISAN (animazioni solo in LevelSequence), Demon 2 (solo clip ThirdPerson), Wolf/Fox/Deer, SK_Human_Skeleton gia in Content per gli scheletri; FourEvilDragonsHP preso per errore (dipinto a mano).
-- [ ] CARICAMENTI IN SOTTOFONDO (24 nov, compilato 15:59, da provare): clip dei mostri, voci e suoni con GolaCaricaDopo. Verificare: numero di FlushAsyncLoading al piano 10 (prima ~40 in 30 s), mostri mai in posa a T, voci udibili; avvio dopo lo spostamento delle mappe demo.
+- [ ] PRESTAZIONI (24 nov sera): RIMISURARE il Bosco dopo gli alleggerimenti (era 20 fps) e guardarne le foto (massi ridotti, abeti LOD2); Soglia (530 M triangoli di abeti LOD0: verificare MinLOD); mostri mai in posa a T; voci udibili; avvio a freddo; MID con genitore MID negli effetti (M_VFX_Additivo).
 - [ ] Visti nelle foto dei cieli (24 nov, -fotocieli): Ventre (82) costole gigantesche lisce color pelle, senza dettaglio; Bocca (92) dita lisce e cielo stellato viola che non dice "bocca"; Pietra (52) alberi che sembrano palme.
 - [x] Giro dei biomi con le creature Fab nuove (24 nov notte): piani 1-17 (221 uccisi) e 31-47 (96 uccisi, Salamandre e Kraken), nessun crash.
 - [x] Collaudo completo dopo le creature Fab e il mare (24 nov 04:45): 136 ok, 1 ko (borseggio: il ladro non ha rubato, prova che dipende da dove capita il ladro).

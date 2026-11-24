@@ -43,6 +43,20 @@ static void GpAnnota(UWorld* W, int32 Piano)
 	UE_LOG(LogTemp, Log, TEXT("[PRECARICA] strato %d: annotati %d pezzi (%d nuovi)"), S, Tutti.Num(), Tutti.Num() - Prima);
 }
 
+#include "Components/InstancedStaticMeshComponent.h"
+#include "StaticMeshResources.h"
+/* (24 nov) -triangoli: classifica dei modelli piu pesanti del piano (triangoli x copie), coi LOD, le ombre e la distanza di scomparsa */
+static void GpTriangoli(UWorld* W)
+{
+	struct FV { int64 Tri = 0; int32 Copie = 0, Lod = 0, Base = 0, Ombra = 0; float Cull = 0; }; TMap<UStaticMesh*, FV> M; int64 Tot = 0;
+	for (TActorIterator<AActor> It(W); It; ++It) { TInlineComponentArray<UStaticMeshComponent*> Cs(*It);
+		for (UStaticMeshComponent* C : Cs) { UStaticMesh* Sm = C->GetStaticMesh(); if (!Sm || !C->IsVisible() || It->IsHidden() || !Sm->GetRenderData() || Sm->GetRenderData()->LODResources.Num() == 0) continue;
+			const int32 N = Cast<UInstancedStaticMeshComponent>(C) ? CastChecked<UInstancedStaticMeshComponent>(C)->GetInstanceCount() : 1; const int32 T = Sm->GetRenderData()->LODResources[0].GetNumTriangles();
+			FV& V = M.FindOrAdd(Sm); V.Base = T; V.Lod = Sm->GetRenderData()->LODResources.Num(); V.Copie += N; V.Tri += (int64)T * N; if (C->CastShadow) V.Ombra += N; V.Cull = C->LDMaxDrawDistance; if (UInstancedStaticMeshComponent* Is = Cast<UInstancedStaticMeshComponent>(C)) V.Cull = Is->InstanceEndCullDistance; Tot += (int64)T * N; } }
+	M.ValueSort([](const FV& A, const FV& B) { return A.Tri > B.Tri; }); int32 K = 0;
+	UE_LOG(LogTemp, Warning, TEXT("[TRIANGOLI] totale %.1f milioni"), Tot / 1e6);
+	for (auto& P : M) { if (K++ >= 28) break; UE_LOG(LogTemp, Warning, TEXT("[TRIANGOLI] %6.2f M = %d x %d | LOD %d | ombra %d | sparisce %.0f | %s"), P.Value.Tri / 1e6, P.Value.Base, P.Value.Copie, P.Value.Lod, P.Value.Ombra, P.Value.Cull, *P.Key->GetPathName()); }
+}
 void GolaPrecaricaTick(AGolaGameMode* GM, float Dt)
 {
 	if (!GM || CVarGolaPrecarica.GetValueOnGameThread() == 0) return;
@@ -51,7 +65,7 @@ void GolaPrecaricaTick(AGolaGameMode* GM, float Dt)
 	/* -annotastrati: giro automatico (piani 3, 8, 13, 18 ...) per riempire gli elenchi di tutti gli strati, poi il gioco si chiude */
 	static const bool bGiro = FParse::Param(FCommandLine::Get(), TEXT("annotastrati")); static int32 GiroK = 0; static float GiroT = 20.f; static bool bGk = false; if (!bGk) { bGk = true; FParse::Value(FCommandLine::Get(), TEXT("girostrati="), GiroK); }
 	if (bGiro) { GiroT -= 0.1f; if (GiroT <= 0.f) { GiroT = 12.f; const int32 Pn = 3 + 5 * GiroK++; if (Pn > 100) { FPlatformMisc::RequestExit(false); return; } const double T0 = FPlatformTime::Seconds(); GM->EnterFloor(Pn); UE_LOG(LogTemp, Warning, TEXT("[PRECARICA] giro: piano %d costruito in %.1f s"), Pn, FPlatformTime::Seconds() - T0); } }
-	if (F != GpPianoVisto) { GpPianoVisto = F; if (F <= 100) GpAnnota(GM->GetWorld(), F); GpAttesa = F > 0 ? 8.f : 4.f; return; }   /* prima si lascia respirare l arrivo */
+	if (F != GpPianoVisto) { GpPianoVisto = F; if (F <= 100) GpAnnota(GM->GetWorld(), F); if (FParse::Param(FCommandLine::Get(), TEXT("triangoli"))) GpTriangoli(GM->GetWorld()); GpAttesa = F > 0 ? 8.f : 4.f; return; }   /* prima si lascia respirare l arrivo */
 	int32 Vuole = F <= 0 ? FMath::Clamp((FMath::Max(1, GM->DeepestFloor) - 1) / 10, 0, 9) : F > 100 ? -1 : (F - 1) / 10;
 	if (F > 0 && F < 100 && (F - 1) % 10 >= 7) Vuole++;
 	if (Vuole < 0) return;
