@@ -28,7 +28,7 @@ for a in EAL.list_assets(DST, recursive=False):
 # ---- 2) materiale
 HLSL = r"""
 struct GS {
- float h(float2 p){ p = frac(p*float2(123.34,456.21)); p += dot(p, p+45.32); return frac(p.x*p.y); }
+ float h(float2 p){ int2 qi = int2(floor(p*10.0 + 0.5)); uint2 q = uint2(qi) * uint2(1597334673u, 3812015801u); uint k = (q.x ^ q.y) * 1597334673u; k ^= k >> 16; k *= 2246822519u; k ^= k >> 13; return float(k & 16777215u) / 16777216.0; }   // (24 nov) hash intero: quello con frac() dava valori diversi allo stesso vertice in celle vicine (tagli dritti nelle onde)
  float n(float2 p){ float2 i=floor(p), f=frac(p); f=f*f*(3.0-2.0*f);
    return lerp(lerp(h(i),h(i+float2(1,0)),f.x), lerp(h(i+float2(0,1)),h(i+float2(1,1)),f.x), f.y); }
  float fbm(float2 p){ float s=0.0, a=0.5; for(int k=0;k<5;k++){ s+=a*n(p); p=p*2.03+float2(1.7,9.2); a*=0.5; } return s; }
