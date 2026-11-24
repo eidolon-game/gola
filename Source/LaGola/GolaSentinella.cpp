@@ -167,3 +167,23 @@ USoundBase* GolaSoundPath(const FString& Package) {
 	if (!S) { Mancanti.Add(Package); return nullptr; }
 	S->AddToRoot(); Trovati.Add(Package, S); return S;
 }
+
+// (24 nov) CARICAMENTO IN SOTTOFONDO: nella partita di Brendon ogni animazione e ogni voce al primo uso fermava il gioco fino a 1 s (disco meccanico).
+// Chiama Fine(oggetto) quando e pronto (nullptr se manca); l oggetto resta in memoria.
+#include "UObject/UObjectGlobals.h"
+#include "UObject/Package.h"
+void GolaCaricaDopo(const FString& Package, TFunction<void(UObject*)> Fine) {
+	static TSet<FString> MancantiCd;
+	if (MancantiCd.Contains(Package) || !FPackageName::DoesPackageExist(Package)) { MancantiCd.Add(Package); Fine(nullptr); return; }
+	const FString NomeCd = FPackageName::GetShortName(Package);
+	LoadPackageAsync(Package, FLoadPackageAsyncDelegate::CreateLambda([NomeCd, Fine](const FName&, UPackage* Pk, EAsyncLoadingResult::Type Esito) {
+		UObject* O = (Pk && Esito == EAsyncLoadingResult::Succeeded) ? StaticFindObject(UObject::StaticClass(), Pk, *NomeCd) : nullptr;
+		if (O && !O->IsRooted()) O->AddToRoot();
+		Fine(O); }));
+}
+// i suoni di gioco (12 MB in tutto) si preparano all avvio
+void GolaSuoniPrepara() {
+	static bool bFattoSp = false; if (bFattoSp) return; bFattoSp = true;
+	TArray<FString> Fl; IFileManager::Get().FindFiles(Fl, *(FPaths::ProjectContentDir() / TEXT("LaGola/Audio/S_*.uasset")), true, false);
+	for (const FString& F : Fl) GolaCaricaDopo(TEXT("/Game/LaGola/Audio/") + FPaths::GetBaseFilename(F), [](UObject*) {});
+}

@@ -255,7 +255,8 @@ void AGolaGameMode::BuildDB() {
 }
 
 // ---------------- Lifecycle ----------------
-void AGolaGameMode::BeginPlay() { Super::BeginPlay();
+void GolaSuoniPrepara();   /* GolaSentinella.cpp */
+void AGolaGameMode::BeginPlay() { GolaSuoniPrepara(); Super::BeginPlay();
 	if (GEngine && (FParse::Param(FCommandLine::Get(), TEXT("collaudo")) || FParse::Param(FCommandLine::Get(), TEXT("foto")) || FParse::Param(FCommandLine::Get(), TEXT("partita")))) GEngine->Exec(GetWorld(), TEXT("scalability 1"));   // (Brendon) le prove a qualità media, non in "ultra"
 	if (GEngine && FParse::Param(FCommandLine::Get(), TEXT("hitches"))) { GEngine->Exec(GetWorld(), TEXT("t.HitchFrameTimeThreshold 100")); GEngine->Exec(GetWorld(), TEXT("stat dumphitches")); UE_LOG(LogTemp, Warning, TEXT("[HITCH] registrazione degli scatti accesa")); }   /* (24 nov) -hitches: cosa gira durante gli scatti > 100 ms */
 BuildDB(); Npcs = FGolaNpcDB::Create(); EnterCity(); AreaT = 0.f; Log.Empty(); LogT.Empty(); WorldMsgT = 0.f; }   // il salvataggio si carica da "Continua" nel menù
@@ -2401,6 +2402,7 @@ uint32 AGolaGameMode::VoiceHash(const FString& T) {
 	for (TCHAR Ch : T) { if (FChar::IsWhitespace(Ch)) { bSp = true; continue; } if (bSp && N.Len()) N.AppendChar(TEXT(' ')); bSp = false; N.AppendChar(Ch); }
 	FTCHARToUTF8 U(*N); uint32 H = 0x811c9dc5u; const uint8* B = (const uint8*)U.Get(); for (int32 k = 0; k < U.Length(); k++) { H ^= B[k]; H *= 0x01000193u; } return H;
 }
+void GolaCaricaDopo(const FString& Package, TFunction<void(UObject*)> Fine);   /* GolaSentinella.cpp */
 void AGolaGameMode::VoiceLine(const FString& Speaker, const FString& Text, bool bWhole) {
 	if (Text.IsEmpty() || FParse::Param(FCommandLine::Get(), TEXT("muto")) || !FGolaOpt::Get().bVoci || FGolaOpt::Get().Voci <= 0.01f) return;
 	FString Seg; const int32 A = Text.Find(TEXT("«")); if (A >= 0) { const int32 B = Text.Find(TEXT("»"), ESearchCase::CaseSensitive, ESearchDir::FromStart, A + 1); if (B > A) Seg = Text.Mid(A + 1, B - A - 1); }
@@ -2414,11 +2416,17 @@ void AGolaGameMode::VoiceLine(const FString& Speaker, const FString& Text, bool 
 	else if (Has({ TEXT("tam") })) Pitch = 1.12f; else if (Has({ TEXT("nerys") })) Pitch = 1.14f; else if (Has({ TEXT("sela") })) Pitch = 1.07f; else if (Has({ TEXT("irma") })) Pitch = 0.92f; else if (Has({ TEXT("orwen") })) Pitch = 0.95f; else if (Has({ TEXT("???"), TEXT("gola"), TEXT("bocca") })) Pitch = 0.72f;
 	else if (Has({ TEXT("oste"), TEXT("garin") })) Pitch = 0.96f; else if (Has({ TEXT("diario") })) Pitch = 0.93f; else if (!Sp.IsEmpty()) Pitch = 0.94f + (GetTypeHash(Sp) % 13) * 0.01f;
 	const FString Nm = FString::Printf(TEXT("V_%08x_%s"), VoiceHash(Seg), bF ? TEXT("F") : TEXT("M"));
-	USoundBase* Snd = GolaSoundPath(TEXT("/Game/LaGola/Audio/Voci/") + Nm);   /* (20 nov) con memoria: le voci mancanti non si cercano piu (ogni tentativo era uno scatto) */
-	if (!Snd) { static int32 Miss = 0; if (Miss++ < 20) UE_LOG(LogTemp, Log, TEXT("[Gola] voce mancante %s per \"%s\""), *Nm, *Seg.Left(50)); return; }
+	/* (24 nov) la voce si legge in sottofondo e parte quando e pronta: prima ogni battuta nuova fermava il gioco */
+	static int32 GVoceN = 0; const int32 MioN = ++GVoceN; TWeakObjectPtr<AGolaGameMode> Io(this);
 	if (VoiceAC) VoiceAC->Stop();
-	VoiceAC = UGameplayStatics::SpawnSound2D(this, Snd, FGolaOpt::Get().Voci, Pitch, 0.f, nullptr, false, false);
-	static int32 Said = 0; if (Said++ < 10) UE_LOG(LogTemp, Log, TEXT("[Gola] voce %s (%s, tono %.2f)"), *Nm, *Speaker, Pitch);
+	GolaCaricaDopo(TEXT("/Game/LaGola/Audio/Voci/") + Nm, [Io, MioN, Nm, Seg, Speaker, Pitch](UObject* MzO) {
+		USoundBase* Snd = Cast<USoundBase>(MzO);
+		if (!Snd) { static int32 Miss = 0; if (Miss++ < 20) UE_LOG(LogTemp, Log, TEXT("[Gola] voce mancante %s per \"%s\""), *Nm, *Seg.Left(50)); return; }
+		if (!Io.IsValid() || MioN != GVoceN) return;   /* intanto e partita un altra battuta */
+		if (Io->VoiceAC) Io->VoiceAC->Stop();
+		Io->VoiceAC = UGameplayStatics::SpawnSound2D(Io.Get(), Snd, FGolaOpt::Get().Voci, Pitch, 0.f, nullptr, false, false);
+		static int32 Said = 0; if (Said++ < 10) UE_LOG(LogTemp, Log, TEXT("[Gola] voce %s (%s, tono %.2f)"), *Nm, *Speaker, Pitch);
+	});
 }
 
 void AGolaGameMode::NoteCombo(const FString& Boss, const FString& Combo) {

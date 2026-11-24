@@ -258,22 +258,29 @@ static FString CreatureFor(const FString& Name) {
 	// fallback: "Nome del Mostro" -> "Nome_del_Mostro" (se l'asset non esiste resta la static mesh)
 	FString A = Name.Replace(TEXT(" "), TEXT("_")).Replace(TEXT("'"), TEXT("")).Replace(TEXT("-"), TEXT("_")); return A;
 }
+void GolaCaricaDopo(const FString& Package, TFunction<void(UObject*)> Fine);   /* GolaSentinella.cpp */
 void AGolaFoe::PlayAnim(const FString& Act, bool bLoop, float Lock, float StrikeIn) {
 	if (!bRigged || (Act == CurAnim && bLoop)) return;
 	if (AnimLock > 0.f && Lock <= 0.f && Act != TEXT("Death")) return;
 	if (!IsValid(this) || IsActorBeingDestroyed() || !GetMesh() || !GetMesh()->GetSkeletalMeshAsset()) return;
 	// le animazioni si caricano UNA volta sola e si ricordano (anche quelle che non esistono): prima ogni mostro le cercava sul disco a ogni cambio,
 	// con un caricamento sincrono a ogni secondo (gli scatti) e, a volte, un crash mentre il pacchetto era ancora a metà
-	static TMap<FString, TWeakObjectPtr<UAnimSequence>> Cache; static TSet<FString> Mancano;
+	static TMap<FString, TWeakObjectPtr<UAnimSequence>> Cache; static TSet<FString> Mancano; static TSet<FString> InArrivo;   /* (24 nov) le clip arrivano in sottofondo: la prima posa (Idle) subito, le altre quando il disco le ha lette */
 	auto Carica = [](const FString& Pth) -> UAnimSequence* { if (Mancano.Contains(Pth)) return nullptr; if (TWeakObjectPtr<UAnimSequence>* W = Cache.Find(Pth)) if (W->IsValid()) return W->Get();
 		UAnimSequence* A = LoadObject<UAnimSequence>(nullptr, *Pth, nullptr, LOAD_NoWarn | LOAD_Quiet); if (A) { A->AddToRoot(); Cache.Add(Pth, A); } else Mancano.Add(Pth); return A; };   // AddToRoot: il garbage collector liberava l'animazione mentre l'istanza la usava ancora -> crash in SetAnimationAsset/IsChildOf (8 nov, 3 volte)
 	const FString P = FString::Printf(TEXT("%s/%s/A_%s_%s.A_%s_%s"), *CreatureRoot, *CreatureAsset, *CreatureAsset, *Act, *CreatureAsset, *Act);
+
+	if (Act == TEXT("Idle")) for (const TCHAR* MzC : { TEXT("Walk"), TEXT("Run"), TEXT("Attack"), TEXT("Attack2"), TEXT("Attack3"), TEXT("Hurt"), TEXT("Death") }) {
+		const FString Pk = FString::Printf(TEXT("%s/%s/A_%s_%s"), *CreatureRoot, *CreatureAsset, *CreatureAsset, MzC); const FString Ob = Pk + TEXT(".") + FPaths::GetBaseFilename(Pk);
+		if (InArrivo.Contains(Ob) || Mancano.Contains(Ob) || Cache.Contains(Ob)) continue;
+		InArrivo.Add(Ob); GolaCaricaDopo(Pk, [Ob](UObject* O) { InArrivo.Remove(Ob); if (UAnimSequence* A = Cast<UAnimSequence>(O)) Cache.Add(Ob, A); else Mancano.Add(Ob); }); }
+	if (InArrivo.Contains(P)) return;   /* non ancora letta: si riprova al prossimo fotogramma (UpdateAnim la richiede di nuovo) */
 	UAnimSequence* S = Carica(P);
 	if (!S && Act == TEXT("Run")) S = Carica(P.Replace(TEXT("_Run"), TEXT("_Walk")));
 	if (!S) return;
 	if (S->GetSkeleton() && GetMesh()->GetSkeletalMeshAsset()->GetSkeleton() && S->GetSkeleton() != GetMesh()->GetSkeletalMeshAsset()->GetSkeleton()) return;   // scheletro diverso: niente animazione, niente crash
 #if WITH_EDITOR
-	S->WaitOnExistingCompression(true);   // nel gioco lanciato dall'editor le animazioni si comprimono in background: usarne una a metà compressione crashava (8 nov, partita automatica: PlayAnim -> 0xffffffffffffffff)
+	if (Act == TEXT("Idle") || Act == TEXT("Death")) S->WaitOnExistingCompression(true);   // nel gioco lanciato dall'editor le animazioni si comprimono in background: usarne una a metà compressione crashava (8 nov, partita automatica: PlayAnim -> 0xffffffffffffffff)
 	if (!S->IsCompressedDataValid()) return;
 #endif
 	GetMesh()->PlayAnimation(S, bLoop); CurAnim = Act; AnimLock = Lock;
