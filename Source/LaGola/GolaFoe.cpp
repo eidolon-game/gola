@@ -334,7 +334,7 @@ void AGolaFoe::Build() {
 				USkeletalMesh* MzPs = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Nemici/%s/SK_%s_Parte%d.SK_%s_Parte%d"), *CreatureAsset, *CreatureAsset, MzPi, *CreatureAsset, MzPi), nullptr, LOAD_NoWarn | LOAD_Quiet);
 				if (!MzPs) break;
 				USkeletalMeshComponent* MzPc = NewObject<USkeletalMeshComponent>(this); MzPc->SetupAttachment(GetMesh()); MzPc->SetSkeletalMesh(MzPs); MzPc->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-				MzPc->SetCanEverAffectNavigation(false); MzPc->RegisterComponent(); MzPc->SetLeaderPoseComponent(GetMesh()); } }
+				MzPc->SetCanEverAffectNavigation(false); MzPc->SetBoundsScale(GetMesh()->BoundsScale); MzPc->RegisterComponent(); MzPc->SetLeaderPoseComponent(GetMesh()); } }
 			Body->SetVisibility(false); Head->SetVisibility(false); bRigged = true; CurAnim.Empty(); PlayAnim(TEXT("Idle"), true);
 		}
 	}
@@ -1019,3 +1019,6 @@ void AGolaFoe::ApplyComboStep(AGolaCharacter* P) {
 	if (RingMID) RingMID->SetVectorParameterValue("Color", A.Parryable() ? FLinearColor(1.f, 0.5f, 0.05f) : FLinearColor(1.f, 0.02f, 0.02f)); if (Ring) Ring->SetVisibility(true);
 	if (St.Act != 4) PlayAnim(A.Kind == EGolaAtk::Normale ? TEXT("Attack") : TEXT("Attack2"), false, 0.9f, Windup);
 }
+
+// (24 nov) per le prove (-fotomostro): la cartella del modello di un mostro dal suo nome
+FString GolaCreaturaPer(const FString& Nome) { return CreatureFor(Nome); }

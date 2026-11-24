@@ -177,7 +177,7 @@ void AGolaCharacter::PhotoTick(float Dt) {
 					UE_LOG(LogTemp, Warning, TEXT("[MOSTRO] %s: %s"), *N, MzMa.IsValid() ? TEXT("caricato") : TEXT("SK MANCANTE")); MzAnim(N, TEXT("Idle")); }
 				else if (MzSub == 1) MzAnim(N, TEXT("Walk")); else if (MzSub == 3) MzAnim(N, TEXT("Attack1"));
 				if (MzSub == 4) { if (MzMa.IsValid()) MzMa->Destroy(); const FString Nn = N.Replace(TEXT("_"), TEXT(" ")); const FGolaMobDef* Df = nullptr;
-					for (const FGolaMobDef& Md : GM->Mobs) if (Md.Name == Nn) Df = &Md; for (const FGolaBossDef& Bd : GM->Bosses) if (!Df && Bd.Mob.Name == Nn) Df = &Bd.Mob;
+					extern FString GolaCreaturaPer(const FString&); for (const FGolaMobDef& Md : GM->Mobs) if (Md.Name == Nn || (!Df && GolaCreaturaPer(Md.Name) == N)) Df = &Md; for (const FGolaBossDef& Bd : GM->Bosses) if (!Df && Bd.Mob.Name == Nn) Df = &Bd.Mob;
 					const FVector Pp = GetActorLocation(); const FTransform Tf(FRotator(0.f, 180.f, 0.f), Pp + FVector(0.f, 400.f, 150.f));
 					if (Df) if (AGolaFoe* Fo = GetWorld()->SpawnActorDeferred<AGolaFoe>(AGolaFoe::StaticClass(), Tf)) { Fo->Init(*Df, 70, false); Fo->bHostile = false; Fo->FinishSpawning(Tf); MzFo = Fo;
 						FVector Mn, Ex; Fo->GetActorBounds(true, Mn, Ex); const float Hh = FMath::Max(200.f, Ex.Z * 2.f); const FVector Mid = (Pp + Fo->GetActorLocation()) * 0.5f; const FVector Cl = Mid + FVector(Hh * 1.4f + 400.f, 0.f, Hh * 0.35f);

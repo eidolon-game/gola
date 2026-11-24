@@ -96,7 +96,8 @@ else if (tipo == 4) {       // MARE SEPOLTO: il mare sopra la testa, visto da so
     float3 sky2 = Texture2DSampleLevel(Tex, TexSampler, uv + w1*0.05, 2.0).rgb * Tinta;
     float caus = pow(1.0 - abs(g.n(pp*5.0 + tm*0.25)*2.0 - 1.0), 7.0) + pow(1.0 - abs(g.n(pp*9.0 - tm*0.31)*2.0 - 1.0), 9.0);
     float3 sea = Accento*(0.35 + 0.9*saturate(el)) + Accento*caus*0.5*saturate(el*2.0) + float3(0.6,0.9,1.0)*caus*0.08;
-    c = lerp(sea, sky2*1.7 + float3(1.0,0.98,0.9)*pow(saturate(cs), 200.0)*6.0, win);
+    float zen = smoothstep(0.5, 1.0, el);   // (24 nov, Brendon) niente buco nel mare: verso lo zenit l acqua e solo piu chiara, per la luce della Gola che filtra
+    c = sea + (Accento*2.4 + float3(0.18,0.32,0.36))*zen*(0.75 + 0.5*caus) + sky2*0.0;
     float2 lv = pp*0.18 - float2(frac(tm*0.0035)*10.0 - 5.0, 0.7);   // leviatano: sagoma scura che passa lenta
     float body = smoothstep(0.42, 0.34, length(lv*float2(0.32, 1.25))) + smoothstep(0.22, 0.15, length((lv - float2(-1.55, 0.0))*float2(1.0, 2.6)));
     c *= 1.0 - saturate(body)*0.75*saturate(el*3.0);

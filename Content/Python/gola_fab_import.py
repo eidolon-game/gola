@@ -16,6 +16,8 @@ LAVORI = {
     "Bakunawa": ("D:/Fab_Download/Fab_FBX/Sakura_Dragon/dragon_sakura_fbx_x/Dragon_Sakura_FBX/Textures/Unreal_Packed_DirectX", "T_Sakura_M_{G}_", ["Body", "Head", "Wings", "Details"]),
     "Goblin": ("D:/Fab_Download/Fab_FBX/Goblin_Dark/x/tex_all", "T_Goblin_{G}_", ["Body", "Gauntlet", "Helmet", "LipRim", "MouthV3", "Neck"]),
     "Hobgoblin": ("D:/Fab_Download/Fab_FBX/Goblin_Dark/x/tex_all", "T_Goblin_{G}_", ["Body", "Gauntlet", "Helmet", "LipRim", "MouthV3", "Neck"]),
+    "Capitano_Ossa": ("D:/Fab_Download/Fab_FBX/Knight_Dark/x/tex_all", "T_Knight_{G}_", ["Body", "Gauntlet", "Helmet"]),
+    "Soldato_Aurenne": ("D:/Fab_Download/Fab_FBX/Knight_Dark/x/tex_all", "T_Knight_{G}_", ["Body", "Gauntlet", "Helmet"]),
     "Berretto_Rosso": ("D:/Fab_Download/Fab_FBX/Goblin_Dark/x/tex_all", "T_Goblin_{G}_", ["Body", "Gauntlet", "Helmet", "LipRim", "MouthV3", "Neck"]),
     "Re_dei_Goblin": ("D:/Fab_Download/Fab_FBX/Goblin_Dark/x/tex_all", "T_Goblin_{G}_", ["Body", "Gauntlet", "Helmet", "LipRim", "MouthV3", "Neck"]),
     # "Hobgoblin": scartato il 23 nov (Muscle Orc: low poly da cartone)  ("D:/Fab_Download/Fab_FBX/Muscle_Orc/source_x", "T_Orc_", None),
@@ -108,3 +110,13 @@ for nome, (cart, pref, gruppi) in LAVORI.items():
     sk2 = EAL.load_asset(f"{dest}/SK_{nome}")
     log(f"{nome}: texture {list(tex)}; slot: " + str([(m.get_editor_property('material_interface').get_name() if m.get_editor_property('material_interface') else None) for m in sk2.get_editor_property("materials")]))
 log("FINE")
+# (24 nov) materiali delle PARTI (armi): SK_<Nome>_ParteN prende le texture del gruppo indicato
+PARTI_MAT = {("Capitano_Ossa", 1): ("D:/Fab_Download/Fab_FBX/Knight_Dark/x/tex_all", "T_Knight_Longsword_"), ("Soldato_Aurenne", 1): ("D:/Fab_Download/Fab_FBX/Knight_Dark/x/tex_all", "T_Knight_Longsword_")}
+for (nome, n), (cart, pref) in PARTI_MAT.items():
+    if SOLO and nome not in SOLO: continue
+    dest = f"/Game/LaGola/Nemici/{nome}"; sk = EAL.load_asset(f"{dest}/SK_{nome}_Parte{n}")
+    if not sk: log(f"{nome}: manca la parte {n}"); continue
+    mi = crea_mi(f"MI_Fab_{nome}_Parte{n}", dest, trova_tex(cart, pref, dest))
+    arr = sk.get_editor_property("materials")
+    for i in range(len(arr)): s = arr[i]; s.set_editor_property("material_interface", mi); arr[i] = s
+    sk.set_editor_property("materials", arr); EAL.save_loaded_asset(sk, only_if_is_dirty=False); log(f"{nome}: materiale della parte {n}")

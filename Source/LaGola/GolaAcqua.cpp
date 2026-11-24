@@ -14,6 +14,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "HAL/IConsoleManager.h"
 
 float GolaRilievoQuota(float X, float Y);   // GolaPavimento.cpp
 UStaticMesh* GolaMeshPH(const FString& Id);   // GolaAssetReali.cpp
@@ -125,7 +126,8 @@ void GolaMareSoffitto(UWorld* W, int32 F, bool bAperto)
 {
 	if (!W) return;
 	static const bool bMzSoloCielo = [] { FString V; return FParse::Value(FCommandLine::Get(), TEXT("clipmare="), V) && V == TEXT("A"); }();   /* clip A per Brendon: solo la cupola dipinta */
-	const bool bOn = bAperto && F >= 41 && F <= 50 && !bMzSoloCielo;
+	static TAutoConsoleVariable<int32> CVMareSoff(TEXT("gola.MareSoffitto"), 0, TEXT("Superficie d acqua sopra la testa nel Mare Sepolto (1 accesa; Brendon 24 nov ha scelto il cielo dipinto)"));
+	const bool bOn = bAperto && F >= 41 && F <= 50 && !bMzSoloCielo && CVMareSoff.GetValueOnGameThread() != 0;
 	if (bOn && !GaSoffitto.IsValid()) {
 		static UStaticMesh* PianoM = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")); if (PianoM && !PianoM->IsRooted()) PianoM->AddToRoot();
 		TArray<AActor*> MzFA;

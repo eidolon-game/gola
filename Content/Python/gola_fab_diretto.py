@@ -7,7 +7,9 @@ def log(s): unreal.log_warning("[FABD] " + str(s))
 unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX 0")
 R = "D:/Fab_Download/Fab_FBX/ROG_Creatures_Stickman/rog_stickman_fbx_x/rog_stickman_fbx"
 GB = "D:/Fab_Download/Fab_FBX/Goblin_Dark/x/BentoPack_Goblin_Free/05_Goblin/Character/Goblin"   # goblin dark fantasy (Bento Pack), 23 nov sera
+KN = "D:/Fab_Download/Fab_FBX/Knight_Dark/x/BentoPack_Knight_Free/01_Knight"   # cavaliere dark fantasy (Bento Pack), 24 nov
 import glob as _glob
+def kn(n): r = _glob.glob(KN + "/**/A_Knight_" + n + ".fbx", recursive=True); return r[0].replace("\\", "/") if r else ""
 def gb(n): r = _glob.glob(GB + "/FBX/Animations/**/A_Goblin_" + n + ".fbx", recursive=True); return r[0].replace("\\", "/") if r else ""
 LAVORI = {"Pellegrino_Senza_Volto": (R + "/meshes/sk_stickman.fbx", {
     "Idle": R + "/animations/a_stickman_idle.fbx", "Walk": R + "/animations/a_stickman_walk.fbx", "Run": R + "/animations/a_stickman_walk.fbx",
@@ -26,6 +28,11 @@ LAVORI = {"Pellegrino_Senza_Volto": (R + "/meshes/sk_stickman.fbx", {
         "Hurt": "hit_to_stomach", "Hit": "hit_to_side", "Death": "fall_inplace", "Special": "km_battle_cry", "Roar": "roar"}.items()}),
     "Berretto_Rosso": (GB + "/FBX/SK_Goblin.fbx", {k: gb(v) for k, v in {"Idle": "km_idle_combat", "Walk": "km_sneak_inplace", "Run": "km_scurry_inplace", "Attack": "km_stab_frenzy", "Attack1": "km_stab_frenzy", "Attack2": "km_attack_thrust",
         "Hurt": "hit_to_body_02", "Hit": "hit_to_head", "Death": "km_trip_fall_inplace", "Special": "km_cackle_hop", "Roar": "laugh_01"}.items()}),
+    # (24 nov) cavaliere in armatura scura con lo spadone (parte separata legata a weapon_r)
+    "Capitano_Ossa": (KN + "/Character/Knight/FBX/SK_Knight.fbx", {k: kn(v) for k, v in {"Idle": "km_warrior_idle_b_sword", "Walk": "km_walk_forward_inplace", "Run": "km_run_forward_inplace", "Attack": "km_attack_slash_sword", "Attack1": "km_attack_slash_sword", "Attack2": "km_spin_slash",
+        "Hurt": "km_hit_front", "Hit": "hit_to_head", "Death": "km_death_backward_inplace", "Special": "km_parry_riposte_sword", "Roar": "km_battle_cry"}.items()}),
+    "Soldato_Aurenne": (KN + "/Character/Knight/FBX/SK_Knight.fbx", {k: kn(v) for k, v in {"Idle": "idle_sword", "Walk": "km_march_forward_inplace", "Run": "km_sprint_inplace", "Attack": "km_rising_cut", "Attack1": "km_rising_cut", "Attack2": "km_lunge_thrust_2h",
+        "Hurt": "hit_to_body_01", "Hit": "hit_to_side", "Death": "km_death_forward_inplace", "Special": "km_shoulder_charge_inplace", "Roar": "km_taunt"}.items()}),
     "Bakunawa": ("D:/Fab_Download/Fab_FBX/Sakura_Dragon/dragon_sakura_fbx_x/Dragon_Sakura_FBX/SK_Dragon_Sakura.fbx", "D:/Fab_Download/Fab_FBX/Sakura_Dragon/dragon_sakura_fbx_x/Dragon_Sakura_FBX/SK_Dragon_Sakura_Anims.fbx"),
 }
 # scartato il 23 nov: "Hobgoblin" = Muscle Orc (low poly da cartone, stona con lo stile realistico)
@@ -93,3 +100,20 @@ for nome, (mesh, clips) in LAVORI.items():
     EAL.save_directory(dest, only_if_is_dirty=False)
     if EAL.does_directory_exist("/Game/LaGola/_FabD"): EAL.delete_directory("/Game/LaGola/_FabD")
 log("FINE")
+# (24 nov) PARTI in FBX (armi legate a un osso, es. weapon_r): importate sullo scheletro della creatura come SK_<Nome>_ParteN (il gioco le attacca con leader pose)
+PARTI_FBX = {"Capitano_Ossa": [KN + "/Weapons/Longsword/Knight/FBX/Props/SK_Knight_Longsword.fbx"], "Soldato_Aurenne": [KN + "/Weapons/Longsword/Knight/FBX/Props/SK_Knight_Longsword.fbx"]}
+for nome, parti in PARTI_FBX.items():
+    if SOLO and nome not in SOLO: continue
+    dest = f"/Game/LaGola/Nemici/{nome}"; skel = EAL.load_asset(f"{dest}/SK_{nome}_Skeleton")
+    if not skel: log(f"{nome}: manca lo scheletro per le parti"); continue
+    for i, f in enumerate(parti):
+        t = unreal.AssetImportTask(); t.filename = f; t.destination_path = f"/Game/LaGola/_FabP/{nome}"; t.replace_existing = True; t.automated = True; t.save = True
+        o = unreal.FbxImportUI(); o.set_editor_property("mesh_type_to_import", unreal.FBXImportType.FBXIT_SKELETAL_MESH); o.import_as_skeletal = True; o.import_mesh = True
+        o.import_animations = False; o.import_materials = True; o.import_textures = False; o.create_physics_asset = False; o.skeleton = skel; t.options = o
+        AT.import_asset_tasks([t])
+        sk = next((p.split(".")[0] for p in (t.imported_object_paths or []) if isinstance(EAL.load_asset(p), unreal.SkeletalMesh)), None)
+        dst = f"{dest}/SK_{nome}_Parte{i + 1}"
+        if sk and EAL.does_asset_exist(dst): EAL.delete_asset(dst)
+        log(f"{nome}: parte {i + 1} " + ("ok" if sk and EAL.rename_asset(sk, dst) else f"NON importata {t.imported_object_paths}"))
+    EAL.save_directory(dest, only_if_is_dirty=False)
+if EAL.does_directory_exist("/Game/LaGola/_FabP"): EAL.delete_directory("/Game/LaGola/_FabP")
