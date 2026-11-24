@@ -2030,7 +2030,7 @@ dialogo maud
   - Si può fermare? -> 3
 2. Maud: Di chi scenderà. Tutti quei bambini, un giorno, la Gola li chiamerà.
   - Allora facciamo riaprire la fonte della piazza. -> fine {fine levatrice_fonte rep Umani +4 affinita rosa +15 voce "La fonte della piazza è stata riaperta per i Bassifondi. Le madri portano i bambini a bere lì, e li guardano negli occhi ogni mattina."}
-  - Lascia che li chiami. Saranno Discensori migliori di noi. -> fine {fine levatrice_segno karma -1 voce "Nei Bassifondi dicono che i bambini dagli occhi grigi non piangono mai quando passano davanti alla Gola."}
+  - Lascia che li chiami. Saranno Discensori migliori di noi. -> fine {fine levatrice_segno onore -1 voce "Nei Bassifondi dicono che i bambini dagli occhi grigi non piangono mai quando passano davanti alla Gola."}
 3. Maud: Si può cambiare acqua. Il segno resta, ma la Gola dimentica in fretta chi non le somiglia.
   - Allora facciamo riaprire la fonte della piazza. -> fine {fine levatrice_fonte rep Umani +4 affinita rosa +15}
 
@@ -2057,7 +2057,7 @@ quando luogo cimitero ore 22-4 {fase 3}
 dialogo gualtiero
 1. Gualtiero il Becchino: (Fa il segno della Fiamma, poi ci ripensa.) Sale nero. Quello della decima. Lo seppelliscono come morti, così nessuno lo conta e nessuno lo cerca. Qualcuno nel Concilio si tiene la decima dei Discensori sotto la terra consacrata.
   - Lo diremo all'Alto Lettore. -> 2
-  - Lo diremo a tutta Soglia. -> fine {fine becchino_piazza rep Umani +5 karma +1 voce "Hanno scavato tre fosse al cimitero davanti a tutti: dentro c'era la decima del sale. Il Concilio dice che è un errore dei magazzini."}
+  - Lo diremo a tutta Soglia. -> fine {fine becchino_piazza rep Umani +5 onore +1 voce "Hanno scavato tre fosse al cimitero davanti a tutti: dentro c'era la decima del sale. Il Concilio dice che è un errore dei magazzini."}
   - Una cassa in meno non la noterà nessuno. -> fine {materiale "Sale nero" +12 fine becchino_ruba onore -6 voce "Al cimitero manca una cassa. Il becchino dice che è stata la Gola. Nessuno ci crede."}
 2. Gualtiero il Becchino: L'Alto Lettore? E se fosse lui a firmare i sigilli?
   - Allora a Padre Aldo, che conta le candele e non i soldi. -> fine {fine becchino_aldo affinita padre_aldo +15 voce "Padre Aldo ha benedetto tre fosse vuote al cimitero. Il giorno dopo, la decima del sale è stata dimezzata."}
@@ -2329,7 +2329,7 @@ dialogo guardia_monelli
 2. La guardia Corrado: (Ti squadra, guarda la placca.) Un Discensore che gioca con i mocciosi. (Sbuffa.) Non ti credo. Ma non frusto un rango della Gilda per dei bambini. (Rimette la frusta.) Che non vi veda più sull'orlo. Nessuno.
   - (Lo guardi andare via.) -> fine {fase 5 onore +2}
 3. La guardia Corrado: (Afferra Nespola per il braccio. Lei non piange: ti guarda e basta.) Dieci colpi, stasera, in piazza. Così vediamo se le passa la voglia.
-  - (Te ne vai.) -> fine {fine monelli_tradita karma -1 voce "Nei Bassifondi i bambini hanno smesso di salutare i Discensori. Ce n'è una, con la schiena segnata, che quando ne passa uno sputa per terra."}
+  - (Te ne vai.) -> fine {fine monelli_tradita onore -1 voce "Nei Bassifondi i bambini hanno smesso di salutare i Discensori. Ce n'è una, con la schiena segnata, che quando ne passa uno sputa per terra."}
 4. La guardia Corrado: Con la Gilda? (Ride.) La Gilda metterà un cancello. E a me va bene: un cancello e niente più bambini da ripescare. (Ci pensa.) Va bene. Se la Gilda decide, io non frusto nessuno.
   - (Vai alla Gilda.) -> fine {fase 4}
 
@@ -2411,7 +2411,7 @@ dialogo tobiolo
   - La denuncio al Tempio. -> 2
   - Voglio parlarle prima. -> 3
 2. Tobiolo il cieco: Il Tempio la brucerà, lo sai. (Annusa l'aria, triste.) Fai come credi. Io sento solo gli odori, non le colpe.
-  - (Vai al Tempio.) -> fine {fine mendicante_tempio karma -1 onore +1 voce "La scuola vicino al Tempio è chiusa. Hanno trovato candele nere nella cantina. Della maestra non si sa più niente: chi dice in prigione, chi dice nella Gola."}
+  - (Vai al Tempio.) -> fine {fine mendicante_tempio onore -1 onore +1 voce "La scuola vicino al Tempio è chiusa. Hanno trovato candele nere nella cantina. Della maestra non si sa più niente: chi dice in prigione, chi dice nella Gola."}
 3. Tobiolo il cieco: Bravo. Le persone che seguono gli altri di solito hanno perso qualcuno. Parlale di giorno, davanti ai bambini: non oserà mentire davanti ai bambini.
   - (Vai alla scuola di giorno.) -> fine {fase 4}
 
@@ -2456,7 +2456,7 @@ dialogo gerlando
 2. Gerlando il boia: (Si mette i guanti neri, poi se li toglie e li butta a terra.) Sì. Per una volta il boia bussa alla porta del giudice e non il contrario. (Più tardi, all'alba, la forca resta vuota.) Ivo è libero. Bruno è in cella. Il giudice mi odierà per sempre. Tieni i miei guanti: io non li metterò più.
   - (Prendi i guanti.) -> fine {fine boia_giustizia oggetto "Guanti neri del boia" onore +2 affinita gerlando +25 voce "Il magazziniere del molo è in cella per le corde marce. Alla Gilda hanno cambiato tutte le funi. Il boia di Soglia ha chiesto di fare il cordaio."}
 3. Gerlando il boia: (Ti guarda a lungo.) Fuori dalla legge. Come i ladri. (Prende una chiave dalla cintura.) ...Va bene. Se lo faccio io, sono un boia che salva un innocente. Se lo fa la legge, forse non lo salva nessuno. Ivo partirà stanotte per i villaggi della campagna. E Bruno resterà al suo posto.
-  - (Accompagni Ivo fuori dalle mura.) -> fine {fine boia_fuga karma +1 affinita gerlando +15 voce "Al molo della Gilda le corde continuano a spezzarsi. Il magazziniere dice che è la sfortuna. Il boia, quando lo incrocia, non lo saluta."}
+  - (Accompagni Ivo fuori dalle mura.) -> fine {fine boia_fuga onore +1 affinita gerlando +15 voce "Al molo della Gilda le corde continuano a spezzarsi. Il magazziniere dice che è la sfortuna. Il boia, quando lo incrocia, non lo saluta."}
 
 @storia conciatore | La pelle che non si concia
 # Idea (22 nov): il conciatore dei Bassifondi ha comprato da un Discensore una pelle di bestia della Gola. Non c'è verso di conciarla: ogni mattina torna fresca, calda, e di notte respira.
@@ -2491,7 +2491,7 @@ quando luogo mercato ore 22-4 {messaggio "Al Mercato Nero un uomo col cappuccio 
 @fase 5 | Sansone ha venduto la pelle. Parlagli un'ultima volta.
 dialogo sansone
 1. Sansone il conciatore: (Conta le monete sotto la lanterna. Ne mette metà nella tua mano.) Ottanta. Ottanta monete, per una pelle che non si conciava. (Non sorride.) Hai visto il simbolo sulla cassa? Una bocca. Le vecchie dicono che il Patto compra le cose vive della Gola per svegliare quello che sta in fondo.
-  - Sono storie da vecchie, lo hai detto tu. -> fine {fine conciatore_venduta monete +40 karma -1 flag patto_pelle voce "Al Mercato Nero gira voce che il Patto dello Xilabà paghi a peso d'oro le cose della Gola che non vogliono morire. Il conciatore dei Bassifondi beve più del solito."}
+  - Sono storie da vecchie, lo hai detto tu. -> fine {fine conciatore_venduta monete +40 onore -1 flag patto_pelle voce "Al Mercato Nero gira voce che il Patto dello Xilabà paghi a peso d'oro le cose della Gola che non vogliono morire. Il conciatore dei Bassifondi beve più del solito."}
 
 @storia sarta | Il vestito per la discesa
 # Idea (22 nov): una sarta di Soglia cuce da sempre gli abiti funebri dei Discensori, quelli che si mettono nella bara vuota quando il corpo non torna.
@@ -2561,7 +2561,7 @@ dialogo dorotea
 6. Dorotea l'armaiola: Allora chiamalo tu. Io non sono brava con le parole, solo col ferro. Lo trovi al molo, sotto la statua.
   - (Vai al molo.) -> fine {fase 2}
 7. Dorotea l'armaiola: (Ti guarda con una durezza nuova.) Quindi decidi tu, per lui. Come ha fatto suo padre. (Prende la lama con le tenaglie.) ...Va bene. Ma non chiedermi di essere contenta.
-  - (La lasci lavorare.) -> fine {fine armaiolo_rifusa oggetto "Scheggia della spada di Marcello" karma -1 voce "Nico Volta è sceso nella Gola con una spada nuova, forgiata dalla lama del padre. L'armaiola, dicono, non ha voluto essere pagata."}
+  - (La lasci lavorare.) -> fine {fine armaiolo_rifusa oggetto "Scheggia della spada di Marcello" onore -1 voce "Nico Volta è sceso nella Gola con una spada nuova, forgiata dalla lama del padre. L'armaiola, dicono, non ha voluto essere pagata."}
 
 @fase 2 | Porta Nico Volta all'armeria, dal molo dove sta la statua del padre.
 comparsa nico | Nico Volta | Umano_05_Ragazzo | argano | 8-20
@@ -2621,7 +2621,7 @@ dialogo agnese
   - Al tramonto, allora. -> fine {fase 2}
 
 @fase 2 | Al tramonto, segui le orme della gatta rossa dal Tempio.
-quando ore 18-21 {orme lucia fogne messaggio "Nella farina sparsa sulla soglia della sacrestia ci sono impronte piccole e rotonde. Più avanti, sulla pietra, briciole di pane. Portano alla grata delle fogne, che qualcuno ha allargato piegando le sbarre."}
+quando luogo tempio ore 18-21 {orme lucia fogne messaggio "Nella farina sparsa sulla soglia della sacrestia ci sono impronte piccole e rotonde. Più avanti, sulla pietra, briciole di pane. Portano alla grata delle fogne, che qualcuno ha allargato piegando le sbarre."}
 quando vicino lucia 4 {messaggio "In una nicchia asciutta, sopra il canale, una bambina di otto o nove anni dorme su un mantello da Discensore troppo grande. La gatta rossa le sta raggomitolata sul petto. Accanto, mezza pagnotta del Tempio e una corda arrotolata con il nodo della Gilda." fase 3}
 
 @fase 3 | Parla con la bambina nascosta nelle fogne.
@@ -2681,9 +2681,9 @@ dialogo nedda
   - [flag registro_preso] Ce l'ho. Lo bruciamo, qui, davanti a tutti. -> 2
   - [flag registro_preso] Lo riporto a Tibalde. In cambio niente più porte strappate. -> 3
   - [flag registro_preso] Lo tengo io. Tibalde farà quello che dico. -> 4
-  - Mi hanno scoperto. -> 5
+  - [!flag registro_preso] Mi hanno scoperto. -> 5
 2. Nedda la cardatrice: (Il fuoco prende la carta vecchia in un attimo. La gente dei Bassifondi esce dalle baracche e guarda in silenzio. Qualcuno piange. Qualcuno ride.) Domani Tibalde non saprà chi gli deve cosa. (Poi, piano.) E quest'inverno nessuno ci presterà più un soldo. Lo sappiamo. Ma almeno le porte restano.
-  - Le porte restano. -> fine {fine registro_bruciato rep umani +5 affinita nedda +30 prezzi mercato +5% voce "Nei Bassifondi hanno bruciato un libro nero in mezzo alla strada. Mastro Tibalde gira ubriaco per il mercato chiedendo a tutti quanto gli devono. Nessuno se lo ricorda."}
+  - Le porte restano. -> fine {fine registro_bruciato rep Umani +5 affinita nedda +30 prezzi mercato +5% voce "Nei Bassifondi hanno bruciato un libro nero in mezzo alla strada. Mastro Tibalde gira ubriaco per il mercato chiedendo a tutti quanto gli devono. Nessuno se lo ricorda."}
 3. Nedda la cardatrice: (Ti guarda come se l'avessi tradita. Poi capisce.) Al vecchio serve il libro. Ma senza porte strappate. (Annuisce piano.) È meno di quanto speravo. È più di quanto avevamo.
   - È un inizio. -> fine {fine registro_patto affinita nedda +10 affinita tibalde +15 onore +5}
 4. Nedda la cardatrice: (Indietreggia.) Allora sei come lui. Peggio: lui almeno i soldi li presta. (Si volta.) Il mio nome è a pagina quaranta. Fai quello che vuoi.
@@ -2713,9 +2713,12 @@ dialogo remo
   - Tornerò. -> fine {fase 2}
 
 @fase 2 | Batti Remo Mezzanotte nel duello di bastone sulle mura.
-quando vicino remo 3 {duello remo bastone}
+dialogo remo
+1. Remo Mezzanotte: (Ti lancia un bastone e si mette in guardia.) Quando vuoi. Il primo che va a terra perde.
+  - (Impugni il bastone.) -> fine {duello remo bastone}
+  - Non ancora. -> fine
 quando duello vinto bastone {fase 3}
-quando duello perso bastone {messaggio "Ti ritrovi seduto sulle pietre, il bastone a due passi. Remo ti tende la mano: Ada ti avrebbe dato un'altra possibilità. Torna domani."}
+quando duello perso bastone {messaggio "Ti ritrovi seduto sulle pietre, il bastone a due passi. Remo ti tende la mano: Ada ti avrebbe dato un'altra possibilità. Riprova quando vuoi."}
 
 @fase 3 | Parla con Remo dopo averlo battuto.
 dialogo remo
@@ -2724,8 +2727,8 @@ dialogo remo
   - Tienila tu. È di Ada, non mia. -> 3
 2. Remo Mezzanotte: (Ti guarda legarla alla cintura.) Quando sei appeso e non sai più se tenere o mollare, tieni. È tutto quello che ti posso insegnare. (Si alza.) Torno a casa. Mi è venuta voglia di dormire.
   - Grazie, Remo. -> fine {fine corda_presa oggetto "Corda di Ada" affinita remo +20 voce "Il vecchio Remo Mezzanotte non si allena più sulle mura. Dice che la sua corda è scesa di nuovo, legata alla cintura di qualcun altro."}
-3. Remo Mezzanotte: (Resta immobile a lungo, la corda in mano. Poi se la rimette al collo.) Non sei uno sciocco. (Si alza, ti dà una pacca sulla spalla.) Allora prendi questo, almeno: al dodicesimo piano c'è una cengia che nessuna mappa segna. Ci ho dormito sette volte. Ci si sta asciutti. Ho lasciato segni col gesso.
-  - La cercherò. -> fine {fine corda_lasciata affinita remo +40 onore +10 segno remo_cengia 5}
+3. Remo Mezzanotte: (Resta immobile a lungo, la corda in mano. Poi se la rimette al collo.) Non sei uno sciocco. (Si alza, ti dà una pacca sulla spalla.) Allora prendi questo, almeno: al dodicesimo piano c'è una cengia che nessuna mappa segna. Ci ho dormito sette volte. Ci si sta asciutti. Ti disegno il posto.
+  - La cercherò. -> fine {fine corda_lasciata affinita remo +40 onore +10 oggetto "Mappa della cengia di Remo"}
 
 @battute remo
 [esito corda_vecchia=corda_presa] Com'è, la corda? Tiene? (Annuisce prima che tu risponda.) Tiene.
@@ -2785,7 +2788,7 @@ quando luogo gilda ore 7-11 {messaggio "Davanti alla lavagna dei dispersi una do
 @fase 2 | Di notte, aspetta alla Gilda chi cancella i nomi e seguilo senza farti vedere.
 quando luogo gilda ore 22-3 {messaggio "Un vecchio curvo, mantello della Gilda, si ferma davanti alla lavagna. Controlla un foglietto, passa il pollice su un nome, poi un altro. Se ne va verso la città bassa. Seguilo." pedina anselmo bassifondi 800}
 quando pedina anselmo bassifondi 800 {fase 3}
-quando perso anselmo {messaggio "Il vecchio svolta in un vicolo e sparisce. Tornerà: la lavagna è lunga." rimanda togli stof:cancellanomi=2}
+quando perso anselmo {messaggio "Il vecchio svolta in un vicolo e sparisce. Tornerà: la lavagna è lunga." togli "stodone:cancellanomi:2:luogo gilda ore 22-3"}
 
 @fase 3 | Il vecchio entra in una casupola dei Bassifondi. Affrontalo.
 dialogo anselmo
