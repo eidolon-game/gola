@@ -47,6 +47,7 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 - [ ] Scheda DIARIO nel menu (quinta scheda: storie in corso e concluse con l esito). Tocca GolaHUD.h e l input dei menu: va fatta quando si può provare.
 
 ## Corsia B — senza RAM (in ordine)
+- [ ] Storie del 23 nov: dialoghi provati nel motore il 24 nov (-camminata -storia=.. -storiaprova=..): gatta, registro, corda, cancellanomi, anello si aprono e aspettano la parte giocata. Da giocare a mano: orme, furtivo, duello, pedinamento, oggetto al piano 7, finali. I 4 eventi di strada e i 10 incontri: solo formato controllato.
 - [ ] Eventi di strada vecchi che non possono finire: incendio_notte (evento "entra") e bambino_perso (evento "arrivato", azione "variante"): il motore delle storie non li ha. Controllo offline del file: perl Tools/valida_storie.pl < Content_Raw/Dati/storie.txt
 - [x] Tre storie nuove (23 nov sera): la gatta delle offerte (orme fino alle fogne, bambina di un Discensore disperso), il registro dell usuraio (furtivo al magazzino del sale, scelta morale a tre vie), la corda del vecchio Remo (duello di bastone sulle mura). Da provare in partita.
 - [x] Quattro eventi di strada nuovi (23 nov sera): gattino sul campanile del Tempio, camicia di un Discensore al lavatoio, gabbia risalita vuota con la fune tagliata (verbale da firmare), cantastorie che gonfia la tua discesa. Da provare in partita.
