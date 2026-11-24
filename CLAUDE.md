@@ -237,3 +237,8 @@ Parla sempre **italiano**. Brendon fa il tester e dà review; il codice lo scriv
 - **Mare sopra il mare**: `GolaMareSoffitto` (piani 41-50, superficie a 60 m che segue la camera), `GolaMareSotto` (fondo degli affacci del 40). `M_GolaAcqua` ha il parametro `Scala` delle onde (1 = pozze). Clip: `-foto -clipmare=A|B` → `Saved\Video\mare_X`, montaggio con `D:\Foodja Ads D\_tools\ffmpeg.exe` in `Saved\Clip`.
 - **Trappola, fps nelle prove** (24 nov): la `-partita` salvava una foto al secondo anche con `-novideo` (scatti da 280 ms, fps dimezzati): corretto. Per gli scatti usa `-hitches` (stat dumphitches, soglia 100 ms, pile nel log "Thread Hitch"); `-nomostri` toglie i mostri comuni per confronto. Cripte con i mostri Fab: 41-77 fps.
 - Parti separate delle creature Fab (criniera, coda): `SK_<Nome>_Parte1..4` accanto al corpo, attaccate da `AGolaFoe::Build` con leader pose (elenco `PARTI` in `gola_fab_ue.py`).
+
+## 24 nov (pomeriggio) — perché la partita di Brendon scattava
+- **Pulizia di Zen in partita**: partiva ogni 6 ore (78 s di disco fisso occupato al piano 10). Ora ogni 30 giorni (`[Zen.AutoLaunch] ExtraArgs` in DefaultEngine.ini); da verificare al prossimo avvio nel log (`Launching executable`).
+- **Asset nuovi mai avviati**: i gatti e i maiali hanno costruito mesh e texture durante la sua partita. Regola: dopo aver aggiunto asset al gioco, avvisalo o fai un giro tu prima che giochi.
+- Primo avvio a disco freddo: 9 minuti (registro degli asset 110 s; nelle prove 140-280 s in tutto). Aperto.
