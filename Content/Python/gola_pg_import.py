@@ -52,12 +52,12 @@ try:
     m = nuovo("M_PG_Pelle"); m.set_editor_property("shading_model", E.MaterialShadingModel.MSM_PREINTEGRATED_SKIN)
     t = par_tex(m, "Pelle", base, -900, 0); tin = par_v(m, "Tinta", (1, 1, 1, 1), -900, 300); k = mul(m, t, "RGB", tin, "", -500, 100)
     MEL.connect_material_property(k, "", MP.MP_BASE_COLOR); MEL.connect_material_property(par_s(m, "Ruvida", 0.52, -500, 300), "", MP.MP_ROUGHNESS); MEL.connect_material_property(par_s(m, "Lucida", 0.38, -500, 400), "", MP.MP_SPECULAR)
-    MEL.connect_material_property(par_v(m, "Sangue", (0.28, 0.06, 0.035, 1), -500, 500), "", MP.MP_SUBSURFACE_COLOR); MEL.connect_material_property(par_s(m, "Trasp", 0.55, -500, 650), "", MP.MP_OPACITY)
+    MEL.connect_material_property(par_v(m, "Sangue", (0.12, 0.04, 0.025, 1), -500, 500), "", MP.MP_SUBSURFACE_COLOR); MEL.connect_material_property(par_s(m, "Trasp", 0.28, -500, 650), "", MP.MP_OPACITY)
     fine(m)
     # CAPELLI e ciglia: grigi per la tinta, mascherati
     m = nuovo("M_PG_Capelli"); m.set_editor_property("blend_mode", E.BlendMode.BLEND_MASKED); m.set_editor_property("two_sided", True); m.set_editor_property("opacity_mask_clip_value", 0.33); m.set_editor_property("dithered_lod_transition", False)
     t = par_tex(m, "Capelli", None, -1200, 0); ds = ex(m, E.MaterialExpressionDesaturation, -900, 0); MEL.connect_material_expressions(t, "RGB", ds, ""); MEL.connect_material_expressions(par_s(m, "Grigio", 1.0, -1100, 250), "", ds, "Fraction")
-    f1 = mul(m, ds, "", par_s(m, "Forza", 1.6, -900, 420), "", -750, 60); ag = ex(m, E.MaterialExpressionAdd, -600, 60); MEL.connect_material_expressions(f1, "", ag, "A"); MEL.connect_material_expressions(par_s(m, "Base", 0.3, -750, 250), "", ag, "B"); k2 = mul(m, ag, "", par_v(m, "Tinta", (0.25, 0.16, 0.1, 1), -900, 250), "", -400, 100)
+    f1 = mul(m, ds, "", par_s(m, "Forza", 1.6, -900, 420), "", -750, 60); ag = ex(m, E.MaterialExpressionAdd, -600, 60); MEL.connect_material_expressions(f1, "", ag, "A"); MEL.connect_material_expressions(par_s(m, "Base", 0.1, -750, 250), "", ag, "B"); k2 = mul(m, ag, "", par_v(m, "Tinta", (0.25, 0.16, 0.1, 1), -900, 250), "", -400, 100)
     MEL.connect_material_property(k2, "", MP.MP_BASE_COLOR); MEL.connect_material_property(t, "A", MP.MP_OPACITY_MASK)
     MEL.connect_material_property(par_s(m, "Ruvida", 0.64, -400, 300), "", MP.MP_ROUGHNESS); MEL.connect_material_property(par_s(m, "Lucida", 0.12, -400, 400), "", MP.MP_SPECULAR); fine(m)
     # STOFFA

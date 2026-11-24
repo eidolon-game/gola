@@ -9,6 +9,7 @@
 #include "CoreMinimal.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "HAL/IConsoleManager.h"
 
 void GolaStanzeArredoAggiungi(FIntPoint T, TCHAR C);   // GolaStanze.cpp
 
@@ -23,6 +24,7 @@ void GszLeggi(int32 Blocco)
 	if (GszLetti.Contains(Blocco)) return; GszLetti.Add(Blocco);
 	const TCHAR* Fn = GszFile(Blocco); if (!Fn) return;
 	TArray<FString> L; if (!FFileHelper::LoadFileToStringArray(L, *(FPaths::ProjectDir() / TEXT("Content_Raw/Dati") / Fn))) { UE_LOG(LogTemp, Warning, TEXT("[SEZIONI] manca %s"), Fn); return; }
+	{ TArray<FString> L2; if (FFileHelper::LoadFileToStringArray(L2, *(FPaths::ProjectDir() / TEXT("Content_Raw/Dati") / FString(Fn).Replace(TEXT("sezioni_"), TEXT("catalogo_"))))) { L.Add(TEXT("")); L.Append(L2); } }   /* (25 nov) il catalogo delle stanze pronte (Tools/genera_sezioni.pl) */
 	TArray<FGszSez>& Out = GszPerBlocco.FindOrAdd(Blocco); FGszSez Cur; bool bIn = false;
 	auto Chiudi = [&]() { if (bIn && Cur.R.Num() >= GszL - 2) { while (Cur.R.Num() < GszL) Cur.R.Add(FString::ChrN(GszL, TEXT('#'))); for (FString& X : Cur.R) { while (X.Len() < GszL) X += TEXT("#"); X = X.Left(GszL); } Out.Add(Cur); } Cur = FGszSez(); bIn = false; };
 	for (FString Ln : L) { Ln.ReplaceInline(TEXT("\r"), TEXT(""));
@@ -61,12 +63,25 @@ bool GolaSezioniPiano(TArray<uint8>& Map, TArray<uint8>& ZoneMap, TArray<FIntRec
 	TArray<int32> Acc, Are, Aff, Usc; for (int32 i = 0; i < Tutte->Num(); i++) { const FString& Ru = (*Tutte)[i].Ruolo; (Ru == TEXT("accampamento") ? Acc : Ru == TEXT("uscita") ? Usc : Ru == TEXT("affaccio") ? Aff : Are).Add(i); }
 	if (!Acc.Num() || !Usc.Num() || !Are.Num()) return false;
 	const int32 G = 5; const FIntPoint O(MapN / 2 - G * GszL / 2, MapN / 2 - G * GszL / 2);
-	auto Valido = [&](int32 gx, int32 gy) { return gx >= 0 && gy >= 0 && gx < G && gy < G && !((gx == 0 || gx == G - 1) && (gy == 0 || gy == G - 1)); };
+	auto ValidoBase = [&](int32 gx, int32 gy) { return gx >= 0 && gy >= 0 && gx < G && gy < G && !((gx == 0 || gx == G - 1) && (gy == 0 || gy == G - 1)); };
+	/* (24 nov) Brendon: "per un piano ne servono ad esempio 5, sembrano random ma sono combinazioni delle 100". Si accendono solo gola.SezioniPiano posti (7 =
+	   accampamento, cinque aree, uscita): una via a caso dall alto al basso piu qualche ramo. Il resto del cerchio e roccia piena. Prima erano 21. */
+	static IConsoleVariable* GszCv = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.SezioniPiano"), 7, TEXT("Quante sezioni pronte compongono un piano (5-21)"), ECVF_Default);
+	TSet<FIntPoint> Attivi; { const int32 Nvol = FMath::Clamp(GszCv->GetInt(), 5, 21); FIntPoint C(2, 0); Attivi.Add(C);
+		for (int32 n = 0; n < 200 && C != FIntPoint(2, G - 1); n++) { FIntPoint N = C; const int32 R = FMath::RandRange(0, 9);
+			if (R < 3 && C.Y > 0 && C.Y < G - 1) N.X += FMath::RandBool() ? 1 : -1; else N.Y += 1;
+			if (N.Y == G - 1 && N.X != 2) N = FIntPoint(C.X + (C.X < 2 ? 1 : -1), C.Y);   /* l uscita e sempre in basso al centro */
+			if (!ValidoBase(N.X, N.Y)) continue; if (!Attivi.Contains(N) && Attivi.Num() + (G - 1 - N.Y) + FMath::Abs(2 - N.X) > Nvol) N = FIntPoint(C.X + FMath::Sign(2 - C.X) * (C.X != 2 ? 1 : 0), C.X != 2 ? C.Y : C.Y + 1);
+			if (!ValidoBase(N.X, N.Y)) continue; C = N; Attivi.Add(C); }
+		for (int32 n = 0; n < 400 && Attivi.Num() < Nvol; n++) { const TArray<FIntPoint> Ar = Attivi.Array(); const FIntPoint A = Ar[FMath::RandRange(0, Ar.Num() - 1)]; static const FIntPoint Dq[4] = { {0,-1},{1,0},{0,1},{-1,0} }; const FIntPoint N = A + Dq[FMath::RandRange(0, 3)];
+			if (ValidoBase(N.X, N.Y) && A.Y != G - 1) Attivi.Add(N); } }
+	auto Valido = [&](int32 gx, int32 gy) { return ValidoBase(gx, gy) && Attivi.Contains(FIntPoint(gx, gy)); };
+
 	// ruoli dei posti
 	TMap<FIntPoint, int32> Ruolo;   // 0 area, 1 accampamento, 2 uscita, 3 affaccio
 	const FIntPoint Start(2, 0), Fine(2, G - 1); Ruolo.Add(Start, 1); Ruolo.Add(Fine, 2);
 	TArray<FIntPoint> Liberi; for (int32 y = 0; y < G; y++) for (int32 x = 0; x < G; x++) if (Valido(x, y) && !Ruolo.Contains(FIntPoint(x, y))) Liberi.Add(FIntPoint(x, y));
-	for (int32 a = 0; a < 2 && Aff.Num() && Liberi.Num(); a++) { const int32 k = FMath::RandRange(0, Liberi.Num() - 1); Ruolo.Add(Liberi[k], 3); Liberi.RemoveAt(k); }
+	for (int32 a = 0; a < 1 && Aff.Num() && Liberi.Num(); a++) { const int32 k = FMath::RandRange(0, Liberi.Num() - 1); Ruolo.Add(Liberi[k], 3); Liberi.RemoveAt(k); }
 	for (const FIntPoint& Q : Liberi) Ruolo.Add(Q, 0);
 	// ordine di posa: dall'accampamento a onde
 	TArray<FIntPoint> Ordine; Ordine.Add(Start); for (int32 i = 0; i < Ordine.Num(); i++) { static const FIntPoint Dd[4] = { {0,-1},{1,0},{0,1},{-1,0} };
@@ -121,7 +136,7 @@ bool GolaSezioniPiano(TArray<uint8>& Map, TArray<uint8>& ZoneMap, TArray<FIntRec
 			Scava(A, d); Posti[A].Porte |= (1 << d); Posti[N].Porte |= (1 << ((d + 2) % 4)); Visti.Add(N); Coda.Add(N); Scavati++; bFatto = true; } if (bFatto) break; }
 		if (!bFatto) break; }
 	// anelli: qualche strettoia in piu tra vicini gia raggiungibili ma non collegati, per non avere un percorso unico
-	for (int32 k = 0; k < 3; k++) { const FIntPoint A = Ordine[FMath::RandRange(0, Ordine.Num() - 1)]; const int32 d = FMath::RandRange(0, 3); const FIntPoint N = A + DirV[d];
+	for (int32 k = 0; k < 2; k++) { const FIntPoint A = Ordine[FMath::RandRange(0, Ordine.Num() - 1)]; const int32 d = FMath::RandRange(0, 3); const FIntPoint N = A + DirV[d];
 		if (Valido(N.X, N.Y) && !Aperto(A, d)) { Scava(A, d); Posti[A].Porte |= (1 << d); Posti[N].Porte |= (1 << ((d + 2) % 4)); Scavati++; } }
 	FString Nomi; for (const FIntPoint& Q : Seq) Nomi += (*Tutte)[Posti[Q].S].Nome + TEXT(" / ");
 	UE_LOG(LogTemp, Log, TEXT("[SEZIONI] piano %d: %d sezioni, %d strettoie scavate: %s"), F, Seq.Num(), Scavati, *Nomi);

@@ -70,7 +70,7 @@ void GolaPgVesti(AGolaCharacter* C)
 	USkeletalMeshComponent* Ks = GpgMetti(C, TEXT("Sopracciglia"), FString(TEXT("Sopr_")) + Sop[FMath::Clamp(L.Sopracciglia, 0, 4)]);
 	USkeletalMeshComponent* Kb = GpgMetti(C, TEXT("Barba"), L.Barba == 1 || L.Barba == 4 ? TEXT("Barba_vikingbeard") : L.Barba == 2 ? TEXT("Barba_vikingmoustache") : L.Barba == 3 ? TEXT("Barba_beardfaun") : TEXT(""));
 	USkeletalMeshComponent* Kf = GpgMetti(C, TEXT("Baffi"), L.Barba == 4 ? TEXT("Barba_vikingmoustache") : TEXT(""));
-	for (USkeletalMeshComponent* K : { Kc, Ks, Kb, Kf }) if (K) for (int32 i = 0; i < K->GetNumMaterials(); i++) if (UMaterialInstanceDynamic* D = GpgMid(K, i)) { D->SetVectorParameterValue("Tinta", L.CapelliColore * (K == Ks ? 0.8f : 1.f)); D->SetScalarParameterValue("Forza", K == Kc ? 1.7f : 1.5f); }
+	for (USkeletalMeshComponent* K : { Kc, Ks, Kb, Kf }) if (K) for (int32 i = 0; i < K->GetNumMaterials(); i++) if (UMaterialInstanceDynamic* D = GpgMid(K, i)) { D->SetVectorParameterValue("Tinta", L.CapelliColore * (K == Ks ? 0.8f : 1.f)); D->SetScalarParameterValue("Forza", K == Kc ? 2.6f : 2.0f); }
 	// vestiti per classe: sempre vestito
 	const bool bMaglia = C->Cls == EGolaClass::Spadaccino || C->Cls == EGolaClass::Scudiero;
 	if (C->GearMesh) { USkeletalMesh* Tr = LoadObject<USkeletalMesh>(nullptr, bMaglia ? TEXT("/Game/LaGola/Protagonista/SK_PG_Veste_Tunica.SK_PG_Veste_Tunica") : TEXT("/Game/LaGola/Protagonista/SK_PG_Veste_Maglione.SK_PG_Veste_Maglione"), nullptr, LOAD_NoWarn | LOAD_Quiet);
