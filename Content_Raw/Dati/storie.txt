@@ -2601,3 +2601,319 @@ dialogo fiorenzo
   - Portiamogliele. -> 2
 2. Fiorenzo lo stalliere: (Il giorno dopo, Garofano mangia mele selvatiche da un cesto con una lentezza solenne. Non sfonda più il recinto.) Si è calmato. Come se gli avessi portato la risposta. (Indica il campanaccio che hai preso al molo.) Quello tienilo tu. Lui ormai sa che Basilio non torna. Tu invece scendi: suonalo ogni tanto, laggiù. Magari Basilio lo sente.
   - Lo farò. -> fine {fine stalliere_mele affinita fiorenzo +25 voce "Nella grande stalla fuori dalle mura c'è un mulo grigio che non lavora più. Ogni mattina lo stalliere gli porta un cesto di mele selvatiche da un albero dietro una casa vuota. Il mulo le mangia guardando verso la Gola."}
+
+@storia gatta_tempio | La gatta delle offerte
+# Idea (23 nov): una gatta rossa ruba il pane delle offerte dal Tempio. Sorella Agnese vuole che smetta; seguendo le orme si scopre che lo porta a una bambina nascosta nelle fogne, figlia di un Discensore dato per morto. Scelta: dirlo al Tempio (che la prende in custodia) o tacere e aiutarla di nascosto.
+avvio giorno>=3 !flag gatta_tempio_fine
+comparsa agnese | Sorella Agnese | Umano_04_DonnaAnziana | tempio | 7-19
+comparsa lucia | Lucia | Umano_06_Ragazza | assente | 0-24
+
+@fase 1 | Al Tempio della Fiamma Vigile, una vecchia sorella insegue una gatta rossa con una scopa.
+dialogo agnese
+1. Sorella Agnese: (Ansima, la scopa alzata.) Rossa! Ladra! (Ti vede.) Scusa, figliolo. Quella bestia porta via il pane delle offerte da un mese. Un pane al giorno, sempre quello più grosso. Il Gran Lettore dice che è un segno. Io dico che è una gatta.
+  - Un gatto non mangia un pane intero. -> 2
+  - Vuoi che la scacci? -> 3
+2. Sorella Agnese: (Abbassa la scopa.) No. Non lo mangia. Lo trascina. L'ho vista correre verso la grata delle fogne con una pagnotta in bocca più grande della sua testa. (Si fa il segno della fiamma.) Chi mangia, laggiù?
+  - Lo scoprirò. -> 4
+3. Sorella Agnese: Scacciarla? È tornata tre volte dopo che il sagrestano l'ha chiusa in un sacco. È più testarda di me. Voglio sapere dove porta quel pane. Se è un nido di topi, lo bruciamo. Se è altro... decidi tu, ché io sono vecchia.
+  - La seguirò. -> 4
+4. Sorella Agnese: Esce sempre al tramonto, dalla finestrella della sacrestia. Le orme le lascia nella farina che spargo apposta. (Sorride, furba.) Non sono così vecchia.
+  - Al tramonto, allora. -> fine {fase 2}
+
+@fase 2 | Al tramonto, segui le orme della gatta rossa dal Tempio.
+quando ore 18-21 {orme lucia fogne messaggio "Nella farina sparsa sulla soglia della sacrestia ci sono impronte piccole e rotonde. Più avanti, sulla pietra, briciole di pane. Portano alla grata delle fogne, che qualcuno ha allargato piegando le sbarre."}
+quando vicino lucia 4 {messaggio "In una nicchia asciutta, sopra il canale, una bambina di otto o nove anni dorme su un mantello da Discensore troppo grande. La gatta rossa le sta raggomitolata sul petto. Accanto, mezza pagnotta del Tempio e una corda arrotolata con il nodo della Gilda." fase 3}
+
+@fase 3 | Parla con la bambina nascosta nelle fogne.
+dialogo lucia
+1. Lucia: (Si sveglia di colpo, stringe la gatta.) Non sono una ladra! È lei che lo porta. Io non gliel'ho insegnato. (Pausa.) Gliel'ho insegnato un po'.
+  - Chi sei? Perché vivi qui? -> 2
+2. Lucia: Lucia. Mio padre è Corrado della Gilda, rango C. È sceso a primavera e ha detto "tre settimane". (Conta sulle dita, poi smette.) Al Tempio prendono i bambini senza nessuno e gli tagliano i capelli e li fanno pregare. Se mi prendono, quando papà torna non mi trova.
+  - Il Tempio ti darebbe un letto. -> 3
+  - Nessuno ti porterà via. Ti aiuterò io. -> 4
+3. Lucia: (Stringe la gatta più forte.) E se papà torna? (Silenzio.) ...Rossa viene con me?
+  - Lo chiederò a Sorella Agnese. -> fine {fase 4 flag gatta_tempio}
+  - Hai ragione. Resta qui, ma non da sola. -> 4
+4. Lucia: (Ti guarda a lungo, poi tende la mano sporca.) Allora porta il pane tu, qualche volta. Rossa è vecchia. E se vedi papà laggiù... digli che sto alla grata dietro al Tempio. Lui la conosce.
+  - Promesso. -> fine {fase 4 flag gatta_segreto monete -10 voce "C'è chi dice di aver visto un Discensore lasciare ogni sera una pagnotta davanti alla grata delle fogne dietro il Tempio. La mattina dopo il pane non c'è più."}
+
+@fase 4 | Torna da Sorella Agnese al Tempio.
+dialogo agnese
+1. Sorella Agnese: Allora? Topi? Spiriti?
+  - [flag gatta_tempio] Una bambina. La figlia di un Discensore disperso. -> 2
+  - [flag gatta_segreto] Un nido di topi. La gatta li caccia. -> 3
+2. Sorella Agnese: (Lascia cadere la scopa.) Santa Fiamma. (Si siede sul gradino.) Va bene. Niente forbici, niente preghiere a forza: la prendo io, nella mia cella. E la gatta pure, che tanto ruberebbe lo stesso. (Si alza, rigida.) Ma il nome di suo padre lo scrivo sulla lavagna dei dispersi. Così chi scende lo cerca.
+  - Grazie, sorella. -> fine {fine gatta_salvata affinita agnese +20 oggetto "Corda di Corrado" voce "Al Tempio c'è una bambina che non ha mai voluto tagliarsi i capelli. Dorme nella cella della vecchia Agnese, con una gatta rossa. Sulla lavagna dei dispersi c'è un nome nuovo: Corrado, rango C."}
+3. Sorella Agnese: (Ti fissa, con gli occhi stretti.) Topi. (Lunga pausa.) Allora da domani lascio la finestrella aperta. I topi vanno cacciati. E un gatto che caccia deve mangiare. (Si volta.) Il pane più grosso, eh. Sempre quello.
+  - (Sorridi.) -> fine {fine gatta_taciuta affinita agnese +10}
+
+@battute agnese
+[esito gatta_tempio=gatta_salvata] Lucia ha imparato a leggere in tre settimane. Legge la lavagna dei dispersi ogni mattina, ad alta voce, tutti i nomi. Anche quelli vecchi.
+[esito gatta_tempio=gatta_taciuta] Il pane delle offerte continua a sparire. Il Gran Lettore parla di miracolo. Io sto zitta. Mi piacciono i miracoli che mangiano.
+
+@storia registro_usuraio | Il registro di Mastro Tibalde
+# Idea (23 nov): un usuraio dei Bassifondi tiene un registro dei debiti di metà Soglia. Furtivo al magazzino del sale di notte. Scelta morale: bruciarlo (liberi tutti, ma niente prestiti in inverno), restituirlo con un patto, o tenerlo (potere su chi è scritto dentro).
+avvio piano>=3 giorno>=4 !flag registro_usuraio_fine
+comparsa nedda | Nedda la cardatrice | Umano_02_DonnaAdulta | bassifondi | 8-20
+comparsa tibalde | Mastro Tibalde | Umano_03_UomoAnziano | mercato | 9-18
+
+@fase 1 | Nei Bassifondi, una donna con le mani rovinate dalla lana ti ferma.
+dialogo nedda
+1. Nedda la cardatrice: Tu scendi, vero? Quelli che scendono non hanno paura di niente. (Abbassa la voce.) Mastro Tibalde presta soldi a tutti qui sotto. Al dieci per cento a settimana. Chi non paga, lui manda i suoi a prendersi le porte di casa. Le porte, capisci? D'inverno.
+  - Cosa vuoi da me? -> 2
+2. Nedda la cardatrice: Ha un registro. Un libro nero con dentro tutti i nomi, tutti i debiti, tutti i pegni. Senza il libro non si ricorda di niente: è vecchio e beve. Lo tiene la notte nel magazzino del sale, sotto la bilancia grande. Ci sono due guardie, ma dormono.
+  - Rubare è un crimine. -> 3
+  - Lo prenderò. -> 4
+3. Nedda la cardatrice: (Ride, amara.) Anche togliere le porte d'inverno. Solo che quello lo fa uno che ha i soldi. (Si stringe nello scialle.) Pensaci. Mio figlio ha la tosse.
+  - Lo prenderò. -> 4
+  - No. -> fine {fine registro_rifiutato}
+4. Nedda la cardatrice: Di notte. Senza farti vedere: se ti prendono, dicono che sei uno dei nostri e ci bruciano le baracche.
+  - Di notte. -> fine {fase 2}
+
+@fase 2 | Entra di notte nel magazzino del sale senza farti vedere e prendi il registro.
+quando luogo magazzino_sale ore 22-4 {furtivo magazzino_sale 2}
+quando furtivo riuscito {messaggio "Sotto la bilancia grande, avvolto in una tela cerata, c'è un libro rilegato in cuoio nero, gonfio di pagine. Centinaia di nomi, con accanto cifre, date e pegni: una porta, un anello, una mula. In fondo, una pagina con il nome di Tibalde stesso: un debito con la Gilda, enorme, mai pagato." oggetto "Registro di Tibalde" flag registro_preso fase 3}
+quando furtivo scoperto {crimine furto 1 messaggio "Una lanterna si alza. Ladro! Scappi tra i sacchi di sale. Il registro resta sotto la bilancia." fase 3}
+
+@fase 3 | Decidi cosa fare del registro di Mastro Tibalde.
+dialogo nedda
+1. Nedda la cardatrice: (Ti vede arrivare e si alza di scatto.) Allora?
+  - [flag registro_preso] Ce l'ho. Lo bruciamo, qui, davanti a tutti. -> 2
+  - [flag registro_preso] Lo riporto a Tibalde. In cambio niente più porte strappate. -> 3
+  - [flag registro_preso] Lo tengo io. Tibalde farà quello che dico. -> 4
+  - Mi hanno scoperto. -> 5
+2. Nedda la cardatrice: (Il fuoco prende la carta vecchia in un attimo. La gente dei Bassifondi esce dalle baracche e guarda in silenzio. Qualcuno piange. Qualcuno ride.) Domani Tibalde non saprà chi gli deve cosa. (Poi, piano.) E quest'inverno nessuno ci presterà più un soldo. Lo sappiamo. Ma almeno le porte restano.
+  - Le porte restano. -> fine {fine registro_bruciato rep umani +5 affinita nedda +30 prezzi mercato +5% voce "Nei Bassifondi hanno bruciato un libro nero in mezzo alla strada. Mastro Tibalde gira ubriaco per il mercato chiedendo a tutti quanto gli devono. Nessuno se lo ricorda."}
+3. Nedda la cardatrice: (Ti guarda come se l'avessi tradita. Poi capisce.) Al vecchio serve il libro. Ma senza porte strappate. (Annuisce piano.) È meno di quanto speravo. È più di quanto avevamo.
+  - È un inizio. -> fine {fine registro_patto affinita nedda +10 affinita tibalde +15 onore +5}
+4. Nedda la cardatrice: (Indietreggia.) Allora sei come lui. Peggio: lui almeno i soldi li presta. (Si volta.) Il mio nome è a pagina quaranta. Fai quello che vuoi.
+  - (Tieni il libro.) -> fine {fine registro_tenuto affinita nedda -30 gola +3 monete +200}
+5. Nedda la cardatrice: (Impallidisce.) Ti hanno visto in faccia? (Non aspetta la risposta.) Allora sta' lontano dai Bassifondi per un po'. Per noi e per te.
+  - Mi dispiace. -> fine {fine registro_fallito affinita nedda -10}
+
+@battute tibalde
+[esito registro_usuraio=registro_bruciato] (Ti fissa con gli occhi rossi.) Trent'anni di conti. In fumo. Sai qual è la cosa buffa? Adesso dormo. Per la prima volta in trent'anni, dormo.
+[esito registro_usuraio=registro_patto] Il libro è tornato al suo posto. Le porte restano sui cardini. (Sputa.) Gli affari vanno peggio. La coscienza... non ne avevo, prima. Ora fa un rumore strano.
+
+@storia corda_vecchia | La corda del vecchio Remo
+# Idea (23 nov): un Discensore anziano e ritirato ha una corda intrecciata coi capelli della moglie morta. La darà solo a chi lo batte in un duello di bastone sulle mura (non mortale). Se vinci, scegli se prenderla o lasciarla a lui (in cambio, un segreto sul piano 12).
+avvio piano>=5 !flag corda_vecchia_fine
+comparsa remo | Remo Mezzanotte | Umano_03_UomoAnziano | mura | 6-11
+
+@fase 1 | Sulle mura, all'alba, un vecchio si allena con un bastone contro un palo.
+dialogo remo
+1. Remo Mezzanotte: (Colpisce il palo tre volte, poi si appoggia al bastone, senza fiato.) Settant'anni. Ventidue discese oltre il ventesimo piano. Mi chiamavano Mezzanotte perché tornavo sempre a quell'ora, quando gli altri mi avevano già pianto. (Ti squadra.) Sei arrivato al quinto. Non male, per uno con quelle spalle.
+  - Cosa porti al collo? -> 2
+2. Remo Mezzanotte: (Tocca una matassa di corda sottile, scura, lucida.) Questa? La corda con cui sono sempre risalito. Mia moglie Ada l'ha intrecciata coi suoi capelli, mischiati alla canapa. Diceva che così, se mi cascava la presa, mi teneva lei. (Pausa.) Ada è morta d'inverno. La corda no.
+  - Perché me lo dici? -> 3
+3. Remo Mezzanotte: Perché non scenderò più, e una corda che non scende marcisce. La darò a chi mi batte. Non con la spada: col bastone, qui, sulle mura, come si faceva da ragazzi. Il primo che va a terra perde.
+  - Accetto. -> fine {fase 2}
+  - Non ti batterei mai, vecchio. -> 4
+4. Remo Mezzanotte: (Ride, e la risata gli diventa tosse.) Lo dicono tutti. Poi va a finire che ti batto io. Torna quando ti senti meno gentile.
+  - Tornerò. -> fine {fase 2}
+
+@fase 2 | Batti Remo Mezzanotte nel duello di bastone sulle mura.
+quando vicino remo 3 {duello remo bastone}
+quando duello vinto bastone {fase 3}
+quando duello perso bastone {messaggio "Ti ritrovi seduto sulle pietre, il bastone a due passi. Remo ti tende la mano: Ada ti avrebbe dato un'altra possibilità. Torna domani."}
+
+@fase 3 | Parla con Remo dopo averlo battuto.
+dialogo remo
+1. Remo Mezzanotte: (Seduto sul parapetto, si massaggia il polso. Sorride.) Bel colpo. Basso, sul ginocchio. Ada diceva sempre che ero lento a scendere di guardia. (Si toglie la corda dal collo e te la porge.) Tienila. È tua.
+  - La prendo. Scenderà con me. -> 2
+  - Tienila tu. È di Ada, non mia. -> 3
+2. Remo Mezzanotte: (Ti guarda legarla alla cintura.) Quando sei appeso e non sai più se tenere o mollare, tieni. È tutto quello che ti posso insegnare. (Si alza.) Torno a casa. Mi è venuta voglia di dormire.
+  - Grazie, Remo. -> fine {fine corda_presa oggetto "Corda di Ada" affinita remo +20 voce "Il vecchio Remo Mezzanotte non si allena più sulle mura. Dice che la sua corda è scesa di nuovo, legata alla cintura di qualcun altro."}
+3. Remo Mezzanotte: (Resta immobile a lungo, la corda in mano. Poi se la rimette al collo.) Non sei uno sciocco. (Si alza, ti dà una pacca sulla spalla.) Allora prendi questo, almeno: al dodicesimo piano c'è una cengia che nessuna mappa segna. Ci ho dormito sette volte. Ci si sta asciutti. Ho lasciato segni col gesso.
+  - La cercherò. -> fine {fine corda_lasciata affinita remo +40 onore +10 segno remo_cengia 5}
+
+@battute remo
+[esito corda_vecchia=corda_presa] Com'è, la corda? Tiene? (Annuisce prima che tu risponda.) Tiene.
+[esito corda_vecchia=corda_lasciata] Ogni mattina faccio un nodo e lo disfo. Così la corda non si dimentica come si fa.
+
+# ---- EVENTI DI STRADA (23 nov sera) ----
+
+@evento micio_campanile | tempio | 8-18 | 0.10 | giorno>=2 ripeti 8
+comparsa chierichetto | un chierichetto | Umano_05_Ragazzo | tempio | 0-24
+# Un gattino è salito sul campanile del Tempio e miagola da ore. Il chierichetto non può salire: è proibito durante la funzione.
+quando inizio {folla tempio chierichetto 5 messaggio "Dal campanile del Tempio arriva un miagolio sottile e continuo. Sul cornicione, sotto la campana, un gattino grigio non sa più come scendere."}
+dialogo chierichetto
+1. Il chierichetto: È lì da stamattina. Se suonano il vespro con lui sotto, la campana lo fa cadere di paura. Io non posso salire durante la funzione: il Gran Lettore mi frusta. Tu sì. Tu non sei del Tempio.
+  - (Sali sulla scala del campanile e lo prendi.) -> fine {onore +2 affinita agnese +5 voce "Ieri un Discensore è salito sul campanile del Tempio durante la funzione. È sceso con un gattino in mano e ventiquattro occhi addosso."}
+  - (Gli dai il tuo mantello da tenere teso sotto il cornicione.) Salta, piccolo. -> fine {onore +1 messaggio "Il gattino esita, poi si lascia cadere. Il mantello lo prende. Il chierichetto ride per la prima volta da quando lo vedi."}
+  - Prima o poi scende. I gatti scendono sempre. -> fine
+
+@evento camicia_lavatoio | lavatoio | 7-12 | 0.08 | piano>=6 ripeti 12
+comparsa lavandaia_g | Gemma la lavandaia | Umano_02_DonnaAdulta | lavatoio | 0-24
+# Al lavatoio arriva, portata dal rigagnolo che sale dalla Gola, una camicia da Discensore col nome cucito sul colletto.
+quando inizio {folla lavatoio lavandaia_g 6 messaggio "Al lavatoio le donne hanno smesso di battere i panni. Nella vasca galleggia una camicia di tela grezza, scolorita, con un nome ricamato in rosso sul colletto."}
+dialogo lavandaia_g
+1. Gemma la lavandaia: L'acqua del lavatoio viene da una sorgente che sale dalla Gola. Ogni tanto porta su qualcosa. Una scarpa, un fischietto. Questa ha un nome: TEODORO, e un numero, 31. (Ti guarda.) Il trentuno è un piano?
+  - È un piano, sì. Portiamola alla Gilda. -> fine {rep Umani +1 voce "Alla lavagna dei dispersi della Gilda hanno appeso una camicia. Sotto c'è scritto: trovata al lavatoio, piano 31. Qualcuno l'ha riconosciuta."}
+  - Tienila tu. Lavala e appendila al sole. -> fine {messaggio "Gemma la sciacqua con cura, come se fosse ancora addosso a qualcuno, e la stende sulla corda più alta. Per tutto il giorno nessuno ci appende niente accanto."}
+  - (La strizzi e te la porti via. Il trentesimo piano lo raggiungerai anche tu.) -> fine {oggetto "Camicia di Teodoro" gola +1}
+
+@evento gabbia_vuota | argano | 7-20 | 0.06 | piano>=10 ripeti 14
+comparsa scrivano_gilda | lo scrivano della Gilda | Umano_03_UomoAnziano | argano | 0-24
+# La gabbia del molo risale vuota, con la fune di sicurezza tagliata di netto. Serve un testimone che firmi il verbale: "incidente" o "taglio".
+quando inizio {folla argano scrivano_gilda 7 messaggio "L'argano si ferma con uno scossone. La gabbia risale dal buio vuota, il portello aperto. La fune di sicurezza pende tagliata di netto, non sfilacciata."}
+dialogo scrivano_gilda
+1. Lo scrivano della Gilda: (Ha già la penna intinta.) Serve un testimone che non sia della squadra. Tu. Firmi qui: "fune consumata, incidente". Così la Gilda paga le vedove e nessuno fa domande. Se scrivi "taglio", parte un'inchiesta, la squadra viene sospesa, e le vedove aspettano un anno.
+  - (Firmi: incidente.) -> fine {monete +20 onore -3 voce "La gabbia del molo è risalita vuota ieri. Verbale: incidente. Le vedove sono state pagate in giornata."}
+  - (Scrivi: fune tagliata.) -> fine {onore +5 rep Umani -1 flag gabbia_tagliata voce "Qualcuno ha scritto 'taglio' sul verbale della gabbia vuota. La squadra di Ferro è sospesa. Le vedove aspettano."}
+  - Non firmo niente. Non ho visto la discesa. -> fine {messaggio "Lo scrivano sbuffa e cerca un altro testimone. Lo trova in meno di un minuto."}
+
+@evento cantastorie | piazza | 19-23 | 0.08 | piano>=8 giorno>=5 ripeti 10
+comparsa cantastorie | Fosco il cantastorie | Umano_01_UomoAdulto | piazza | 0-24
+# Un cantastorie racconta in piazza la TUA discesa, gonfiandola. Puoi correggerlo, lasciarlo fare o aggiungere tu qualcosa.
+quando inizio {folla piazza cantastorie 12 messaggio "In piazza, in piedi su una botte, un uomo col liuto racconta di un Discensore che ha strangolato un padrone a mani nude. Ti accorgi che parla di te."}
+dialogo cantastorie
+1. Fosco il cantastorie: ...e con la sola mano sinistra, signori, perché la destra reggeva la lanterna! (Ti vede, si illumina.) Eccolo! L'eroe in persona! Diglielo tu, amico: com'è andata davvero?
+  - Non è andata così. Ho avuto paura, ho avuto fortuna, e sono tornato. -> fine {onore +4 rep Umani +1 messaggio "La folla resta in silenzio un momento. Poi un vecchio Discensore in fondo annuisce lentamente e alza il boccale verso di te."}
+  - (Sorridi e alzi la mano sinistra.) -> fine {monete +15 gola +1 voce "In piazza si canta del Discensore che strangola i padroni con la mano sinistra. Il cantastorie divide i soldi con lui."}
+  - (Sali sulla botte.) E non avete sentito il resto... -> fine {onore -2 rep Umani +2 voce "Ieri sera un Discensore è salito sulla botte del cantastorie e ha raccontato per un'ora. Metà era vera. Nessuno sa quale metà."}
+
+@storia cancellanomi | Chi cancella i nomi
+# Idea (23 nov sera): di notte qualcuno cancella nomi dalla lavagna dei dispersi della Gilda. Lo si pedina fino a casa: è un vecchio contabile della Gilda,
+# pagato per far "ritrovare morti" i dispersi delle famiglie che hanno debiti (così la Gilda non paga le vedove e pignora). Scelta: denunciarlo al Maestro, ricattarlo, o farlo smettere da solo.
+avvio piano>=4 giorno>=3 !flag cancellanomi_fine
+comparsa anselmo | Anselmo il contabile | Umano_03_UomoAnziano | gilda | 22-3
+
+@fase 1 | Alla Gilda, la mattina, mancano nomi dalla lavagna dei dispersi.
+quando luogo gilda ore 7-11 {messaggio "Davanti alla lavagna dei dispersi una donna piange: il nome di suo marito non c'è più. Al suo posto, una riga di gesso cancellata col pollice. Un garzone dice che succede ogni tanto, di notte. Nessuno sa chi sia." fase 2}
+
+@fase 2 | Di notte, aspetta alla Gilda chi cancella i nomi e seguilo senza farti vedere.
+quando luogo gilda ore 22-3 {messaggio "Un vecchio curvo, mantello della Gilda, si ferma davanti alla lavagna. Controlla un foglietto, passa il pollice su un nome, poi un altro. Se ne va verso la città bassa. Seguilo." pedina anselmo bassifondi 800}
+quando pedina anselmo bassifondi 800 {fase 3}
+quando perso anselmo {messaggio "Il vecchio svolta in un vicolo e sparisce. Tornerà: la lavagna è lunga." rimanda togli stof:cancellanomi=2}
+
+@fase 3 | Il vecchio entra in una casupola dei Bassifondi. Affrontalo.
+dialogo anselmo
+1. Anselmo il contabile: (Ha un lume sul tavolo e un registro aperto. Non si spaventa: è stanco.) Il garzone della lavagna, vero? No. Tu sei uno che scende. Peggio. (Si siede.) Sì, li cancello. Ogni nome cancellato è un disperso dichiarato morto. Un morto con debiti: la Gilda pignora la casa e alla vedova non dà niente. Un disperso vivo, invece, costa: la Gilda deve tenergli il posto e pagare la famiglia.
+  - Chi ti paga per farlo? -> 2
+  - E tu dormi la notte? -> 3
+2. Anselmo il contabile: Nessuno, direttamente. Un ordine a voce, dieci anni fa, dal vecchio tesoriere. Il tesoriere è morto. L'ordine no. Ogni mese arriva un foglietto senza firma con i nomi. Io cancello. In cambio la Gilda non guarda i miei, di debiti.
+  - (Continua.) -> 3
+3. Anselmo il contabile: (Ride senza allegria.) Dormo. È questo che mi fa paura. (Ti porge il foglietto di questo mese: sei nomi.) Fai tu. Sono vecchio.
+  - Vieni con me dal Maestro della Gilda. Racconterai tutto. -> 4
+  - Da domani i nomi li riscrivi. Tutti. E i foglietti li porti a me. -> 5
+  - (Prendi il foglietto.) Questo vale soldi, per chi sa a chi mostrarlo. -> 6
+4. Anselmo il contabile: (Si alza piano, prende il mantello.) Andiamo prima che cambi idea. (Sulla porta.) Mi toglieranno il posto. Forse la mano. Ma i nomi torneranno su.
+  - (Continua.) -> fine {fine cancellanomi_denunciato rep Umani +3 onore +8 voce "Alla Gilda è scoppiato uno scandalo: per dieci anni qualcuno ha cancellato i nomi dei dispersi indebitati. Il vecchio Anselmo è in cella. Sulla lavagna sono tornati quarantadue nomi."}
+5. Anselmo il contabile: (Ti guarda a lungo.) Riscriverli. Di notte, come li ho cancellati. (Annuisce.) Sì. Questo lo so fare. E quando arriverà il prossimo foglietto, lo porto a te. Così tu sai chi lo scrive.
+  - (Continua.) -> fine {fine cancellanomi_redento onore +5 affinita anselmo +20 flag foglietti_anselmo voce "Sulla lavagna dei dispersi della Gilda, di notte, qualcuno riscrive i nomi cancellati. Con una calligrafia da contabile, piccola e ordinata."}
+6. Anselmo il contabile: (Impallidisce, poi sorride amaro.) Allora siamo in due. (Si risiede davanti al registro.) Vai, vai. Io cancello, tu incassi. La Gola non si lamenta.
+  - (Continua.) -> fine {fine cancellanomi_ricatto monete +150 gola +4 onore -8 voce "Dicono che un Discensore abbia trovato chi cancella i nomi dei dispersi. Dicono che si sia fatto pagare per stare zitto."}
+
+@battute anselmo
+[esito cancellanomi=cancellanomi_redento] Stanotte ne ho riscritti undici. La mano trema meno di quando li cancellavo. Strano, no?
+
+@storia anello_fonte | L'anello alla fonte del settimo
+# Idea (23 nov sera): una sposa promessa di Soglia ha perso il fidanzato, Discensore, al settimo piano: le ha mandato su con l'ultima gabbia un biglietto, "l'anello è alla fonte". Va cercato accanto alla fonte del piano 7.
+# Il finale cambia secondo cosa si fa dell'anello: dato a lei, venduto, o rimesso dov'era (lei ha scelto di aspettarlo e non vuole la prova che è morto).
+avvio piano>=6 !flag anello_fonte_fine
+comparsa marta | Marta la merlettaia | Umano_06_Ragazza | mercato | 9-18
+
+@fase 1 | Al mercato una ragazza vende merletti con un biglietto stretto in mano.
+dialogo marta
+1. Marta la merlettaia: (Ha il biglietto consumato a forza di aprirlo e chiuderlo.) Scusa. Tu scendi oltre il quinto? Ivo, il mio... il mio fidanzato, ha mandato questo con l'ultima gabbia, tre mesi fa. (Leggi: "Settimo. L'anello è alla fonte. Se non torno, non aspettarmi. Ivo.") Non so cosa voglia dire. Non so se voglio saperlo.
+  - Vuoi che lo cerchi? -> 2
+2. Marta la merlettaia: (Stringe il biglietto.) Sì. No. (Respira.) Sì. Se lo trovi, vuol dire che l'ha lasciato lì apposta. Che sapeva. (Ti guarda.) Portamelo e decido io cosa farne. Non decidere tu.
+  - Te lo porterò. -> fine {fase 2}
+
+@fase 2 | Piano 7: cerca l'anello accanto alla fonte.
+quando piano 7 {nascondi anello_ivo vicino fonte}
+quando trovato anello_ivo {oggetto "Anello di Ivo" messaggio "Sul bordo della fonte, incastrato tra due pietre, un anello di ferro battuto con dentro inciso: MARTA, SEMPRE. Accanto, con il gesso, una data e un segno: una freccia che punta in basso." fase 3}
+
+@fase 3 | Riporta l'anello di Ivo a Marta, al mercato.
+dialogo marta
+1. Marta la merlettaia: (Vede l'anello e smette di respirare per un momento.) Allora l'ha lasciato. (Lo prende, lo gira tra le dita.) La freccia in basso. Non è morto lì. È sceso. Più giù.
+  - Forse è ancora vivo, laggiù. -> 2
+  - Mi dispiace, Marta. -> 3
+2. Marta la merlettaia: (Si infila l'anello al pollice: è troppo grande per l'anulare.) Allora lo porto io finché non torna. E se non torna... (Sorride, con gli occhi lucidi.) Lo porto lo stesso. Prendi questo. (Ti dà un merletto bianco.) Legalo alla corda. Se lo vedi, laggiù, lo riconoscerà.
+  - (Continua.) -> fine {fine anello_speranza affinita marta +25 oggetto "Merletto di Marta" voce "La merlettaia del mercato porta al pollice un anello da uomo. Dice che è in prestito."}
+3. Marta la merlettaia: (Chiude la mano sull'anello.) Grazie di averlo portato su. (Pausa.) Da domani faccio merletti neri. Per un anno. Poi vediamo.
+  - (Continua.) -> fine {fine anello_lutto affinita marta +15 voce "La merlettaia del mercato fa solo merletti neri, adesso. Si vendono più di quelli bianchi."}
+
+# ---- INCONTRI PER BIOMA, terza serie (23 nov sera): uno per strato ----
+
+@evento cripte_sartoria_sale | piano | 0-24 | 0.2 | qui>=2 qui<=10
+comparsa sarto_sale | il sarto di sale | Umano_03_UomoAnziano | piano_lontano | 0-24
+quando inizio {messaggio "In una nicchia, un vecchio cuce con un ago di osso un vestito bianco e rigido. Il filo è sale filato. Il vestito ha la tua taglia."}
+dialogo sarto_sale
+1. Il sarto di sale: Fermo, fermo, che prendo le misure. (Non ha metro: ti guarda e basta.) Tutti quelli che passano di qui, prima o poi, si dimenticano chi sono. Allora io gli cucio un vestito con il loro nome dentro. Così almeno il vestito si ricorda. Vuoi il tuo?
+  - Sì. Cucilo. -> 2
+  - Io non dimenticherò. -> 3
+2. Il sarto di sale: (Cuce in fretta, mormorando il tuo nome a ogni punto.) Ecco. Non indossarlo: si scioglie. Tienilo piegato. Il giorno che non ti ricorderai come ti chiami, aprilo.
+  - (Prendi il vestito piegato.) -> fine {oggetto "Vestito di sale col tuo nome" gola -1}
+3. Il sarto di sale: (Sorride con le gengive bianche.) Lo dicevo anch'io. (Indica una pila di vestiti rigidi nell'ombra.) Quello in fondo è il mio. Non ricordo più cosa c'è scritto dentro. Non ho il coraggio di aprirlo.
+  - (Lo apri tu e gli leggi il nome.) -> fine {onore +3 messaggio "Dentro c'è scritto TOBIA. Il vecchio ripete il nome tre volte, poi si rimette a cucire, più dritto di prima."}
+  - (Lo lasci stare.) -> fine
+
+@evento bosco_pioggia_in_su | piano | 0-24 | 0.15 | qui>=11 qui<=20
+quando inizio {messaggio "Comincia a piovere verso l'alto. Le gocce si staccano dal terreno e salgono verso le radici del soffitto. Dove cadono... dove salgono, le foglie si aprono come mani." timer pioggia_su 25}
+quando timer pioggia_su finito {messaggio "La pioggia smette. Sul soffitto, tra le radici, sono sbocciati fiori pallidi che prima non c'erano. Uno si stacca e cade dritto nella tua mano: profuma di terra bagnata." materiale "Fiore della pioggia rovescia" +1 fine visto}
+
+@evento lago_barcaiolo_muto | piano | 0-24 | 0.2 | qui>=21 qui<=30
+comparsa barcaiolo | il barcaiolo muto | Umano_01_UomoAdulto | piano_lontano | 0-24
+quando inizio {messaggio "Una barca nera è ferma su una pozza troppo piccola per contenerla. Il barcaiolo ha le labbra cucite con lo spago. Tende la mano aperta verso di te."}
+dialogo barcaiolo
+1. Il barcaiolo muto: (Non parla. Indica la mano tesa, poi l'acqua, poi il fondo che non si vede.)
+  - [monete>=10] (Gli dai una moneta.) -> 2
+  - (Gli tagli lo spago delle labbra.) -> 3
+  - (Te ne vai.) -> fine
+2. Il barcaiolo muto: (Stringe la moneta, la lascia cadere nell'acqua. Dalla pozza sale una bolla con dentro una voce: la voce di qualcuno che conosci, che dice solo "sto bene".) (Il barcaiolo china la testa: è il resto.)
+  - (...) -> fine {monete -10 gola -1}
+3. Il barcaiolo muto: (Apre la bocca. Esce acqua, tanta acqua, per un minuto intero. Poi, con la voce rauca:) Grazie. Erano trent'anni che non dicevo a nessuno di non salire sulla mia barca. Non salire sulla mia barca.
+  - Non ci salirò. -> fine {onore +2 flag barcaiolo_libero}
+
+@evento caldera_ombra_calda | piano | 0-24 | 0.2 | qui>=31 qui<=40
+quando inizio {messaggio "Sulla neve c'è un'ombra di uomo, senza nessun uomo sopra. L'ombra è calda: la neve attorno si scioglie. Si muove quando ti muovi tu, ma in ritardo, come chi ha freddo." timer ombra_calda 40}
+quando timer ombra_calda finito {messaggio "L'ombra si sdraia accanto alla tua e ci resta, come per scaldarsi. Quando riparti, la neve dove era stesa resta sciolta: una forma d'uomo d'acqua scura. Per il resto del piano, il freddo morde meno." flag ombra_calda_piano fine visto}
+
+@evento mare_conchiglia_nomi | piano | 0-24 | 0.2 | qui>=41 qui<=50
+quando inizio {nascondi conchiglia_nomi vicino acqua messaggio "Da qualche parte vicino all'acqua sepolta senti una voce che recita nomi, uno dopo l'altro, senza respirare."}
+quando trovato conchiglia_nomi {messaggio "Una conchiglia grande come un elmo. Dentro, una voce recita i nomi dei Discensori morti nel Mare Sepolto, in ordine. Ascolti finché arriva un nome che conosci. Poi la conchiglia tace, come per rispetto." oggetto "Conchiglia dei nomi" fine visto}
+
+@evento pietra_statua_mano | piano | 0-24 | 0.2 | qui>=51 qui<=60
+comparsa statua_viva | la statua con la mano tesa | Umano_01_UomoAdulto | piano_lontano | 0-24
+quando inizio {messaggio "Una statua di Discensore, di pietra grigia, ha la mano tesa verso un pozzo. Il petto della statua si alza e si abbassa, piano. Respira."}
+dialogo statua_viva
+1. La statua con la mano tesa: (La voce viene da dentro la pietra, lentissima.) Mio... figlio... è... caduto... lì. Ho... teso... la mano. Sono... rimasto... così. Quanto... tempo...?
+  - Molto tempo. Puoi abbassare la mano. -> 2
+  - (Guardi nel pozzo.) -> 3
+2. La statua con la mano tesa: (La pietra scricchiola. Il braccio si abbassa di un dito, poi si ferma.) Non... posso. Se... la abbasso... smetto... di aspettarlo.
+  - (Gli lasci la tua corda legata al polso, che penda nel pozzo.) -> fine {onore +4 messaggio "La corda scende nel buio del pozzo. Dopo un po' senti che qualcosa, laggiù, la tocca. La statua sorride, con la pietra."}
+  - (Te ne vai.) -> fine
+3. La statua con la mano tesa: (In fondo al pozzo, lontanissima, un'altra statua piccola tende la mano verso l'alto.)
+  - (Lo dici al padre.) -> fine {gola -2 messaggio "Per un lungo momento la statua non respira. Poi respira più forte, come chi piange senza voce."}
+
+@evento sole_mercante_ombre | piano | 0-24 | 0.15 | qui>=61 qui<=70
+comparsa mercante_ombre | il mercante di ombre | Umano_01_UomoAdulto | piano_lontano | 0-24
+quando inizio {messaggio "Un banco di legno in mezzo alla luce nera. Sopra, piegate come lenzuola, ombre di persone. Il mercante non ha ombra."}
+dialogo mercante_ombre
+1. Il mercante di ombre: Ombre usate, in buono stato! Questa era di un soldato, cammina dritta. Questa di una ballerina, un po' sgualcita. La tua... (la guarda, si lecca le labbra) ...la tua la pagherei bene. Senza ombra, quaggiù, non ti vede nessuno. Nemmeno i padroni.
+  - Quanto? -> 2
+  - Non è in vendita. -> fine
+2. Il mercante di ombre: Trecento monete. E la riavrai quando risali al sole vero, garantito. (Pausa.) Quasi sempre.
+  - (Vendi l'ombra.) -> fine {monete +300 gola +3 flag senza_ombra messaggio "Il mercante arrotola la tua ombra come un tappeto. Ti senti leggero e sbagliato, come una parola scritta male."}
+  - No. Mi piace essere visto. -> fine {onore +1}
+
+@evento tempo_lettera_futura | piano | 0-24 | 0.2 | qui>=71 qui<=80
+quando inizio {messaggio "Su una roccia c'è una lettera sigillata col tuo sigillo, la ceralacca ancora calda. Sull'indirizzo, la tua calligrafia; la data è di tra quattro anni. Dentro: Non scendere al novantesimo per quella ragione. Scendi per l'altra. Lo capirai. Saluta Maud. Non è firmata. Non serve." oggetto "Lettera di te stesso" flag lettera_futura fine visto}
+
+@evento ventre_digiuno | piano | 0-24 | 0.2 | qui>=81 qui<=90
+comparsa digiunatore | il digiunatore | Umano_03_UomoAnziano | piano_lontano | 0-24
+quando inizio {messaggio "In mezzo alla carne viva delle pareti, un vecchio magrissimo sta seduto a gambe incrociate. Davanti a lui, intatto, un piatto di pane."}
+dialogo digiunatore
+1. Il digiunatore: Il Ventre mangia tutto quello che cade qui. Me no. Sono quarant'anni che non mangio, e lui non sa da che parte cominciare. (Indica il pane.) Me lo offre ogni mattina. Se lo mangio, sono suo.
+  - Allora non mangiarlo. -> 2
+  - Hai fame? -> 3
+2. Il digiunatore: Non lo mangio. (Ti guarda.) Ma tu, quando hai fame quaggiù, ricordati: ogni boccone che il Ventre ti offre ha un amo dentro. Mangia solo quello che porti da sopra.
+  - (Lo ringrazi.) -> fine {flag consiglio_digiuno}
+3. Il digiunatore: (Ride, e la risata gli scuote le ossa.) Da quarant'anni. È l'unica cosa che ho ancora di mio. (Pausa.) Hai del pane di Soglia? Non per mangiarlo. Solo per annusarlo.
+  - (Gli dai una razione.) -> fine {onore +3 gola -1 messaggio "Il vecchio annusa il pane a occhi chiusi, a lungo. Poi te lo ridà, intatto. Sorride come uno che ha appena cenato."}
+
+@evento bocca_eco_tuo_nome | piano | 0-24 | 0.15 | qui>=91 qui<=100
+quando inizio {messaggio "Dal fondo della Bocca qualcuno chiama il tuo nome. Non urla: lo dice piano, come una madre che sveglia un figlio. La voce sale da sotto i piedi." timer eco_nome 30}
+quando timer eco_nome finito {messaggio "La voce smette. Al suo posto, una risata di bambino, piccola, felice, che si allontana verso il basso. Abel. Per un momento, sei sicuro che sia Abel." flag abel_sentito fine visto}
