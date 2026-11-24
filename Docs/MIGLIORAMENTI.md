@@ -16,7 +16,7 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 6. Ogni voce chiusa va in commit. Ogni tanto mando a Brendon un prima/dopo.
 
 ## Corsia A — serve la RAM (in ordine)
-- [ ] Piano 40 (tana di Surtr, 24 nov notte): gli scatti non mostrano nessun affaccio (le tane hanno comunque gli affacci nell anello): fare una foto mirata su un affaccio per vedere il mare in fondo (GolaMareSotto). Telo bianco piatto che fluttua a sinistra del falò (scatto 12_piano1_sud, -fotopiano=40): capire cos è con -fotodiag.
+- [ ] Piano 40 (tana di Surtr, 24 nov notte): VERIFICATO (24 nov, -fotozonapiano=40 -fotozona=AFF,0,2500): in fondo agli affacci si vede il mare, un po piatto e grigio-blu (da rendere più vivo). Telo bianco piatto che fluttua a sinistra del falò (scatto 12_piano1_sud, -fotopiano=40): capire cos è con -fotodiag.
 - [ ] MARE SOPRA IL MARE (Brendon, 23 nov sera): nel Mare Sepolto (41-50) il cielo azzurro diventa il fondo del mare visto da sotto (superficie d acqua sul soffitto, luce ondulata, caustiche). Il piano sopra (40, fine della Caldera) ha una parte di mare vero (non tutto il piano): chi scende ritrova quel mare sul soffitto. Annegati (Coro, Annegata, Annegato Sospeso) nei biomi d acqua e di un blu cadaverico.
 - [ ] SUCCUBI E CORTIGIANE (Brendon, 23 nov sera): umane al 99%, molto attraenti, coda e cornine piccole aggiunte, abiti corti e scuri da cortigiana (outfit MetaHuman Leather Cat / Stockings da aggiungere dal launcher domattina con lui). NON il Vampire (resta solo la Strzyga). Sempre vestite.
 - [ ] Modelli scartati da Brendon (non cupi): Swamp goblin, Reptile, Skeleton Necromancer, Muscle Orc. Trovare alternative cupe e realistiche per goblin e scheletri.
