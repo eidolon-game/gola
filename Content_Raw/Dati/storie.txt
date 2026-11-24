@@ -3049,3 +3049,65 @@ dialogo bartolo
 [esito mugnaio=padre_figlia] Dodici sacchi, adesso. Mia moglie non è mai stata una che si tira indietro.
 [esito mugnaio=fermato] Dieci. Il conto torna. (Non sembra contento.)
 [esito mugnaio=ridono] Mia figlia fischietta. Erano quaranta notti che non la sentivo.
+
+# ---- L'OSTESSA (24 nov) ----
+
+@storia ostessa | Il tavolo apparecchiato
+# Idea: Marfa, ostessa di una bettola vicino alle corde, apparecchia ogni sera per sei: una squadra che un giorno non è risalita. Cinque posti sono per i morti. Il sesto è per Iacopo, che è risalito davvero, di nascosto, dopo aver tagliato la corda agli altri, e vive da facchino al molo. Marfa lo sa: gli tiene il posto per vedere quanto ci mette a sedersi.
+avvio piano>=7 giorno>=7 !flag ostessa_fine
+comparsa marfa | Marfa l'ostessa | Umano_02_DonnaAdulta | mercato | 16-23
+comparsa iacopo_facchino | un facchino incappucciato | Umano_01_UomoAdulto | assente | 0-24
+
+@fase 1 | Al mercato, la sera, un'ostessa apparecchia un tavolo all'aperto e caccia chiunque provi a sedersi.
+dialogo marfa
+1. Marfa l'ostessa: Quello no. (Raddrizza la sesta forchetta.) Tutti gli altri tavoli, quello no. È riservato.
+  - A chi? Non si siede mai nessuno. -> 2
+  - Pago il doppio. -> 3
+2. Marfa l'ostessa: Ai sei della Lucciola. Squadra di rango D. Cenavano qui ogni volta che risalivano. Sono scesi per il nono piano due inverni fa. Hanno ordinato prima di partire, e pagato: stufato, pane nero, sei boccali. Io un ordine pagato lo servo.
+  - E quando è buio? -> 4
+3. Marfa l'ostessa: L'hanno già pagato loro. (Non è un rimprovero. È un conto.) Sei della Lucciola. Rango D. Due inverni fa.
+  - E da allora apparecchi ogni sera? -> 4
+4. Marfa l'ostessa: Quando è buio sparecchio. Cinque piatti li trovo pieni. Il sesto, (indica il posto di spalle al muro) da quaranta giorni, lo trovo pulito. Leccato. Un morto non ha fame. Vuoi renderti utile? Aspetta dove il facchino del molo va a dormire: all'argano. Non dirgli che ti manda Marfa.
+  - Perché non ci vai tu? -> 5
+5. Marfa l'ostessa: Perché se ci vado io, gli faccio paura. E se gli faccio paura, scappa. Io non voglio che scappi. Voglio che si sieda.
+  - Vado all'argano. -> fine {fase 2}
+
+@fase 2 | Va' all'argano, dove dorme il facchino.
+quando luogo argano {messaggio "Dietro l'argano, sotto un telo, un uomo mangia pane nero con le mani. Al polso ha un cordino con un insetto di ottone. Una lucciola. Non prova nemmeno a nasconderla." comparsa iacopo_facchino argano fase 3}
+
+@fase 3 | Parla con il facchino all'argano.
+dialogo iacopo_facchino
+1. Un facchino incappucciato: Ti manda la Gilda. (Non è una domanda.) Ci avete messo due inverni.
+  - Sei uno dei sei. -> 2
+2. Iacopo: Sono l'unico. Eravamo appesi in sei a una corda da quattro. Lo sapevo io, che l'avevo comprata, e ci avevo risparmiato sopra nove monete. Quando ha cominciato a sfilacciarsi ero il primo in alto. Avevo il coltello. (Guarda il pane.) Si sarebbe rotta lo stesso. Me lo dico ogni giorno. Forse è perfino vero.
+  - L'hai tagliata con loro appesi. -> 3
+  - Perché sei rimasto a Soglia? -> 4
+3. Iacopo: Tre gridavano. Elia no. Elia mi ha guardato, ha visto il coltello e ha detto: bravo. (La voce gli si spezza.) È quello che non mi fa dormire. Se gridava anche lui, dormivo.
+  - Perché sei rimasto a Soglia? -> 4
+4. Iacopo: Per lo stufato. Una sera sono passato dal mercato e c'era il mio posto apparecchiato. Ho creduto che nessuno sapesse. Ho mangiato in piedi, al buio, come un cane. Poi ho visto che la forchetta l'aveva messa a sinistra. (Alza la mano sinistra.) Sono l'unico mancino della squadra. Lei sa. E mi serve lo stesso.
+  - Allora vieni a sederti. Davanti a tutti. -> 5
+  - Lascia Soglia. Stanotte. -> fine {fine partito onore -2 gola +1 voce "Al molo manca un facchino. Marfa l'ostessa continua ad apparecchiare per sei, ma la sesta forchetta, adesso, la mette a destra." monete +9}
+  - La Gilda deve sapere della corda. -> fine {fine denunciato onore +2 rep Umani +2 voce "La Gilda ha cancellato un nome dalla lapide della squadra Lucciola. Cinque morti e un condannato. Marfa quella sera non ha aperto."}
+5. Iacopo: E se mi ammazza?
+  - Non lo farà. -> fine {fase 4 comparsa iacopo_facchino mercato}
+  - Se voleva farlo, aveva lo stufato. -> fine {fase 4 comparsa iacopo_facchino mercato}
+
+@fase 4 | Torna da Marfa, al mercato, la sera.
+dialogo marfa
+1. Marfa l'ostessa: (Iacopo è in piedi davanti al tavolo, il cappuccio abbassato. Nessuno dei clienti parla. Lei posa il mestolo.) Quarantun giorni. Avevo scommesso con me stessa sessanta. (Scosta la sedia, quella di spalle al muro.) Siediti.
+  - (Iacopo si siede.) -> 2
+2. Marfa l'ostessa: Adesso ti dico come si chiamavano. Non i nomi di squadra. Quelli veri. E tu a ogni nome mi dici una cosa che facevano ridere. Elia era mio figlio, quindi lui lo lasciamo per ultimo. Ti va bene, o preferisci il boia?
+  - (Resti in piedi, fuori dal cerchio della lucerna, finché finiscono.) -> 3
+  - Non è giusto che se la cavi con una cena. -> 4
+3. Marfa l'ostessa: (È quasi mattina. Sul tavolo sei piatti vuoti. Iacopo dorme con la fronte sul legno.) Ha riso, sai? Sul quarto. Ha riso ed è scoppiato. (Ti mette in mano il cordino con la lucciola di ottone.) Portala giù tu. Al nono, dove c'è il ponte. Ma non buttarla: accendila.
+  - Lo farò. -> fine {fine seduto onore +4 rep Umani +2 oggetto "Lucciola di ottone" voce "Dalla bettola di Marfa, la sera, si sente dire a voce alta il nome di cinque morti. E qualcuno che ride. Il tavolo adesso ha sei sedie occupate."}
+4. Marfa l'ostessa: Giusto. (Ci pensa davvero.) Il boia lo fa soffrire un minuto. Io ho lo stufato ogni sera finché campo. Ti sembra che gli stia facendo un regalo?
+  - ...No. -> 3
+
+@battute marfa
+[esito ostessa=seduto] Viene ogni sera. Paga, adesso. Nove monete, ogni volta. Non gli ho mai detto che lo stufato ne costa due.
+[esito ostessa=partito] Apparecchio a destra. Così se torna, capisce che ho smesso di aspettarlo.
+[esito ostessa=denunciato] Hai fatto bene. Lo dicono tutti che hai fatto bene. (Sparecchia con un rumore che non è necessario.)
+
+@battute iacopo_facchino
+[esito ostessa=seduto] Ieri mi è venuto in mente che Elia fischiava scendendo. L'avevo dimenticato. È una cosa buona, vero?
