@@ -146,7 +146,14 @@ else if (tipo == 8) {       // IL VENTRE: membrana rossa traslucida, vene che pu
 else {                      // LA BOCCA: cielo cremisi, nubi, stelle nelle zone scure, braci che salgono
   float l = dot(c, float3(0.3,0.59,0.11));
   c = lerp(c, l*Tinta*2.2, 0.85);
-  c += notte*3.0*saturate(1.0 - l*2.0)*saturate(el*3.0);
+  c += notte*float3(1.0,0.35,0.3)*0.35*saturate(1.0 - l*2.0)*saturate(el*3.0);
+  { // (24 nov) il PALATO: pieghe di carne umida che salgono verso la gola (prima era un cielo stellato viola)
+    float2 pp2 = d.xy / max(el + 0.28, 0.06); float2 w2 = float2(g.fbm(pp2*0.8), g.fbm(pp2*0.8 + 7.3)) - 0.5;
+    float rg = 1.0 - abs(g.fbm(float2(length(pp2 + w2*1.4)*2.6 - tm*0.01, 0.5 + atan2(d.y, d.x)*0.4))*2.0 - 1.0);
+    float vn = pow(1.0 - abs(g.n(pp2*3.2 + w2*2.0)*2.0 - 1.0), 12.0);
+    float3 carne = lerp(float3(0.035,0.003,0.005), float3(0.42,0.04,0.045), pow(saturate(rg), 3.0)) + float3(0.5,0.02,0.04)*vn*0.35;
+    carne *= 0.8 + 0.2*sin(tm*0.7);   // respira
+    c = lerp(c, carne, 0.85*saturate(el*4.0)); }
   float2 q = float2(uv.x*220.0, uv.y*110.0 + tm*0.14); float2 cl = floor(q); float r = g.h(cl);
   float2 fp = frac(q) - 0.5 - (float2(g.h(cl+1.7), g.h(cl+4.4)) - 0.5)*0.6;
   c += Accento * smoothstep(0.13, 0.0, length(fp)) * step(0.965, r) * (0.4 + 0.6*sin(tm*6.0 + r*50.0)) * 2.5;

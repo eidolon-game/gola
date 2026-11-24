@@ -192,10 +192,18 @@ void AGolaCharacter::PhotoTick(float Dt) {
 		if (PhotoStep > 0 && PhotoT >= Attesa && PhotoT - Dt < Attesa) Shot(*FString::Printf(TEXT("mostro_%s_%d"), *MzNomi[MzI], MzSub + 1));
 		if (PhotoT >= Attesa + 0.6f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
 		return; } }
+	// (24 nov) -foto -fotoanimali: gatto, corvo e maiale di Soglia da vicino (animale_0..2) e di nuovo dopo qualche secondo (animale_3..5)
+	{ static const bool bMzAn = FParse::Param(FCommandLine::Get(), TEXT("fotoanimali")); static int32 MzAnK = -1; static float MzAnT = 0.f; static bool bMzAnS = false;
+	  if (bMzAn && GM) { bGodMode = true; MzAnT += Dt; extern bool GolaAnimaleVicino(const FVector&, int32, FVector&);
+		if (MzAnK < 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); if (MzAnT > 22.f) { MzAnK = 0; MzAnT = 0.f; } }
+		else { FVector Pa; if (GolaAnimaleVicino(GetActorLocation(), MzAnK % 3, Pa)) { const float Da = (MzAnK % 3) == 2 ? 420.f : 220.f; const FVector Ca = Pa + FVector(-Da, Da * 0.35f, Da * 0.45f); FreeCam(Ca, (Pa + FVector(0, 0, 15.f) - Ca).Rotation()); }
+			if (!bMzAnS && MzAnT > 4.f) { bMzAnS = true; Shot(*FString::Printf(TEXT("animale_%d"), MzAnK)); }
+			if (MzAnT > 5.f) { MzAnK++; MzAnT = 0.f; bMzAnS = false; if (MzAnK > 5) { UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE animali")); PC->ConsoleCommand(TEXT("quit")); } } }
+		return; } }
 	// (24 nov) -foto -fotocieli: il cielo di tutti e dieci i biomi in un solo avvio (piani 2, 12, ... 92), camera in alto di 32 gradi: cielo_01..10
 	{ static const bool bMzCi = FParse::Param(FCommandLine::Get(), TEXT("fotocieli")); static int32 MzCiB = -1; static float MzCiT = 0.f; static bool bMzCiS = false;
 	  if (bMzCi && GM) { bGodMode = true; MzCiT += Dt;
-		if (MzCiB < 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); MzCiB = 0; MzCiT = 0.f; bMzCiS = false; GM->EnterFloor(2); }
+		if (MzCiB < 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); MzCiB = 0; FParse::Value(FCommandLine::Get(), TEXT("fotocielida="), MzCiB); MzCiT = 0.f; bMzCiS = false; GM->EnterFloor(MzCiB * 10 + 2); }
 		else { FreeCam(GetActorLocation() + FVector(0, 0, 170.f), FRotator(32.f, GetActorRotation().Yaw, 0.f));
 			if (!bMzCiS && MzCiT > 14.f) { bMzCiS = true; Shot(*FString::Printf(TEXT("cielo_%02d"), MzCiB + 1)); }
 			if (MzCiT > 15.5f) { MzCiB++; MzCiT = 0.f; bMzCiS = false; if (MzCiB > 9) { UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE cieli")); PC->ConsoleCommand(TEXT("quit")); } else GM->EnterFloor(MzCiB * 10 + 2); } }

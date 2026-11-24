@@ -87,14 +87,16 @@ void GolaFormaGigante(UWorld* W, TArray<AActor*>& FA, float RaggioCorona, int32 
 			GfgLuce(W, FA, Lontano + FVector(0, 0, 9000.f), FLinearColor(1.f, 0.55f, 0.25f), 200000.f, 9000.f); Cosa = TEXT("cattedrale spezzata"); }
 		break; }
 	case 8: {   // LA CASSA TORACICA COLOSSALE: s'inarca sopra tutto lo strato, la spina sullo sfondo
-		if (UStaticMesh* Rb = GfgMesh(TEXT("/Game/Human_Skeleton/Meshes/SM_RibCage.SM_RibCage"))) GfgPezzo(W, FA, Rb, FVector(0, 0, 4000.f), FRotator(0.f, Yaw, 0.f), RaggioCorona * 2.6f);
-		if (UStaticMesh* Pv = GfgMesh(TEXT("/Game/Human_Skeleton/Meshes/SM_Pelvis.SM_Pelvis"))) GfgPezzo(W, FA, Pv, Lontano + FVector(0, 0, -3000.f), FRotator(0.f, Yaw, 0.f), 30000.f);
+		UMaterialInterface* Os = GcmPBR(Outer, TEXT("damaged_plaster"), 3200.f, FLinearColor(0.82f, 0.7f, 0.54f));   /* (24 nov) osso vecchio e scrostato: prima era liscio color pelle */
+		if (UStaticMesh* Rb = GfgMesh(TEXT("/Game/Human_Skeleton/Meshes/SM_RibCage.SM_RibCage"))) GfgPezzo(W, FA, Rb, FVector(0, 0, 4000.f), FRotator(0.f, Yaw, 0.f), RaggioCorona * 2.6f, Os);
+		if (UStaticMesh* Pv = GfgMesh(TEXT("/Game/Human_Skeleton/Meshes/SM_Pelvis.SM_Pelvis"))) GfgPezzo(W, FA, Pv, Lontano + FVector(0, 0, -3000.f), FRotator(0.f, Yaw, 0.f), 30000.f, Os);
 		GfgLuce(W, FA, FVector(0, 0, 12000.f), FLinearColor(1.f, 0.25f, 0.2f), 300000.f, 30000.f); Cosa = TEXT("cassa toracica colossale"); break; }
 	case 9: {   // L'ANELLO DI DENTI: tutt'attorno allo strato, grandi come torri
+		UMaterialInterface* Sm = GcmPBR(Outer, TEXT("damaged_plaster"), 2600.f, FLinearColor(0.95f, 0.8f, 0.5f));   /* (24 nov) smalto ingiallito e scheggiato */
 		static const TCHAR* Denti[] = { TEXT("SM_LowerCanine"), TEXT("SM_LowerFirstMolar"), TEXT("SM_LowerFirstPremolar"), TEXT("SM_LowerCentralIncisor"), TEXT("SM_LowerSecondMolar") };
 		for (int32 k = 0; k < 16; k++) { const float Ak = k / 16.f * 2.f * PI; const FVector Dk(FMath::Cos(Ak), FMath::Sin(Ak), 0.f);
 			if (UStaticMesh* Dm = GfgMesh(*FString::Printf(TEXT("/Game/Human_Skeleton/Meshes/%s.%s"), Denti[k % 5], Denti[k % 5])))
-				GfgPezzo(W, FA, Dm, Dk * (RaggioCorona + 5000.f) + FVector(0, 0, -2500.f), FRotator(R.FRandRange(-10.f, 10.f), FMath::RadiansToDegrees(Ak), R.FRandRange(-12.f, 12.f)), R.FRandRange(14000.f, 22000.f)); }
+				GfgPezzo(W, FA, Dm, Dk * (RaggioCorona + 5000.f) + FVector(0, 0, -2500.f), FRotator(R.FRandRange(-10.f, 10.f), FMath::RadiansToDegrees(Ak), R.FRandRange(-12.f, 12.f)), R.FRandRange(14000.f, 22000.f), Sm); }
 		Cosa = TEXT("anello di denti"); break; }
 	default: return;
 	}

@@ -34,6 +34,16 @@ LAVORI = {
     "Chimera": ("/Game/QuadrapedCreatures/Griffon/Meshes/SK_Griffon", "/Game/QuadrapedCreatures/Griffon/Animations/ANIM_Griffon_", {
         "Idle": "Idle", "Walk": "Walk", "Run": "Gallop", "Attack": "BiteAttack", "Attack1": "BiteAttack", "Attack2": "LeftClawsAttack", "Attack3": "2HitComboAttack",
         "Hurt": "GetHit1", "Hit": "GetHit2", "Death": "Death", "Special": "3HitComboAttack", "Roar": "RightClawsAttack"}),
+    # (24 nov) Minotauro -> Jotun della Caldera; Deep Hunter (sa solo nuotare) -> Medusa Pendula, che galleggia
+    "Jotun_Caldera": ("/Game/minotaur1/Mesh/sk_minotaur1", "/Game/minotaur1/Animation/anim_minotaur1_", {
+        "Idle": "idle", "Walk": "walk_forward", "Run": "run", "Attack": "attack1", "Attack1": "attack1", "Attack2": "attack2", "Attack3": "attack3",
+        "Hurt": "hit_1", "Hit": "hit_2", "Death": "death", "Special": "attack4_kick", "Roar": "idle"}),
+    "Medusa_Pendula": ("/Game/Deep_Hunter/Character/SKM_Deep_hunter", "/Game/Deep_Hunter/Anims/Anim_Deep_hunter_", {
+        "Idle": "swim", "Walk": "swim", "Run": "swim_Fast", "Attack": "Attack", "Attack1": "Attack", "Attack2": "Attack", "Attack3": "Attack",
+        "Hurt": "swim_Left", "Hit": "swim_Right", "Death": "Death", "Special": "swim_Up", "Roar": "swim_Down"}),
+    "Yuki_Onna": ("/Game/ParagonAurora/Characters/Heroes/Aurora/Skins/GlacialEmpress/Meshes/Aurora_GlacialEmpress", "/Game/ParagonAurora/Characters/Heroes/Aurora/Animations/", {   # (24 nov) scelta di Brendon
+        "Idle": "Idle", "Walk": "Jog_Fwd", "Run": "Jog_Fwd_Combat", "Attack": "Primary_Attack_A", "Attack1": "Primary_Attack_A", "Attack2": "Primary_Attack_B", "Attack3": "Primary_Attack_C",
+        "Hurt": "HitReact_Front", "Hit": "HitReact_Left", "Death": "Death", "Special": "Cast", "Roar": "Emote_Laugh_T1"}),
     "Strzyga": ("/Game/Vampyr/Base_Mesh/SK_Vampyr", "/Game/Vampyr/Animations/Anim_Vampyr_", {
         "Idle": "Iddle_1", "Walk": "Walking", "Run": "Run", "Attack": "Attack_1", "Attack1": "Attack_1", "Attack2": "Attack_2", "Attack3": "Attack_3",
         "Hurt": "Gethit_1", "Hit": "Gethit_2", "Death": "Dead_1", "Special": "Attack_4", "Roar": "Iddle_2"}),
