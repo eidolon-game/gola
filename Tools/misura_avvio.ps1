@@ -8,7 +8,7 @@ try { $p.PriorityClass = 'High' } catch {}
 while (-not $p.HasExited -and ((Get-Date) - $t).TotalSeconds -lt 580) {
   Start-Sleep 3; $l = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB; if ($l -lt $min) { $min = $l }; if ($l -lt 0.35) { 'RAM finita'; break }
   if (-not $fin -and (Test-Path $lf) -and (Select-String $lf -Pattern 'Engine Initialization\)' -Quiet)) { $fin = Get-Date; $p.Refresh(); "avvio {0:N0} s, gioco {1:N1} GB (privata {2:N1})" -f ($fin - $t).TotalSeconds, ($p.WorkingSet64 / 1GB), ($p.PrivateMemorySize64 / 1GB) }
-  if ($fin -and -not $mod) { $mod = 1; $p.Modules | % { $_.FileName } | ? { $_ -match "^D:" } | Sort-Object -Unique | Set-Content D:agolasavedprecaricadll.txt }
+  if ($fin -and -not $mod) { $mod = 1; $p.Modules | % { $_.FileName } | ? { $_ -match "^D:" } | Sort-Object -Unique | Set-Content D:/LaGola/Saved/Precarica/dll.txt }
   if ($fin -and ((get-date) - $fin).totalseconds -gt $sec) { break } }
 $p.Refresh(); "fine {0:N0} s, gioco {1:N1} GB (privata {2:N1}), libera minima {3:N1}" -f ((Get-Date) - $t).TotalSeconds, ($p.WorkingSet64 / 1GB), ($p.PrivateMemorySize64 / 1GB), $min
 if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
