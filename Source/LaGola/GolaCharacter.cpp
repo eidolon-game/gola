@@ -134,6 +134,7 @@ void AGolaCharacter::EnterMenuCamera(int32 State) {
 void AGolaCharacter::SetBodyHidden(bool bHide) {
 	bBodyHidden = bHide;
 	for (USceneComponent* C : TArray<USceneComponent*>{ GetMesh(), GearMesh, HairMesh, BeardMesh, HornMesh, WeaponMesh, ShieldMesh }) if (UPrimitiveComponent* Pc = Cast<UPrimitiveComponent>(C)) Pc->SetHiddenInGame(bHide);
+	{ extern void GolaPgPezziDi(AGolaCharacter*, TArray<USkeletalMeshComponent*>&); TArray<USkeletalMeshComponent*> Pz; GolaPgPezziDi(this, Pz); for (USkeletalMeshComponent* K : Pz) K->SetHiddenInGame(bHide); }
 	for (UStaticMeshComponent* Pc : IrisParts) if (Pc) Pc->SetHiddenInGame(bHide);
 }
 // il creatore si fa in un "camerino": una pedana isolata fuori dalla città, con fondale scuro e luci, così si vede solo il personaggio
@@ -150,9 +151,9 @@ void AGolaCharacter::EnterCreatorStage(bool bEnter) {
 			Col(Mk(Cyl, Stage + FVector(0, 0, -2), FVector(2.6f, 2.6f, 0.05f)), FLinearColor(0.07f, 0.062f, 0.058f));         // pedana di pietra scura (20 nov: niente più disco rosa)
 			Col(Mk(Cube, Stage + FVector(-700, 0, 400), FVector(1, 30, 10)), FLinearColor(0.04f, 0.035f, 0.045f));            // fondale dietro
 			auto Lt = [&](FVector L, float I, FLinearColor C) { APointLight* PL = GetWorld()->SpawnActor<APointLight>(L, FRotator::ZeroRotator); PL->PointLightComponent->SetIntensity(I); PL->PointLightComponent->SetLightColor(C); PL->PointLightComponent->SetAttenuationRadius(1500.f); StageActors.Add(PL); };
-			Lt(Stage + FVector(350, -250, 260), 2600.f, FLinearColor(1.f, 0.85f, 0.7f));   // luce principale calda
-			Lt(Stage + FVector(250, 350, 160), 700.f, FLinearColor(0.6f, 0.7f, 1.f));      // riempimento freddo, più tenue
-			Lt(Stage + FVector(-300, 0, 300), 3200.f, FLinearColor(1.f, 0.55f, 0.3f));     // controluce di brace: stacca la sagoma dal fondo
+			Lt(Stage + FVector(350, -250, 260), 700.f, FLinearColor(1.f, 0.88f, 0.76f));   // luce principale calda
+			Lt(Stage + FVector(250, 350, 160), 260.f, FLinearColor(0.6f, 0.7f, 1.f));      // riempimento freddo, più tenue
+			Lt(Stage + FVector(-300, 0, 300), 1100.f, FLinearColor(1.f, 0.6f, 0.36f));     // controluce di brace: stacca la sagoma dal fondo
 		}
 		{ /* a ogni ingresso (e a ogni cambio d'aspetto) ricontrolla i colori della pedana: nelle foto dopo la prima tornava la scacchiera grigia */
 		  UMaterialInterface* MB2 = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/M_Gola.M_Gola"), nullptr, LOAD_NoWarn | LOAD_Quiet);
@@ -1058,6 +1059,7 @@ void AGolaCharacter::ApplyLook() {
 	GetMesh()->SetRelativeScale3D(FVector(Wd, Wd, H)); GetCapsuleComponent()->SetCapsuleHalfHeight(92.f * H);
 	if (USkeletalMeshComponent* M = GetMesh()) for (int32 i = 0; i < M->GetNumBones(); i++) { const FName B = M->GetBoneName(i); const FVector S = Look.BoneScale(B); if (!S.Equals(FVector(1.f))) { /* applicato dal PoseableMesh/AnimBP quando disponibile */ } }
 	if (bGolaBody) { GetMesh()->SetRelativeScale3D(FVector(H)); if (!bMounted) GetMesh()->SetRelativeLocation(FVector(0, 0, -92.f * H)); ApplyMorphs(); ApplyHeadParts();   // i piedi restano a terra anche per nani e giganti
+		{ extern bool GolaPgAttivo(); extern void GolaPgVesti(AGolaCharacter*); if (GolaPgAttivo()) { GolaPgVesti(this); ApplyMorphs(); VoltoKarma = -999.f; return; } }   /* (24 nov) protagonista nuovo: pelli, capelli e vestiti fotografici */
 		// colore della pelle e dei capelli dal creatore (i materiali di Blender erano grigi)
 		if (AGolaGameMode* GMc = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) if (GMc->BaseMat) {
 			USkeletalMeshComponent* M = GetMesh(); const TArray<FName> Sl = M->GetMaterialSlotNames();
@@ -1228,7 +1230,7 @@ void AGolaCharacter::AggiornaVolto() {
 	const TArray<FName> Sl = M->GetMaterialSlotNames();
 	for (int32 i = 0; i < M->GetNumMaterials(); i++) { const FString N = (Sl.IsValidIndex(i) ? Sl[i].ToString() : FString()).ToLower();
 		UMaterialInstanceDynamic* D = Cast<UMaterialInstanceDynamic>(M->GetMaterial(i)); if (!D) continue;
-		if (N.Contains(TEXT("pelle"))) { D->SetVectorParameterValue("Color", FMath::Lerp(Look.Pelle * 0.62f, PelleT * (bAng ? 0.85f : 0.6f), A * 0.75f)); }
+		if (N.Contains(TEXT("pelle"))) {  { extern bool GolaPgAttivo(); extern FLinearColor GolaPgTintaPelle(const FGolaAppearance&); if (GolaPgAttivo()) { const FLinearColor Tp = GolaPgTintaPelle(Look); D->SetVectorParameterValue("Tinta", FMath::Lerp(Tp, bAng ? FLinearColor(1.25f, 1.2f, 1.1f) : FLinearColor(0.6f, 0.16f, 0.16f), A * 0.7f)); } } D->SetVectorParameterValue("Color", FMath::Lerp(Look.Pelle * 0.62f, PelleT * (bAng ? 0.85f : 0.6f), A * 0.75f)); }
 		else if (N.Contains(TEXT("iride"))) D->SetVectorParameterValue("Color", FMath::Lerp(Look.OcchiColore, OcchiT, A)); }
 	for (int32 e = 0; e < IrisParts.Num(); e += 2) if (IrisParts[e]) if (UMaterialInstanceDynamic* D = Cast<UMaterialInstanceDynamic>(IrisParts[e]->GetMaterial(0))) D->SetVectorParameterValue("Color", FMath::Lerp(Look.OcchiColore, OcchiT, A));
 	for (UStaticMeshComponent* Hc : { HairMesh, BeardMesh }) if (Hc) for (int32 i = 0; i < Hc->GetNumMaterials(); i++) if (UMaterialInstanceDynamic* D = Cast<UMaterialInstanceDynamic>(Hc->GetMaterial(i))) D->SetVectorParameterValue("Color", FMath::Lerp(Look.CapelliColore, CapT, A * 0.8f));

@@ -25,8 +25,9 @@ FString FGolaAppearance::Describe() const {
 		Muscoli > .75f ? TEXT("molto muscoloso") : Grasso > .7f ? TEXT("robusto") : Corporatura < .3f ? TEXT("esile") : TEXT("corporatura media"));
 }
 
-const TArray<FString>& FGolaCreator::Fields() {
-	static const TArray<FString> F = {
+const TArray<FString>& GolaPgTratti();   /* GolaProtagonista.cpp */
+static TArray<FString> GaCampi() {
+	TArray<FString> F = {
 		// pagina CORPO
 		TEXT("Altezza"), TEXT("Corporatura"), TEXT("Muscoli"), TEXT("Grasso"), TEXT("Spalle"), TEXT("Torace"), TEXT("Seno"), TEXT("Vita"), TEXT("Fianchi"), TEXT("Glutei"), TEXT("Braccia"), TEXT("Mani"), TEXT("Gambe"), TEXT("Cosce"), TEXT("Polpacci"), TEXT("Piedi"), TEXT("Collo"), TEXT("Testa"),
 		// pagina VOLTO
@@ -35,8 +36,11 @@ const TArray<FString>& FGolaCreator::Fields() {
 		TEXT("Capelli"), TEXT("Barba"), TEXT("Sopracciglia"), TEXT("Cicatrici"), TEXT("Tatuaggi"), TEXT("Trucco"), TEXT("Piercing"), TEXT("TrattoSpecie"), TEXT("ColorePelle"), TEXT("ColoreCapelli"), TEXT("Corna"), TEXT("CornaLung"), TEXT("CornaCurva"),
 		// pagina IDENTITÀ
 		TEXT("Specie"), TEXT("Sesso"), TEXT("Voce") };   // genitali nascosti per ora (restano a 0)
+	const int32 Ie = F.IndexOfByKey(FString(TEXT("Eta"))); TArray<FString> Nu = GolaPgTratti(); Nu.Insert(TEXT("TipoPelle"), 0); if (Ie != INDEX_NONE) F.Insert(Nu, Ie);   /* (24 nov) i tratti in piu nella scheda VOLTO */
 	return F;
 }
+
+const TArray<FString>& FGolaCreator::Fields() { static const TArray<FString> F = GaCampi(); return F; }
 
 // tavolozze del creatore (scelta a frecce): pelle, capelli, iride
 const TArray<FLinearColor>& FGolaCreator::Palette(const FString& F) {
@@ -54,6 +58,7 @@ int32 FGolaCreator::NearestPal(const FGolaAppearance& A, const FString& F) {
 #define SF(n) if (F == TEXT(#n)) { A.n = FMath::Clamp(V, 0.f, 1.f); return; }
 #define SI(n, mx) if (F == TEXT(#n)) { A.n = FMath::Clamp((int32)V, 0, mx); return; }
 float FGolaCreator::Get(const FGolaAppearance& A, const FString& F) {
+	if (F == "TipoPelle" || GolaPgTratti().Contains(F)) { const float* Tv = A.Tratti.Find(F); return Tv ? *Tv : F == "TipoPelle" ? 0.f : 0.5f; }
 	GF(Altezza) GF(Corporatura) GF(Muscoli) GF(Grasso) GF(Spalle) GF(Torace) GF(Seno) GF(Vita) GF(Fianchi) GF(Glutei) GF(Braccia) GF(Mani) GF(Gambe) GF(Cosce) GF(Polpacci) GF(Piedi) GF(Collo) GF(Testa) GF(GenitaliDim)
 	GF(Mascella) GF(Zigomi) GF(Mento) GF(Naso) GF(NasoLargo) GF(Occhi) GF(OcchiDist) GF(Bocca) GF(Labbra) GF(Orecchie) GF(Fronte) GF(Eta)
 	if (F == "VoltoBase") return A.VoltoBase; if (F == "Capelli") return A.Capelli; if (F == "Barba") return A.Barba; if (F == "Sopracciglia") return A.Sopracciglia; if (F == "Cicatrici") return A.Cicatrici; if (F == "Tatuaggi") return A.Tatuaggi; if (F == "Trucco") return A.Trucco; if (F == "Piercing") return A.Piercing; if (F == "TrattoSpecie") return A.TrattoSpecie; if (F == "Corna") return A.Corna; if (F == "CornaLung") return A.CornaLung; if (F == "CornaCurva") return A.CornaCurva;
@@ -62,9 +67,10 @@ float FGolaCreator::Get(const FGolaAppearance& A, const FString& F) {
 	return 0.f;
 }
 void FGolaCreator::Set(FGolaAppearance& A, const FString& F, float V) {
+	if (F == "TipoPelle") { A.Tratti.Add(F, (float)FMath::Clamp((int32)V, 0, 8)); return; } if (GolaPgTratti().Contains(F)) { A.Tratti.Add(F, FMath::Clamp(V, 0.f, 1.f)); return; }
 	SF(Altezza) SF(Corporatura) SF(Muscoli) SF(Grasso) SF(Spalle) SF(Torace) SF(Seno) SF(Vita) SF(Fianchi) SF(Glutei) SF(Braccia) SF(Mani) SF(Gambe) SF(Cosce) SF(Polpacci) SF(Piedi) SF(Collo) SF(Testa) SF(GenitaliDim)
 	SF(Mascella) SF(Zigomi) SF(Mento) SF(Naso) SF(NasoLargo) SF(Occhi) SF(OcchiDist) SF(Bocca) SF(Labbra) SF(Orecchie) SF(Fronte) SF(Eta)
-	SI(VoltoBase, 9) SI(Capelli, 15) SI(Barba, 6) SI(Sopracciglia, 5) SI(Cicatrici, 8) SI(Tatuaggi, 8) SI(Trucco, 6) SI(Piercing, 5) SI(TrattoSpecie, 3) SI(Voce, 3) SI(Genitali, 2) SI(Corna, 7) SF(CornaLung) SF(CornaCurva)
+	SI(VoltoBase, 9) SI(Capelli, 14) SI(Barba, 4) SI(Sopracciglia, 4) SI(Cicatrici, 8) SI(Tatuaggi, 8) SI(Trucco, 6) SI(Piercing, 5) SI(TrattoSpecie, 3) SI(Voce, 3) SI(Genitali, 2) SI(Corna, 7) SF(CornaLung) SF(CornaCurva)
 	if (F.StartsWith(TEXT("Colore"))) { const auto& P = Palette(F); if (FLinearColor* R = ColorRef(A, F)) *R = P[((int32)V % P.Num() + P.Num()) % P.Num()]; return; }
 	if (F == "Specie") { A.Specie = (EGolaSpecie)FMath::Clamp((int32)V, 0, 6); if (A.Specie == EGolaSpecie::Fata) A.Specie = EGolaSpecie::ElfoScuro; return; }   // le Fate non sono giocabili (solo NPC / lore)
 	if (F == "Sesso") { A.Sesso = (EGolaSesso)FMath::Clamp((int32)V, 0, 1); return; }   // solo maschile / femminile
@@ -73,7 +79,7 @@ void FGolaCreator::Randomize(FGolaAppearance& A) {
 	A.Genitali = 0;
 	for (const FString& F : Fields()) {
 		if (F == "Specie") { int32 r = FMath::RandRange(0, 5); Set(A, F, r == 4 ? 6 : r); } else if (F == "Sesso") Set(A, F, FMath::RandRange(0, 1)); else if (F.StartsWith(TEXT("Colore"))) Set(A, F, FMath::RandRange(0, Palette(F).Num() - 1));
-		else if (F == "VoltoBase" || F == "Capelli" || F == "Barba" || F == "Sopracciglia" || F == "Cicatrici" || F == "Tatuaggi" || F == "Trucco" || F == "Piercing" || F == "TrattoSpecie" || F == "Voce") Set(A, F, FMath::RandRange(0, 6));
+		else if (F == "TipoPelle" || F == "VoltoBase" || F == "Capelli" || F == "Barba" || F == "Sopracciglia" || F == "Cicatrici" || F == "Tatuaggi" || F == "Trucco" || F == "Piercing" || F == "TrattoSpecie" || F == "Voce") Set(A, F, FMath::RandRange(0, 6));
 		else Set(A, F, FMath::FRandRange(0.2f, 0.8f));
 	}
 	if (A.Specie == EGolaSpecie::Demone) { A.Pelle = FLinearColor(0.45f, 0.12f, 0.15f); A.Corna = FMath::RandRange(1, 7); } if (A.Specie == EGolaSpecie::Fata) A.Pelle = FLinearColor(0.85f, 0.8f, 0.95f); if (A.Specie == EGolaSpecie::ElfoScuro) { A.Pelle = FLinearColor(0.25f, 0.22f, 0.35f); A.CapelliColore = FLinearColor(0.9f, 0.9f, 0.95f); }

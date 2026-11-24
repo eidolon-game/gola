@@ -102,6 +102,7 @@ static void GolaMHVesti(USkeletalMeshComponent* Corpo, USkeletalMeshComponent* V
 		else Volto->SetMaterial(i, Mi); }
 }
 
+bool GolaPgAttivo(); USkeletalMesh* GolaPgCorpo(); void GolaPgVesti(AGolaCharacter* C); void GolaPgPezziDi(AGolaCharacter* C, TArray<USkeletalMeshComponent*>& Out); void GolaPgVolto(const FGolaAppearance& L, TFunctionRef<void(const TCHAR*, float)> Set);   /* GolaProtagonista.cpp */
 void AGolaCharacter::SetupGolaBody() {
 	GolaMHAttivo = false;
 	if (FParse::Param(FCommandLine::Get(), TEXT("corpomh"))) GolaCorpoMHv = 1;   /* -corpomh sulla riga di comando: le ExecCmds arrivano dopo BeginPlay */
@@ -126,7 +127,7 @@ void AGolaCharacter::SetupGolaBody() {
 		for (UStaticMeshComponent* Pc : IrisParts) if (Pc) Pc->SetVisibility(false);
 		M->UpdateBounds(); UE_LOG(LogTemp, Warning, TEXT("[MH] corpo montato: pos %s visibile %d nascosto %d ingombro %s scala %s"), *M->GetComponentLocation().ToString(), M->IsVisible() ? 1 : 0, M->bHiddenInGame ? 1 : 0, *M->Bounds.GetBox().ToString(), *M->GetComponentScale().ToString());
 		PlayerAnim(TEXT("Idle"), true); SetupMountRig(); return; }
-	USkeletalMesh* SK = LoadObject<USkeletalMesh>(nullptr, GolaBodyPath);
+	USkeletalMesh* SK = GolaPgCorpo(); if (!SK) SK = LoadObject<USkeletalMesh>(nullptr, GolaBodyPath);   /* (24 nov) il protagonista nuovo, se c e */
 	if (!SK) return;   // non ancora importato: resta il manichino
 	USkeletalMeshComponent* M = GetMesh();
 	M->SetSkeletalMesh(SK); M->SetAnimationMode(EAnimationMode::AnimationBlueprint); M->SetAnimInstanceClass(UGolaAnimInstance::StaticClass());   /* (20 nov) animazioni che si fondono: niente più scatti */
@@ -171,6 +172,7 @@ void AGolaCharacter::UpdateMountAnim() {
 }
 void AGolaCharacter::ApplyClassGear() {
 	if (!bGolaBody || !GearMesh) return; if (GolaMHAttivo) { GearMesh->SetVisibility(false); return; }
+	if (GolaPgAttivo()) { GolaPgVesti(this); ApplyMorphs(); return; }
 	const TCHAR* Set = Cls == EGolaClass::Scudiero ? TEXT("Scudiero") : Cls == EGolaClass::Arciere ? TEXT("Arciere") : Cls == EGolaClass::Pistolero ? TEXT("Pistolero") : TEXT("Spadaccino");
 	USkeletalMesh* SK = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/Gola_Set_%s/SK_Gola_Set_%s.SK_Gola_Set_%s"), Set, Set, Set));
 	GearMesh->SetSkeletalMesh(SK); GearMesh->SetVisibility(SK != nullptr); GearMesh->SetLeaderPoseComponent(GetMesh()); ApplyMorphs();
@@ -187,7 +189,8 @@ static float Sgn(float V, float K = 2.f) { return (V - 0.5f) * K; }
 void AGolaCharacter::ApplyMorphs() {
 	USkeletalMeshComponent* M = GetMesh(); if (!M || !bGolaBody) return; if (GolaMHAttivo) return;
 	M->ClearMorphTargets(); USkeletalMeshComponent* G = (GearMesh && GearMesh->GetSkinnedAsset()) ? GearMesh : nullptr; if (G) G->ClearMorphTargets();
-	auto Set = [M, G](const TCHAR* N, float W) { if (FMath::Abs(W) > 0.001f) { M->SetMorphTarget(FName(N), W); if (G) G->SetMorphTarget(FName(N), W); } };   // i vestiti hanno le stesse morph del corpo
+	TArray<USkeletalMeshComponent*> MzPz; if (GolaPgAttivo()) GolaPgPezziDi(this, MzPz); for (USkeletalMeshComponent* Pz : MzPz) Pz->ClearMorphTargets();
+	auto Set = [M, G, &MzPz](const TCHAR* N, float W) { if (FMath::Abs(W) > 0.001f) { M->SetMorphTarget(FName(N), W); if (G) G->SetMorphTarget(FName(N), W); for (USkeletalMeshComponent* Pz : MzPz) Pz->SetMorphTarget(FName(N), W); } };   // i vestiti hanno le stesse morph del corpo
 	auto Pair = [&Set](const TCHAR* Up, const TCHAR* Down, float V, float K = 2.f) { const float W = Sgn(V, K); if (W >= 0.f) Set(Up, W); else Set(Down, -W); };
 	const FGolaAppearance& L = Look;
 	// sesso del corpo e specie
@@ -210,9 +213,12 @@ void AGolaCharacter::ApplyMorphs() {
 	Set(TEXT("Polpacci"), Sgn(L.Polpacci)); Set(TEXT("Mani_Grandi"), Sgn(L.Mani)); Set(TEXT("Piedi_Grandi"), Sgn(L.Piedi)); Set(TEXT("Collo_Grosso"), Sgn(L.Collo));
 	Set(TEXT("Vita_Alta"), Sgn(L.Vita)); Set(TEXT("Pancia"), FMath::Max(0.f, Sgn(L.Grasso, 2.f)) * 0.7f);
 	// volto
+	if (GolaPgAttivo()) { GolaPgVolto(L, [&Set](const TCHAR* N, float W) { Set(N, W); }); Set(TEXT("Orecchie_Grandi"), Sgn(L.Orecchie)); }
+	else {
 	Set(TEXT("Mascella"), Sgn(L.Mascella)); Set(TEXT("Mento"), Sgn(L.Mento)); Set(TEXT("Labbra"), Sgn(L.Labbra));
 	Pair(TEXT("Naso_Grande"), TEXT("Naso_Piccolo"), L.Naso); Set(TEXT("Naso_Aquilino"), FMath::Max(0.f, Sgn(L.NasoLargo)));
 	Set(TEXT("Orecchie_Grandi"), Sgn(L.Orecchie)); Pair(TEXT("Testa_Squadrata"), TEXT("Testa_Ovale"), L.Zigomi, 1.5f);
+	}
 	Set(TEXT("Viso_Vecchio"), FMath::Max(0.f, (L.Eta - 0.3f) * 2.5f));
 	if (L.Eta > 0.7f) Set(L.Sesso == EGolaSesso::Femminile ? TEXT("Anziano_F") : TEXT("Anziano_M"), (L.Eta - 0.7f) * 3.f);
 }

@@ -30,6 +30,7 @@ struct FGolaAppearance {
 	// --- volto ---
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 VoltoBase = 0;                          // preset 0..9
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) float Mascella = .5f, Zigomi = .5f, Mento = .5f, Naso = .5f, NasoLargo = .5f, Occhi = .5f, OcchiDist = .5f, Bocca = .5f, Labbra = .5f, Orecchie = .5f, Fronte = .5f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) TMap<FString, float> Tratti;                 // (24 nov) tratti in piu del volto (GolaPgTratti) e TipoPelle
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) float Eta = .3f;                              // rughe
 	// --- colori e dettagli ---
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) FLinearColor Pelle = FLinearColor(0.75f, 0.58f, 0.48f);
