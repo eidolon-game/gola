@@ -328,7 +328,7 @@ void AGolaFoe::Build() {
 			  bool bMzFab = false; for (const FSkeletalMaterial& Sm : SK->GetMaterials()) { UMaterialInterface* Mi = Sm.MaterialInterface; if (Mi && (Mi->GetName().StartsWith(TEXT("MI_Fab_")) || (Mi->GetBaseMaterial() && Mi->GetBaseMaterial()->GetName() == TEXT("M_Gola_Creatura")) || (!Mi->GetPathName().StartsWith(TEXT("/Game/LaGola/")) && !Mi->GetPathName().StartsWith(TEXT("/Engine/")) && !Mi->GetPathName().StartsWith(TEXT("/InterchangeAssets/"))))) bMzFab = true; }   /* anche i pacchetti Fab in formato Unreal (Whisper, Vampyr, Kraken...) */
 			  float MzRel = 1.f; if (bMzFab) { const FBoxSphereBounds Bs = SK->GetBounds(); const float Hs = FMath::Max(0.5f, (float)Bs.BoxExtent.Z * 2.f); MzRel = 190.f / Hs;
 				GetMesh()->SetRelativeLocation(FVector(0, 0, -GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() - (Bs.Origin.Z - Bs.BoxExtent.Z) * MzRel)); }
-			  GetMesh()->SetRelativeScale3D(FVector(MzRel)); }
+			  GetMesh()->SetRelativeScale3D(FVector(MzRel)); if (MzRel > 5.f) GetMesh()->SetBoundsScale(MzRel); }   /* (24 nov) modelli in metri ingranditi: senza, il motore li crede sempre lontani e usa il LOD piu povero (faccette) */
 			{ /* (24 nov) PARTI separate dei pacchetti Fab (criniera e coda del Barghest...): SK_<Nome>_Parte1..4 nella stessa cartella, attaccate al corpo e guidate dalle sue ossa (leader pose) */
 			  for (int32 MzPi = 1; MzPi <= 4; MzPi++) {
 				USkeletalMesh* MzPs = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Nemici/%s/SK_%s_Parte%d.SK_%s_Parte%d"), *CreatureAsset, *CreatureAsset, MzPi, *CreatureAsset, MzPi), nullptr, LOAD_NoWarn | LOAD_Quiet);

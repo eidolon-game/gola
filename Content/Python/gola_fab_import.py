@@ -16,6 +16,7 @@ LAVORI = {
     "Bakunawa": ("D:/Fab_Download/Fab_FBX/Sakura_Dragon/dragon_sakura_fbx_x/Dragon_Sakura_FBX/Textures/Unreal_Packed_DirectX", "T_Sakura_M_{G}_", ["Body", "Head", "Wings", "Details"]),
     "Goblin": ("D:/Fab_Download/Fab_FBX/Goblin_Dark/x/tex_all", "T_Goblin_{G}_", ["Body", "Gauntlet", "Helmet", "LipRim", "MouthV3", "Neck"]),
     "Hobgoblin": ("D:/Fab_Download/Fab_FBX/Goblin_Dark/x/tex_all", "T_Goblin_{G}_", ["Body", "Gauntlet", "Helmet", "LipRim", "MouthV3", "Neck"]),
+    "Berretto_Rosso": ("D:/Fab_Download/Fab_FBX/Goblin_Dark/x/tex_all", "T_Goblin_{G}_", ["Body", "Gauntlet", "Helmet", "LipRim", "MouthV3", "Neck"]),
     "Re_dei_Goblin": ("D:/Fab_Download/Fab_FBX/Goblin_Dark/x/tex_all", "T_Goblin_{G}_", ["Body", "Gauntlet", "Helmet", "LipRim", "MouthV3", "Neck"]),
     # "Hobgoblin": scartato il 23 nov (Muscle Orc: low poly da cartone)  ("D:/Fab_Download/Fab_FBX/Muscle_Orc/source_x", "T_Orc_", None),
 }
@@ -76,7 +77,8 @@ def trova_tex(cart, pref, dest):
     return tex
 
 # tinte per gruppo (23 nov sera, Brendon: goblin verde spento, coerente con le Cripte; mai fosforescente)
-TINTE = {("Hobgoblin", "Body"): (0.13, 0.15, 0.08), ("Hobgoblin", "Neck"): (0.13, 0.15, 0.08), ("Hobgoblin", "LipRim"): (0.13, 0.15, 0.08), ("Hobgoblin", "Helmet"): (0.13, 0.15, 0.08), ("Hobgoblin", "Gauntlet"): (0.25, 0.25, 0.2),
+TINTE = {("Berretto_Rosso", "Body"): (0.24, 0.11, 0.08), ("Berretto_Rosso", "Neck"): (0.24, 0.11, 0.08), ("Berretto_Rosso", "LipRim"): (0.24, 0.11, 0.08), ("Berretto_Rosso", "Helmet"): (0.3, 0.06, 0.04), ("Berretto_Rosso", "Gauntlet"): (0.3, 0.2, 0.16),
+         ("Hobgoblin", "Body"): (0.13, 0.15, 0.08), ("Hobgoblin", "Neck"): (0.13, 0.15, 0.08), ("Hobgoblin", "LipRim"): (0.13, 0.15, 0.08), ("Hobgoblin", "Helmet"): (0.13, 0.15, 0.08), ("Hobgoblin", "Gauntlet"): (0.25, 0.25, 0.2),
          ("Re_dei_Goblin", "Body"): (0.24, 0.24, 0.17), ("Re_dei_Goblin", "Neck"): (0.24, 0.24, 0.17), ("Re_dei_Goblin", "LipRim"): (0.24, 0.24, 0.17), ("Re_dei_Goblin", "Helmet"): (0.24, 0.24, 0.17), ("Re_dei_Goblin", "Gauntlet"): (0.35, 0.3, 0.22),
          ("Goblin", "Body"): (0.17, 0.25, 0.11), ("Goblin", "Neck"): (0.17, 0.25, 0.11), ("Goblin", "LipRim"): (0.17, 0.25, 0.11), ("Goblin", "Helmet"): (0.17, 0.25, 0.11), ("Goblin", "Gauntlet"): (0.3, 0.36, 0.24)}
 _s = os.path.join(unreal.SystemLibrary.get_project_directory(), "Saved", "fab_solo.txt")

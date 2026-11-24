@@ -24,6 +24,8 @@ LAVORI = {"Pellegrino_Senza_Volto": (R + "/meshes/sk_stickman.fbx", {
         "Hurt": "km_hit_back_inplace", "Hit": "hit_to_head", "Death": "km_death_backward_inplace", "Special": "km_leap_attack_inplace", "Roar": "km_battle_cry"}.items()}),
     "Re_dei_Goblin": (GB + "/FBX/SK_Goblin.fbx", {k: gb(v) for k, v in {"Idle": "km_idle_relaxed", "Walk": "swagger_inplace", "Run": "run_inplace", "Attack": "km_attack_overhead", "Attack1": "km_attack_overhead", "Attack2": "km_stab_frenzy",
         "Hurt": "hit_to_stomach", "Hit": "hit_to_side", "Death": "fall_inplace", "Special": "km_battle_cry", "Roar": "roar"}.items()}),
+    "Berretto_Rosso": (GB + "/FBX/SK_Goblin.fbx", {k: gb(v) for k, v in {"Idle": "km_idle_combat", "Walk": "km_sneak_inplace", "Run": "km_scurry_inplace", "Attack": "km_stab_frenzy", "Attack1": "km_stab_frenzy", "Attack2": "km_attack_thrust",
+        "Hurt": "hit_to_body_02", "Hit": "hit_to_head", "Death": "km_trip_fall_inplace", "Special": "km_cackle_hop", "Roar": "laugh_01"}.items()}),
     "Bakunawa": ("D:/Fab_Download/Fab_FBX/Sakura_Dragon/dragon_sakura_fbx_x/Dragon_Sakura_FBX/SK_Dragon_Sakura.fbx", "D:/Fab_Download/Fab_FBX/Sakura_Dragon/dragon_sakura_fbx_x/Dragon_Sakura_FBX/SK_Dragon_Sakura_Anims.fbx"),
 }
 # scartato il 23 nov: "Hobgoblin" = Muscle Orc (low poly da cartone, stona con lo stile realistico)
