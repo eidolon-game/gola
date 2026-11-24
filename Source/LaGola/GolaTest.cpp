@@ -192,6 +192,14 @@ void AGolaCharacter::PhotoTick(float Dt) {
 		if (PhotoStep > 0 && PhotoT >= Attesa && PhotoT - Dt < Attesa) Shot(*FString::Printf(TEXT("mostro_%s_%d"), *MzNomi[MzI], MzSub + 1));
 		if (PhotoT >= Attesa + 0.6f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
 		return; } }
+	// (24 nov) -foto -fotocieli: il cielo di tutti e dieci i biomi in un solo avvio (piani 2, 12, ... 92), camera in alto di 32 gradi: cielo_01..10
+	{ static const bool bMzCi = FParse::Param(FCommandLine::Get(), TEXT("fotocieli")); static int32 MzCiB = -1; static float MzCiT = 0.f; static bool bMzCiS = false;
+	  if (bMzCi && GM) { bGodMode = true; MzCiT += Dt;
+		if (MzCiB < 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); MzCiB = 0; MzCiT = 0.f; bMzCiS = false; GM->EnterFloor(2); }
+		else { FreeCam(GetActorLocation() + FVector(0, 0, 170.f), FRotator(32.f, GetActorRotation().Yaw, 0.f));
+			if (!bMzCiS && MzCiT > 14.f) { bMzCiS = true; Shot(*FString::Printf(TEXT("cielo_%02d"), MzCiB + 1)); }
+			if (MzCiT > 15.5f) { MzCiB++; MzCiT = 0.f; bMzCiS = false; if (MzCiB > 9) { UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE cieli")); PC->ConsoleCommand(TEXT("quit")); } else GM->EnterFloor(MzCiB * 10 + 2); } }
+		return; } }
 	// (23 nov notte) -foto -clipmare=A|B: clip del cielo del Mare Sepolto (piano 41) per Brendon, 10 fotogrammi al secondo per 12 s in Saved/Video/mare_<A|B>
 	// (A = solo la cupola dipinta; B = con la superficie d'acqua vera sopra la testa). La camera guarda in alto e gira piano.
 	{ static FString MzCm; static const bool bMzCm = FParse::Value(FCommandLine::Get(), TEXT("clipmare="), MzCm, false); static int32 MzCf = 0, MzCn = 0; static float MzCt = 0.f, MzCr = 0.f;
