@@ -5,7 +5,7 @@ param([string]$Modo = "-camminata", [int]$Timeout = 1300, [string]$Log = "umana_
 $exe = "D:\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe"
 Remove-Item "D:\LaGola\Saved\osservatore.txt", "D:\LaGola\Saved\camminata.txt" -ErrorAction SilentlyContinue
 Remove-Item "D:\LaGola\Saved\Video\camminata\*.png" -ErrorAction SilentlyContinue
-$a = '"D:\LaGola\LaGola.uproject" /Game/LaGola/Maps/Gola -game -windowed -ResX=1600 -ResY=900 ' + $Modo + ' -osserva -nosplash -unattended -dx12 ' + $Extra + ' -log=' + $Log +
+$a = '"D:\LaGola\LaGola.uproject" /Game/LaGola/Maps/Gola -game -windowed -ResX=1600 -ResY=900 ' + $Modo + ' -osserva -nosplash -unattended -dx12 -AssetGatherAll=false -DisablePlugins=' + (Get-Content D:agolatoolsplugin_spenti.txt) + ' ' + $Extra + ' -log=' + $Log +
      ' -ExecCmds="gola.FpsMax 90,gola.Risoluzione 70,t.MaxFPS 90,r.VSync 0,sg.ShadowQuality 1,sg.EffectsQuality 2,sg.ViewDistanceQuality 1,sg.FoliageQuality 1,sg.GlobalIlluminationQuality 0,sg.ReflectionQuality 1,r.Lumen.Reflections.Allow 0"'
 $p = Start-Process -FilePath $exe -ArgumentList $a -PassThru
 Start-Sleep 3

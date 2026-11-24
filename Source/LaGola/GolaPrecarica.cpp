@@ -1,0 +1,69 @@
+// (24 nov) PRECARICA DEGLI STRATI. Brendon: "il gioco e lentissimo per andare nei piani". Dei 60 s di discesa, 40 erano mostri e pezzi letti dal disco meccanico
+// uno alla volta a gioco fermo. Ora: 1) entrando in un piano si annota cosa usa quello strato (Saved/Precarica/strato_N.txt, si arricchisce da solo);
+// 2) in citta si preparano in sottofondo, uno per volta, i pezzi dello strato piu profondo raggiunto; dal piano 8 di ogni blocco quelli dello strato dopo;
+// 3) restano in memoria finche servono. Con meno di 1,5 GB liberi si sospende.
+#include "GolaGameMode.h"
+#include "GolaFoe.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/SkeletalMesh.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Misc/PackageName.h"
+#include "UObject/StrongObjectPtr.h"
+#include "UObject/Package.h"
+#include "HAL/PlatformMemory.h"
+#include "HAL/IConsoleManager.h"
+
+static TAutoConsoleVariable<int32> CVarGolaPrecarica(TEXT("gola.Precarica"), 1, TEXT("1 = prepara in sottofondo i pezzi del prossimo strato"));
+static int32 GpStrato = -1, GpIndice = 0, GpInVolo = 0, GpFatti = 0, GpPianoVisto = -1; static float GpAttesa = 0.f; static double GpT0 = 0.0;
+static TArray<FString> GpLista;
+static TMap<FString, TStrongObjectPtr<UObject>> GpTenuti;
+
+static FString GpFile(int32 S) { return FPaths::ProjectSavedDir() / TEXT("Precarica") / FString::Printf(TEXT("strato_%d.txt"), S); }
+
+static void GpAnnota(UWorld* W, int32 Piano)
+{
+	const int32 S = Piano <= 0 ? 99 : (Piano - 1) / 10; TArray<FString> Righe; FFileHelper::LoadFileToStringArray(Righe, *GpFile(S));
+	TSet<FString> Tutti(Righe); const int32 Prima = Tutti.Num(); TArray<FString> Ske, Sta;
+	for (TActorIterator<AActor> It(W); It; ++It) {
+		if (AGolaFoe* Fo = Cast<AGolaFoe>(*It)) if (!Fo->CreatureAsset.IsEmpty()) for (const TCHAR* Cl : { TEXT("Idle"), TEXT("Walk"), TEXT("Run"), TEXT("Attack"), TEXT("Attack2"), TEXT("Hurt"), TEXT("Death") }) {
+			const FString P = FString::Printf(TEXT("%s/%s/A_%s_%s"), *Fo->CreatureRoot, *Fo->CreatureAsset, *Fo->CreatureAsset, Cl); if (!Tutti.Contains(P) && FPackageName::DoesPackageExist(P)) { Tutti.Add(P); Sta.Add(P); } }
+		TInlineComponentArray<UMeshComponent*> Cs(*It);
+		for (UMeshComponent* C : Cs) { UObject* M = nullptr; bool bSk = false;
+			if (UStaticMeshComponent* Sc = Cast<UStaticMeshComponent>(C)) M = Sc->GetStaticMesh(); else if (USkeletalMeshComponent* Kc = Cast<USkeletalMeshComponent>(C)) { M = Kc->GetSkeletalMeshAsset(); bSk = true; }
+			if (!M) continue; const FString P = M->GetOutermost()->GetName(); if (!P.StartsWith(TEXT("/Game/")) || P.Contains(TEXT("Gola_Corpo"))) continue;
+			if (!Tutti.Contains(P)) { Tutti.Add(P); (bSk ? Ske : Sta).Add(P); } } }
+	if (Tutti.Num() == Prima) return;
+	Ske.Append(Righe); Ske.Append(Sta); if (Ske.Num() > 600) Ske.SetNum(600);   /* i corpi dei mostri prima: sono la parte piu lenta */
+	FFileHelper::SaveStringArrayToFile(Ske, *GpFile(S), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+	UE_LOG(LogTemp, Log, TEXT("[PRECARICA] strato %d: annotati %d pezzi (%d nuovi)"), S, Tutti.Num(), Tutti.Num() - Prima);
+}
+
+void GolaPrecaricaTick(AGolaGameMode* GM, float Dt)
+{
+	if (!GM || CVarGolaPrecarica.GetValueOnGameThread() == 0) return;
+	GpAttesa -= Dt; if (GpAttesa > 0.f) return; GpAttesa = 0.1f;
+	const int32 F = GM->CurrentFloor;
+	/* -annotastrati: giro automatico (piani 3, 8, 13, 18 ...) per riempire gli elenchi di tutti gli strati, poi il gioco si chiude */
+	static const bool bGiro = FParse::Param(FCommandLine::Get(), TEXT("annotastrati")); static int32 GiroK = 0; static float GiroT = 20.f; static bool bGk = false; if (!bGk) { bGk = true; FParse::Value(FCommandLine::Get(), TEXT("girostrati="), GiroK); }
+	if (bGiro) { GiroT -= 0.1f; if (GiroT <= 0.f) { GiroT = 12.f; const int32 Pn = 3 + 5 * GiroK++; if (Pn > 100) { FPlatformMisc::RequestExit(false); return; } const double T0 = FPlatformTime::Seconds(); GM->EnterFloor(Pn); UE_LOG(LogTemp, Warning, TEXT("[PRECARICA] giro: piano %d costruito in %.1f s"), Pn, FPlatformTime::Seconds() - T0); } }
+	if (F != GpPianoVisto) { GpPianoVisto = F; if (F <= 100) GpAnnota(GM->GetWorld(), F); GpAttesa = F > 0 ? 8.f : 4.f; return; }   /* prima si lascia respirare l arrivo */
+	int32 Vuole = F <= 0 ? FMath::Clamp((FMath::Max(1, GM->DeepestFloor) - 1) / 10, 0, 9) : F > 100 ? -1 : (F - 1) / 10;
+	if (F > 0 && F < 100 && (F - 1) % 10 >= 7) Vuole++;
+	if (Vuole < 0) return;
+	if (Vuole != GpStrato) { GpStrato = Vuole; GpIndice = 0; GpFatti = 0; GpT0 = FPlatformTime::Seconds(); GpLista.Reset(); FFileHelper::LoadFileToStringArray(GpLista, *GpFile(Vuole));
+		TSet<FString> Serve(GpLista); for (auto It = GpTenuti.CreateIterator(); It; ++It) if (!Serve.Contains(It.Key())) It.RemoveCurrent(); }
+	if (GpInVolo > 0 || GpIndice >= GpLista.Num()) return;   /* uno per volta: il disco serve anche al gioco */
+	static float Guardia = 0.f; Guardia -= 0.1f; static bool bPoca = false;
+	if (Guardia <= 0.f) { Guardia = 1.f; bPoca = FPlatformMemory::GetStats().AvailablePhysical < 1536ull * 1024 * 1024; } if (bPoca) return;
+	const FString Pk = GpLista[GpIndice++]; if (Pk.IsEmpty() || GpTenuti.Contains(Pk) || !FPackageName::DoesPackageExist(Pk)) return;
+	const FString Nome = FPackageName::GetShortName(Pk); GpInVolo++; const int32 Mio = GpStrato;
+	LoadPackageAsync(Pk, FLoadPackageAsyncDelegate::CreateLambda([Pk, Nome, Mio](const FName&, UPackage* P, EAsyncLoadingResult::Type Esito) {
+		GpInVolo--; if (!P || Esito != EAsyncLoadingResult::Succeeded || Mio != GpStrato) return;
+		if (UObject* O = StaticFindObject(UObject::StaticClass(), P, *Nome)) GpTenuti.Add(Pk, TStrongObjectPtr<UObject>(O));
+		GpFatti++; if (GpIndice >= GpLista.Num()) UE_LOG(LogTemp, Log, TEXT("[PRECARICA] strato %d pronto: %d pezzi in %.0f s"), Mio, GpFatti, FPlatformTime::Seconds() - GpT0); }));
+}
