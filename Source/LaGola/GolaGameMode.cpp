@@ -1179,6 +1179,7 @@ void AGolaGameMode::SpawnMob(int32 F, bool bNearPlayer) {
 	// spawn rate del piano (costante) x equilibrio ecologico (variabile): più predatori morti -> più prede; più prede morte -> più predatori attirati dalle carogne
 	auto Wt = [&](const FGolaMobDef& M) { if (F == 69 && !(M.Name.Contains(TEXT("Succub")) || M.Name == TEXT("Matrona del Velluto"))) return 0.f;   // al Velluto ci sono solo loro
 		const float B = PreyBoost(); return M.Weight(F) * (M.Tier <= 2 ? B : 1.f / B); };
+	static const bool bMzNoMostri = FParse::Param(FCommandLine::Get(), TEXT("nomostri")); if (bMzNoMostri) return;   /* (24 nov) -nomostri: prova delle prestazioni senza i mostri comuni */
 	float Total = 0; for (auto& M : Mobs) Total += Wt(M); if (Total <= 0) return;
 	float R = FMath::FRand() * Total; int32 Pick = 0; for (int i = 0; i < Mobs.Num(); i++) { R -= Wt(Mobs[i]); if (R <= 0) { Pick = i; break; } }
 	FIntPoint T = RandomWalkable(); if (FVector::Dist2D(TileToWorld(T), TileToWorld(StairsUp)) < 600) T = RandomWalkable();
