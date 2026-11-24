@@ -380,21 +380,28 @@ dialogo vedova_discensore
   - (Te lo ricordi.) -> fine {flag cerca_ruggero nascondi_piano 8 elmo_ruggero messaggio "Ruggero, piano otto, una cicatrice a uncino."}
 quando trovato elmo_ruggero {messaggio "Un elmo della Gilda, ammaccato. Dentro, inciso col coltello: R. E un uncino." voce "Marta, la vedova di Ruggero, ha saputo dove è morto suo marito." affinita orwen +5 fine ruggero_trovato}
 
-@evento incendio_notte | casa_casuale | 23-4 | 0.08 | giorno>=5 ripeti 15
-quando inizio {fuoco casa_casuale messaggio "Odore di fumo. Una casa brucia, nella via sotto. Qualcuno grida da una finestra al piano di sopra." timer fuoco 60}
-quando entra casa_casuale {salva_persona fuoco}
-quando salvato fuoco {onore +5 rep Umani +3 voce "Un Discensore è entrato in una casa in fiamme, stanotte, ed è uscito con un vecchio in braccio." materiale "Erba curativa" +2}
-quando timer fuoco finito {voce "Stanotte è bruciata una casa vicino alle mura. Non si è salvato nessuno." rovina casa_casuale}
+@evento incendio_notte | esuli | 23-4 | 0.08 | giorno>=5 ripeti 15
+# (24 nov) riscritto: "entra" e "salvato" non esistevano nel motore. Ora conta arrivare al quartiere degli esuli prima che il fuoco finisca.
+quando inizio {fuoco esuli messaggio "Odore di fumo. Nel quartiere degli esuli brucia una casa: da una finestra al piano di sopra qualcuno grida. Se vuoi arrivare in tempo, corri." timer fuoco 120}
+quando luogo esuli {messaggio "Entri nel fumo a testa bassa. Sulle scale c'è un vecchio che non riesce più a scendere: pesa meno della tua corda. Uscite insieme, e dietro di voi crolla il tetto. Il vecchio ti stringe in mano delle erbe secche: era andato a prendere quelle." onore +5 rep Umani +3 materiale "Erba curativa" +2 voce "Un Discensore è entrato in una casa in fiamme, stanotte, ed è uscito con un vecchio in braccio." fine salvato}
+quando timer fuoco finito {voce "Stanotte è bruciata una casa nel quartiere degli esuli. Non si è salvato nessuno." fine bruciata}
 
 @evento bambino_perso | mercato | 10-16 | 0.12 | ripeti 10
+# (24 nov) riscritto: "segui", "arrivato" e "variante" non esistevano nel motore. La madre è una comparsa vera e la scelta la fa il giocatore.
 comparsa bambino | un bambino | Umano_05_Ragazzo | mercato | 0-24
+comparsa madre_bambino | una donna col fazzoletto | Umano_02_DonnaAdulta | assente | 0-24
 dialogo bambino
 1. Un bambino: (Ti tira la manica.) Ho perso la mamma. Ha il fazzoletto rosso. No, verde. Era rosso prima.
-  - (Lo porti per mano a cercarla.) -> fine {segui bambino mercato madre_bambino}
-  - Chiedi alle guardie. -> fine
-quando arrivato madre_bambino {variante madre_normale 0.7 madre_grigia 0.3}
-# madre_normale: lei ti abbraccia, ti regala una mela, il bambino ti saluta dalla finestra le volte dopo.
-# madre_grigia: la madre ha le mani grigie, le nasconde sotto il fazzoletto. Ti prega di non dirlo. Se lo dici alle guardie, passa il carro dei medici.
+  - (Lo porti per mano a cercarla in piazza.) -> fine {fase 2 comparsa madre_bambino piazza}
+  - Chiedi alle guardie. -> fine {fine lasciato}
+@fase 2 | Accompagna il bambino in piazza: cerca una donna col fazzoletto.
+dialogo madre_bambino
+1. Una donna col fazzoletto: (Lo vede e corre. Poi si ferma a un passo e non lo abbraccia.) Eri al mercato. Ti avevo detto di non seguirmi. (A te:) Grazie. Davvero. Adesso vai, per favore.
+  - Perché non lo abbracci? -> 2
+  - (La lasci in pace.) -> fine {onore +1 fine in_pace voce "Un Discensore ha riportato un bambino a sua madre, in piazza. Lei gli ha tenuto la mano con il fazzoletto in mezzo."}
+2. Una donna col fazzoletto: (Scosta appena il fazzoletto. Le dita sono grigie fino alla seconda nocca.) Da sei giorni. Se me ne vado io, il carro non viene a casa, e lui resta. Stavo andando. Non dirlo. Ti prego.
+  - Non l'ho visto. Va' a salutarlo come si deve. -> fine {onore +3 gola +1 fine taciuto voce "Una donna ha lasciato Soglia di notte, a piedi. Suo figlio sta dal fornaio e dice che la mamma torna quando il fazzoletto diventa di nuovo rosso."}
+  - Devo avvertire la Vigilanza. Può contagiare qualcuno. -> fine {onore -1 rep Umani +2 fine denunciata voce "Il carro dei medici ha preso una donna in piazza, davanti a suo figlio. Dicono che sia stato un Discensore ad avvertire."}
 
 @evento carro_medici | strada | 6-9 | 0.10 | piano>=8 ripeti 12
 comparsa medico | un medico della peste | Umano_01_UomoAdulto | strada | 0-24

@@ -16,6 +16,7 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 6. Ogni voce chiusa va in commit. Ogni tanto mando a Brendon un prima/dopo.
 
 ## Corsia A — serve la RAM (in ordine)
+- [ ] DA PROVARE appena il PC e libero (24 nov, tutto compilato): -foto -fotoanimali (gatti, corvi, maiali di Soglia); -fotomostro=Jotun_Caldera,Medusa_Pendula,Yuki_Onna; -fotocieli -fotocielida=8 (osso del Ventre, palato della Bocca); LOD delle tre creature (gola_lod.py). Poi: TEUTHISAN (animazioni solo in LevelSequence), Demon 2 (solo clip ThirdPerson), Wolf/Fox/Deer, SK_Human_Skeleton gia in Content per gli scheletri; FourEvilDragonsHP preso per errore (dipinto a mano).
 - [ ] Visti nelle foto dei cieli (24 nov, -fotocieli): Ventre (82) costole gigantesche lisce color pelle, senza dettaglio; Bocca (92) dita lisce e cielo stellato viola che non dice "bocca"; Pietra (52) alberi che sembrano palme.
 - [x] Giro dei biomi con le creature Fab nuove (24 nov notte): piani 1-17 (221 uccisi) e 31-47 (96 uccisi, Salamandre e Kraken), nessun crash.
 - [x] Collaudo completo dopo le creature Fab e il mare (24 nov 04:45): 136 ok, 1 ko (borseggio: il ladro non ha rubato, prova che dipende da dove capita il ladro).
@@ -49,7 +50,7 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 
 ## Corsia B — senza RAM (in ordine)
 - [ ] Storie del 23 nov: dialoghi provati nel motore il 24 nov (-camminata -storia=.. -storiaprova=..): gatta, registro, corda, cancellanomi, anello si aprono e aspettano la parte giocata. Da giocare a mano: orme, furtivo, duello, pedinamento, oggetto al piano 7, finali. I 4 eventi di strada e i 10 incontri: solo formato controllato.
-- [ ] Eventi di strada vecchi che non possono finire: incendio_notte (evento "entra") e bambino_perso (evento "arrivato", azione "variante"): il motore delle storie non li ha. Controllo offline del file: perl Tools/valida_storie.pl < Content_Raw/Dati/storie.txt
+- [x] (24 nov: riscritti con meccanismi esistenti; implementato anche "ripeti N", prima ignorato in 9 eventi; compilato, da provare in gioco) Eventi di strada vecchi che non potevano finire: incendio_notte (evento "entra") e bambino_perso (evento "arrivato", azione "variante"): il motore delle storie non li ha. Controllo offline del file: perl Tools/valida_storie.pl < Content_Raw/Dati/storie.txt
 - [x] Tre storie nuove (23 nov sera): la gatta delle offerte (orme fino alle fogne, bambina di un Discensore disperso), il registro dell usuraio (furtivo al magazzino del sale, scelta morale a tre vie), la corda del vecchio Remo (duello di bastone sulle mura). Da provare in partita.
 - [x] Quattro eventi di strada nuovi (23 nov sera): gattino sul campanile del Tempio, camicia di un Discensore al lavatoio, gabbia risalita vuota con la fune tagliata (verbale da firmare), cantastorie che gonfia la tua discesa. Da provare in partita.
 - [x] Due storie nuove (23 nov sera): chi cancella i nomi dalla lavagna dei dispersi (pedinamento notturno, scandalo della Gilda), l anello alla fonte del settimo (oggetto nascosto nel piano 7). Da provare in partita.

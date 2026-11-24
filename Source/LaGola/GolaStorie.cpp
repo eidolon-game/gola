@@ -97,6 +97,24 @@ FGsFase* GsFaseDi(FGsStoria& S, int32 N) { for (FGsFase& F : S.Fasi) if (F.N == 
 AGolaCharacter* GsPg(AGolaGameMode* GM) { return Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(GM, 0)); }
 bool GsOra(AGolaGameMode* GM, int32 A, int32 B) { const int32 H = (int32)GM->World.Hour % 24; return A <= B ? (H >= A && H < B) : (H >= A || H < B); }
 
+// (24 nov) "ripeti N" negli eventi: dopo N giorni dalla fine l evento puo tornare (prima la parola veniva ignorata e ogni evento accadeva una volta sola per partita)
+void GsTogliFlag(AGolaGameMode* GM, const FString& Prefisso)
+{
+	TArray<FString> Via; for (const FString& Fl : GM->Flags) if (Fl.StartsWith(Prefisso)) Via.Add(Fl);
+	for (const FString& Fl : Via) GM->Flags.Remove(Fl);
+}
+bool GsRipeti(AGolaGameMode* GM, const FGsStoria& S)
+{
+	if (!S.bEvento) return false;
+	TArray<FString> Pz; S.Avvio.ParseIntoArrayWS(Pz); const int32 Ir = Pz.IndexOfByKey(FString(TEXT("ripeti"))); if (Ir == INDEX_NONE || Ir + 1 >= Pz.Num()) return false;
+	const int32 Giorni = FMath::Max(1, FCString::Atoi(*Pz[Ir + 1])); const FString Pr = TEXT("stofinita:") + S.Id + TEXT("="); int32 Fine = -1;
+	for (const FString& Fl : GM->Flags) if (Fl.StartsWith(Pr)) Fine = FCString::Atoi(*Fl.Mid(Pr.Len()));
+	if (Fine < 0) { GM->Flags.Add(Pr + FString::FromInt(GM->World.Day)); return false; }   /* salvataggi vecchi: il conto parte da oggi */
+	if (GM->World.Day - Fine < Giorni) return false;
+	GM->Flags.Remove(S.Id + TEXT("_fine")); GsTogliFlag(GM, Pr); GsTogliFlag(GM, TEXT("stoesito:") + S.Id + TEXT("=")); GsTogliFlag(GM, TEXT("stodone:") + S.Id + TEXT(":")); GsTogliFlag(GM, TEXT("stogiorno:") + S.Id + TEXT(":")); GsTogliFlag(GM, TEXT("stopiano:") + S.Id + TEXT("="));
+	for (const FGsComparsa& C : S.Comparse) { GM->Flags.Remove(TEXT("sto_partito_") + C.Id); GM->Flags.Remove(TEXT("sto_morto_") + C.Id); }
+	return true;
+}
 // ---- condizioni: "piano>=2 giorno>=2 !flag x flag y ore 22-3 karma>0 rango>=C spirito>=9 forza>=9 monete>=300 materiale "Nome">=1"
 bool GsCond(AGolaGameMode* GM, const FString& C)
 {
@@ -323,7 +341,7 @@ void GsAzioni(AGolaGameMode* GM, FGsStoria& S, const FString& Az)
 		else if (K == TEXT("dopo")) { GM->Flags.Add(FString::Printf(TEXT("stodopo:%s=%d"), *Arg(2), GM->World.Day + Num(Arg(1)))); i += 2; }
 		else if (K == TEXT("timer")) { FGsTimer Tm; Tm.Storia = S.Id; Tm.Id = Arg(1); Tm.Fine = GM->GetWorld()->GetTimeSeconds() + Num(Arg(2)); GsTimer.Add(Tm); i += 2; }
 		else if (K == TEXT("rimanda")) { GM->Flags.Add(FString::Printf(TEXT("storimanda:%s=%d"), *S.Id, GM->World.Day)); }
-		else if (K == TEXT("fine")) { const FString Es = Arg(1); i++; GM->Flags.Add(S.Id + TEXT("_fine")); GM->Flags.Add(FString::Printf(TEXT("stoesito:%s=%s"), *S.Id, *Es)); GsSetFase(GM, S.Id, 0);
+		else if (K == TEXT("fine")) { const FString Es = Arg(1); i++; if (S.bEvento) { GsTogliFlag(GM, TEXT("stofinita:") + S.Id + TEXT("=")); GM->Flags.Add(FString::Printf(TEXT("stofinita:%s=%d"), *S.Id, GM->World.Day)); } GM->Flags.Add(S.Id + TEXT("_fine")); GM->Flags.Add(FString::Printf(TEXT("stoesito:%s=%s"), *S.Id, *Es)); GsSetFase(GM, S.Id, 0);
 			GM->Log.Insert(FString::Printf(TEXT("Storia conclusa: %s"), *S.Titolo), 0); GsTogliComparse(GM, S.Id); if (TArray<TWeakObjectPtr<AActor>>* MzOr = GsOrme.Find(S.Id)) { for (auto& W : *MzOr) if (W.IsValid()) W->Destroy(); GsOrme.Remove(S.Id); } UE_LOG(LogTemp, Warning, TEXT("[STORIE] %s finita: %s"), *S.Id, *Es); return; }
 		else if (K == TEXT("duello") && GsDuelloInizia(GM, S, Arg(1), Arg(2))) { i += 2; }
 		else if (K == TEXT("furtivo") && GsFurtivoInizia(GM, S, Arg(1), Num(Arg(2)))) { i += 2; }
@@ -356,7 +374,7 @@ void GolaStorieTick(AGolaGameMode* GM)
 	for (FGsStoria& S : GsStorie) {
 		const int32 Fz = GsFase(GM, S.Id);
 		if (Fz == 0) {
-			if (GM->Flags.Contains(S.Id + TEXT("_fine"))) continue;
+			if (GM->Flags.Contains(S.Id + TEXT("_fine"))) { if (!GsRipeti(GM, S)) continue; }
 			{ const FString Pr = FString::Printf(TEXT("storimanda:%s="), *S.Id); bool bOggi = false; for (const FString& F : GM->Flags) if (F.StartsWith(Pr) && FCString::Atoi(*F.Mid(Pr.Len())) >= GM->World.Day) bOggi = true; if (bOggi) continue; }
 			const bool bNelPiano = S.bEvento && S.EvLuogo.StartsWith(TEXT("piano"));   /* (21 nov) gli incontri nei piani partono nel dungeon */
 			if (!(bNelPiano ? (GM->CurrentFloor > 0 && !GM->InInterior()) : bCitta) || !GsCond(GM, S.Avvio)) continue;
