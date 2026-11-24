@@ -3111,3 +3111,60 @@ dialogo marfa
 
 @battute iacopo_facchino
 [esito ostessa=seduto] Ieri mi è venuto in mente che Elia fischiava scendendo. L'avevo dimenticato. È una cosa buona, vero?
+
+# ---- LA GUARITRICE (24 nov): enigma, il nome giusto si ricava da tre indizi ----
+
+@storia guaritrice | La cura del silenzio
+# Idea: Sabella guarisce togliendo il nome al malato per tre giorni: il male non lo trova. Con un paziente ha sbagliato i conti e nessuno ricorda più come si chiama, nemmeno lui. Tre indizi: ha il nome di un giorno della settimana (culla al Tempio), non quello in cui non si scende (lapide dei Discensori: venerdì), e suo padre lo chiamava con un nome corto (cancello della scuola). Il nome è Domenico: "il giorno del riposo". Il nome sbagliato si può correggere, ma costa.
+avvio piano>=6 giorno>=6 !flag guaritrice_fine
+comparsa sabella | Sabella la guaritrice | Umano_04_DonnaAnziana | esuli | 8-20
+comparsa senzanome | un uomo che nessuno guarda | Umano_01_UomoAdulto | esuli | 0-24
+
+@fase 1 | Nel quartiere degli esuli una guaritrice litiga con un uomo che nessun altro sembra vedere.
+dialogo senzanome
+1. Un uomo che nessuno guarda: Tu mi vedi? (Si tocca la faccia, incredulo.) Sono undici giorni che chiedo un bicchiere d'acqua. Parla con lei. Io, quando provo a spiegare, mi si ferma la bocca dove ci dovrebbe essere il mio nome.
+  - (Vai dalla guaritrice.) -> fine
+dialogo sabella
+1. Sabella la guaritrice: La febbre grigia è cieca, ti cerca per nome. Io il nome te lo tolgo: tre giorni senza che nessuno lo dica, e quella si stufa e va da un altro. Novantadue guariti. (Non si vanta: sbuffa.) Novantadue e mezzo.
+  - Chi sarebbe il mezzo? -> 2
+2. Sabella la guaritrice: Quello lì, presumo. Io il nome lo scrivo su un foglietto e il terzo giorno lo ridò. Il suo foglietto l'ha mangiato la capra. E nel frattempo l'avevamo dimenticato tutti per bene: sono brava nel mio lavoro. Se lo chiami con un nome che non è il suo, quello gli resta attaccato e il suo muore. Quindi niente tentativi a caso.
+  - Dove può essere rimasto scritto? -> 3
+3. Sabella la guaritrice: Dove la gente dimentica di cancellare. Al Tempio segnano chi nasce. Alla Gilda chi non scende. E alla casa dove stava da bambino, là al cimitero vecchio, un padre incide sempre qualcosa. Guarda tu: io sono quella che l'ha fatto sparire, a me i muri non parlano.
+  - Torno con un nome. -> fine {fase 2}
+
+@fase 2 | Cerca il nome: il registro del Tempio.
+quando luogo tempio {messaggio "Nel registro delle nascite una riga è sbiadita, ma a margine il chierico ha scritto: 'Settimo figlio. La madre, stanca, gli ha dato il nome del giorno in cui è nato. Il padre disse: almeno è un nome corto da gridare. Non lo era.'" fase 3}
+
+@fase 3 | Cerca il nome: la lista di chi non scende, alla Gilda.
+quando luogo gilda {messaggio "Nella bacheca della Gilda, sotto 'Non idonei alla discesa', c'è una macchia al posto di un nome e la nota: 'Si rifiuta di scendere nel giorno che porta. Dice che sua madre gli ha insegnato che quel giorno non si lavora.'" fase 4}
+
+@fase 4 | Cerca il nome: la vecchia casa accanto al cimitero.
+quando luogo cimitero {messaggio "Sullo stipite di una casa vuota, tacche di coltello: l'altezza di un bambino, anno per anno. Accanto a ogni tacca la stessa parola, consumata dalle dita: 'MIMMO'." fase 5}
+
+@fase 5 | Torna nel quartiere degli esuli e di' il nome all'uomo.
+dialogo senzanome
+1. Un uomo che nessuno guarda: (Ti vede arrivare e chiude gli occhi, come chi aspetta uno schiaffo.) Piano. Una volta sola.
+  - Sabatino. -> 2
+  - Domenico. -> 3
+  - Mimmo. -> 4
+  - Venerando. -> 2
+  - Non ne sono sicuro. Aspetta. -> fine
+2. Un uomo che nessuno guarda: (Il nome gli si posa addosso come un cappotto di un altro. Una donna che passa gli dice buonasera.) ...Mi vedono. (Si guarda le mani.) Non sono io, vero? Si sente. È largo di spalle. Va bene. Va bene lo stesso. Me lo stringerò.
+  - Mi dispiace. -> fine {fine nome_sbagliato onore -1 rep Umani +1 voce "Agli esuli c'è un uomo nuovo, gentile, che si volta sempre un attimo dopo che l'hanno chiamato."}
+3. Domenico: (Apre gli occhi. Dal fondo della strada qualcuno grida: Domenico! Dov'eri finito? Lui si piega in due e ride, poi beve d'un fiato il bicchiere di uno sconosciuto.) Domenico. Senti com'è lungo. Nessuno ha mai fatto la fatica di dirlo tutto.
+  - Ben tornato, Domenico. -> fine {fine nome_vero onore +3 rep Umani +2 monete +35 materiale "Erba curativa" +3 voce "La guaritrice Sabella adesso scrive i nomi due volte e tiene la capra legata."}
+4. Mimmo: (Non gli torna il nome. Gli torna il bambino: si siede per terra, le gambe davanti, e ti sorride senza un pensiero al mondo.) Papà ha detto che sono cresciuto di due dita. (Sabella si porta una mano alla bocca.)
+  - Ti chiami anche Domenico. Alzati. -> 3
+  - (Lasci che resti Mimmo.) -> fine {fine bambino gola +1 voce "Agli esuli un uomo grande e grosso gioca coi bambini dalla mattina alla sera. È felice. La guaritrice non riesce a guardarlo."}
+dialogo sabella
+1. Sabella la guaritrice: Pensaci. Un nome di giorno, dice il registro. Che non si lavora, dice la Gilda. E quello sulla porta è come lo chiamava il padre, non come si chiama. Di più non so, e di meno vorrei.
+  - Ci penso. -> fine
+
+@battute sabella
+[esito guaritrice=nome_vero] Novantatré. Tondi. La capra la mangiamo a primavera.
+[esito guaritrice=nome_sbagliato] Novantadue e tre quarti. Il quarto che manca lo sogno.
+[esito guaritrice=bambino] È sano come un pesce. Non chiedermi se è guarito.
+
+@battute senzanome
+[esito guaritrice=nome_vero] Dimmelo ancora. Tutto intero. (Ascolta.) Ecco.
+[esito guaritrice=bambino] Sei tu! Giochi?
