@@ -329,6 +329,12 @@ void AGolaFoe::Build() {
 			  float MzRel = 1.f; if (bMzFab) { const FBoxSphereBounds Bs = SK->GetBounds(); const float Hs = FMath::Max(0.5f, (float)Bs.BoxExtent.Z * 2.f); MzRel = 190.f / Hs;
 				GetMesh()->SetRelativeLocation(FVector(0, 0, -GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() - (Bs.Origin.Z - Bs.BoxExtent.Z) * MzRel)); }
 			  GetMesh()->SetRelativeScale3D(FVector(MzRel)); }
+			{ /* (24 nov) PARTI separate dei pacchetti Fab (criniera e coda del Barghest...): SK_<Nome>_Parte1..4 nella stessa cartella, attaccate al corpo e guidate dalle sue ossa (leader pose) */
+			  for (int32 MzPi = 1; MzPi <= 4; MzPi++) {
+				USkeletalMesh* MzPs = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Nemici/%s/SK_%s_Parte%d.SK_%s_Parte%d"), *CreatureAsset, *CreatureAsset, MzPi, *CreatureAsset, MzPi), nullptr, LOAD_NoWarn | LOAD_Quiet);
+				if (!MzPs) break;
+				USkeletalMeshComponent* MzPc = NewObject<USkeletalMeshComponent>(this); MzPc->SetupAttachment(GetMesh()); MzPc->SetSkeletalMesh(MzPs); MzPc->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				MzPc->SetCanEverAffectNavigation(false); MzPc->RegisterComponent(); MzPc->SetLeaderPoseComponent(GetMesh()); } }
 			Body->SetVisibility(false); Head->SetVisibility(false); bRigged = true; CurAnim.Empty(); PlayAnim(TEXT("Idle"), true);
 		}
 	}

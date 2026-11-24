@@ -57,3 +57,13 @@ for nome, (sk, pref, clips) in LAVORI.items():
         else: log(f"  {clip}: manca {pref + src}")
     EAL.save_directory(dest, only_if_is_dirty=False); log(f"{nome}: modello e {n} animazioni")
 log("FINE")
+# (24 nov) PARTI separate (criniera, coda...): il gioco le attacca al corpo come SK_<Nome>_Parte1..4 (GolaFoe::Build, leader pose)
+PARTI = {"Barghest": ["/Game/QuadrapedCreatures/Barghest/Meshes/SK_BARGHEST_MANE", "/Game/QuadrapedCreatures/Barghest/Meshes/SK_BARGHEST_TAIL"],
+         "Lupo_Basalto": ["/Game/QuadrapedCreatures/Barghest/Meshes/SK_BARGHEST_MANE", "/Game/QuadrapedCreatures/Barghest/Meshes/SK_BARGHEST_TAIL"]}
+for nome, parti in PARTI.items():
+    for i, src in enumerate(parti):
+        dst = f"/Game/LaGola/Nemici/{nome}/SK_{nome}_Parte{i + 1}"
+        if EAL.does_asset_exist(dst): continue
+        log(f"{nome}: parte {i + 1} {'ok' if copia(src, dst) else 'FALLITA'}")
+    EAL.save_directory(f"/Game/LaGola/Nemici/{nome}", only_if_is_dirty=False)
+log("FINE PARTI")
