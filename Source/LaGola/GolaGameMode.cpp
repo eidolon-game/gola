@@ -257,6 +257,7 @@ void AGolaGameMode::BuildDB() {
 // ---------------- Lifecycle ----------------
 void AGolaGameMode::BeginPlay() { Super::BeginPlay();
 	if (GEngine && (FParse::Param(FCommandLine::Get(), TEXT("collaudo")) || FParse::Param(FCommandLine::Get(), TEXT("foto")) || FParse::Param(FCommandLine::Get(), TEXT("partita")))) GEngine->Exec(GetWorld(), TEXT("scalability 1"));   // (Brendon) le prove a qualità media, non in "ultra"
+	if (GEngine && FParse::Param(FCommandLine::Get(), TEXT("hitches"))) { GEngine->Exec(GetWorld(), TEXT("t.HitchFrameTimeThreshold 100")); GEngine->Exec(GetWorld(), TEXT("stat dumphitches")); UE_LOG(LogTemp, Warning, TEXT("[HITCH] registrazione degli scatti accesa")); }   /* (24 nov) -hitches: cosa gira durante gli scatti > 100 ms */
 BuildDB(); Npcs = FGolaNpcDB::Create(); EnterCity(); AreaT = 0.f; Log.Empty(); LogT.Empty(); WorldMsgT = 0.f; }   // il salvataggio si carica da "Continua" nel menù
 
 // TEXTURE VERE sui cubi e cilindri del codice: dal colore (e dalla forma) si capisce cos'è. Verde = erba, marrone = legno o terra,

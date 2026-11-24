@@ -1443,7 +1443,7 @@ void AGolaCharacter::PartitaTick(float Dt) {
 		Note(FString::Printf(TEXT("FINE: piano raggiunto %d, nemici uccisi %d, morti %d, blocchi %d, monete %d"), GM->CurrentFloor, GM->Kills - Kills0, Deaths, StuckN, Monete));
 		FFileHelper::SaveStringArrayToFile(Log, *(FPaths::ProjectSavedDir() / TEXT("partita.txt")), FFileHelper::EEncodingOptions::ForceUTF8); PartitaT = -1.f; PC->ConsoleCommand(TEXT("quit")); return; }
 	// un fotogramma al secondo
-	ShotT -= Dt; if (ShotT <= 0.f && Shot < 180) { ShotT = 1.f; FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Video") / FString::Printf(TEXT("partita_%03d.png"), Shot++), true, false); }
+	ShotT -= Dt; static const bool bMzNoVidP = FParse::Param(FCommandLine::Get(), TEXT("novideo")); if (ShotT <= 0.f && Shot < 180 && !bMzNoVidP) {   /* (24 nov) -novideo: le foto al secondo facevano scatti da 280 ms e falsavano gli fps */ ShotT = 1.f; FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Video") / FString::Printf(TEXT("partita_%03d.png"), Shot++), true, false); }
 	if (GM->InDialogue()) { GM->Choose(0); return; }
 	static float UltimaMorteT = -99.f;
 	if (HP <= 0.f || DeathFx > 0.f) { if (DeathFx > 3.9f && PartitaT - UltimaMorteT > 2.f) { UltimaMorteT = PartitaT; Deaths++; Note(TEXT("MORTO")); }   /* una morte sola (prima la contava due volte, prima e dopo la risalita) */ if (GM->CurrentFloor == 0) { GM->EnterFloor(PianoInizio); Note(FString::Printf(TEXT("riscendo al piano %d"), PianoInizio)); } return; }
