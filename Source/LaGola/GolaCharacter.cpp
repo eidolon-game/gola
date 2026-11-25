@@ -254,6 +254,7 @@ void AGolaCharacter::ToggleView() {
 	Cam->SetActive(!bFirstPerson); FPCam->SetActive(bFirstPerson);
 	GetCharacterMovement()->bOrientRotationToMovement = !bFirstPerson;
 	bUseControllerRotationYaw = bFirstPerson;
+	{ extern void GolaPgPezziDi(AGolaCharacter*, TArray<USkeletalMeshComponent*>&); TArray<USkeletalMeshComponent*> Pz; GolaPgPezziDi(this, Pz); for (USkeletalMeshComponent* K : Pz) { const FString Nk = K->GetName(); if (Nk.Contains(TEXT("Capelli")) || Nk.Contains(TEXT("Barba")) || Nk.Contains(TEXT("Baffi")) || Nk.Contains(TEXT("Sopracc"))) K->SetOwnerNoSee(bFirstPerson); } }   /* (25 nov) in prima persona niente capelli davanti agli occhi */
 	GetMesh()->SetOwnerNoSee(false); // keep arms visible; head hidden via material in FP
 	Say(bFirstPerson ? TEXT("Prima persona") : TEXT("Terza persona"));
 }

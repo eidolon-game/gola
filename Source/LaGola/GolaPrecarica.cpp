@@ -54,6 +54,8 @@ static void GpAnnota(UWorld* W, int32 Piano)
 /* (24 nov) -triangoli: classifica dei modelli piu pesanti del piano (triangoli x copie), coi LOD, le ombre e la distanza di scomparsa */
 static void GpTriangoli(UWorld* W)
 {
+	/* pezzi con la scacchiera del motore (materiale mancante) */
+	for (TActorIterator<AActor> It(W); It; ++It) { TInlineComponentArray<UMeshComponent*> Cs(*It); for (UMeshComponent* C : Cs) { if (!C->IsVisible()) continue; for (int32 i = 0; i < C->GetNumMaterials(); i++) { UMaterialInterface* Mi = C->GetMaterial(i); if (Mi && !Mi->GetName().Contains(TEXT("WorldGrid")) && Mi->GetName() != TEXT("DefaultMaterial") && Mi->GetName() != TEXT("BasicShapeMaterial")) continue; UStaticMeshComponent* Sc = Cast<UStaticMeshComponent>(C); UE_LOG(LogTemp, Warning, TEXT("[SCACCHI] %s slot %d (%s) %s %s scala %s"), Sc && Sc->GetStaticMesh() ? *Sc->GetStaticMesh()->GetName() : *C->GetName(), i, Mi ? *Mi->GetName() : TEXT("nullo"), *It->GetName(), *C->GetComponentLocation().ToCompactString(), *C->GetComponentScale().ToCompactString()); break; } } }
 	struct FV { int64 Tri = 0; int32 Copie = 0, Lod = 0, Base = 0, Ombra = 0; float Cull = 0; }; TMap<UStaticMesh*, FV> M; int64 Tot = 0;
 	for (TActorIterator<AActor> It(W); It; ++It) { TInlineComponentArray<UStaticMeshComponent*> Cs(*It);
 		for (UStaticMeshComponent* C : Cs) { UStaticMesh* Sm = C->GetStaticMesh(); if (!Sm || !C->IsVisible() || It->IsHidden() || !Sm->GetRenderData() || Sm->GetRenderData()->LODResources.Num() == 0) continue;
