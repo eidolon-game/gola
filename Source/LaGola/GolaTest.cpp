@@ -1470,8 +1470,9 @@ void AGolaCharacter::PartitaTick(float Dt) {
 	static TMap<TWeakObjectPtr<AGolaFoe>, float> Skip;   // nemici irraggiungibili (oltre un muro, fuori navmesh): li salto per 30 s
 	for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead && It->bHostile && !It->bGuard) { if (const float* Sk = Skip.Find(*It)) if (PartitaT < *Sk) continue; const float D = FVector::Dist(It->GetActorLocation(), GetActorLocation()); if (D < BD) { BD = D; Foe = *It; } }
 	if (AActor* K = GM->KeyDrop.Get()) Goal = K->GetActorLocation();
-	else if (bHasFloorKey) { for (auto& I : GM->Interactables) if (I.Actor && (I.Kind == TEXT("stairs_down") || I.Kind == TEXT("bocca"))) { Goal = I.Actor->GetActorLocation(); break; } }
+	else if (bHasFloorKey || GM->bPortaAperta) { for (auto& I : GM->Interactables) if (I.Actor && (I.Kind == TEXT("stairs_down") || I.Kind == TEXT("bocca"))) { Goal = I.Actor->GetActorLocation(); break; } }
 	if (Goal.IsZero() && Foe) Goal = Foe->GetActorLocation();
+	if (!bHasFloorKey && !GM->KeyDrop.IsValid() && BD > 450.f) for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (It->bCarriesKey && !It->bDead) { if (const float* Sk = Skip.Find(*It)) if (PartitaT < *Sk) break; Foe = *It; BD = FVector::Dist(It->GetActorLocation(), GetActorLocation()); Goal = It->GetActorLocation(); static float CacciaT = -99.f; if (PartitaT - CacciaT > 30.f) { CacciaT = PartitaT; Note(FString::Printf(TEXT("caccio il portatore della chiave: %s a %.0f m"), *It->Def.Name, BD / 100.f)); } break; }   /* (25 nov) come un giocatore con le orme: si va dal portatore */
 	if (Goal.IsZero()) return;
 	{ static TWeakObjectPtr<AGolaFoe> Near; static float NearHP = 0.f, NearT = 0.f;   // nemico accanto che non perde vita da 8 s (dietro un muro?): lo salto
 	  if (Foe && BD < 230.f) { if (Near.Get() != Foe || Foe->HP < NearHP - 0.5f) { Near = Foe; NearHP = Foe->HP; NearT = 0.f; } else if ((NearT += Dt) > 8.f) { Note(FString::Printf(TEXT("NON RIESCO A COLPIRE %s (vita %.0f) — lo salto"), *Foe->Def.Name, Foe->HP)); Skip.Add(Foe, PartitaT + 30.f); NearT = 0.f; } } }
@@ -1491,7 +1492,7 @@ void AGolaCharacter::PartitaTick(float Dt) {
 	PC->SetControlRotation(FRotator(-12.f, Steer.Rotation().Yaw, 0.f));
 	if (Foe && BD < 230.f && !(bHasFloorKey && !GM->KeyDrop.IsValid() && Goal != Foe->GetActorLocation())) { if (AttackCd <= 0.f && FMath::Fmod(PartitaT, 0.3f) < 0.15f) Inj(IA_Attack, FVector(1, 0, 0)); if (Foe->GetWindup() > 0.f && Foe->GetWindup() < 0.25f && Stamina > 30.f) Inj(IA_Roll, FVector(1, 0, 0)); }   // a impulsi: tenuto premuto sempre diventava un unico colpo caricato e poi più nulla
 	else if (Dist > 120.f) Inj(IA_Move, FVector(0, 1, 0));
-	if (bHasFloorKey && Dist < 260.f && !GM->KeyDrop.IsValid()) { Inj(IA_Interact, FVector(1, 0, 0)); }
+	if ((bHasFloorKey || GM->bPortaAperta) && Dist < 260.f && !GM->KeyDrop.IsValid() && FMath::Fmod(PartitaT, 0.8f) < 0.12f) { Inj(IA_Interact, FVector(1, 0, 0)); }   /* a impulsi: la porta si apre col primo E e si scende col secondo */
 	// blocco: voglio muovermi ma resto fermo per 4 secondi
 	NoteT -= Dt;
 	if (Dist > 200.f && FVector::Dist2D(LastPos, GetActorLocation()) < 15.f) { StuckT += Dt; if (StuckT > 4.f) { StuckN++; Note(FString::Printf(TEXT("BLOCCATO a (%.0f,%.0f,%.0f) verso (%.0f,%.0f) — %s [%s]"), GetActorLocation().X, GetActorLocation().Y, GetActorLocation().Z, Goal.X, Goal.Y, GM->KeyDrop.IsValid() ? TEXT("chiave") : bHasFloorKey ? TEXT("scale") : TEXT("nemico"), *PathInfo)); StuckT = 0.f; if (Foe && !GM->KeyDrop.IsValid() && !bHasFloorKey) Skip.Add(Foe, PartitaT + 30.f); Inj(IA_Roll, FVector(1, 0, 0)); for (int32 Try = 0; Try < 12; Try++) { const FVector C = GetActorLocation() + FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f).Vector() * 150.f; if (GM->CurrentFloor == 0 || GM->IsWalkableWorld(C)) { SetActorLocation(C + FVector(0, 0, 40)); break; } } } }   // solo su caselle calpestabili: prima finiva dentro i muri
