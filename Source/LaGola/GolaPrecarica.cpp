@@ -78,6 +78,17 @@ static void GpVestiNudi(AGolaGameMode* GM)
 			if (Nuovo) { C->SetMaterial(i, Nuovo); N++; } } } }
 	if (N) UE_LOG(LogTemp, Log, TEXT("[Gola] pezzi senza materiale vestiti: %d"), N);
 }
+/* (25 nov) uscita e tana raggiungibili a piedi dall arrivo? (BFS sulle caselle; righe [RAGGIUNGIBILE] nel registro) */
+static void GpRaggiungibile(AGolaGameMode* GM)
+{
+	const int32 N = GM->MapN; if (GM->CurrentFloor <= 0 || N <= 0) return; TArray<uint8> V; V.Init(0, N * N); TArray<FIntPoint> Q; Q.Add(GM->StairsUp); V[FMath::Clamp(GM->StairsUp.Y * N + GM->StairsUp.X, 0, N * N - 1)] = 1; int32 Tot = 0, Walk = 0;
+	for (int32 k = 0; k < Q.Num(); k++) { static const FIntPoint Dq[4] = { {0,-1},{1,0},{0,1},{-1,0} }; for (const FIntPoint& D : Dq) { const FIntPoint P = Q[k] + D; if (P.X < 0 || P.Y < 0 || P.X >= N || P.Y >= N || V[P.Y * N + P.X] || !GM->Walk(P)) continue; V[P.Y * N + P.X] = 1; Q.Add(P); } }
+	Tot = Q.Num(); for (int32 i = 0; i < N * N; i++) if (GM->Walk(FIntPoint(i % N, i / N))) Walk++;
+	auto Vicino = [&](const FVector& L) { const int32 x = FMath::RoundToInt(L.X / GM->Tile) + N / 2, y = FMath::RoundToInt(L.Y / GM->Tile) + N / 2; for (int32 dy = -3; dy <= 3; dy++) for (int32 dx = -3; dx <= 3; dx++) { const int32 u = x + dx, v = y + dy; if (u >= 0 && v >= 0 && u < N && v < N && V[v * N + u]) return true; } return false; };
+	bool bUsc = Vicino(GM->TileToWorld(GM->StairsDown)), bTana = false; for (const FInteractable& I : GM->Interactables) if (I.Actor && (I.Kind == TEXT("stairs_down") || I.Kind == TEXT("bocca"))) bUsc |= Vicino(I.Actor->GetActorLocation());
+	if (GM->CurrentFloor % 10 == 0) bTana = Vicino(GM->TileToWorld(GM->Lair));
+	UE_LOG(LogTemp, Warning, TEXT("[RAGGIUNGIBILE] piano %d: caselle %d/%d, uscita %s%s"), GM->CurrentFloor, Tot, Walk, bUsc ? TEXT("si") : TEXT("NO"), GM->CurrentFloor % 10 == 0 ? (bTana ? TEXT(", tana si") : TEXT(", tana NO")) : TEXT(""));
+}
 void GolaPrecaricaTick(AGolaGameMode* GM, float Dt)
 {
 	static const bool bNoColl = FParse::Param(FCommandLine::Get(), TEXT("collaudo")); if (!GM || bNoColl || CVarGolaPrecarica.GetValueOnGameThread() == 0) return;   /* nel collaudo si salta di continuo: la preparazione riempiva disco e RAM (1 fps) */
@@ -92,8 +103,8 @@ void GolaPrecaricaTick(AGolaGameMode* GM, float Dt)
 		if (GfFase == 0 && GiroT < 17.f) { Scatta(TEXT("arrivo")); GfFase = 1; }
 		else if (GfFase == 1 && GiroT < 15.f) { if (GfP && GM->ZoneRects.Num() > 2) { const FIntRect Zr = GM->ZoneRects[FMath::RandRange(1, GM->ZoneRects.Num() - 2)]; for (int32 k = 0; k < 400; k++) { const FIntPoint Q(FMath::RandRange(Zr.Min.X + 3, Zr.Max.X - 4), FMath::RandRange(Zr.Min.Y + 3, Zr.Max.Y - 4)); if (GM->Walk(Q) && GM->Walk(Q + FIntPoint(1, 0)) && GM->Walk(Q - FIntPoint(1, 0))) { GfP->SetActorLocation(GM->TileToWorld(Q, 160)); const FVector Cz = GM->TileToWorld(Zr.Min + (Zr.Max - Zr.Min) / 2); GfPc->SetControlRotation(FRotator(-10.f, (Cz - GM->TileToWorld(Q)).Rotation().Yaw, 0.f)); break; } } } GfFase = 2; }
 		else if (GfFase == 2 && GiroT < 8.f) { Scatta(TEXT("stanza")); GfFase = 3; } }
-	if (bGiro) { GiroT -= 0.1f; if (GiroT <= 0.f) { if (AGolaCharacter* GfC = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(GM, 0))) if (GfC->UIState != 3) { FGolaCreator::Randomize(GfC->Look); GfC->ApplyLook(); GfC->StartPlay(); GfC->bGodMode = true; } GiroT = 21.f; const int32 Pn = 3 + 5 * GiroK++; if (Pn > 100) { FPlatformMisc::RequestExit(false); return; } const double T0 = FPlatformTime::Seconds(); GM->EnterFloor(Pn); UE_LOG(LogTemp, Warning, TEXT("[PRECARICA] giro: piano %d costruito in %.1f s"), Pn, FPlatformTime::Seconds() - T0); } }
-	if (F != GpPianoVisto) { GpPianoVisto = F; GpVestiNudi(GM); if (F <= 100) GpAnnota(GM->GetWorld(), F); if (FParse::Param(FCommandLine::Get(), TEXT("triangoli"))) GpTriangoli(GM->GetWorld()); GpAttesa = F > 0 ? 20.f : 8.f; return; }   /* prima si lascia respirare l arrivo */
+	if (bGiro) { GiroT -= 0.1f; if (GiroT <= 0.f) { if (AGolaCharacter* GfC = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(GM, 0))) if (GfC->UIState != 3) { FGolaCreator::Randomize(GfC->Look); GfC->ApplyLook(); GfC->StartPlay(); GfC->bGodMode = true; } GiroT = FParse::Param(FCommandLine::Get(), TEXT("fotogiro")) ? 21.f : 7.f; static const bool bDecine = FParse::Param(FCommandLine::Get(), TEXT("girodecine")); const int32 Pn = bDecine ? 10 * (++GiroK) : 3 + 5 * GiroK++; if (Pn > 100) { FPlatformMisc::RequestExit(false); return; } const double T0 = FPlatformTime::Seconds(); GM->EnterFloor(Pn); UE_LOG(LogTemp, Warning, TEXT("[PRECARICA] giro: piano %d costruito in %.1f s"), Pn, FPlatformTime::Seconds() - T0); } }
+	if (F != GpPianoVisto) { GpPianoVisto = F; GpVestiNudi(GM); GpRaggiungibile(GM); if (F <= 100) GpAnnota(GM->GetWorld(), F); if (FParse::Param(FCommandLine::Get(), TEXT("triangoli"))) GpTriangoli(GM->GetWorld()); GpAttesa = F > 0 ? 20.f : 8.f; return; }   /* prima si lascia respirare l arrivo */
 	int32 Vuole = F <= 0 ? FMath::Clamp((FMath::Max(1, GM->DeepestFloor) - 1) / 10, 0, 9) : F > 100 ? -1 : (F - 1) / 10;
 	if (F > 0 && F < 100 && (F - 1) % 10 >= 7) Vuole++;
 	if (Vuole < 0) return;
