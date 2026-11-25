@@ -3,6 +3,7 @@
 // (Tools/Blender/protagonista_esporta.py -> Content/Python/gola_pg_import.py). gola.Protagonista 0 = corpo vecchio.
 #include "GolaCharacter.h"
 #include "GolaAppearance.h"
+#include "GolaGear.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -71,15 +72,21 @@ void GolaPgVesti(AGolaCharacter* C)
 	USkeletalMeshComponent* Kb = GpgMetti(C, TEXT("Barba"), L.Barba == 1 || L.Barba == 4 ? TEXT("Barba_vikingbeard") : L.Barba == 2 ? TEXT("Barba_vikingmoustache") : L.Barba == 3 ? TEXT("Barba_beardfaun") : TEXT(""));
 	USkeletalMeshComponent* Kf = GpgMetti(C, TEXT("Baffi"), L.Barba == 4 ? TEXT("Barba_vikingmoustache") : TEXT(""));
 	for (USkeletalMeshComponent* K : { Kc, Ks, Kb, Kf }) if (K) for (int32 i = 0; i < K->GetNumMaterials(); i++) if (UMaterialInstanceDynamic* D = GpgMid(K, i)) { D->SetVectorParameterValue("Tinta", L.CapelliColore * (K == Ks ? 0.8f : 1.f)); D->SetScalarParameterValue("Forza", K == Kc ? 2.6f : 2.0f); }
-	// vestiti per classe: sempre vestito
+	// vestiti: quello che indossi davvero (25 nov); senza armatura, quelli della classe. Sempre vestito
+	struct FGpgAbito { const TCHAR* Nome; const TCHAR* Pezzo; FLinearColor T; float Grigio; };
+	static const FGpgAbito Ab[] = { { TEXT("Giubba imbottita"), TEXT("Veste_Maglione"), FLinearColor(0.3f, 0.2f, 0.12f), 1.f }, { TEXT("Cotta di maglia"), TEXT("Veste_Tunica"), FLinearColor(1.7f, 1.65f, 1.6f), 0.f }, { TEXT("Mantello del Discensore"), TEXT("Veste_Tonaca"), FLinearColor(0.42f, 0.4f, 0.4f), 0.6f },
+		{ TEXT("Corazza di Brace"), TEXT("Veste_Tunica"), FLinearColor(2.1f, 0.85f, 0.45f), 0.6f }, { TEXT("Pelliccia del Ghiacciaio"), TEXT("Veste_Maglione"), FLinearColor(0.85f, 0.92f, 1.f), 1.f }, { TEXT("Usbergo d'Ambra"), TEXT("Veste_Tunica"), FLinearColor(2.2f, 1.55f, 0.6f), 0.6f }, { TEXT("Veste delle Correnti"), TEXT("Veste_Tonaca"), FLinearColor(0.8f, 1.f, 1.1f), 1.f },
+		{ TEXT("Scaglie dell'Annegato"), TEXT("Veste_Tunica"), FLinearColor(0.75f, 1.02f, 1.08f), 0.85f }, { TEXT("Corteccia Viva"), TEXT("Veste_Tunica"), FLinearColor(0.85f, 0.88f, 0.55f), 0.85f }, { TEXT("Armatura del Giuramento"), TEXT("Veste_Tunica"), FLinearColor(2.4f, 2.35f, 2.2f), 0.8f }, { TEXT("Manto della Lacrima Nera"), TEXT("Veste_Tonaca"), FLinearColor(0.12f, 0.1f, 0.14f), 1.f } };
 	const bool bMaglia = C->Cls == EGolaClass::Spadaccino || C->Cls == EGolaClass::Scudiero;
-	if (C->GearMesh) { USkeletalMesh* Tr = LoadObject<USkeletalMesh>(nullptr, bMaglia ? TEXT("/Game/LaGola/Protagonista/SK_PG_Veste_Tunica.SK_PG_Veste_Tunica") : TEXT("/Game/LaGola/Protagonista/SK_PG_Veste_Maglione.SK_PG_Veste_Maglione"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	FString Torso = bMaglia ? TEXT("Veste_Tunica") : TEXT("Veste_Maglione"); float Gri = bMaglia ? 0.f : 1.f; FLinearColor Tin = C->Cls == EGolaClass::Spadaccino ? FLinearColor(1.75f, 1.4f, 1.25f) : C->Cls == EGolaClass::Scudiero ? FLinearColor(1.25f, 1.5f, 1.95f) : C->Cls == EGolaClass::Arciere ? FLinearColor(0.16f, 0.2f, 0.1f) : FLinearColor(0.24f, 0.17f, 0.11f);
+	bool bGuanti = C->Indossa.Num() == 0, bAcciaioM = false, bAcciaioP = false;
+	for (const FGolaArmatura& A : C->Indossa) { if (A.Posto == EGolaPosto::Guanti) { bGuanti = true; bAcciaioM = A.bPesante; } if (A.Posto == EGolaPosto::Stivali) bAcciaioP = A.bPesante; if (A.Posto == EGolaPosto::Corpo) for (const FGpgAbito& Q : Ab) if (A.Nome == Q.Nome) { Torso = Q.Pezzo; Tin = Q.T; Gri = Q.Grigio; } }
+	auto Tingi = [](USkeletalMeshComponent* K, FLinearColor T, float G) { if (K) for (int32 i = 0; i < K->GetNumMaterials(); i++) if (UMaterialInstanceDynamic* D = GpgMid(K, i)) { D->SetVectorParameterValue("Tinta", T); D->SetScalarParameterValue("Grigio", G); } };
+	if (C->GearMesh) { USkeletalMesh* Tr = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Protagonista/SK_PG_%s.SK_PG_%s"), *Torso, *Torso), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (C->GearMesh->GetSkeletalMeshAsset() != Tr) { C->GearMesh->EmptyOverrideMaterials(); C->GearMesh->SetSkeletalMesh(Tr); }
-		C->GearMesh->SetRelativeScale3D(FVector(1.f)); C->GearMesh->SetLeaderPoseComponent(M); C->GearMesh->SetVisibility(Tr != nullptr);
-		if (Tr) for (int32 i = 0; i < C->GearMesh->GetNumMaterials(); i++) if (UMaterialInstanceDynamic* D = GpgMid(C->GearMesh, i)) {
-			const FLinearColor T = C->Cls == EGolaClass::Spadaccino ? FLinearColor(1.75f, 1.4f, 1.25f) : C->Cls == EGolaClass::Scudiero ? FLinearColor(1.25f, 1.5f, 1.95f) : C->Cls == EGolaClass::Arciere ? FLinearColor(0.16f, 0.2f, 0.1f) : FLinearColor(0.24f, 0.17f, 0.11f);
-			D->SetVectorParameterValue("Tinta", T); D->SetScalarParameterValue("Grigio", bMaglia ? 0.f : 1.f); } }
-	GpgMetti(C, TEXT("Pantaloni"), TEXT("Veste_Pantaloni")); GpgMetti(C, TEXT("Stivali"), TEXT("Veste_Stivali")); GpgMetti(C, TEXT("Guanti"), TEXT("Veste_Guanti"));
+		C->GearMesh->SetRelativeScale3D(FVector(1.f)); C->GearMesh->SetLeaderPoseComponent(M); C->GearMesh->SetVisibility(Tr != nullptr); if (Tr) Tingi(C->GearMesh, Tin, Gri); }
+	GpgMetti(C, TEXT("Pantaloni"), Torso == TEXT("Veste_Tonaca") ? TEXT("") : TEXT("Veste_Pantaloni")); Tingi(GpgMetti(C, TEXT("Stivali"), TEXT("Veste_Stivali")), bAcciaioP ? FLinearColor(0.75f, 0.76f, 0.8f) : FLinearColor(0.8f, 0.74f, 0.68f), bAcciaioP ? 1.f : 0.f);
+	Tingi(GpgMetti(C, TEXT("Guanti"), bGuanti ? TEXT("Veste_Guanti") : TEXT("")), bAcciaioM ? FLinearColor(2.2f, 2.25f, 2.4f) : FLinearColor(1.f, 0.85f, 0.7f), bAcciaioM ? 1.f : 0.f);
 	// pelle e occhi
 	static const TCHAR* PM[] = { TEXT("M_Giovane"), TEXT("M_Adulto"), TEXT("M_Anziano"), TEXT("M_Africano"), TEXT("M_Asiatico"), TEXT("M_Lentiggini"), TEXT("M_Rosso"), TEXT("M_Tatuato"), TEXT("M_Aksel") };
 	static const TCHAR* PF[] = { TEXT("F_Giovane"), TEXT("F_Adulta"), TEXT("F_Anziana"), TEXT("F_Africana"), TEXT("F_Asiatica"), TEXT("F_Lentiggini"), TEXT("F_Rossa"), TEXT("F_Chiara"), TEXT("F_Chiara") };
@@ -127,7 +134,7 @@ void GolaPgPoseTick(AGolaCharacter* P, float Dt)
 	static float T = 12.f; static int32 N = 0, Fase = 0; static ACameraActor* Cam = nullptr; T -= Dt; if (T > 0.f) return;
 	APlayerController* Pc = Cast<APlayerController>(P->GetController()); if (!Pc) return; if (P->UIState != 2) { P->OpenCreator(false); T = 4.f; return; }
 	if (N >= UE_ARRAY_COUNT(Nm)) { Pc->ConsoleCommand(TEXT("quit")); T = 99.f; return; }
-	if (Fase == 0) { FGolaAppearance L; L.Sesso = N % 2 ? EGolaSesso::Femminile : EGolaSesso::Maschile; L.Capelli = N % 14; L.Tratti.Add(TEXT("TipoPelle"), (float)(N % 7)); L.VoltoBase = N % 10; P->Look = L; P->SetClass(N == 9 ? EGolaClass::Arciere : N % 3 == 0 ? EGolaClass::Scudiero : EGolaClass::Spadaccino); P->ApplyLook();
+	if (Fase == 0) { FGolaAppearance L; L.Sesso = N % 2 ? EGolaSesso::Femminile : EGolaSesso::Maschile; L.Capelli = N % 14; L.Tratti.Add(TEXT("TipoPelle"), (float)(N % 7)); L.VoltoBase = N % 10; P->Look = L; P->SetClass(N == 9 ? EGolaClass::Arciere : N % 3 == 0 ? EGolaClass::Scudiero : EGolaClass::Spadaccino); { P->Indossa.Empty(); static const TCHAR* Pv[] = { TEXT("Giubba imbottita"), TEXT("Cotta di maglia"), TEXT("Mantello del Discensore"), TEXT("Corazza di Brace"), TEXT("Pelliccia del Ghiacciaio"), TEXT("Usbergo d'Ambra"), TEXT("Veste delle Correnti"), TEXT("Scaglie dell'Annegato"), TEXT("Corteccia Viva"), TEXT("Armatura del Giuramento"), TEXT("Manto della Lacrima Nera"), TEXT("Manopole d'acciaio") }; for (const FGolaArmatura& Ar : FGolaGear::Armature()) if (Ar.Nome == Pv[N % 12] || (N % 2 && Ar.Nome == TEXT("Manopole d'acciaio")) || (N % 3 == 1 && Ar.Nome == TEXT("Schinieri"))) P->Indossa.Add(Ar); } P->ApplyLook();
 		if (!Cam) { Cam = P->GetWorld()->SpawnActor<ACameraActor>(); Cam->GetCameraComponent()->bConstrainAspectRatio = false; }
 		const FVector F = P->GetActorForwardVector(), R = P->GetActorRightVector(); const FVector Da = P->GetActorLocation() + F * 230.f + R * (N % 2 ? -200.f : 190.f) + FVector(0, 0, 45), A = P->GetActorLocation() + R * -45.f; Cam->SetActorLocationAndRotation(Da, (A - Da).Rotation()); Cam->GetCameraComponent()->SetFieldOfView(50.f); Pc->SetViewTarget(Cam);
 		Fase = 1; T = N == 0 ? 8.f : 1.5f; return; }
@@ -141,4 +148,10 @@ void GolaSpadaVera(UStaticMeshComponent* W)
 	if (!W || !W->GetStaticMesh()) return; const FString N = W->GetStaticMesh()->GetName(); if (N != TEXT("SM_Spada_Corta") && N != TEXT("SM_W_Spada_Corta") && N != TEXT("SM_Spada_Vera")) return;
 	UStaticMesh* S = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LaGola/Weapons/SM_Spada_Vera.SM_Spada_Vera"), nullptr, LOAD_NoWarn | LOAD_Quiet); UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Megascans/3D_Assets/Sword/MI_Sword.MI_Sword"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 	if (!S || !M) return; W->EmptyOverrideMaterials(); W->SetStaticMesh(S); for (int32 i = 0; i < W->GetNumMaterials(); i++) W->SetMaterial(i, M);
+}
+// ogni mezzo secondo: se hai cambiato armatura, il protagonista si cambia
+void GolaPgControlla(AGolaCharacter* P, float Dt)
+{
+	static float T = 0.f; static FString Prima; T -= Dt; if (T > 0.f || !P || !GpgAttivo) return; T = 0.5f;
+	FString Ora; for (const FGolaArmatura& A : P->Indossa) Ora += A.Nome + TEXT("|"); if (Ora == Prima) return; Prima = Ora; GolaPgVesti(P); P->ApplyMorphs();
 }
