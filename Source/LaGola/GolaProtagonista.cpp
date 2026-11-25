@@ -77,7 +77,7 @@ void GolaPgVesti(AGolaCharacter* C)
 		if (C->GearMesh->GetSkeletalMeshAsset() != Tr) { C->GearMesh->EmptyOverrideMaterials(); C->GearMesh->SetSkeletalMesh(Tr); }
 		C->GearMesh->SetRelativeScale3D(FVector(1.f)); C->GearMesh->SetLeaderPoseComponent(M); C->GearMesh->SetVisibility(Tr != nullptr);
 		if (Tr) for (int32 i = 0; i < C->GearMesh->GetNumMaterials(); i++) if (UMaterialInstanceDynamic* D = GpgMid(C->GearMesh, i)) {
-			const FLinearColor T = C->Cls == EGolaClass::Spadaccino ? FLinearColor(1.f, 0.82f, 0.74f) : C->Cls == EGolaClass::Scudiero ? FLinearColor(0.72f, 0.86f, 1.15f) : C->Cls == EGolaClass::Arciere ? FLinearColor(0.16f, 0.2f, 0.1f) : FLinearColor(0.24f, 0.17f, 0.11f);
+			const FLinearColor T = C->Cls == EGolaClass::Spadaccino ? FLinearColor(1.75f, 1.4f, 1.25f) : C->Cls == EGolaClass::Scudiero ? FLinearColor(1.25f, 1.5f, 1.95f) : C->Cls == EGolaClass::Arciere ? FLinearColor(0.16f, 0.2f, 0.1f) : FLinearColor(0.24f, 0.17f, 0.11f);
 			D->SetVectorParameterValue("Tinta", T); D->SetScalarParameterValue("Grigio", bMaglia ? 0.f : 1.f); } }
 	GpgMetti(C, TEXT("Pantaloni"), TEXT("Veste_Pantaloni")); GpgMetti(C, TEXT("Stivali"), TEXT("Veste_Stivali")); GpgMetti(C, TEXT("Guanti"), TEXT("Veste_Guanti"));
 	// pelle e occhi

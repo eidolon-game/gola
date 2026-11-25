@@ -20,7 +20,7 @@ void AGolaChest::Setup(bool bInBig, int32 InFloor, bool bForceKey) {
 	const TCHAR* CN = bInBig ? TEXT("Cassa_Grande") : TEXT("Cassa_Piccola");
 	UStaticMesh* SM = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Env/SM_%s.SM_%s"), CN, CN));
 	if (!SM) SM = GolaMesh(CN);
-	if (SM) { Box->SetStaticMesh(SM); Box->EmptyOverrideMaterials(); Box->SetRelativeScale3D(FVector(1.f)); Lid->SetVisibility(false); }
+	if (SM) { Box->SetStaticMesh(SM); Box->EmptyOverrideMaterials(); Box->SetRelativeScale3D(FVector(1.f)); Lid->SetVisibility(false); AddActorWorldOffset(FVector(0, 0, -(bInBig ? 40.f : 30.f) - SM->GetBoundingBox().Min.Z)); }   /* (25 nov) nasceva 30-40 cm sopra il suolo, come il vecchio cubo: le casse galleggiavano */
 	else {
 		const float S = bBig ? 1.1f : 0.6f; Box->SetRelativeScale3D(FVector(S, S * 0.7f, S * 0.6f)); Lid->SetRelativeLocation(FVector(0, 0, 55)); Lid->SetRelativeScale3D(FVector(1.02f, 1.02f, 0.25f));
 		const FLinearColor Col = bBig ? FLinearColor(0.45f, 0.28f, 0.1f) : FLinearColor(0.55f, 0.45f, 0.2f);
