@@ -4,6 +4,9 @@
 // 3) restano in memoria finche servono. Con meno di 1,5 GB liberi si sospende.
 #include "GolaGameMode.h"
 #include "GolaFoe.h"
+#include "GolaCharacter.h"
+#include "GolaAppearance.h"
+#include "Kismet/GameplayStatics.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Components/StaticMeshComponent.h"
@@ -17,6 +20,9 @@
 #include "UObject/Package.h"
 #include "HAL/PlatformMemory.h"
 #include "HAL/IConsoleManager.h"
+#include "UnrealClient.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/Pawn.h"
 
 static TAutoConsoleVariable<int32> CVarGolaPrecarica(TEXT("gola.Precarica"), 1, TEXT("1 = prepara in sottofondo i pezzi del prossimo strato"));
 static int32 GpStrato = -1, GpIndice = 0, GpInVolo = 0, GpFatti = 0, GpPianoVisto = -1; static float GpAttesa = 0.f; static double GpT0 = 0.0;
@@ -64,7 +70,14 @@ void GolaPrecaricaTick(AGolaGameMode* GM, float Dt)
 	const int32 F = GM->CurrentFloor;
 	/* -annotastrati: giro automatico (piani 3, 8, 13, 18 ...) per riempire gli elenchi di tutti gli strati, poi il gioco si chiude */
 	static const bool bGiro = FParse::Param(FCommandLine::Get(), TEXT("annotastrati")); static int32 GiroK = 0; static float GiroT = 20.f; static bool bGk = false; if (!bGk) { bGk = true; FParse::Value(FCommandLine::Get(), TEXT("girostrati="), GiroK); }
-	if (bGiro) { GiroT -= 0.1f; if (GiroT <= 0.f) { GiroT = 12.f; const int32 Pn = 3 + 5 * GiroK++; if (Pn > 100) { FPlatformMisc::RequestExit(false); return; } const double T0 = FPlatformTime::Seconds(); GM->EnterFloor(Pn); UE_LOG(LogTemp, Warning, TEXT("[PRECARICA] giro: piano %d costruito in %.1f s"), Pn, FPlatformTime::Seconds() - T0); } }
+	/* foto del giro: arrivo (4 s dopo) e una stanza a caso (9 s dopo) in Saved/Foto/piano_NN_*.png */
+	static int32 GfFase = 0; if (bGiro && GM->CurrentFloor > 0 && FParse::Param(FCommandLine::Get(), TEXT("fotogiro"))) {
+		APlayerController* GfPc = GM->GetWorld()->GetFirstPlayerController(); APawn* GfP = GfPc ? GfPc->GetPawn() : nullptr; static int32 GfPiano = 0; if (GfPiano != GM->CurrentFloor) { GfPiano = GM->CurrentFloor; GfFase = 0; }
+		auto Scatta = [&](const TCHAR* N) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Foto") / FString::Printf(TEXT("piano_%03d_%s.png"), GfPiano, N), false, false); };
+		if (GfFase == 0 && GiroT < 17.f) { Scatta(TEXT("arrivo")); GfFase = 1; }
+		else if (GfFase == 1 && GiroT < 15.f) { if (GfP && GM->ZoneRects.Num() > 2) { const FIntRect Zr = GM->ZoneRects[FMath::RandRange(1, GM->ZoneRects.Num() - 2)]; for (int32 k = 0; k < 400; k++) { const FIntPoint Q(FMath::RandRange(Zr.Min.X + 3, Zr.Max.X - 4), FMath::RandRange(Zr.Min.Y + 3, Zr.Max.Y - 4)); if (GM->Walk(Q) && GM->Walk(Q + FIntPoint(1, 0)) && GM->Walk(Q - FIntPoint(1, 0))) { GfP->SetActorLocation(GM->TileToWorld(Q, 160)); const FVector Cz = GM->TileToWorld(Zr.Min + (Zr.Max - Zr.Min) / 2); GfPc->SetControlRotation(FRotator(-10.f, (Cz - GM->TileToWorld(Q)).Rotation().Yaw, 0.f)); break; } } } GfFase = 2; }
+		else if (GfFase == 2 && GiroT < 8.f) { Scatta(TEXT("stanza")); GfFase = 3; } }
+	if (bGiro) { GiroT -= 0.1f; if (GiroT <= 0.f) { if (AGolaCharacter* GfC = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(GM, 0))) if (GfC->UIState != 3) { FGolaCreator::Randomize(GfC->Look); GfC->ApplyLook(); GfC->StartPlay(); GfC->bGodMode = true; } GiroT = 21.f; const int32 Pn = 3 + 5 * GiroK++; if (Pn > 100) { FPlatformMisc::RequestExit(false); return; } const double T0 = FPlatformTime::Seconds(); GM->EnterFloor(Pn); UE_LOG(LogTemp, Warning, TEXT("[PRECARICA] giro: piano %d costruito in %.1f s"), Pn, FPlatformTime::Seconds() - T0); } }
 	if (F != GpPianoVisto) { GpPianoVisto = F; if (F <= 100) GpAnnota(GM->GetWorld(), F); if (FParse::Param(FCommandLine::Get(), TEXT("triangoli"))) GpTriangoli(GM->GetWorld()); GpAttesa = F > 0 ? 20.f : 8.f; return; }   /* prima si lascia respirare l arrivo */
 	int32 Vuole = F <= 0 ? FMath::Clamp((FMath::Max(1, GM->DeepestFloor) - 1) / 10, 0, 9) : F > 100 ? -1 : (F - 1) / 10;
 	if (F > 0 && F < 100 && (F - 1) % 10 >= 7) Vuole++;

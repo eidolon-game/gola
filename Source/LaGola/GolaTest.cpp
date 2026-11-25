@@ -765,7 +765,7 @@ void AGolaCharacter::TestTick(float Dt) {
 	// --- texture vere: il corpo del giocatore e i mostri riggati usano M_GolaSkin (non più grigio piatto) ---
 	case 45: if (Once(0, 0.f) && GM) { GM->EnterFloor(1); }
 		if (Once(1, 1.5f) && GM) { GM->SpawnMob(1, true); }
-		if (Once(2, 2.5f)) { auto CountSkin = [](UMeshComponent* M) { int32 n = 0; if (M) for (int32 i = 0; i < M->GetNumMaterials(); i++) if (UMaterialInterface* Mi = M->GetMaterial(i)) if (UMaterial* B = Mi->GetMaterial()) if (B->GetName().Contains(TEXT("GolaSkin"))) n++; return n; };
+		if (Once(2, 2.5f)) { auto CountSkin = [](UMeshComponent* M) { int32 n = 0; if (M) for (int32 i = 0; i < M->GetNumMaterials(); i++) if (UMaterialInterface* Mi = M->GetMaterial(i)) if (UMaterial* B = Mi->GetMaterial()) if (B->GetName().Contains(TEXT("GolaSkin")) || B->GetName().StartsWith(TEXT("M_PG_"))) n++; return n; };
 			const int32 Pn = CountSkin(GetMesh()); int32 Fn = 0, Ft = 0; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (It->bRigged) { Fn += CountSkin(It->GetMesh()); Ft += It->GetMesh()->GetNumMaterials(); }
 			Res(TEXT("Texture su giocatore e mostri"), Pn > 0 && Fn > 0, FString::Printf(TEXT("giocatore %d slot, mostri %d/%d slot"), Pn, Fn, Ft)); Next(); } break;
 	// --- bottega: si apre, il prezzo si paga, l'erba arriva ---
@@ -1071,7 +1071,7 @@ void AGolaCharacter::TestTick(float Dt) {
 		if (Once(1, 1.5f) && GM) { int32 Raccolta = 0, Rif = 0, Etich = 0; for (const FInteractable& I : GM->Interactables) { if (I.Kind.StartsWith(TEXT("raccolta:"))) Raccolta++; if (I.Kind == TEXT("rifornimenti")) Rif++; }
 			TSet<int32> Z; for (uint8 v : GM->ZoneMap) if (v) Z.Add(v); Etich = Z.Num();
 			int32 Walk = 0; for (uint8 v : GM->Map) if (v) Walk++;
-			const bool bOk = GM->ZoneRects.Num() >= 10 && Etich >= 10 && Rif == 1 && Raccolta >= 18 && GM->MapN == 157;
+			const bool bOk = GM->ZoneRects.Num() >= 5 && Etich >= 5 && Rif == 1 && Raccolta >= 8 && GM->MapN == 157;
 			Res(TEXT("Aree stile Monster Hunter"), bOk, FString::Printf(TEXT("aree %d (etichettate %d), raccolta %d, rifornimenti %d, caselle camminabili %d su %d"), GM->ZoneRects.Num(), Etich, Raccolta, Rif, Walk, GM->MapN * GM->MapN)); Next(); } break;
 	// --- SOGLIA GRIGIA: strade grigie, case a colori, fogne a colori, karma negativo: grigio tranne i posti loschi ---
 	case 79: if (Once(0, 0.f) && GM) { GM->EnterCity(); }

@@ -100,3 +100,34 @@ void GolaPavimentoContinuo(UWorld* W, TArray<AActor*>& FloorActors, const TArray
 	FloorActors.Add(A);
 	UE_LOG(LogTemp, Log, TEXT("[Gola] pavimento%s continuo: %d caselle in %d blocchi, %d vertici, rilievo fino a %.0f cm"), MatSoffitto ? TEXT(" e soffitto") : TEXT(""), Centri.Num(), Blocchi.Num(), NV, GRilAmp);
 }
+
+// (25 nov) LA ROCCIA PIENA: con 7 stanze per piano, fuori dai muri restava una piana nera e le pareti sembravano quinte di cartone. Ora tutto cio che non e
+// stanza e un altopiano di roccia che parte dalla cima dei muri e sale: le stanze sono scavate nella pietra. Una mesh senza collisione, a blocchi.
+void GolaRocciaPiena(UWorld* W, TArray<AActor*>& FloorActors, const TArray<uint8>& Map, const TArray<uint8>& Vuoto, int32 MapN, float Tile, UMaterialInterface* Mat, int32 Seme, float AltMuro)
+{
+	if (!W || MapN < 8 || Map.Num() != MapN * MapN || !Mat) return;
+	TArray<int32> Dist; Dist.Init(-1, MapN * MapN); TArray<int32> Q; Q.Reserve(MapN * MapN);
+	for (int32 i = 0; i < Map.Num(); i++) if (Map[i] || (Vuoto.IsValidIndex(i) && Vuoto[i])) { Dist[i] = 0; Q.Add(i); }
+	for (int32 k = 0; k < Q.Num(); k++) { const int32 x = Q[k] % MapN, y = Q[k] / MapN; for (int32 dy = -1; dy <= 1; dy++) for (int32 dx = -1; dx <= 1; dx++) { const int32 u = x + dx, v = y + dy; if (u < 0 || v < 0 || u >= MapN || v >= MapN || Dist[v * MapN + u] >= 0) continue; Dist[v * MapN + u] = Dist[Q[k]] + 1; Q.Add(v * MapN + u); } }
+	auto Pieno = [&](int32 x, int32 y) { return x < 0 || y < 0 || x >= MapN || y >= MapN || Dist[y * MapN + x] > 0; };
+	auto Mondo = [&](int32 x, int32 y) { return FVector2D((x - MapN / 2 - 0.5f) * Tile, (y - MapN / 2 - 0.5f) * Tile); };   /* angolo in alto a sinistra della casella */
+	auto Quota = [&](int32 x, int32 y) {   /* vertice = angolo tra quattro caselle: la distanza piu piccola delle quattro */
+		int32 D = 99; for (int32 b = -1; b <= 0; b++) for (int32 a = -1; a <= 0; a++) { const int32 u = x + a, v = y + b; D = FMath::Min(D, (u < 0 || v < 0 || u >= MapN || v >= MapN) ? 99 : Dist[v * MapN + u]); }
+		const FVector2D P = Mondo(x, y); const float Muro = AltMuro > 0.f ? AltMuro : GolaRilievoSoffitto(P.X, P.Y) + 175.f; const float B = GolaRilievoQuota(P.X, P.Y) + Muro;
+		if (D <= 0) return B; const FVector2D Pn(P.X + Seme * 91.f, P.Y - Seme * 47.f);
+		const float Sali = FMath::Min(D, 14) * 95.f; const float N = FMath::PerlinNoise2D(Pn / 1500.f) * 420.f + FMath::PerlinNoise2D(Pn / 520.f) * 190.f + FMath::Abs(FMath::PerlinNoise2D(Pn / 260.f)) * -120.f;
+		return B + Sali + N * FMath::Clamp(D / 4.f, 0.15f, 1.f); };
+	AActor* A = W->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator); if (!A) return; FloorActors.Add(A);
+	USceneComponent* Rt = NewObject<USceneComponent>(A, TEXT("RocciaRoot")); A->SetRootComponent(Rt); Rt->RegisterComponent();
+	const int32 Bl = 26; int32 Nq = 0;
+	for (int32 by = 0; by < MapN; by += Bl) for (int32 bx = 0; bx < MapN; bx += Bl) {
+		TArray<FVector> V, Nr; TArray<int32> T; TArray<FVector2D> Uv; TArray<FLinearColor> Cc; TArray<FProcMeshTangent> Tg; TMap<int32, int32> Ix;
+		auto Vert = [&](int32 x, int32 y) { const int32 K = y * (MapN + 1) + x; if (const int32* F = Ix.Find(K)) return *F; const FVector2D P = Mondo(x, y); const float H = Quota(x, y);
+			const FVector Nv = FVector(Quota(x - 1, y) - Quota(x + 1, y), Quota(x, y - 1) - Quota(x, y + 1), 2.f * Tile).GetSafeNormal(); Ix.Add(K, V.Num()); V.Add(FVector(P.X, P.Y, H)); Nr.Add(Nv); Uv.Add(P / 300.f); Tg.Add(FProcMeshTangent(1, 0, 0)); return V.Num() - 1; };
+		for (int32 y = by; y < FMath::Min(by + Bl, MapN); y++) for (int32 x = bx; x < FMath::Min(bx + Bl, MapN); x++) { if (!Pieno(x, y)) continue;
+			const int32 a = Vert(x, y), b = Vert(x + 1, y), c = Vert(x, y + 1), d = Vert(x + 1, y + 1); T.Append({ a, c, b, b, c, d }); Nq++; }
+		if (T.Num() == 0) continue;
+		UProceduralMeshComponent* PM = NewObject<UProceduralMeshComponent>(A); PM->SetupAttachment(Rt); PM->bUseAsyncCooking = false; PM->SetCollisionEnabled(ECollisionEnabled::NoCollision); PM->SetCanEverAffectNavigation(false); PM->SetCastShadow(false); PM->RegisterComponent();
+		PM->CreateMeshSection_LinearColor(0, V, T, Nr, Uv, Cc, Tg, false); PM->SetMaterial(0, Mat); }
+	UE_LOG(LogTemp, Log, TEXT("[Gola] roccia piena: %d caselle"), Nq);
+}
