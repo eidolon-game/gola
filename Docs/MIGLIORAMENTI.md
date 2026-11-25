@@ -17,6 +17,8 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 
 ## Corsia A — serve la RAM (in ordine)
 - [ ] DA PROVARE appena il PC e libero (24 nov, tutto compilato): -foto -fotoanimali (gatti, corvi, maiali di Soglia); -fotomostro=Jotun_Caldera,Medusa_Pendula,Yuki_Onna; -fotocieli -fotocielida=8 (osso del Ventre, palato della Bocca); LOD delle tre creature (gola_lod.py). Poi: TEUTHISAN (animazioni solo in LevelSequence), Demon 2 (solo clip ThirdPerson), Wolf/Fox/Deer, SK_Human_Skeleton gia in Content per gli scheletri; FourEvilDragonsHP preso per errore (dipinto a mano).
+- [ ] PROTAGONISTA (25 nov): guardarlo nelle animazioni (corsa, attacchi, cavallo), cappuccio/tonaca come armature, gambe un po tozze, ciglia troppo nere, barbe per i nani; armature indossate visibili.
+- [ ] DUNGEON (25 nov): giocare un piano intero con la chiave (7 stanze), la Bocca da guardare, tana del padrone ai piani x0 con le 7 stanze, il catalogo disegnato meglio dove le stanze sono spoglie.
 - [ ] PRESTAZIONI (24 nov sera): RIMISURARE il Bosco dopo gli alleggerimenti (era 20 fps) e guardarne le foto (massi ridotti, abeti LOD2); Soglia (530 M triangoli di abeti LOD0: verificare MinLOD); mostri mai in posa a T; voci udibili; avvio a freddo; MID con genitore MID negli effetti (M_VFX_Additivo).
 - [ ] Prelettura delle librerie in GIOCA.bat (Tools/prelettura.ps1): misurare un avvio a disco freddo (dopo un riavvio del PC).
 - [ ] Visti nelle foto dei cieli (24 nov, -fotocieli): Ventre (82) costole gigantesche lisce color pelle, senza dettaglio; Bocca (92) dita lisce e cielo stellato viola che non dice "bocca"; Pietra (52) alberi che sembrano palme.

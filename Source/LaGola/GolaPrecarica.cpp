@@ -12,6 +12,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/SkeletalMesh.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -65,6 +66,18 @@ static void GpTriangoli(UWorld* W)
 	UE_LOG(LogTemp, Warning, TEXT("[TRIANGOLI] totale %.1f milioni"), Tot / 1e6);
 	for (auto& P : M) { if (K++ >= 28) break; UE_LOG(LogTemp, Warning, TEXT("[TRIANGOLI] %6.2f M = %d x %d | LOD %d | ombra %d | sparisce %.0f | %s"), P.Value.Tri / 1e6, P.Value.Base, P.Value.Copie, P.Value.Lod, P.Value.Ombra, P.Value.Cull, *P.Key->GetPathName()); }
 }
+/* (25 nov) pezzi senza materiale (si vedeva la scacchiera del motore: sassi fluttuanti, cristalli, fonte, spada iniziale): si vestono entrando nel piano o in citta */
+extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta);
+static void GpVestiNudi(AGolaGameMode* GM)
+{
+	int32 N = 0; UMaterialInterface* Roccia = GcmPBR(GM, TEXT("rock_wall_10"), 300.f, FLinearColor(0.75f, 0.75f, 0.75f));
+	auto Tinta = [&](FLinearColor C) -> UMaterialInterface* { static TMap<uint32, TWeakObjectPtr<UMaterialInstanceDynamic>> Ca; const uint32 K = C.ToFColor(true).ToPackedARGB(); if (TWeakObjectPtr<UMaterialInstanceDynamic>* W = Ca.Find(K)) if (W->IsValid()) return W->Get(); if (!GM->BaseMat) return nullptr; UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(GM->BaseMat, GM); D->SetVectorParameterValue("Color", C); Ca.Add(K, D); return D; };
+	for (TActorIterator<AActor> It(GM->GetWorld()); It; ++It) { TInlineComponentArray<UStaticMeshComponent*> Cs(*It); for (UStaticMeshComponent* C : Cs) { UStaticMesh* Sm = C->GetStaticMesh(); if (!Sm) continue; const FString Nm = Sm->GetName();
+		for (int32 i = 0; i < C->GetNumMaterials(); i++) { UMaterialInterface* Mi = C->GetMaterial(i); if (Mi && !Mi->GetName().Contains(TEXT("WorldGrid")) && Mi->GetName() != TEXT("DefaultMaterial")) continue;
+			UMaterialInterface* Nuovo = Nm.Contains(TEXT("Cristallo")) ? Tinta(FLinearColor(0.16f, 0.3f, 0.38f)) : Nm.Contains(TEXT("Spada")) || Nm.Contains(TEXT("SM_W_")) || Nm.Contains(TEXT("Lama")) ? Tinta(FLinearColor(0.3f, 0.31f, 0.33f)) : Nm.Contains(TEXT("Cylinder")) ? Tinta(FLinearColor(0.08f, 0.075f, 0.07f)) : Roccia;
+			if (Nuovo) { C->SetMaterial(i, Nuovo); N++; } } } }
+	if (N) UE_LOG(LogTemp, Log, TEXT("[Gola] pezzi senza materiale vestiti: %d"), N);
+}
 void GolaPrecaricaTick(AGolaGameMode* GM, float Dt)
 {
 	static const bool bNoColl = FParse::Param(FCommandLine::Get(), TEXT("collaudo")); if (!GM || bNoColl || CVarGolaPrecarica.GetValueOnGameThread() == 0) return;   /* nel collaudo si salta di continuo: la preparazione riempiva disco e RAM (1 fps) */
@@ -80,7 +93,7 @@ void GolaPrecaricaTick(AGolaGameMode* GM, float Dt)
 		else if (GfFase == 1 && GiroT < 15.f) { if (GfP && GM->ZoneRects.Num() > 2) { const FIntRect Zr = GM->ZoneRects[FMath::RandRange(1, GM->ZoneRects.Num() - 2)]; for (int32 k = 0; k < 400; k++) { const FIntPoint Q(FMath::RandRange(Zr.Min.X + 3, Zr.Max.X - 4), FMath::RandRange(Zr.Min.Y + 3, Zr.Max.Y - 4)); if (GM->Walk(Q) && GM->Walk(Q + FIntPoint(1, 0)) && GM->Walk(Q - FIntPoint(1, 0))) { GfP->SetActorLocation(GM->TileToWorld(Q, 160)); const FVector Cz = GM->TileToWorld(Zr.Min + (Zr.Max - Zr.Min) / 2); GfPc->SetControlRotation(FRotator(-10.f, (Cz - GM->TileToWorld(Q)).Rotation().Yaw, 0.f)); break; } } } GfFase = 2; }
 		else if (GfFase == 2 && GiroT < 8.f) { Scatta(TEXT("stanza")); GfFase = 3; } }
 	if (bGiro) { GiroT -= 0.1f; if (GiroT <= 0.f) { if (AGolaCharacter* GfC = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(GM, 0))) if (GfC->UIState != 3) { FGolaCreator::Randomize(GfC->Look); GfC->ApplyLook(); GfC->StartPlay(); GfC->bGodMode = true; } GiroT = 21.f; const int32 Pn = 3 + 5 * GiroK++; if (Pn > 100) { FPlatformMisc::RequestExit(false); return; } const double T0 = FPlatformTime::Seconds(); GM->EnterFloor(Pn); UE_LOG(LogTemp, Warning, TEXT("[PRECARICA] giro: piano %d costruito in %.1f s"), Pn, FPlatformTime::Seconds() - T0); } }
-	if (F != GpPianoVisto) { GpPianoVisto = F; if (F <= 100) GpAnnota(GM->GetWorld(), F); if (FParse::Param(FCommandLine::Get(), TEXT("triangoli"))) GpTriangoli(GM->GetWorld()); GpAttesa = F > 0 ? 20.f : 8.f; return; }   /* prima si lascia respirare l arrivo */
+	if (F != GpPianoVisto) { GpPianoVisto = F; GpVestiNudi(GM); if (F <= 100) GpAnnota(GM->GetWorld(), F); if (FParse::Param(FCommandLine::Get(), TEXT("triangoli"))) GpTriangoli(GM->GetWorld()); GpAttesa = F > 0 ? 20.f : 8.f; return; }   /* prima si lascia respirare l arrivo */
 	int32 Vuole = F <= 0 ? FMath::Clamp((FMath::Max(1, GM->DeepestFloor) - 1) / 10, 0, 9) : F > 100 ? -1 : (F - 1) / 10;
 	if (F > 0 && F < 100 && (F - 1) % 10 >= 7) Vuole++;
 	if (Vuole < 0) return;
