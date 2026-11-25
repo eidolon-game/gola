@@ -496,7 +496,7 @@ void AGolaCharacter::AdeguaStileAllArma() {
 	{ const int32 Mx = D->Tipo == EGolaArmaTipo::PistolaPesante ? 2 : D->Tipo == EGolaArmaTipo::DoppiePistole ? 12 : 6; if (MaxAmmo != Mx + (HasPerk("tamburo_largo") ? 2 : 0)) { MaxAmmo = Mx + (HasPerk("tamburo_largo") ? 2 : 0); Ammo = FMath::Min(Ammo, MaxAmmo); } }
 	if (C == Cls) { ShieldMesh->SetVisibility(C == EGolaClass::Scudiero); return; }
 	Cls = C; Weapon.Cls = C; ShieldMesh->SetVisibility(C == EGolaClass::Scudiero); bBlocking = false; bBowCharging = false;
-	if (UStaticMesh* SM = GolaMesh(C == EGolaClass::Arciere ? TEXT("Arco") : C == EGolaClass::Pistolero ? TEXT("Pistola") : TEXT("Spada_Corta"))) { WeaponMesh->SetStaticMesh(SM); WeaponMesh->SetRelativeLocation(FVector::ZeroVector); }
+	if (UStaticMesh* SM = GolaMesh(C == EGolaClass::Arciere ? TEXT("Arco") : C == EGolaClass::Pistolero ? TEXT("Pistola") : TEXT("Spada_Corta"))) { WeaponMesh->SetStaticMesh(SM); WeaponMesh->SetRelativeLocation(FVector::ZeroVector); { extern void GolaSpadaVera(UStaticMeshComponent*); GolaSpadaVera(WeaponMesh); } }
 }
 void AGolaCharacter::SetClass(EGolaClass C) {
 	Cls = C;
@@ -509,7 +509,7 @@ void AGolaCharacter::SetClass(EGolaClass C) {
 	}
 	Weapon.Cls = C; ShieldMesh->SetVisibility(C == EGolaClass::Scudiero);
 	{ const TCHAR* WN = C == EGolaClass::Spadaccino ? TEXT("Spada_Corta") : C == EGolaClass::Arciere ? TEXT("Arco") : C == EGolaClass::Pistolero ? TEXT("Pistola") : TEXT("Spada_Corta");
-	  if (UStaticMesh* SM = GolaMesh(WN)) { WeaponMesh->SetStaticMesh(SM); WeaponMesh->SetRelativeLocation(FVector::ZeroVector); }
+	  if (UStaticMesh* SM = GolaMesh(WN)) { WeaponMesh->SetStaticMesh(SM); WeaponMesh->SetRelativeLocation(FVector::ZeroVector); { extern void GolaSpadaVera(UStaticMeshComponent*); GolaSpadaVera(WeaponMesh); } }
 	  if (UStaticMesh* SS = GolaMesh(TEXT("Scudo"))) { ShieldMesh->SetStaticMesh(SS); }
 	  // arma e scudo in scala "del mondo" come il corpo: le ossa delle mani del corpo di Blender hanno scala 100
 	  WeaponMesh->SetWorldScale3D(GetMesh()->GetComponentScale()); ShieldMesh->SetWorldScale3D(GetMesh()->GetComponentScale() * 0.55f); }
@@ -1087,6 +1087,7 @@ void AGolaCharacter::EquipWeapon(const FString& Name) {
 	FString Key = N->Name.Replace(TEXT(" "), TEXT("_")).Replace(TEXT("'"), TEXT("")).Replace(TEXT("’"), TEXT(""));
 	if (UStaticMesh* WM = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Weapons/SM_W_%s.SM_W_%s"), *Key, *Key))) { WeaponMesh->SetStaticMesh(WM); WeaponMesh->SetWorldScale3D(GetMesh()->GetComponentScale()); }   /* (13 nov) scala del MONDO: le ossa della mano hanno scala 100, con la scala relativa 1 l arma diventava gigante (la spirale arancione del collaudo) */
 	else if (UStaticMesh* SM = GolaMesh(*N->Mesh)) { WeaponMesh->SetStaticMesh(SM); WeaponMesh->SetWorldScale3D(GetMesh()->GetComponentScale() * (1.f + N->Tier * 0.08f)); }
+	{ extern void GolaSpadaVera(UStaticMeshComponent*); GolaSpadaVera(WeaponMesh); }
 }
 bool AGolaCharacter::TryEvolve(int32 Idx, FString& Out) {
 	const FGolaWeaponNode* N = FGolaWeaponDB::Find(Weapon.Name); if (!N || !N->Branches.IsValidIndex(Idx)) { Out = TEXT("Nessun ramo."); return false; }

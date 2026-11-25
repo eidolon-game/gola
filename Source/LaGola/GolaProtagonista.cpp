@@ -119,3 +119,26 @@ void GolaPgFotoTick(AGolaCharacter* P, float Dt)
 		Cam->SetActorLocationAndRotation(Da, (A - Da).Rotation()); Cam->GetCameraComponent()->SetFieldOfView(bV ? 40.f : 55.f); Pc->SetViewTarget(Cam); bScatta = true; T = N == 0 ? 14.f : 3.f; return; }
 	FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Foto") / FString::Printf(TEXT("pg_%d_%s.png"), N / 2 + 1, N % 2 ? TEXT("volto") : TEXT("corpo")), false, false); bScatta = false; N++; T = 1.f;
 }
+// -fotopose: il protagonista nelle animazioni vere, di tre quarti e di lato (Saved/Foto/posa_<nome>.png)
+void GolaPgPoseTick(AGolaCharacter* P, float Dt)
+{
+	static const bool bOn = FParse::Param(FCommandLine::Get(), TEXT("fotopose")); if (!bOn || !P) return;
+	static const TCHAR* Nm[] = { TEXT("Idle"), TEXT("Walk"), TEXT("Run"), TEXT("Attack"), TEXT("Attack2"), TEXT("Pesante"), TEXT("Block"), TEXT("Dodge"), TEXT("Cast"), TEXT("Shoot_Bow"), TEXT("Sit"), TEXT("Drink"), TEXT("Hurt"), TEXT("Squarcio") };
+	static float T = 12.f; static int32 N = 0, Fase = 0; static ACameraActor* Cam = nullptr; T -= Dt; if (T > 0.f) return;
+	APlayerController* Pc = Cast<APlayerController>(P->GetController()); if (!Pc) return; if (P->UIState != 2) { P->OpenCreator(false); T = 4.f; return; }
+	if (N >= UE_ARRAY_COUNT(Nm)) { Pc->ConsoleCommand(TEXT("quit")); T = 99.f; return; }
+	if (Fase == 0) { FGolaAppearance L; L.Sesso = N % 2 ? EGolaSesso::Femminile : EGolaSesso::Maschile; L.Capelli = N % 14; L.Tratti.Add(TEXT("TipoPelle"), (float)(N % 7)); L.VoltoBase = N % 10; P->Look = L; P->SetClass(N == 9 ? EGolaClass::Arciere : N % 3 == 0 ? EGolaClass::Scudiero : EGolaClass::Spadaccino); P->ApplyLook();
+		if (!Cam) { Cam = P->GetWorld()->SpawnActor<ACameraActor>(); Cam->GetCameraComponent()->bConstrainAspectRatio = false; }
+		const FVector F = P->GetActorForwardVector(), R = P->GetActorRightVector(); const FVector Da = P->GetActorLocation() + F * 230.f + R * (N % 2 ? -200.f : 190.f) + FVector(0, 0, 45), A = P->GetActorLocation() + R * -45.f; Cam->SetActorLocationAndRotation(Da, (A - Da).Rotation()); Cam->GetCameraComponent()->SetFieldOfView(50.f); Pc->SetViewTarget(Cam);
+		Fase = 1; T = N == 0 ? 8.f : 1.5f; return; }
+	if (Fase == 1) { P->PlayerAnimCur.Empty(); P->PlayerAnimLock = 0.f; P->PlayerAnim(Nm[N], true, 3.f); Fase = 2; T = 0.55f + 0.1f * (N % 3); return; }
+	FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Foto") / FString::Printf(TEXT("posa_%02d_%s.png"), N, Nm[N]), false, false); Fase = 0; N++; T = 1.f;
+}
+// (25 nov) la spada corta e quella fotogrammetrica Megascans (gola_spada_vera.py): prima era una sbarra grigia senza materiale
+#include "Components/StaticMeshComponent.h"
+void GolaSpadaVera(UStaticMeshComponent* W)
+{
+	if (!W || !W->GetStaticMesh()) return; const FString N = W->GetStaticMesh()->GetName(); if (N != TEXT("SM_Spada_Corta") && N != TEXT("SM_W_Spada_Corta") && N != TEXT("SM_Spada_Vera")) return;
+	UStaticMesh* S = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LaGola/Weapons/SM_Spada_Vera.SM_Spada_Vera"), nullptr, LOAD_NoWarn | LOAD_Quiet); UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Megascans/3D_Assets/Sword/MI_Sword.MI_Sword"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!S || !M) return; W->EmptyOverrideMaterials(); W->SetStaticMesh(S); for (int32 i = 0; i < W->GetNumMaterials(); i++) W->SetMaterial(i, M);
+}
