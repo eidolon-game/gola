@@ -98,7 +98,7 @@ void GolaPgVesti(AGolaCharacter* C)
 	for (int32 i = 0; i < M->GetNumMaterials(); i++) { const FString N = (Sl.IsValidIndex(i) ? Sl[i].ToString() : FString()).ToLower(); UMaterialInstanceDynamic* D = GpgMid(M, i); if (!D) continue;
 		if (N.Contains(TEXT("pelle"))) { if (Pel) D->SetTextureParameterValue("Pelle", Pel); D->SetVectorParameterValue("Tinta", GolaPgTintaPelle(L)); }
 		else if (N.Contains(TEXT("occhi"))) { if (Occ) D->SetTextureParameterValue("Occhi", Occ); D->SetVectorParameterValue("Tinta", Oi == 8 ? FLinearColor(0.9f, 0.6f, 1.4f) : Oi == 9 ? FLinearColor(1.6f, 0.35f, 0.3f) : Oi == 10 ? FLinearColor(1.4f, 1.15f, 0.6f) : Oi == 11 ? FLinearColor(0.35f, 0.35f, 0.35f) : FLinearColor::White); }
-		else if (N.Contains(TEXT("ciglia"))) { D->SetVectorParameterValue("Tinta", FLinearColor(0.03f, 0.025f, 0.02f)); } }
+		else if (N.Contains(TEXT("ciglia"))) { D->SetVectorParameterValue("Tinta", FLinearColor(0.16f, 0.12f, 0.09f)); D->SetScalarParameterValue("Forza", 1.2f); } }
 }
 
 // ---------------------------------------------------------------- -fotopg: otto personaggi, corpo intero e volto (Saved/Foto/pg_N_corpo.png, pg_N_volto.png)
