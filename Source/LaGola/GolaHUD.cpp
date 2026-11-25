@@ -229,12 +229,12 @@ namespace {
 				{TEXT("Capelli"),TEXT("Capelli")},{TEXT("Barba"),TEXT("Barba")},{TEXT("Sopracciglia"),TEXT("Sopracciglia")},{TEXT("Cicatrici"),TEXT("Cicatrici")},{TEXT("Tatuaggi"),TEXT("Tatuaggi")},{TEXT("Trucco"),TEXT("Trucco")},{TEXT("Piercing"),TEXT("Piercing")},{TEXT("TrattoSpecie"),TEXT("Tratto della specie")},{TEXT("Corna"),TEXT("Corna")},{TEXT("CornaLung"),TEXT("Corna: lunghezza")},{TEXT("CornaCurva"),TEXT("Corna: curva")},
 				{TEXT("Specie"),TEXT("Specie")},{TEXT("Sesso"),TEXT("Corpo")},{TEXT("Voce"),TEXT("Voce")},{TEXT("Genitali"),TEXT("Genitali")},{TEXT("Classe"),TEXT("Classe")},{TEXT("__inizia"),TEXT("")} };
 			for (auto& E : L) M.Add(E[0], E[1]);
-			for (const FString& Tn : FGolaCreator::Fields()) if (!M.Contains(Tn)) M.Add(Tn, Tn == TEXT("TipoPelle") ? FString(TEXT("Pelle: tipo")) : Tn.Replace(TEXT("_"), TEXT(": ")).ToLower());
+			for (const FString& Tn : FGolaCreator::Fields()) if (!M.Contains(Tn)) M.Add(Tn, Tn == TEXT("TipoPelle") ? FString(TEXT("Pelle: tipo")) : Tn == TEXT("MostraElmo") ? FString(TEXT("Elmo in vista")) : Tn.Replace(TEXT("_"), TEXT(": ")).ToLower());
 		}
 		const FString* R = M.Find(F); return R ? **R : *F;
 	}
 	int32 IntMax(const FString& F) {
-		if (F == "VoltoBase") return 9; if (F == "TipoPelle") return 8; if (F == "Capelli") return 14; if (F == "Barba") return 4; if (F == "Sopracciglia") return 4; if (F == "Cicatrici" || F == "Tatuaggi") return 8;
+		if (F == "VoltoBase") return 9; if (F == "TipoPelle") return 8; if (F == "MostraElmo") return 1; if (F == "Capelli") return 14; if (F == "Barba") return 4; if (F == "Sopracciglia") return 4; if (F == "Cicatrici" || F == "Tatuaggi") return 8;
 		if (F == "Trucco") return 6; if (F == "Piercing") return 5; if (F == "TrattoSpecie" || F == "Voce") return 3; if (F == "Genitali") return 2; if (F == "Sesso") return 1; if (F == "Corna") return 7; if (F.StartsWith(TEXT("Colore"))) return FGolaCreator::Palette(F).Num() - 1; return -1;
 	}
 	const TCHAR* ClassName(int32 C) { static const TCHAR* N[] = { TEXT("Spadaccino"), TEXT("Scudiero"), TEXT("Arciere"), TEXT("Pistolero") }; return N[FMath::Clamp(C, 0, 3)]; }
@@ -327,6 +327,7 @@ void AGolaHUD::DrawCreator(float W, float H) {
 		FString Val;
 		if (Fd == "Classe") Val = ClassName((int32)P->Cls);
 		else if (Fd == "Specie") Val = FGolaNpcDB::SpecieName((EGolaSpecie)(int32)v);
+		else if (Fd == "MostraElmo") Val = (int32)v == 0 ? TEXT("no") : TEXT("sì");
 		else if (Fd == "Sesso") Val = (int32)v == 0 ? TEXT("femminile") : TEXT("maschile");
 		else if (Fd == "Voce") { static const TCHAR* Vc[] = { TEXT("grave"), TEXT("media"), TEXT("chiara"), TEXT("acuta") }; Val = Vc[FMath::Clamp((int32)v, 0, 3)]; }
 		else if (Fd.StartsWith(TEXT("Colore"))) Val = TEXT("·");

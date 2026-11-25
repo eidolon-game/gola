@@ -36,7 +36,7 @@ static TArray<FString> GaCampi() {
 		TEXT("Capelli"), TEXT("Barba"), TEXT("Sopracciglia"), TEXT("Cicatrici"), TEXT("Tatuaggi"), TEXT("Trucco"), TEXT("Piercing"), TEXT("TrattoSpecie"), TEXT("ColorePelle"), TEXT("ColoreCapelli"), TEXT("Corna"), TEXT("CornaLung"), TEXT("CornaCurva"),
 		// pagina IDENTITÀ
 		TEXT("Specie"), TEXT("Sesso"), TEXT("Voce") };   // genitali nascosti per ora (restano a 0)
-	const int32 Ie = F.IndexOfByKey(FString(TEXT("Eta"))); TArray<FString> Nu = GolaPgTratti(); Nu.Insert(TEXT("TipoPelle"), 0); if (Ie != INDEX_NONE) F.Insert(Nu, Ie);   /* (24 nov) i tratti in piu nella scheda VOLTO */
+	const int32 Ie = F.IndexOfByKey(FString(TEXT("Eta"))); TArray<FString> Nu = GolaPgTratti(); Nu.Insert(TEXT("TipoPelle"), 0); if (Ie != INDEX_NONE) F.Insert(Nu, Ie); { const int32 Is = F.IndexOfByKey(FString(TEXT("Cicatrici"))); if (Is != INDEX_NONE) F.Insert(TEXT("MostraElmo"), Is); }   /* (24 nov) i tratti in piu nella scheda VOLTO */
 	return F;
 }
 
@@ -58,7 +58,7 @@ int32 FGolaCreator::NearestPal(const FGolaAppearance& A, const FString& F) {
 #define SF(n) if (F == TEXT(#n)) { A.n = FMath::Clamp(V, 0.f, 1.f); return; }
 #define SI(n, mx) if (F == TEXT(#n)) { A.n = FMath::Clamp((int32)V, 0, mx); return; }
 float FGolaCreator::Get(const FGolaAppearance& A, const FString& F) {
-	if (F == "TipoPelle" || GolaPgTratti().Contains(F)) { const float* Tv = A.Tratti.Find(F); return Tv ? *Tv : F == "TipoPelle" ? 0.f : 0.5f; }
+	if (F == "TipoPelle" || F == "MostraElmo" || GolaPgTratti().Contains(F)) { const float* Tv = A.Tratti.Find(F); return Tv ? *Tv : GolaPgTratti().Contains(F) ? 0.5f : 0.f; }
 	GF(Altezza) GF(Corporatura) GF(Muscoli) GF(Grasso) GF(Spalle) GF(Torace) GF(Seno) GF(Vita) GF(Fianchi) GF(Glutei) GF(Braccia) GF(Mani) GF(Gambe) GF(Cosce) GF(Polpacci) GF(Piedi) GF(Collo) GF(Testa) GF(GenitaliDim)
 	GF(Mascella) GF(Zigomi) GF(Mento) GF(Naso) GF(NasoLargo) GF(Occhi) GF(OcchiDist) GF(Bocca) GF(Labbra) GF(Orecchie) GF(Fronte) GF(Eta)
 	if (F == "VoltoBase") return A.VoltoBase; if (F == "Capelli") return A.Capelli; if (F == "Barba") return A.Barba; if (F == "Sopracciglia") return A.Sopracciglia; if (F == "Cicatrici") return A.Cicatrici; if (F == "Tatuaggi") return A.Tatuaggi; if (F == "Trucco") return A.Trucco; if (F == "Piercing") return A.Piercing; if (F == "TrattoSpecie") return A.TrattoSpecie; if (F == "Corna") return A.Corna; if (F == "CornaLung") return A.CornaLung; if (F == "CornaCurva") return A.CornaCurva;
@@ -67,6 +67,7 @@ float FGolaCreator::Get(const FGolaAppearance& A, const FString& F) {
 	return 0.f;
 }
 void FGolaCreator::Set(FGolaAppearance& A, const FString& F, float V) {
+	if (F == "MostraElmo") { A.Tratti.Add(F, V >= 0.5f ? 1.f : 0.f); return; }
 	if (F == "TipoPelle") { A.Tratti.Add(F, (float)FMath::Clamp((int32)V, 0, 8)); return; } if (GolaPgTratti().Contains(F)) { A.Tratti.Add(F, FMath::Clamp(V, 0.f, 1.f)); return; }
 	SF(Altezza) SF(Corporatura) SF(Muscoli) SF(Grasso) SF(Spalle) SF(Torace) SF(Seno) SF(Vita) SF(Fianchi) SF(Glutei) SF(Braccia) SF(Mani) SF(Gambe) SF(Cosce) SF(Polpacci) SF(Piedi) SF(Collo) SF(Testa) SF(GenitaliDim)
 	SF(Mascella) SF(Zigomi) SF(Mento) SF(Naso) SF(NasoLargo) SF(Occhi) SF(OcchiDist) SF(Bocca) SF(Labbra) SF(Orecchie) SF(Fronte) SF(Eta)
@@ -78,6 +79,7 @@ void FGolaCreator::Set(FGolaAppearance& A, const FString& F, float V) {
 void FGolaCreator::Randomize(FGolaAppearance& A) {
 	A.Genitali = 0;
 	for (const FString& F : Fields()) {
+		if (F == "MostraElmo") continue;
 		if (F == "Specie") { int32 r = FMath::RandRange(0, 5); Set(A, F, r == 4 ? 6 : r); } else if (F == "Sesso") Set(A, F, FMath::RandRange(0, 1)); else if (F.StartsWith(TEXT("Colore"))) Set(A, F, FMath::RandRange(0, Palette(F).Num() - 1));
 		else if (F == "TipoPelle" || F == "VoltoBase" || F == "Capelli" || F == "Barba" || F == "Sopracciglia" || F == "Cicatrici" || F == "Tatuaggi" || F == "Trucco" || F == "Piercing" || F == "TrattoSpecie" || F == "Voce") Set(A, F, FMath::RandRange(0, 6));
 		else Set(A, F, FMath::FRandRange(0.2f, 0.8f));
