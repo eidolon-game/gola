@@ -83,6 +83,13 @@ recupero 1.6
 
 Le meccaniche firma già scritte (GolaBossFirme.cpp) restano: diventano mosse del file.
 
+## 6b. Monster Hunter (Gogmazios, martello; fotogrammi 309-313 s)
+- Il mostro è **enorme**: riempie lo schermo, il cacciatore lavora sotto la pancia e sulle zampe.
+- Si colpiscono **parti del corpo** (zampe, testa, coda): ogni parte reagisce, si rompe, cambia le mosse (zampa rotta → zoppica, coda tagliata → niente spazzata).
+- L'impatto del martello sulla zampa: scintille e braci sul punto, pezzi di catrame/roccia che saltano.
+- Il mostro "perde" materiale del bioma (catrame e fuoco che colano), lava e fuoco attorno reagiscono.
+- Da prendere per La Gola: **parti rompibili** dei padroni grandi (Gashadokuro: braccia; Kraken: tentacoli; Chimera: teste), posizione sotto/dietro che conta, collera (più veloce, segnali rossi) dopo una parte rotta.
+
 ## 7. Ordine dei lavori
 1. Motore delle mosse (`GolaMosse.cpp`, nuovo file: niente campi negli header) + `mosse.txt` + `ruoli_modelli.txt`.
 2. Giocatore con le clip di Aurora: colpo a tempo, fermo, camera, scia, scintille.
