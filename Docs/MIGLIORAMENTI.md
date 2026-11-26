@@ -16,6 +16,7 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 6. Ogni voce chiusa va in commit. Ogni tanto mando a Brendon un prima/dopo.
 
 ## Corsia A — serve la RAM (in ordine)
+- [ ] DA COMPILARE E PROVARE (26 nov, scritto con la RAM piena): copia di sicurezza del salvataggio e posto di prova per tutte le prove automatiche (GolaGameMode.cpp, SaveGame e SaveSlot, del 25 nov); il gioco legge le stanze a mano mano_<bioma>.txt e le preferisce a quelle generate (GolaSezioni.cpp: nel registro "[SEZIONI] blocco N: X sezioni (Y a mano)"). Poi foto dei piani 1, 11, 21, 31 (Tools/giro_foto_piani.sh).
 - [ ] DA PROVARE appena il PC e libero (24 nov, tutto compilato): -foto -fotoanimali (gatti, corvi, maiali di Soglia); -fotomostro=Jotun_Caldera,Medusa_Pendula,Yuki_Onna; -fotocieli -fotocielida=8 (osso del Ventre, palato della Bocca); LOD delle tre creature (gola_lod.py). Poi: TEUTHISAN (animazioni solo in LevelSequence), Demon 2 (solo clip ThirdPerson), Wolf/Fox/Deer, SK_Human_Skeleton gia in Content per gli scheletri; FourEvilDragonsHP preso per errore (dipinto a mano).
 - [ ] PROTAGONISTA (25 nov): guardarlo nelle animazioni (corsa, attacchi, cavallo), gambe un po tozze, ciglia troppo nere, barbe per i nani; armature indossate visibili.
 - [ ] DUNGEON (25 nov): (fatto 25 nov: tre piani finiti dal robot in 7 minuti, Bocca guardata) (tana e uscita raggiungibili: verificato ai piani 3-90, 21 piani su 21) il catalogo disegnato meglio dove le stanze sono spoglie.
@@ -53,6 +54,7 @@ Brendon, 21 nov: «Trova il modo per migliorare perennemente il gioco con le ris
 - [ ] Scheda DIARIO nel menu (quinta scheda: storie in corso e concluse con l esito). Tocca GolaHUD.h e l input dei menu: va fatta quando si può provare.
 
 ## Corsia B — senza RAM (in ordine)
+- [x] (26 nov) Stanze del dungeon: validatore Tools/valida_stanze.pl e riparatore Tools/ripara_stanze.pl (solo per i cataloghi). Corrette: uscita del Mare chiusa dentro il cranio del leviatano, ponte sul crepaccio che non attraversava, navi piene nel porto, ossario a nicchie, 15 stanze del catalogo delle Cripte. Stanze a mano nuove: Bosco 6, Lago 4, Caldera 4 (mano_*.txt). Prossime: Mare, Pietra, Sole, Tempo, Ventre, Bocca.
 - [ ] Quattro eventi con gli animali (24 nov: corvi in fila, maiale con le decime, gatto della vedova, corvo ladro): formato valido, da giocare.
 - [ ] Storie del 23 nov: dialoghi provati nel motore il 24 nov (-camminata -storia=.. -storiaprova=..): gatta, registro, corda, cancellanomi, anello si aprono e aspettano la parte giocata. Da giocare a mano: orme, furtivo, duello, pedinamento, oggetto al piano 7, finali. I 4 eventi di strada e i 10 incontri: solo formato controllato.
 - [x] (24 nov: riscritti con meccanismi esistenti; implementato anche "ripeti N", prima ignorato in 9 eventi; compilato, da provare in gioco) Eventi di strada vecchi che non potevano finire: incendio_notte (evento "entra") e bambino_perso (evento "arrivato", azione "variante"): il motore delle storie non li ha. Controllo offline del file: perl Tools/valida_storie.pl < Content_Raw/Dati/storie.txt
