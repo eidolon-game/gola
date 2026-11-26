@@ -37,7 +37,7 @@
 @sezione l'ossario a nicchie | area | Nd Ed Sd Od | corridoi a nicchie di ossa, buio, branchi negli angoli
 #########..#########
 #########..#########
-##.....B.....B....##
+##................##
 ##.##.##.##.##.##.##
 ##................##
 ##.##.##.##.##.##.##
@@ -315,12 +315,12 @@ d.........VVVVVVVV##
 ##................##
 ##..R.............##
 ##................##
-##VVVVVVVVVVVVVVVV##
-##VVVVVVVVVVVVVVVV##
+##VVVVVVV==VVVVVVV##
+##VVVVVVV==VVVVVVV##
 .......====.........
 .......====.........
-##VVVVVVVVVVVVVVVV##
-##VVVVVVVVVVVVVVVV##
+##VVVVVVV==VVVVVVV##
+##VVVVVVV==VVVVVVV##
 ##................##
 ##.............M..##
 ##.....L..........##
