@@ -3168,3 +3168,135 @@ dialogo sabella
 @battute senzanome
 [esito guaritrice=nome_vero] Dimmelo ancora. Tutto intero. (Ascolta.) Ecco.
 [esito guaritrice=bambino] Sei tu! Giochi?
+
+# ---- IL LAMPIONAIO (26 nov): appostamento notturno sulle mura e pedinamento ----
+
+@storia lampionaio | Il lampione che si spegne da solo
+# Idea: Berto accende i lampioni dell'orlo da trent'anni. L'ultimo, il più vicino al vuoto, si spegne ogni notte. Lo spegne Nina, una ragazzina dei Bassifondi: sotto quel lampione suo fratello Cosimo risale la parete con la merce dei contrabbandieri, e la luce lo farebbe vedere alle guardie della torre. La Gilda multa Berto. Tre vie: dirlo alle guardie, coprire Nina pagando, o l'accordo che salva tutti (Berto sposta il lampione di dieci passi: l'orlo resta illuminato, la parete no, e Cosimo impara il mestiere).
+avvio piano>=3 giorno>=4 !flag lampionaio_fine
+comparsa berto | Berto il lampionaio | Umano_03_UomoAnziano | mura | 17-23
+comparsa nina | una ragazzina scalza | Umano_06_Ragazza | assente | 0-24
+comparsa cosimo | un ragazzo con le mani piene di calce | Umano_05_Ragazzo | assente | 0-24
+
+@fase 1 | Sulle mura un vecchio lampionaio guarda un lampione spento come si guarda un cane disobbediente.
+dialogo berto
+1. Berto il lampionaio: Trent'anni. Trent'anni che li accendo, uno per uno, dal Tempio fino all'orlo. Quarantun lampioni. Ne tornano accesi quaranta. Quello là, l'ultimo, il più vicino al vuoto: la mattina lo trovo spento, lo stoppino tagliato pulito, l'olio ancora dentro.
+  - Il vento? -> 2
+  - E allora? È un lampione. -> 3
+2. Berto il lampionaio: Il vento non usa le forbici. (Mostra lo stoppino.) E la Gilda mi multa: un lampione spento sull'orlo è un Discensore che risale al buio e sbaglia la corda. Sette monete a sera. A questo ritmo a primavera lavoro per la Gilda gratis.
+  - Stanotte resto io a guardare. -> 4
+3. Berto il lampionaio: È l'ultima cosa che vede chi risale dal buio. Mio padre diceva: finché ci sono io, nessuno torna a casa al buio. (Si tocca il petto.) Ci sono io. E qualcuno lo spegne lo stesso.
+  - Stanotte resto io a guardare. -> 4
+4. Berto il lampionaio: Fallo. Ma non fare male a nessuno. Chi taglia uno stoppino non è un assassino. È uno che ha un motivo. Io il motivo lo voglio sapere, prima della guardia.
+  - D'accordo. -> fine {fase 2}
+
+@fase 2 | Aspetta di notte vicino all'ultimo lampione delle mura.
+quando luogo mura ore 23-3 {messaggio "Passi leggeri. Una ragazzina scalza si arrampica sul palo come uno scoiattolo, taglia lo stoppino con le forbici da sarta e scende. Si guarda intorno, poi corre verso i Bassifondi. Seguila senza perderla." comparsa nina mura pedina nina bassifondi 800}
+quando pedina nina bassifondi 800 {fase 3 comparsa nina bassifondi comparsa cosimo bassifondi}
+quando perso nina {messaggio "Sparita tra le baracche. Domani notte il lampione si spegnerà di nuovo, e tu sarai di nuovo lì." togli "stodone:lampionaio:2:luogo mura ore 23-3"}
+
+@fase 3 | Parla con la ragazzina, nei Bassifondi.
+dialogo nina
+1. Una ragazzina scalza: (Sta per scappare, poi vede che sei solo.) Non ho rubato niente. Lo stoppino lo ripago. Ho tre monete. Quasi.
+  - Perché lo spegni? -> 2
+2. Nina: Perché sotto quel lampione c'è la parete buona. Mio fratello sale da lì, di notte, con la roba di quelli del sale. Se c'è luce lo vedono dalla torre e gli tirano. (Indica il ragazzo con le mani bianche di calce.) Cosimo. Ha quindici anni. Lo pagano in pane.
+  - Cosimo, è vero? -> 3
+3. Un ragazzo con le mani piene di calce: È vero. E lo rifaccio, perché a casa siamo in sei e il pane non cresce sulle baracche. (Ti guarda dritto.) Chiama la guardia, se vuoi. Lei però lasciala fuori. Il lampione l'ho fatto spegnere io.
+  - (Torni da Berto e gli racconti tutto.) -> fine {fase 4}
+  - Le guardie devono saperlo. -> fine {fine denunciati rep Umani -2 onore +1 voce "Le guardie hanno preso un ragazzo che risaliva la parete sotto le mura con un sacco di sale nero. La sorella, una ragazzina scalza, urlava il nome del lampionaio."}
+  - (Dai a Nina 10 monete per gli stoppini e te ne vai.) -> fine {fine coperti monete -10 gola +1 voce "Il lampione dell'orlo continua a spegnersi a mezzanotte. Berto paga le multe e non dice più niente a nessuno."}
+
+@fase 4 | Torna da Berto, sulle mura, la sera.
+dialogo berto
+1. Berto il lampionaio: (Ascolta tutto senza interromperti, poi va al lampione e lo guarda a lungo.) Mio padre l'ha piantato qui. Mai spostato. (Misura il bordo a passi: uno, due... dieci.) Lì. Lì è roccia piena, non sale nessuno. La luce arriva lo stesso fino all'orlo.
+  - E la parete buona resta al buio. -> 2
+2. Berto il lampionaio: Resta al buio. (Si sfrega le mani.) Domani lo scavo e lo pianto lì. Mi servono due braccia giovani, con le mani abituate alla calce. E alla Gilda diremo che l'ho spostato perché il palo era marcio. Che è vero, per metà.
+  - Cosimo ti aiuterà. -> 3
+3. Berto il lampionaio: E dopo, se vuole, gli insegno il mestiere. Accendere lampioni non rende niente. Ma non ti tirano le frecce dalla torre. (Ti dà un mozzicone di stoppino.) Tienilo. Chi ti ha mai detto grazie con uno stoppino?
+  - Nessuno. -> fine {fine spostato onore +3 rep Umani +2 oggetto "Stoppino di Berto" voce "Il lampione dell'orlo è stato spostato di dieci passi. Lo accende, la sera, un ragazzo con le mani bianche di calce, e una ragazzina scalza gli tiene la scala."}
+
+@battute berto
+[esito lampionaio=spostato] Quarantuno su quarantuno. Da quando lo accende il ragazzo, la multa la pago in sorrisi.
+[esito lampionaio=coperti] Sette monete stasera. Sette domani. Pazienza: chi lo spegne avrà le sue ragioni.
+[esito lampionaio=denunciati] Te l'avevo detto: il motivo prima della guardia. Adesso il lampione resta acceso. Contento?
+
+@battute nina
+[esito lampionaio=spostato] Cosimo ha la febbre di imparare. Accende anche le candele in casa, una per una, con la scala.
+
+# ---- IL VETRAIO (26 nov): enigma, tre lenti uguali e una sola vera; poi a chi darla ----
+
+@storia vetraio | La lente dei debiti
+# Idea: Ansaldo il vetraio, morto in primavera, ha lasciato tre lenti uguali. Una, si dice, mostra su ogni moneta il nome di chi l'ha persa nella Gola. La vogliono la Gilda (per tassare gli eredi), il Tempio (per dire i nomi dei morti), la vedova no: ha paura. Indizi della vedova: sabbia del terzo piano (vetro verdino), più leggero di quanto sembra, la luce buona va a sinistra come il cuore. Con la lente vera la vedova scopre che il marito è morto scendendo al terzo piano, non di febbre.
+avvio piano>=5 giorno>=6 !flag vetraio_fine
+comparsa ilde_vetraio | Ilde, vedova del vetraio | Umano_04_DonnaAnziana | lavatoio | 7-17
+
+@fase 1 | Al lavatoio una vedova strofina sempre lo stesso panno, che è già pulito.
+dialogo ilde_vetraio
+1. Ilde, vedova del vetraio: Sei della Gilda? No, la Gilda bussa più forte. (Strizza il panno.) Mio marito era Ansaldo, il vetraio. È morto in primavera. Da allora mi bussano in due: la Gilda e il prete. Tutti e due per la lente.
+  - Quale lente? -> 2
+2. Ilde, vedova del vetraio: Una storia da osteria che si è fatta vera a forza di dirla. Una lente che, guardandoci attraverso una moneta, ti mostra il nome di chi l'ha persa giù. Ansaldo rideva, poi una notte ha smesso di ridere e si è chiuso in bottega per un mese. Quando è morto, sul banco c'erano tre lenti. Uguali. Una è quella. Le altre due le ha fatte per confondere chi l'avrebbe cercata.
+  - E perché non la cerchi tu? -> 3
+3. Ilde, vedova del vetraio: Perché ho paura di trovarla. (Ti dà una chiave di ferro.) La bottega è dietro il magazzino del sale. Mio marito diceva sempre tre cose, quando molava: il vetro buono si fa con la sabbia del terzo piano. Il vetro buono è più leggero di quanto sembra. E la luce buona va a sinistra, come il cuore. Guarda tu. Poi decidi tu: io ho già deciso troppo in vita mia.
+  - Vado alla bottega. -> fine {fase 2}
+
+@fase 2 | Entra nella bottega del vetraio, dietro il magazzino del sale.
+quando luogo magazzino_sale {messaggio "Polvere di vetro su tutto. Sul banco tre lenti avvolte in tre panni. La prima ha un riflesso verde ed è pesante come una pietra. La seconda è limpida e leggera, ma tenuta al sole butta l'arcobaleno a destra. La terza è verdina, leggera come una foglia, e l'arcobaleno le scivola a sinistra, sul palmo, all'altezza del cuore. Le prendi tutte e tre." fase 3}
+
+@fase 3 | Porta le lenti alla vedova, al lavatoio, e scegli quella vera.
+dialogo ilde_vetraio
+1. Ilde, vedova del vetraio: (Guarda le tre lenti che le posi davanti, senza toccarle.) Quale?
+  - La prima, verde e pesante. -> 2
+  - La seconda, limpida e leggera. -> 2
+  - La terza, verdina e leggera, con l'arcobaleno a sinistra. -> 3
+2. Ilde, vedova del vetraio: (Prende una moneta dal grembiule e ci guarda attraverso, a lungo.) Vedo una moneta. (Sorride di sollievo, quasi.) Solo una moneta. Allora la storia era una storia. (Ripone tutto.) Grazie. Dirò a tutti e due che non c'era niente. Dormirò.
+  - (Non le dici che potresti aver sbagliato lente.) -> fine {fine lente_falsa gola +1 voce "La vedova del vetraio ha venduto la bottega. Dice che la lente famosa era una fiaba da osteria. Lo dice con troppa sicurezza."}
+3. Ilde, vedova del vetraio: (Prende una moneta, ci guarda attraverso, e la lascia cadere.) Ansaldo. (Raccoglie la moneta con le mani che tremano.) Questa moneta l'ha persa mio marito. Non è morto di febbre. Era sceso al terzo piano a prendere la sabbia, e me l'ha taciuto. (Ti guarda.) Adesso tocca a te. A chi la diamo?
+  - Alla Gilda. Paga bene. -> fine {fine gilda monete +80 rep Umani -2 onore -2 voce "La Gilda ha cominciato a tassare gli eredi dei caduti, moneta per moneta, con una lente verde. La gente la chiama la lente dei debiti."}
+  - Al Tempio: che dicano i nomi dei morti. -> fine {fine tempio onore +3 rep Umani +1 voce "Al Tempio, ogni settimo giorno, un chierico legge i nomi scritti sulle monete trovate nella Gola. La lista non finisce mai."}
+  - A nessuno. (Rompi la lente.) -> fine {fine rotta onore +1 gola -1 oggetto "Scheggia di vetro verde" voce "Dicono che la lente del vetraio sia andata in pezzi. Alla Gilda qualcuno ha dato un pugno a un tavolo."}
+
+@battute ilde_vetraio
+[esito vetraio=tempio] Il settimo giorno vado a sentire i nomi. Ansaldo lo leggono sempre per primo. Il chierico dice che è un caso.
+[esito vetraio=rotta] Ho tenuto una scheggia anch'io. La guardo contro il sole, la mattina. Non vedo nomi. Vedo lui che mola.
+[esito vetraio=gilda] Non mi saluti più? Ti capisco.
+[esito vetraio=lente_falsa] Dormo, sai. Ogni tanto.
+
+# ---- L'APICOLTRICE (26 nov): il miele nero, un favo da trovare al piano 2, tre modi di chiudere ----
+
+@storia apicoltrice | Il miele che fa sognare
+# Idea: le api di Tecla, sul ciglio della Gola, hanno cominciato a scendere ogni mattina nel vuoto e a risalire la sera. Il loro miele è diventato nero: chi lo mangia sogna i corridoi del secondo piano, nitidi come ricordi. I monelli lo rubano e lo vendono a chi ha un morto laggiù, per "andarlo a trovare". Un bambino, Pierino, ne ha mangiato troppo e non si sveglia da tre giorni. Le api bottinano su un fiore che cresce solo al secondo piano: portarne il favo selvatico serve a capire. Tre esiti: bruciare le arnie (il bambino si sveglia, Tecla perde tutto), spostarle lontano dall'orlo (le api tornano normali in una stagione, il bambino si sveglia piano), o vendere il miele nero al Tempio come visione dei morti (ricco, ma il bambino resta a dormire).
+avvio piano>=3 giorno>=5 !flag apicoltrice_fine
+comparsa tecla | Tecla delle api | Umano_04_DonnaAnziana | bassifondi | 7-18
+comparsa madre_pierino | una madre che non piange più | Umano_02_DonnaAdulta | assente | 0-24
+
+@fase 1 | Nei Bassifondi una vecchia col velo da apicoltore conta le sue arnie e il conto, al mattino, non torna.
+dialogo tecla
+1. Tecla delle api: (Non si toglie il velo.) Non stare davanti all'arnia, che si offendono. Guarda. (Un filo di api esce, sale, poi piega di colpo verso l'orlo e cade nel vuoto come fumo che scende.) Ogni mattina. Tornano col buio, cariche. Trent'anni che faccio miele e non le ho mai viste andare in giù.
+  - Che miele fanno, adesso? -> 2
+2. Tecla delle api: (Apre un vasetto. Il miele è nero, lucido, e odora di pietra bagnata.) Questo. Io non lo mangio. I monelli sì: me lo rubano e lo vendono al mercato a chi ha un morto giù. Un cucchiaio, e sogni il secondo piano: i corridoi, le fonti, il freddo. C'è chi giura di averci rivisto il marito.
+  - E chi ne mangia troppo? -> 3
+3. Tecla delle api: (Il velo trema.) Pierino. Il figlio della tintora. Se n'è mangiato mezzo vaso per scommessa. Sono tre giorni che dorme e sorride. Sua madre non piange più, che è peggio. (Ti stringe il braccio.) Le mie api bottinano su qualcosa, laggiù. Se mi porti un loro favo, di quelli che fanno sotto, capisco cos'è e forse capisco come svegliarlo.
+  - Scenderò al secondo piano. -> fine {fase 2}
+
+@fase 2 | Trova un favo selvatico delle api di Tecla al secondo piano, vicino all'acqua.
+quando piano 2 {nascondi favo_nero vicino acqua}
+quando trovato favo_nero {messaggio "In una crepa sopra l'acqua, un favo selvatico grande come una testa, nero e caldo. Le api non ti pungono: ti camminano sulle mani e tornano dentro. Tra le cellette, schiacciati, petali bianchi a forma di palpebra. Li riconosci: crescono sulle tombe del secondo piano." oggetto "Favo nero" fase 3}
+
+@fase 3 | Porta il favo a Tecla, nei Bassifondi.
+dialogo tecla
+1. Tecla delle api: (Spezza un petalo tra le dita e lo annusa.) Fior di sonno. Mia nonna diceva che cresce dove qualcuno è morto senza che nessuno lo vegliasse. Le mie api vanno a vegliare i morti della Gola, ecco cosa fanno. (Si siede per terra.) E Pierino è andato a vegliarli con loro.
+  - Come lo svegliamo? -> 2
+2. Tecla delle api: Finché le arnie stanno sull'orlo, le api scendono, e il miele chiama. Se le brucio, il miele smette di chiamare e lui torna stanotte. Se le porto in campagna, lontano dalla Gola, ci mettono una stagione a dimenticare la strada: lui torna, ma piano, un giorno alla volta. (Pausa.) Il prete del Tempio, ieri, mi ha offerto cento monete per tutto il miele nero. Dice che è un dono, che i fedeli pagherebbero per vedere i loro morti.
+  - Brucia le arnie. Stanotte. -> fine {fine bruciate onore +2 rep Umani +1 gola -1 materiale "Erba curativa" +2 voce "Nei Bassifondi stanotte hanno bruciato le arnie di Tecla. Il figlio della tintora si è svegliato all'alba chiedendo perché tutti piangono. Tecla non fa più miele."}
+  - Portale in campagna. Ti aiuto a caricarle. -> 3
+  - Vendi il miele al Tempio. Cento monete sono cento monete. -> fine {fine vendute monete +50 onore -3 gola +2 voce "Al Tempio, la sera del settimo giorno, si distribuisce un cucchiaio di miele nero ai fedeli che hanno un morto nella Gola. Il figlio della tintora dorme ancora. Sorride."}
+3. Tecla delle api: (Si alza.) Allora domattina, prima che escano. Carro, teli bagnati, e niente parole: le api sentono la paura. (Ti porge un vasetto dell'ultimo miele chiaro, di prima.) Questo è quello buono. L'ultimo. Mangialo quando torni dalla Gola stanco: non fa sognare niente. Fa solo dormire.
+  - Lo terrò da parte. -> fine {fine spostate comparsa madre_pierino bassifondi onore +3 rep Umani +2 oggetto "Miele chiaro di Tecla" voce "Tecla ha portato le sue arnie oltre i campi, lontano dall'orlo. Il figlio della tintora si sveglia un poco ogni giorno: ieri ha detto il nome della madre."}
+
+@battute tecla
+[esito apicoltrice=spostate] Stamattina sono uscite e sono andate verso i campi. Tutte. Ho pianto come una sposa.
+[esito apicoltrice=bruciate] Il fumo era dolce. Me lo sento ancora nei capelli.
+[esito apicoltrice=vendute] Non mi chiedere com'è il miele del Tempio. Io non lo mangio.
+
+@battute madre_pierino
+[esito apicoltrice=spostate] Oggi ha mangiato da solo. Mi ha chiesto se laggiù fa sempre così freddo. Gli ho detto di sì.
