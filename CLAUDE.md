@@ -10,6 +10,7 @@ Parla sempre **italiano**. Brendon fa il tester e dà review; il codice lo scriv
 - Niente contenuti sessuali espliciti (il Velluto è sensuale ma mai porno: sempre vestite, scene in dissolvenza).
 - Negli aggiornamenti descrivi i contenuti, non i numeri di versione.
 - **A ogni ciclo guarda TUTTE le foto di prova** (`Saved\Foto`), elenca i difetti visibili e correggili ("gli occhi li hai anche tu"). Prima i difetti visibili, poi le priorità che dà lui.
+- **Modus operandi (26 nov)**: prima gameplay e pattern su modelli provvisori (anche stilizzati) ma riggati; logica separata dal modello (tabella di ruoli delle animazioni), poi si cambia solo il modello. Se Brendon chiede il contrario, faglielo notare.
 - Carta bianca per aggiunte, ma dai precedenza a ciò che non andrà rifatto quando arriverà una GPU migliore.
 - Ogni tanto ricordagli che volevamo spostare il lavoro su Claude Code (fatto!) e chiedi come si trova.
 

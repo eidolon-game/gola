@@ -1,0 +1,91 @@
+# Combattimento nuovo (26 nov) — mosse a dati, modelli sostituibili
+
+Giudizio di Brendon: "omino che attacca male, sempre lo stesso colpo, legnosissimo, zero effetti, 4-6 generazioni fa".
+Riferimento: **Black Myth: Wukong** (fotogrammi analizzati in memoria `combattimento-wukong.md`).
+
+## 0. Modus operandi (regola fissa)
+- Prima **gameplay e pattern**, su modelli provvisori (anche stilizzati) ma **riggati e animati**. Vale per giocatore, nemici e padroni.
+- La logica non conosce mai una clip o un modello: chiede un **ruolo** ("attacco_pesante", "balzo"...). Ogni modello ha una tabella ruolo → clip.
+- Quando arriva un modello bello si cambia **solo** il modello e la sua tabella.
+
+## 1. Anatomia di una mossa (uguale per tutti)
+| Fase | Cosa succede | Wukong (misurato) |
+|---|---|---|
+| **Carica** | animazione del ruolo rallentata/tenuta, segnale (lampo, polvere, ruggito, bagliore dell'elemento), il corpo si gira verso il bersaglio *solo qui* | colpo del giocatore 0,3 s; attacco del boss ~1 s + lampo bianco |
+| **Attiva** | forma del colpo (arco, cerchio, linea, punto a terra, proiettile) controllata ogni fotogramma; **scatto** (cm in s); ogni bersaglio colpito una volta sola | il boss attraversa l'arena in 0,2 s |
+| **Impatto** | fermo di entrambi 4-6 fotogrammi (60 fps), scossa di camera nella direzione del colpo, scintille/sangue sul punto, reazione del colpito (testa e busto anche se non barcolla), spinta | fermo ~0,1 s, scintille che si allargano |
+| **Recupero** | finestra di punizione per il giocatore; per il giocatore: il tasto premuto resta in coda e parte qui; la schivata interrompe il recupero, mai l'attiva | ~0,4 s fra un colpo e l'altro |
+
+L'ambiente reagisce alle mosse grandi: onda nell'acqua, polvere, crepe, braci, foglie (per bioma).
+
+## 2. Ruoli di animazione
+`idle, cammina, corre, leggero_1..4, pesante, carica_pesante, balzo, spazzata, schianto, ruggito, lancio, presa, schivata, reazione_davanti, reazione_dietro, barcolla, a_terra, rialzo, morte`
+- Tabella: `Content_Raw/Dati/ruoli_modelli.txt` (`@modello <cartella>` poi `ruolo = clip`).
+- Ruolo mancante → ruolo vicino (spazzata → pesante → leggero_1) + **posa procedurale** di supporto (impennata, inclinazione, scala del corpo durante la carica), così anche un modello con 2 clip ha mosse leggibili.
+- La durata di ogni fase la decide la MOSSA; la clip viene adattata (rate) alla fase, mai il contrario.
+
+## 3. File delle mosse
+`Content_Raw/Dati/mosse.txt` (letto all'avvio, si cambia senza compilare):
+```
+@mossa gashadokuro.mano_della_fossa | Mano della fossa
+ruolo schianto
+carica 1.3 segnale cerchio_a_terra polvere ruggito
+attiva 0.25 forma cerchio 260 sotto_bersaglio danno 1.8 spinta 0 lancia 700
+impatto fermo 0.08 camera 14 effetto ossa
+recupero 1.6
+```
+`@schema <chi>` elenca le mosse con distanza, peso e condizioni (fase, vita, distanza, ripetizioni vietate).
+
+## 4. Giocatore
+- Animazioni: **Paragon Aurora** (già in Content, 202 clip: combo di spada, abilità, schivate, reazioni) riadattate sullo scheletro del protagonista; poi Kwang/Greystone (da aggiungere col launcher, serve l'accesso Epic di Brendon).
+- Leggero: catena di 4 colpi **diversi** (leggero_1..4) con scatto 60-120 cm ciascuno; il 4° più ampio.
+- Pesante: carica tenibile (rilascio = più forza), poi le combo esistenti (Squarcio, Rintocco, Spezzaguardia, Mietitura) come mosse del file.
+- Niente camminata durante l'attiva; rotazione morbida verso il bersaglio solo in carica.
+- Scia della lama vera (traccia della punta), scintille/sangue sul punto di contatto, fermo e camera.
+
+## 5. Nemici comuni per indole del corpo (2-3 mosse a testa)
+- **Umanoide armato** (goblin, ghoul, pellegrini): fendente rapido (carica 0,35), affondo con scatto 250 cm (carica 0,6), a volte finta.
+- **Bestia** (barghest, lupi): morso, balzo da 6 m (carica 0,8 con impennata), girata della coda/spinta laterale.
+- **Grosso** (golem, orchi): schianto a terra a cerchio (carica 1,1, polvere), spazzata ad arco largo, presa.
+- **Volante** (grifone, pipistrelli): picchiata in linea (segnale: si alza e grida), raffica d'ala che spinge.
+- **Lanciatore** (stregoni, sputatori): proiettile con traccia a terra, ritirata quando sei vicino.
+- **Strisciante** (ragni, serpi, kraken giovane): sputo a cono, scatto laterale, avvolgimento.
+
+### Regole per tutti i nemici (Brendon: "divertenti da attaccare, e devono attaccarti con attacchi diversi")
+- **Mai lo stesso attacco due volte di fila**; almeno 3 mosse per nemico, mescolate in catene (es. fendente → affondo, morso → balzo).
+- **Divertenti da colpire**: reazione diversa secondo direzione e forza (testa scattata, piegato, spinto indietro, sbalzato in aria, a terra e rialzo); i piccoli si lanciano e si possono tenere in aria; la postura rotta apre il **colpo di grazia** con animazione; morti diverse (per spinta, in aria, decapitazione del colpo pesante).
+- Ogni colpo a segno si sente: fermo, suono pesante, scintille o sangue nel punto preciso, pezzi di armatura o d'ossa che saltano.
+- Varietà di distanza: ogni nemico ha almeno una mossa da vicino e una che ti raggiunge (balzo, affondo, proiettile).
+
+## 6. Padroni (3-4 mosse firma ciascuno, una da "bocca aperta")
+| Piano | Padrone | Mosse (★ = la spettacolare) |
+|---|---|---|
+| 5 | Annis Faccia Blu | artigli in tre tempi; velo e ricomparsa alle spalle; ★ canto: le dita si allungano dal buio in 6 linee a ventaglio |
+| 10 | Gashadokuro | schiaffo a spazzata; mano della fossa (cerchio sotto i piedi); ★ crollo: si spezza in una pioggia di ossa e si ricompone dall'altra parte dell'arena |
+| 15 | Leshy Antico | frustata di rami; radici in linea verso di te; ★ il bosco si chiude: anello di tronchi che si stringe, un solo varco |
+| 20 | Chimera | tre teste a turno (fuoco a cono, veleno a pozze, carica di capra); ★ ruggito triplo con le tre armi insieme |
+| 25 | Bukavac Urlante | carica a corna; tuffo e riemersione; ★ urlo che increspa l'aria (onda visibile, schivata nell'istante giusto) |
+| 30 | Nuckelavee | galoppo in linea; scia di Grigiore; ★ si scortica: pioggia di sangue nero che lascia pozze |
+| 35 | Cuore di Ghiaccio | spuntoni sotto e attorno; gelo se resti fermo; ★ battito: onde di gelo concentriche ritmate, salta nel vuoto fra due onde |
+| 40 | Surtr Capovolto | pioggia di braci (5 cerchi); fendente di fiamma a terra; ★ cade verso l'alto: sale nel buio e piomba giù in una colonna di fuoco |
+| 45 | Kraken Giovane | tentacoli dal suolo in fila; inchiostro; ★ risucchio: tira verso il becco, si corre contro |
+| 50 | Hafgufa | isola che si muove; ondata; ★ apre la bocca-golfo: l'acqua dell'arena scorre verso di lei |
+| 55 | Pastore Pietrificato | bastonata; pecore di pietra lanciate; ★ sguardo che pietrifica a cono (nasconditi dietro le pecore) |
+| 60 | Madre di Pietra | figli dalle pareti; pugno-frana; ★ la parete partorisce: massi che rotolano dalla parete dell'arena |
+| 65 | Camazotz | picchiata; morso che succhia; ★ notte di Xibalba: buio totale, solo il battito d'ali dice dov'è |
+| 70 | Bakunawa | spire a terra; morso di luna; ★ ingoia la luna: arena al buio, poi fascio di luce dalla bocca |
+| 75 | Cronomante Cieco | colpi ritardati (eco); riavvolge la tua posizione; ★ tempo fermo: proiettili sospesi che ripartono tutti insieme |
+| 80 | Ouroboros di Cenere | anello di corpo che si stringe; morso alla coda; ★ si spezza in due serpenti |
+| 85 | La Lingua | lingua che afferra a distanza; saliva acida; ★ assaggio: ti tira dentro, QTE per uscire |
+| 90 | Falag | onde del ventre; inghiottire i piccoli per curarsi; ★ deglutizione: il pavimento scorre verso la gola |
+| 95 | La Prima Gola | eco delle mosse dei padroni battuti; ★ tutte le bocche dell'arena si aprono a turno |
+| 100 | Erebo | buio che cancella il terreno; tentacoli d'ombra; ★ notte senza fine (con Nyx: Sacro/Vuoto a turni) |
+
+Le meccaniche firma già scritte (GolaBossFirme.cpp) restano: diventano mosse del file.
+
+## 7. Ordine dei lavori
+1. Motore delle mosse (`GolaMosse.cpp`, nuovo file: niente campi negli header) + `mosse.txt` + `ruoli_modelli.txt`.
+2. Giocatore con le clip di Aurora: colpo a tempo, fermo, camera, scia, scintille.
+3. Un nemico comune per tipo, poi **Annis e Gashadokuro da vetrina**.
+4. Ogni passo: video a 60 fps → foglio di fotogrammi accanto a Wukong, e lo giudica Brendon.
+5. Poi gli altri padroni, uno alla volta.
