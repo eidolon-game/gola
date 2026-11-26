@@ -1,4 +1,5 @@
 #!/usr/bin/perl
+# ATTENZIONE: SOLO per i cataloghi generati (catalogo_*.txt). Sulle sezioni a mano mura anche i grossi arredi voluti (colonna di sale, albero che cammina, funghi sul vuoto).
 # (26 nov) RIPARA LE STANZE con caselle irraggiungibili (complemento di Tools/valida_stanze.pl).
 # Uso: perl Tools/ripara_stanze.pl <file> [<file>...]   (riscrive il file, copia del vecchio in <file>.bak)
 # Per ogni stanza: parte dai varchi sul bordo e visita il pavimento (gli arredi e la roccia bloccano).
