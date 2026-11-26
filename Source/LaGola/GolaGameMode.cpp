@@ -2373,10 +2373,15 @@ void AGolaGameMode::SaveGame(const FString& Why) {
 	for (auto& B : Brains) { S->BossAlive.Add(B.bAlive); S->BossKills.Add(B.KillsBlock);
 		S->BossStato.Add((B.bEvolved ? 1 : 0) | (B.bEvoMostri ? 2 : 0) | (B.bEvoMinerali ? 4 : 0) | (B.bInTana ? 8 : 0) | (B.bCaccia ? 16 : 0) | (FMath::Clamp(B.Sesto, 0, 15) << 8) | (FMath::Clamp(B.Cristalli, 0, 15) << 12) | (FMath::Clamp(B.Umani, 0, 0x7FFF) << 16) | (FMath::Clamp(B.StadioVisto, 0, 3) << 5) | (B.bVagante ? 128 : 0)); }
 	S->MediaMostri = MediaMostri; S->SavedAt = FDateTime::Now();
+	{ /* (25 nov) copia di sicurezza: la prima volta che una sessione sta per riscrivere il salvataggio vero, quello vecchio finisce in Saved/SaveGames/Copie col suo orario (si tengono le ultime 12). Cosi nessuna prova e nessun avvio con -salta puo piu far perdere una partita. */
+		static bool bSvCopiato = false; if (!bSvCopiato && FCString::Strcmp(SaveSlot(), TEXT("LaGola_0")) == 0) { bSvCopiato = true; IFileManager& SvFm = IFileManager::Get(); const FString SvDir = FPaths::ProjectSavedDir() / TEXT("SaveGames"); const FString SvFile = SvDir / TEXT("LaGola_0.sav");
+			if (SvFm.FileExists(*SvFile)) { const FString SvCopie = SvDir / TEXT("Copie"); SvFm.MakeDirectory(*SvCopie, true); SvFm.Copy(*(SvCopie / (TEXT("LaGola_0_") + SvFm.GetTimeStamp(*SvFile).ToString(TEXT("%Y%m%d_%H%M%S")) + TEXT(".sav"))), *SvFile);
+				TArray<FString> SvVecchie; SvFm.FindFiles(SvVecchie, *(SvCopie / TEXT("LaGola_0_*.sav")), true, false); SvVecchie.Sort(); while (SvVecchie.Num() > 12) { SvFm.Delete(*(SvCopie / SvVecchie[0])); SvVecchie.RemoveAt(0); } } } }
 	if (UGameplayStatics::SaveGameToSlot(S, SaveSlot(), 0)) Msg(FString::Printf(TEXT("Salvato (%s)."), *Why));
 }
 const TCHAR* AGolaGameMode::SaveSlot() {
-	static const bool bTest = FParse::Param(FCommandLine::Get(), TEXT("collaudo")) || FParse::Param(FCommandLine::Get(), TEXT("partita")) || FParse::Param(FCommandLine::Get(), TEXT("foto"));
+	/* (25 nov) i giri automatici dei piani (-annotastrati) e la camminata NON erano in questo elenco: dal 24 nov sera ogni giro ha riscritto il salvataggio vero (LaGola_0) con un personaggio a caso. Ora qualunque prova automatica usa il posto di prova. */
+	static const bool bTest = [] { const TCHAR* SvCl = FCommandLine::Get(); static const TCHAR* SvProve[] = { TEXT("collaudo"), TEXT("partita"), TEXT("foto"), TEXT("camminata"), TEXT("annotastrati"), TEXT("girodecine"), TEXT("fotogiro"), TEXT("triangoli"), TEXT("osserva"), TEXT("hitches"), TEXT("novideo"), TEXT("nomostri") }; for (const TCHAR* SvP : SvProve) if (FParse::Param(SvCl, SvP)) return true; int32 SvN = 0; return FParse::Value(SvCl, TEXT("girostrati="), SvN); }();
 	return bTest ? TEXT("LaGola_collaudo") : TEXT("LaGola_0");
 }
 bool AGolaGameMode::LoadGame() {

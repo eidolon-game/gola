@@ -16,7 +16,7 @@ void GolaStanzeArredoAggiungi(FIntPoint T, TCHAR C);   // GolaStanze.cpp
 namespace {
 constexpr int32 GszL = 20;
 TMap<TCHAR, TArray<FVector2D>> GszPunti;   // caselle speciali dell ultimo piano a sezioni, in coordinate del mondo (x,y)
-struct FGszSez { FString Nome, Ruolo; TArray<FString> R; };
+struct FGszSez { FString Nome, Ruolo; TArray<FString> R; bool bMano = false; };   /* bMano: disegnata a mano (sezioni_ e mano_), non dal generatore del catalogo */
 TMap<int32, TArray<FGszSez>> GszPerBlocco; TSet<int32> GszLetti;
 const TCHAR* GszFile(int32 Blocco) { return Blocco == 0 ? TEXT("sezioni_cripte.txt") : Blocco == 1 ? TEXT("sezioni_bosco.txt") : Blocco == 2 ? TEXT("sezioni_lago.txt") : Blocco == 3 ? TEXT("sezioni_caldera.txt") : Blocco == 4 ? TEXT("sezioni_mare.txt") : Blocco == 5 ? TEXT("sezioni_pietra.txt") : Blocco == 6 ? TEXT("sezioni_sole.txt") : Blocco == 7 ? TEXT("sezioni_tempo.txt") : Blocco == 8 ? TEXT("sezioni_ventre.txt") : Blocco == 9 ? TEXT("sezioni_bocca.txt") : nullptr; }   /* il lago (21-30) e pronto ma non ancora attivo in GolaGameMode */
 void GszLeggi(int32 Blocco)
@@ -24,17 +24,19 @@ void GszLeggi(int32 Blocco)
 	if (GszLetti.Contains(Blocco)) return; GszLetti.Add(Blocco);
 	const TCHAR* Fn = GszFile(Blocco); if (!Fn) return;
 	TArray<FString> L; if (!FFileHelper::LoadFileToStringArray(L, *(FPaths::ProjectDir() / TEXT("Content_Raw/Dati") / Fn))) { UE_LOG(LogTemp, Warning, TEXT("[SEZIONI] manca %s"), Fn); return; }
+	{ TArray<FString> L3; if (FFileHelper::LoadFileToStringArray(L3, *(FPaths::ProjectDir() / TEXT("Content_Raw/Dati") / FString(Fn).Replace(TEXT("sezioni_"), TEXT("mano_"))))) { L.Add(TEXT("")); L.Append(L3); } }   /* (26 nov) le stanze disegnate a mano del 25 nov (mano_cripte.txt): il gioco non le leggeva */
+	const int32 GszInizioCatalogo = L.Num();
 	{ TArray<FString> L2; if (FFileHelper::LoadFileToStringArray(L2, *(FPaths::ProjectDir() / TEXT("Content_Raw/Dati") / FString(Fn).Replace(TEXT("sezioni_"), TEXT("catalogo_"))))) { L.Add(TEXT("")); L.Append(L2); } }   /* (25 nov) il catalogo delle stanze pronte (Tools/genera_sezioni.pl) */
 	TArray<FGszSez>& Out = GszPerBlocco.FindOrAdd(Blocco); FGszSez Cur; bool bIn = false;
 	auto Chiudi = [&]() { if (bIn && Cur.R.Num() >= GszL - 2) { while (Cur.R.Num() < GszL) Cur.R.Add(FString::ChrN(GszL, TEXT('#'))); for (FString& X : Cur.R) { while (X.Len() < GszL) X += TEXT("#"); X = X.Left(GszL); } Out.Add(Cur); } Cur = FGszSez(); bIn = false; };
-	for (FString Ln : L) { Ln.ReplaceInline(TEXT("\r"), TEXT(""));
+	for (int32 GszI = 0; GszI < L.Num(); GszI++) { FString Ln = L[GszI]; Ln.ReplaceInline(TEXT("\r"), TEXT(""));
 		if (Ln.StartsWith(TEXT("@"))) { Chiudi(); if (!Ln.StartsWith(TEXT("@sezione"))) continue;   // gli intermezzi si usano a parte
-			TArray<FString> P; Ln.Mid(9).ParseIntoArray(P, TEXT("|")); if (P.Num() < 2) continue; Cur.Nome = P[0].TrimStartAndEnd(); Cur.Ruolo = P[1].TrimStartAndEnd(); bIn = true; continue; }
+			TArray<FString> P; Ln.Mid(9).ParseIntoArray(P, TEXT("|")); if (P.Num() < 2) continue; Cur.Nome = P[0].TrimStartAndEnd(); Cur.Ruolo = P[1].TrimStartAndEnd(); Cur.bMano = GszI < GszInizioCatalogo; bIn = true; continue; }
 		if (!bIn) continue;
 		if (Ln.TrimStartAndEnd().IsEmpty()) { if (Cur.R.Num() >= GszL - 2) Chiudi(); continue; }
 		if (Cur.R.Num() < GszL && Ln.Len() >= GszL - 1 && !Ln.Contains(TEXT(" "))) Cur.R.Add(Ln.Left(GszL)); }
 	Chiudi();
-	UE_LOG(LogTemp, Log, TEXT("[SEZIONI] blocco %d: %d sezioni"), Blocco, Out.Num());
+	{ int32 GszNm = 0; for (const FGszSez& GszS : Out) GszNm += GszS.bMano ? 1 : 0; UE_LOG(LogTemp, Log, TEXT("[SEZIONI] blocco %d: %d sezioni (%d a mano)"), Blocco, Out.Num(), GszNm); }
 }
 // variante: rotazione (0-3, oraria) e specchio orizzontale
 TCHAR GszCella(const FGszSez& S, int32 Rot, bool bSpec, int32 x, int32 y)
@@ -98,7 +100,7 @@ bool GolaSezioniPiano(TArray<uint8>& Map, TArray<uint8>& ZoneMap, TArray<FIntRec
 		FPosto Best; int32 BestP = -1000;
 		for (int32 t = 0; t < 40; t++) {
 			FPosto C; C.S = Pool[FMath::RandRange(0, Pool.Num() - 1)]; C.Rot = FMath::RandRange(0, 3); C.bSpec = FMath::RandBool(); C.Porte = GszPorte((*Tutte)[C.S], C.Rot, C.bSpec);
-			int32 Punti = -3 * Usate.FindRef(C.S) + FMath::RandRange(0, 1);
+			int32 Punti = -3 * Usate.FindRef(C.S) + FMath::RandRange(0, 1) + ((*Tutte)[C.S].bMano ? 2 : 0);   /* (26 nov) le stanze disegnate a mano passano davanti a quelle del generatore */
 			for (int32 d = 0; d < 4; d++) { const FIntPoint N = Q + DirV[d]; const bool bMia = (C.Porte >> d) & 1;
 				if (!Valido(N.X, N.Y)) { if (bMia) Punti -= 1; continue; }   // porta verso la roccia esterna: un vicolo, meglio di no
 				if (const FPosto* P = Posti.Find(N)) { const bool bSua = (P->Porte >> ((d + 2) % 4)) & 1; Punti += (bMia && bSua) ? 4 : (bMia != bSua ? -2 : 0); }
