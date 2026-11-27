@@ -17,7 +17,7 @@
 #include "Components/CapsuleComponent.h"
 
 namespace {
-enum class EGmu : uint8 { Graffi, Balzo, CaricaLato, CaricaAvanti, Dita, Salva, Spazzata, Martello, PioggiaOssa, Ruggito, Frusta, Radici, Gabbia, Soffio, Giravolta, Pozze, Tuffo, CaricaTripla };
+enum class EGmu : uint8 { Graffi, Balzo, CaricaLato, CaricaAvanti, Dita, Salva, Spazzata, Martello, PioggiaOssa, Ruggito, Frusta, Radici, Gabbia, Soffio, Giravolta, Pozze, Tuffo, CaricaTripla, AnelliMulti, Risucchio, Sguardo, Eco };
 struct FGmuDef { EGmu Tipo; float Carica, Mul, DMin, DMax, Peso; const TCHAR* Nome; };
 struct FGmuStato {
 	int32 Mossa = -1; int32 Fase = 0; float T = 0.f, Cd = 3.f; int32 Ultima = -1, Passo = 0;
@@ -75,6 +75,109 @@ const FGmuDef GmuNuckelavee[] = {   /* piano 30, padrone: il cavaliere scorticat
 	{ EGmu::Frusta,       0.65f, 0.90f,   0.f,  950.f, 2.f, TEXT("Braccia lunghe") },
 };
 
+const FGmuDef GmuGhiaccio[] = {   /* piano 35 */
+	{ EGmu::AnelliMulti,  0.90f, 0.70f,   0.f,  900.f, 3.f, TEXT("Battito gelato") },
+	{ EGmu::PioggiaOssa,  1.10f, 0.80f,   0.f, 3000.f, 2.f, TEXT("Stalattiti") },
+	{ EGmu::Dita,         0.85f, 0.80f, 250.f, 1250.f, 2.f, TEXT("Lame di brina") },
+	{ EGmu::Spazzata,     0.70f, 0.90f,   0.f,  520.f, 2.f, TEXT("Abbraccio freddo") },
+	{ EGmu::Salva,        0.50f, 0.55f, 600.f, 2200.f, 2.f, TEXT("Schegge di ghiaccio") },
+};
+const FGmuDef GmuSurtr[] = {   /* piano 40 */
+	{ EGmu::Balzo,        0.90f, 1.40f, 300.f, 1600.f, 3.f, TEXT("Cade verso l alto") },
+	{ EGmu::Soffio,       0.80f, 0.40f, 200.f,  850.f, 3.f, TEXT("Spada di fiamma") },
+	{ EGmu::PioggiaOssa,  1.20f, 0.90f,   0.f, 3000.f, 2.f, TEXT("Pioggia di braci") },
+	{ EGmu::CaricaAvanti, 0.90f, 1.30f, 600.f, 2200.f, 2.f, TEXT("Carica rovente") },
+	{ EGmu::Martello,     1.00f, 1.50f,   0.f,  800.f, 2.f, TEXT("Spada nella terra") },
+	{ EGmu::Radici,       0.80f, 0.90f, 300.f, 1800.f, 2.f, TEXT("Crepa di lava") },
+};
+const FGmuDef GmuKraken[] = {   /* piano 45 */
+	{ EGmu::Risucchio,    0.80f, 1.20f, 300.f, 1500.f, 3.f, TEXT("Risucchio") },
+	{ EGmu::Radici,       0.70f, 0.90f, 300.f, 1800.f, 3.f, TEXT("Tentacoli dal suolo") },
+	{ EGmu::Frusta,       0.60f, 0.90f,   0.f, 1000.f, 2.f, TEXT("Tentacolo a frusta") },
+	{ EGmu::Pozze,        0.70f, 0.30f, 300.f, 1600.f, 2.f, TEXT("Nube di inchiostro") },
+	{ EGmu::Giravolta,    0.60f, 0.90f,   0.f,  450.f, 2.f, TEXT("Vortice di braccia") },
+};
+const FGmuDef GmuHafgufa[] = {   /* piano 50 */
+	{ EGmu::Risucchio,    1.00f, 1.50f, 300.f, 2000.f, 3.f, TEXT("La bocca-golfo") },
+	{ EGmu::AnelliMulti,  1.00f, 0.80f,   0.f, 1200.f, 3.f, TEXT("Ondate") },
+	{ EGmu::Tuffo,        0.70f, 1.30f, 300.f, 2200.f, 2.f, TEXT("L isola si muove") },
+	{ EGmu::Martello,     1.10f, 1.60f,   0.f,  900.f, 2.f, TEXT("Pinna che schiaccia") },
+	{ EGmu::PioggiaOssa,  1.20f, 0.80f,   0.f, 3000.f, 2.f, TEXT("Spruzzi di scogli") },
+};
+const FGmuDef GmuPastore[] = {   /* piano 55 */
+	{ EGmu::Sguardo,      1.00f, 0.60f, 200.f, 1500.f, 3.f, TEXT("Sguardo di pietra") },
+	{ EGmu::Graffi,       0.45f, 0.50f,   0.f,  400.f, 2.f, TEXT("Bastone che conta") },
+	{ EGmu::Salva,        0.50f, 0.65f, 600.f, 2200.f, 2.f, TEXT("Pecore di pietra lanciate") },
+	{ EGmu::Martello,     1.00f, 1.40f,   0.f,  750.f, 2.f, TEXT("Bastone sul suolo") },
+	{ EGmu::CaricaLato,   0.40f, 0.90f, 300.f, 1100.f, 2.f, TEXT("Il gregge carica") },
+};
+const FGmuDef GmuMadre[] = {   /* piano 60 */
+	{ EGmu::PioggiaOssa,  1.10f, 1.00f,   0.f, 3000.f, 3.f, TEXT("La parete partorisce") },
+	{ EGmu::Martello,     1.10f, 1.60f,   0.f,  850.f, 3.f, TEXT("Pugno-frana") },
+	{ EGmu::Gabbia,       1.00f, 1.30f,   0.f, 1400.f, 2.f, TEXT("Abbraccio di cava") },
+	{ EGmu::AnelliMulti,  0.90f, 0.80f,   0.f, 1100.f, 2.f, TEXT("Scossa") },
+	{ EGmu::CaricaAvanti, 1.00f, 1.40f, 600.f, 2200.f, 2.f, TEXT("Rotola la montagna") },
+};
+const FGmuDef GmuCamazotz[] = {   /* piano 65 */
+	{ EGmu::Balzo,        0.55f, 1.10f, 400.f, 1500.f, 3.f, TEXT("Picchiata") },
+	{ EGmu::CaricaLato,   0.30f, 0.90f, 300.f, 1100.f, 3.f, TEXT("Volo radente") },
+	{ EGmu::Graffi,       0.40f, 0.55f,   0.f,  400.f, 2.f, TEXT("Morso che succhia") },
+	{ EGmu::Eco,          0.30f, 0.80f,   0.f, 2500.f, 2.f, TEXT("Le torce si spengono") },
+	{ EGmu::Ruggito,      0.80f, 0.70f,   0.f,  600.f, 2.f, TEXT("Strillo") },
+};
+const FGmuDef GmuBakunawa[] = {   /* piano 70 */
+	{ EGmu::Tuffo,        0.70f, 1.30f, 300.f, 2200.f, 3.f, TEXT("Si inabissa e risale") },
+	{ EGmu::Soffio,       0.90f, 0.40f, 200.f,  900.f, 3.f, TEXT("Fascio di luna") },
+	{ EGmu::Giravolta,    0.65f, 1.00f,   0.f,  480.f, 2.f, TEXT("Spire") },
+	{ EGmu::CaricaTripla, 0.80f, 1.10f, 500.f, 2400.f, 2.f, TEXT("Serpente di marea") },
+	{ EGmu::Risucchio,    0.90f, 1.30f, 300.f, 1600.f, 2.f, TEXT("Mangiare la luna") },
+};
+const FGmuDef GmuCronomante[] = {   /* piano 75 */
+	{ EGmu::Eco,          0.30f, 0.90f,   0.f, 3000.f, 3.f, TEXT("Ieri ti colpisce") },
+	{ EGmu::Salva,        0.50f, 0.60f, 500.f, 2200.f, 2.f, TEXT("Lancette") },
+	{ EGmu::CaricaLato,   0.30f, 0.90f, 300.f, 1100.f, 2.f, TEXT("Salto nel tempo") },
+	{ EGmu::AnelliMulti,  0.80f, 0.70f,   0.f, 1000.f, 2.f, TEXT("Rintocchi") },
+	{ EGmu::Dita,         0.90f, 0.85f, 250.f, 1250.f, 2.f, TEXT("Ore spezzate") },
+};
+const FGmuDef GmuOuroboros[] = {   /* piano 80 */
+	{ EGmu::CaricaTripla, 0.75f, 1.20f, 500.f, 2400.f, 3.f, TEXT("Il cerchio si chiude") },
+	{ EGmu::Gabbia,       1.00f, 1.30f,   0.f, 1400.f, 3.f, TEXT("Anello di spire") },
+	{ EGmu::PioggiaOssa,  1.10f, 0.85f,   0.f, 3000.f, 2.f, TEXT("Cenere che ricade") },
+	{ EGmu::Giravolta,    0.60f, 1.00f,   0.f,  480.f, 2.f, TEXT("Coda in bocca") },
+	{ EGmu::Soffio,       0.80f, 0.40f, 200.f,  850.f, 2.f, TEXT("Fiato di brace") },
+};
+const FGmuDef GmuLingua[] = {   /* piano 85 */
+	{ EGmu::Risucchio,    0.70f, 1.30f, 300.f, 1600.f, 3.f, TEXT("Assaggio") },
+	{ EGmu::Frusta,       0.55f, 1.00f,   0.f, 1100.f, 3.f, TEXT("Lingua a frusta") },
+	{ EGmu::Pozze,        0.70f, 0.35f, 300.f, 1600.f, 2.f, TEXT("Saliva acida") },
+	{ EGmu::Graffi,       0.40f, 0.55f,   0.f,  420.f, 2.f, TEXT("Denti") },
+	{ EGmu::Eco,          0.30f, 0.80f,   0.f, 2500.f, 2.f, TEXT("Parole sbagliate") },
+};
+const FGmuDef GmuFalag[] = {   /* piano 90 */
+	{ EGmu::Risucchio,    1.00f, 1.60f, 300.f, 2200.f, 3.f, TEXT("Deglutizione") },
+	{ EGmu::AnelliMulti,  1.00f, 0.85f,   0.f, 1200.f, 3.f, TEXT("Onde del ventre") },
+	{ EGmu::Tuffo,        0.70f, 1.30f, 300.f, 2200.f, 2.f, TEXT("Le fauci sotto i piedi") },
+	{ EGmu::CaricaAvanti, 1.00f, 1.40f, 600.f, 2400.f, 2.f, TEXT("Inghiottire il ponte") },
+	{ EGmu::Pozze,        0.70f, 0.35f, 300.f, 1600.f, 2.f, TEXT("Succhi") },
+};
+const FGmuDef GmuPrimaGola[] = {   /* piano 95: l eco di tutti i padroni */
+	{ EGmu::Dita,         0.80f, 0.90f, 250.f, 1300.f, 2.f, TEXT("Mille Dita") },
+	{ EGmu::PioggiaOssa,  1.10f, 0.90f,   0.f, 3000.f, 2.f, TEXT("Pioggia di ossa") },
+	{ EGmu::Gabbia,       1.00f, 1.30f,   0.f, 1400.f, 2.f, TEXT("Il bosco si chiude") },
+	{ EGmu::Soffio,       0.80f, 0.45f, 200.f,  900.f, 2.f, TEXT("Soffio del leone") },
+	{ EGmu::Risucchio,    0.90f, 1.50f, 300.f, 2000.f, 2.f, TEXT("Tutte le bocche") },
+	{ EGmu::CaricaTripla, 0.70f, 1.30f, 500.f, 2400.f, 2.f, TEXT("Galoppo infinito") },
+	{ EGmu::Eco,          0.30f, 0.90f,   0.f, 3000.f, 2.f, TEXT("Ieri ti colpisce") },
+};
+const FGmuDef GmuErebo[] = {   /* piano 100 */
+	{ EGmu::Eco,          0.30f, 1.00f,   0.f, 3000.f, 3.f, TEXT("Notte senza stelle") },
+	{ EGmu::Dita,         0.80f, 1.00f, 250.f, 1400.f, 3.f, TEXT("Tentacoli d ombra") },
+	{ EGmu::Gabbia,       0.90f, 1.40f,   0.f, 1500.f, 2.f, TEXT("L abbraccio del buio") },
+	{ EGmu::AnelliMulti,  0.90f, 0.90f,   0.f, 1300.f, 2.f, TEXT("Onde di vuoto") },
+	{ EGmu::Balzo,        0.70f, 1.40f, 400.f, 1600.f, 2.f, TEXT("Cade la notte") },
+	{ EGmu::Risucchio,    0.90f, 1.50f, 300.f, 2000.f, 2.f, TEXT("Il vuoto chiama") },
+};
+
 void GmuElenco(const AGolaFoe* F, const FGmuDef*& L, int32& N) {
 	const FString Nm = F->BossName.IsEmpty() ? F->Def.Name : F->BossName; L = nullptr; N = 0;
 	if (Nm.Contains(TEXT("Annis"))) { L = GmuAnnis; N = UE_ARRAY_COUNT(GmuAnnis); }
@@ -83,6 +186,20 @@ void GmuElenco(const AGolaFoe* F, const FGmuDef*& L, int32& N) {
 	else if (Nm.Contains(TEXT("Chimera"))) { L = GmuChimera; N = UE_ARRAY_COUNT(GmuChimera); }
 	else if (Nm.Contains(TEXT("Bukavac"))) { L = GmuBukavac; N = UE_ARRAY_COUNT(GmuBukavac); }
 	else if (Nm.Contains(TEXT("Nuckelavee"))) { L = GmuNuckelavee; N = UE_ARRAY_COUNT(GmuNuckelavee); }
+	else if (Nm.Contains(TEXT("Cuore di Ghiaccio"))) { L = GmuGhiaccio; N = UE_ARRAY_COUNT(GmuGhiaccio); }
+	else if (Nm.Contains(TEXT("Surtr"))) { L = GmuSurtr; N = UE_ARRAY_COUNT(GmuSurtr); }
+	else if (Nm.Contains(TEXT("Kraken"))) { L = GmuKraken; N = UE_ARRAY_COUNT(GmuKraken); }
+	else if (Nm.Contains(TEXT("Hafgufa"))) { L = GmuHafgufa; N = UE_ARRAY_COUNT(GmuHafgufa); }
+	else if (Nm.Contains(TEXT("Pastore"))) { L = GmuPastore; N = UE_ARRAY_COUNT(GmuPastore); }
+	else if (Nm.Contains(TEXT("Madre di Pietra")) || Nm.Contains(TEXT("Mille Figli"))) { L = GmuMadre; N = UE_ARRAY_COUNT(GmuMadre); }
+	else if (Nm.Contains(TEXT("Camazotz"))) { L = GmuCamazotz; N = UE_ARRAY_COUNT(GmuCamazotz); }
+	else if (Nm.Contains(TEXT("Bakunawa"))) { L = GmuBakunawa; N = UE_ARRAY_COUNT(GmuBakunawa); }
+	else if (Nm.Contains(TEXT("Cronomante"))) { L = GmuCronomante; N = UE_ARRAY_COUNT(GmuCronomante); }
+	else if (Nm.Contains(TEXT("Ouroboros"))) { L = GmuOuroboros; N = UE_ARRAY_COUNT(GmuOuroboros); }
+	else if (Nm.Contains(TEXT("La Lingua"))) { L = GmuLingua; N = UE_ARRAY_COUNT(GmuLingua); }
+	else if (Nm.Contains(TEXT("Falag"))) { L = GmuFalag; N = UE_ARRAY_COUNT(GmuFalag); }
+	else if (Nm.Contains(TEXT("Prima Gola"))) { L = GmuPrimaGola; N = UE_ARRAY_COUNT(GmuPrimaGola); }
+	else if (Nm.Contains(TEXT("Erebo")) || Nm.Contains(TEXT("Nyx"))) { L = GmuErebo; N = UE_ARRAY_COUNT(GmuErebo); }
 }
 float GmuTerra(const AGolaCharacter* P) { return P->GetActorLocation().Z - P->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 4.f; }
 void GmuAnim(AGolaFoe* F, std::initializer_list<const TCHAR*> Clip, float Lock, float StrikeIn = -1.f) {   // la prima clip che il modello ha
@@ -157,6 +274,10 @@ bool GolaMossaTick(AGolaFoe* F, AGolaCharacter* P, float Dt, float& Windup, int3
 			GmuRuna(GM, Pg, 330.f, S.T + 1.2f); S.Dir = FRotator(0, Varco, 0).Vector(); GmuAnim(F, { TEXT("Special"), TEXT("Attack2") }, S.T + 1.0f); GolaSfx2D(F, TEXT("Boss"), 0.6f, 0.8f); GM->Msg(TEXT("I rovi ti chiudono: trova il varco.")); } break;
 		case EGmu::Soffio: { S.Dir = (Pl - Fl).GetSafeNormal2D(); S.Passo = FMath::RandBool() ? 1 : -1; GmuAnim(F, { TEXT("Roar"), TEXT("Special"), TEXT("Attack2") }, S.T + 1.6f); GolaSfx(F, TEXT("Ruggito"), Fl, 1.f, 0.8f);
 			for (int32 k = -2; k <= 2; k++) GmuRuna(GM, FVector(Fl.X, Fl.Y, Tz) + FRotator(0, k * 22.f, 0).RotateVector(S.Dir) * (Rf + 420.f), 90.f, S.T); } break;
+		case EGmu::AnelliMulti: GmuAnim(F, { TEXT("Special"), TEXT("Attack2") }, S.T + 2.4f); GmuRuna(GM, FVector(Fl.X, Fl.Y, Tz), Rf + 120.f, S.T); GolaSfx(F, TEXT("Ruggito"), Fl, 0.9f, 0.7f); break;
+		case EGmu::Risucchio: GmuAnim(F, { TEXT("Roar"), TEXT("Special"), TEXT("Attack2") }, S.T + 1.9f); GmuRuna(GM, FVector(Fl.X, Fl.Y, Tz), Rf + 300.f, S.T + 1.8f); GolaSfx(F, TEXT("Ruggito"), Fl, 1.1f, 0.5f); GM->Msg(TEXT("Ti trascina verso di sé: corri via!")); break;
+		case EGmu::Sguardo: GmuAnim(F, { TEXT("Special"), TEXT("Roar"), TEXT("Attack2") }, S.T + 0.4f); GolaSfx2D(F, TEXT("Boss"), 0.7f, 1.4f); GM->Msg(TEXT("I suoi occhi si accendono: nasconditi dietro qualcosa o voltati!")); break;
+		case EGmu::Eco: S.Passo = 0; S.Dist = 0.f; GmuAnim(F, { TEXT("Special"), TEXT("Attack3"), TEXT("Attack2") }, 2.2f); GolaSfx2D(F, TEXT("Boss"), 0.5f, 1.6f); break;
 		case EGmu::Tuffo: GmuAnim(F, { TEXT("Attack2"), TEXT("Special"), TEXT("Attack") }, S.T + 0.2f, S.T); GolaSfx(F, TEXT("Ruggito"), Fl, 0.9f, 0.9f); break;
 		case EGmu::Giravolta: GmuAnim(F, { TEXT("Attack3"), TEXT("Attack2"), TEXT("Attack") }, S.T + 0.5f, S.T); GmuRuna(GM, FVector(Fl.X, Fl.Y, Tz), Rf + 360.f, S.T); break;
 		case EGmu::Pozze: { const int32 Nq = F->BossPhase >= 1 ? 6 : 4; S.Punti.Add(Pg + FVector(P->GetVelocity().X, P->GetVelocity().Y, 0.f) * 0.5f);
@@ -280,6 +401,38 @@ bool GolaMossaTick(AGolaFoe* F, AGolaCharacter* P, float Dt, float& Windup, int3
 		  if (Dp < Rf + 780.f && FVector::DotProduct(Tp, Dd) > FMath::Cos(FMath::DegreesToRadians(17.f)) && S.Dist <= 0.f) { S.Dist = 0.25f; if (GmuColpisci(F, P, EGolaAtk::Onda, D.Mul, Fl, Tp * 250.f)) P->AccumulaStato(1, 20.f); }
 		  if (S.T <= 0.f) Fine(1.0f); }
 		break;
+	case EGmu::AnelliMulti:   // tre anelli uno dopo l'altro, a ritmo: rotola nell'istante in cui ti raggiungono
+		if (S.Fase == 0) { if (S.T <= 0.f) { S.Fase = 1; S.T = 0.f; S.Passo = 0; S.Dist = 0.f; S.bColpito = false; } break; }
+		{ const float El = -S.T; const int32 Na = F->BossPhase >= 1 ? 4 : 3; const float Gap = 0.75f * Fz;
+		  if (S.Passo < Na && El >= S.Passo * Gap) { GM->SpawnVFX(TEXT("Onda_Urto"), FVector(Fl.X, Fl.Y, Tz), FRotator::ZeroRotator, 0.5f, (Rf + 950.f) / 100.f, 0.6f); GolaSfx(F, TEXT("Esplosione"), Fl, 0.7f, 0.6f + 0.15f * S.Passo); P->Kick(5.f, 0.2f); S.Passo++; S.bColpito = false; }
+		  const float Ea = El - (S.Passo - 1) * Gap; const float Rr = Rf + 950.f * FMath::Clamp(Ea / 0.6f, 0.f, 1.f);
+		  if (S.Passo > 0 && !S.bColpito && Ea <= 0.6f && FMath::Abs(Dp - Rr) < 75.f) { S.bColpito = true; GmuColpisci(F, P, EGolaAtk::Onda, D.Mul, Fl, (Pl - Fl).GetSafeNormal2D() * 500.f + FVector(0, 0, 220.f)); }
+		  if (S.Passo >= Na && Ea > 0.6f) Fine(0.9f); }
+		break;
+	case EGmu::Risucchio:   // 1,8 s di risucchio verso la bocca (si resiste correndo via), poi il morso chiude tutto attorno
+		if (S.Fase == 0) { if (S.T <= 0.f) { S.Fase = 1; S.T = 1.8f; } break; }
+		{ const FVector Vv = (Fl - Pl).GetSafeNormal2D(); if (Dp > Rf + 60.f) P->AddActorWorldOffset(Vv * 330.f * Dt, true);
+		  static float GmuVento = 0.f; if ((GmuVento -= Dt) <= 0.f) { GmuVento = 0.2f; GM->SpawnVFX(TEXT("Onda_Urto"), FVector(Fl.X, Fl.Y, Tz), FRotator::ZeroRotator, (Rf + 900.f) / 100.f, 0.3f, 0.4f); }
+		  if (S.T <= 0.f) { GmuAnim(F, { TEXT("Attack2"), TEXT("Attack") }, 0.6f); GM->SpawnVFX(TEXT("Onda_Urto"), FVector(Fl.X, Fl.Y, Tz), FRotator::ZeroRotator, 0.4f, (Rf + 330.f) / 100.f, 0.4f); GolaSfx(F, TEXT("Colpo_Carne"), Fl, 1.2f, 0.5f); P->Kick(14.f, 0.4f);
+			if (Dp < Rf + 330.f) GmuColpisci(F, P, EGolaAtk::Imparabile, D.Mul, Fl, (Pl - Fl).GetSafeNormal2D() * 900.f + FVector(0, 0, 400.f));
+			Fine(1.2f); } }
+		break;
+	case EGmu::Sguardo:   // cono di pietrificazione: ti salvi se qualcosa ti copre o se gli dai le spalle
+		if (S.Fase == 0) { GmuGuarda(F, Pl, Dt, 6.f); if (S.T <= 0.f) { S.Fase = 1; S.T = 0.f; } break; }
+		{ const FVector Tp = (Pl - Fl).GetSafeNormal2D(); FHitResult H; FCollisionQueryParams Q; Q.AddIgnoredActor(F); Q.AddIgnoredActor(P);
+		  const bool bCoperto = F->GetWorld()->LineTraceSingleByChannel(H, Fl + FVector(0, 0, 80.f), Pl + FVector(0, 0, 40.f), ECC_WorldStatic, Q);
+		  const bool bSpalle = FVector::DotProduct(P->GetActorForwardVector().GetSafeNormal2D(), -Tp) < -0.3f;
+		  GM->SpawnVFX(TEXT("Fendente"), Fl + FVector(0, 0, 80.f), FRotator(0, F->GetActorRotation().Yaw + 90.f, 0), 2.0f, 4.0f, 0.4f);
+		  if (Dp < 1500.f && FVector::DotProduct(F->GetActorForwardVector(), Tp) > 0.5f && !bCoperto && !bSpalle) { if (GmuColpisci(F, P, EGolaAtk::Imparabile, D.Mul, Fl, FVector::ZeroVector)) { P->AccumulaStato(2, 80.f); GM->Msg(TEXT("Le gambe diventano pietra...")); } }
+		  else GM->Msg(TEXT("Lo sguardo ti manca.")); Fine(1.1f); }
+		break;
+	case EGmu::Eco:   // segna dove sei stato (5 punti in 1,5 s), poi i punti esplodono uno dopo l'altro: ieri ti colpisce
+		if (S.Fase == 0) { S.Dist -= Dt; if (S.Dist <= 0.f && S.Punti.Num() < 5) { S.Dist = 0.3f; const FVector Q(Pl.X, Pl.Y, Tz); S.Punti.Add(Q); GmuRuna(GM, Q, 160.f, 2.6f); }
+			if (S.Punti.Num() >= 5) { S.Fase = 1; S.T = 0.4f; S.Passo = 0; } break; }
+		if (S.T <= 0.f) { if (S.Passo >= S.Punti.Num()) { Fine(0.8f); break; }
+			const FVector Q = S.Punti[S.Passo++]; GM->SpawnVFX(TEXT("Colonna_Fuoco_Freddo"), Q, FRotator::ZeroRotator, 0.5f, 0.9f, 0.5f); GolaSfx(F, TEXT("Fuoco_Freddo"), Q, 0.7f, 1.2f);
+			if (FVector::Dist2D(Q, Pl) < 170.f) GmuColpisci(F, P, EGolaAtk::Imparabile, D.Mul * 0.6f, Q, FVector(0, 0, 400.f)); S.T = 0.18f; }
+		break;
 	case EGmu::Tuffo:   // sparisce sotto terra, la scia di polvere corre verso di te, riemerge sotto i tuoi piedi con un'esplosione
 		if (S.Fase == 0) { if (S.T <= 0.f) { S.Fase = 1; S.T = 1.3f; S.Passo = 0; F->SetActorHiddenInGame(true); F->SetActorEnableCollision(false);
 				GM->SpawnVFX(TEXT("Onda_Urto"), FVector(Fl.X, Fl.Y, Tz), FRotator::ZeroRotator, 0.4f, 2.4f, 0.4f); GolaSfx(F, TEXT("Esplosione"), Fl, 0.7f, 1.3f); } break; }
@@ -309,6 +462,7 @@ bool GolaMossaTick(AGolaFoe* F, AGolaCharacter* P, float Dt, float& Windup, int3
 		  if (!S.bColpito && FMath::Abs(Dp - Rr) < 70.f) { S.bColpito = true; GmuColpisci(F, P, EGolaAtk::Onda, D.Mul, Fl, (Pl - Fl).GetSafeNormal2D() * 900.f + FVector(0, 0, 250.f)); }
 		  if (S.T <= 0.f) Fine(0.7f); }
 		break;
+	default: Fine(0.5f); break;   /* tipo senza codice: non restare mai bloccato */
 	}
 	return true;
 }
