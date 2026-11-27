@@ -178,6 +178,48 @@ const FGmuDef GmuErebo[] = {   /* piano 100 */
 	{ EGmu::Risucchio,    0.90f, 1.50f, 300.f, 2000.f, 2.f, TEXT("Il vuoto chiama") },
 };
 
+/* (27 nov) MOSTRI NORMALI: stesse mosse dei padroni, più rare, segnali un po' più lunghi, scelte da famiglia e taglia */
+const FGmuDef GmuMobBestia[] = {
+	{ EGmu::Graffi,       0.50f, 0.45f,   0.f,  340.f, 3.f, TEXT("Morsi e zampate") },
+	{ EGmu::Balzo,        0.70f, 0.90f, 380.f, 1000.f, 3.f, TEXT("Balzo") },
+	{ EGmu::CaricaLato,   0.45f, 0.80f, 300.f,  900.f, 2.f, TEXT("Scarto") },
+};
+const FGmuDef GmuMobBestiaGrossa[] = {
+	{ EGmu::CaricaAvanti, 1.00f, 1.10f, 600.f, 1800.f, 3.f, TEXT("Carica") },
+	{ EGmu::Spazzata,     0.90f, 0.90f,   0.f,  480.f, 3.f, TEXT("Zampata larga") },
+	{ EGmu::Martello,     1.10f, 1.20f,   0.f,  650.f, 2.f, TEXT("Schianto") },
+};
+const FGmuDef GmuMobNonMorto[] = {
+	{ EGmu::Graffi,       0.60f, 0.45f,   0.f,  330.f, 3.f, TEXT("Raffica di colpi") },
+	{ EGmu::Spazzata,     0.90f, 0.85f,   0.f,  420.f, 2.f, TEXT("Fendente largo") },
+	{ EGmu::CaricaLato,   0.50f, 0.75f, 300.f,  900.f, 1.f, TEXT("Affondo") },
+};
+const FGmuDef GmuMobGrosso[] = {   /* golem, orchi, giganti */
+	{ EGmu::Martello,     1.20f, 1.30f,   0.f,  650.f, 3.f, TEXT("Pugno a terra") },
+	{ EGmu::Spazzata,     1.00f, 1.00f,   0.f,  520.f, 3.f, TEXT("Spazzata") },
+	{ EGmu::CaricaAvanti, 1.10f, 1.10f, 600.f, 1800.f, 2.f, TEXT("Carica") },
+	{ EGmu::Ruggito,      0.90f, 0.50f,   0.f,  450.f, 1.f, TEXT("Urlo") },
+};
+const FGmuDef GmuMobSpirito[] = {
+	{ EGmu::CaricaLato,   0.40f, 0.75f, 300.f,  900.f, 3.f, TEXT("Scivola e colpisce") },
+	{ EGmu::Salva,        0.60f, 0.50f, 500.f, 1800.f, 3.f, TEXT("Fuochi fatui") },
+	{ EGmu::Dita,         1.00f, 0.60f, 250.f, 1000.f, 1.f, TEXT("Mani dal buio") },
+};
+const FGmuDef GmuMobDemone[] = {
+	{ EGmu::CaricaLato,   0.40f, 0.85f, 300.f, 1000.f, 3.f, TEXT("Scatto infernale") },
+	{ EGmu::Graffi,       0.45f, 0.50f,   0.f,  360.f, 3.f, TEXT("Artigli") },
+	{ EGmu::Pozze,        0.80f, 0.25f, 300.f, 1400.f, 1.f, TEXT("Zolfo") },
+};
+const FGmuDef GmuMobDrago[] = {
+	{ EGmu::Soffio,       0.90f, 0.30f, 200.f,  750.f, 3.f, TEXT("Soffio") },
+	{ EGmu::Balzo,        0.80f, 0.90f, 400.f, 1200.f, 2.f, TEXT("Balzo alato") },
+	{ EGmu::Giravolta,    0.70f, 0.80f,   0.f,  420.f, 2.f, TEXT("Colpo di coda") },
+};
+const FGmuDef GmuMobTiratore[] = {   /* chi attacca soprattutto a distanza */
+	{ EGmu::Salva,        0.60f, 0.55f, 500.f, 2200.f, 3.f, TEXT("Raffica") },
+	{ EGmu::CaricaLato,   0.40f, 0.60f, 200.f,  700.f, 2.f, TEXT("Scarto indietro") },
+};
+
 void GmuElenco(const AGolaFoe* F, const FGmuDef*& L, int32& N) {
 	const FString Nm = F->BossName.IsEmpty() ? F->Def.Name : F->BossName; L = nullptr; N = 0;
 	if (Nm.Contains(TEXT("Annis"))) { L = GmuAnnis; N = UE_ARRAY_COUNT(GmuAnnis); }
@@ -200,6 +242,18 @@ void GmuElenco(const AGolaFoe* F, const FGmuDef*& L, int32& N) {
 	else if (Nm.Contains(TEXT("Falag"))) { L = GmuFalag; N = UE_ARRAY_COUNT(GmuFalag); }
 	else if (Nm.Contains(TEXT("Prima Gola"))) { L = GmuPrimaGola; N = UE_ARRAY_COUNT(GmuPrimaGola); }
 	else if (Nm.Contains(TEXT("Erebo")) || Nm.Contains(TEXT("Nyx"))) { L = GmuErebo; N = UE_ARRAY_COUNT(GmuErebo); }
+	if (L || F->bBoss || F->bMini) return;
+	// mostri normali: per famiglia e taglia (i piccoli e i tiratori hanno mosse da piccoli)
+	bool bTira = F->Def.Attacks.Num() > 0 && F->Def.Attacks[0].Kind == EGolaAtk::Proiettile; const bool bGrosso = F->Def.Scale >= 1.6f;
+	if (bTira) { L = GmuMobTiratore; N = UE_ARRAY_COUNT(GmuMobTiratore); return; }
+	switch (F->Def.Fam) {
+	case EGolaFam::Bestia:   if (bGrosso) { L = GmuMobBestiaGrossa; N = UE_ARRAY_COUNT(GmuMobBestiaGrossa); } else { L = GmuMobBestia; N = UE_ARRAY_COUNT(GmuMobBestia); } break;
+	case EGolaFam::NonMorto: if (bGrosso) { L = GmuMobGrosso; N = UE_ARRAY_COUNT(GmuMobGrosso); } else { L = GmuMobNonMorto; N = UE_ARRAY_COUNT(GmuMobNonMorto); } break;
+	case EGolaFam::Spirito:  L = GmuMobSpirito; N = UE_ARRAY_COUNT(GmuMobSpirito); break;
+	case EGolaFam::Demone:   if (bGrosso) { L = GmuMobGrosso; N = UE_ARRAY_COUNT(GmuMobGrosso); } else { L = GmuMobDemone; N = UE_ARRAY_COUNT(GmuMobDemone); } break;
+	case EGolaFam::Drago:    L = GmuMobDrago; N = UE_ARRAY_COUNT(GmuMobDrago); break;
+	default:                 if (bGrosso) { L = GmuMobGrosso; N = UE_ARRAY_COUNT(GmuMobGrosso); } else { L = GmuMobNonMorto; N = UE_ARRAY_COUNT(GmuMobNonMorto); } break;
+	}
 }
 float GmuTerra(const AGolaCharacter* P) { return P->GetActorLocation().Z - P->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 4.f; }
 void GmuAnim(AGolaFoe* F, std::initializer_list<const TCHAR*> Clip, float Lock, float StrikeIn = -1.f) {   // la prima clip che il modello ha
@@ -223,13 +277,15 @@ void GolaMossePulisci() { GmuMappa.Reset(); GmuPozze.Reset(); }
 
 // chiamata da AGolaFoe::Tick (dopo AvoidHazards). true = il mostro sta facendo una mossa: il resto del Tick salta.
 bool GolaMossaTick(AGolaFoe* F, AGolaCharacter* P, float Dt, float& Windup, int32& CurAtk, float& AtkTimer, float StaggerT, float FreezeT) {
-	if (!F || !P || F->bDead || !(F->bBoss || F->bMini)) return false;
+	if (!F || !P || F->bDead || F->bPhantom || F->bGuard || !F->bHostile || F->bSeduce || F->bArresa) return false;
+	const bool bMob = !(F->bBoss || F->bMini);   /* (27 nov) anche i mostri normali: mosse più rare e segnali più lunghi */
 	const FGmuDef* L; int32 N; GmuElenco(F, L, N); if (!L || N == 0) return false;
 	AGolaGameMode* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(F)); if (!GM) return false;
-	FGmuStato& S = GmuMappa.FindOrAdd(F);
+	if (!GmuMappa.Contains(F)) { FGmuStato MzNuovo; MzNuovo.Cd = bMob ? FMath::FRandRange(2.f, 8.f) : 2.f; GmuMappa.Add(F, MzNuovo); }   /* i mostri di un branco non partono tutti insieme */
+	FGmuStato& S = GmuMappa.FindChecked(F);
 	const float Rf = F->GetCapsuleComponent()->GetScaledCapsuleRadius();
 	const FVector Fl = F->GetActorLocation(), Pl = P->GetActorLocation(); const float Dp = FVector::Dist2D(Fl, Pl);
-	const float Fz = F->BossPhase >= 1 ? 0.85f : 1.f;   // seconda fase: segnali più corti
+	const float Fz = bMob ? 1.15f : (F->BossPhase >= 1 ? 0.85f : 1.f);   // seconda fase: segnali più corti
 	if (TArray<FGmuPozza>* Pz = GmuPozze.Find(F)) {   // POZZE: chi ci sta dentro perde vita ogni mezzo secondo
 		const float Ora = F->GetWorld()->GetTimeSeconds();
 		for (FGmuPozza& Q : *Pz) { if (Ora > Q.Fine) continue; Q.Tic -= Dt; if (Q.Tic <= 0.f && FVector::Dist2D(Q.P, Pl) < Q.Raggio) { Q.Tic = 0.5f; GmuColpisci(F, P, EGolaAtk::Imparabile, 0.18f, Q.P, FVector::ZeroVector); P->AccumulaStato(0, 12.f); } }
@@ -290,7 +346,7 @@ bool GolaMossaTick(AGolaFoe* F, AGolaCharacter* P, float Dt, float& Windup, int3
 	const FGmuDef& D = L[S.Mossa]; S.T -= Dt;
 	if (AAIController* AI = Cast<AAIController>(F->GetController())) AI->StopMovement();
 	auto Fine = [&](float Recupero) { S.Fase = 2; S.T = Recupero; };
-	auto Chiudi = [&]() { S.Mossa = -1; S.Cd = FMath::FRandRange(2.8f, 5.0f) * Fz; AtkTimer = FMath::Max(AtkTimer, 0.8f); F->GetCharacterMovement()->SetMovementMode(MOVE_Walking); F->AnimLock = 0.f; F->SetActorHiddenInGame(false); F->SetActorEnableCollision(true); };
+	auto Chiudi = [&]() { S.Mossa = -1; S.Cd = FMath::FRandRange(2.8f, 5.0f) * Fz * (bMob ? 2.2f : 1.f); AtkTimer = FMath::Max(AtkTimer, 0.8f); F->GetCharacterMovement()->SetMovementMode(MOVE_Walking); F->AnimLock = 0.f; F->SetActorHiddenInGame(false); F->SetActorEnableCollision(true); };
 	if (S.Fase == 2) { if (S.T <= 0.f) Chiudi(); return true; }   // RECUPERO: fermo e scoperto
 	const float Tz = GmuTerra(P);
 	switch (D.Tipo) {
