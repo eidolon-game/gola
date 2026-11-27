@@ -452,8 +452,8 @@ void AGolaFoe::Voice() { if (Def.Voice.Num() == 0) return; if (auto* GM = Cast<A
 
 void AGolaFoe::StartAttack(AGolaCharacter* P) {
 	if (Def.Attacks.Num() == 0) return;
-	if ((bBoss || bMini) && ComboQ.Num() == 0 && ComboCd <= 0.f && P && FMath::FRand() < (BossPhase >= 2 ? 0.6f : BossPhase == 1 ? 0.45f : 0.3f) && BuildBossCombo()) {
-		ComboCd = 7.f; bComboActive = true;
+	if ((bBoss || bMini) && ComboQ.Num() == 0 && ComboCd <= 0.f && P && FMath::FRand() < (BossPhase >= 2 ? 0.75f : BossPhase == 1 ? 0.6f : 0.45f) && BuildBossCombo()) {   /* (27 nov) combo più frequenti */
+		ComboCd = 4.5f; bComboActive = true;
 		if (AGolaGameMode* GMc = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) { GMc->Msg(FString::Printf(TEXT("%s: %s"), *(BossName.IsEmpty() ? Def.Name : BossName), *ComboName)); GMc->NoteCombo(BossName.IsEmpty() ? Def.Name : BossName, ComboName); }
 		ApplyComboStep(P); return; }
 	// IA: sceglie l'attacco adatto alla distanza (a distanza se lontano, pesante se il giocatore sta bloccando, imparabile se sta facendo parry spesso)
@@ -476,6 +476,7 @@ void AGolaFoe::StartAttack(AGolaCharacter* P) {
 	GfUltimoAtk.Add(this, CurAtk);
 	const FGolaAttackDef& A = Def.Attacks[CurAtk];
 	Windup = A.Windup; AtkTimer = A.Cooldown + A.Windup;
+	if (bBoss || bMini) { const float MzRt = FMath::FRand(); Windup *= MzRt < 0.3f ? 0.62f : MzRt < 0.72f ? 1.f : 1.6f; AtkTimer = A.Cooldown + Windup; }   /* (27 nov) i padroni cambiano ritmo: a volte lesti, a volte trattenuti */
 	{ const float MzWu = GfFirmaPrepara(this, P, D, GfFirmaSempre); if (MzWu > 0.f) { Windup = MzWu; AtkTimer = A.Cooldown + MzWu; bAmbushStrike = false; return; } }   /* (19 nov) mossa firma della famiglia */
 	if (bAmbushStrike) { bAmbushStrike = false; Windup *= 0.35f; AtkTimer = A.Cooldown + Windup; }   // dall'imboscata: colpisce quasi senza preavviso
 	else StyleOnStart(P);
@@ -990,7 +991,13 @@ void AGolaFoe::BossAoeTick(float Dt, AGolaCharacter* P) {
 bool AGolaFoe::BuildBossCombo() {
 	using K = EGolaAtk; const FString N = BossName.IsEmpty() ? Def.Name : BossName; ComboQ.Empty();
 	auto S = [this](K Kind, float W, uint8 Act = 0) { FGolaComboStep St; St.Kind = Kind; St.Windup = W; St.Act = Act; ComboQ.Add(St); };
-	const bool bAlt = FMath::RandBool();
+	/* (27 nov, Brendon: "i boss devono attaccare in modo interessante, più pattern, a volte più lenti e a volte più veloci") 4 schemi per padrone:
+	   i suoi due (sotto) + RAFFICA (tanti colpi rapidissimi e uno schianto) + COLPO TRATTENUTO (carica lunghissima, poi due colpi lampo). Mai lo stesso due volte di fila. */
+	static TMap<TWeakObjectPtr<AGolaFoe>, int32> GfUltCombo; if (GfUltCombo.Num() > 200) GfUltCombo.Reset(); int32& MzUc = GfUltCombo.FindOrAdd(this, -1);
+	int32 MzMc = FMath::RandRange(0, 3); if (MzMc == MzUc) MzMc = (MzMc + 1 + FMath::RandRange(0, 2)) % 4; MzUc = MzMc;
+	if (MzMc == 2) { ComboName = TEXT("Raffica (veloce, veloce, veloce... schianto)"); const int32 MzNr = 4 + FMath::Clamp((int32)BossPhase, 0, 2); for (int32 q = 0; q < MzNr; q++) S(K::Normale, FMath::FRandRange(0.22f, 0.3f)); S(K::Pesante, 0.85f); return true; }
+	if (MzMc == 3) { ComboName = TEXT("Colpo Trattenuto (aspetta... aspetta... ORA)"); S(K::Normale, 0.45f); S(K::Pesante, 1.75f); S(K::Normale, 0.24f); S(K::Normale, 0.24f); return true; }
+	const bool bAlt = MzMc == 1;
 	if (N.Contains(TEXT("Annis"))) { if (bAlt) { ComboName = TEXT("Dita Lunghe (veloce, veloce... lento)"); S(K::Normale, 0.45f); S(K::Normale, 0.3f); S(K::Pesante, 1.15f); } else { ComboName = TEXT("Ninna Nanna (sparisce e riappare)"); S(K::Normale, 0.6f, 1); S(K::Proiettile, 0.7f, 2); S(K::Normale, 0.5f, 1); } }
 	else if (N.Contains(TEXT("Gashadokuro")) || N.Contains(TEXT("Ossa Cave"))) { if (bAlt) { ComboName = TEXT("Schiacciata a Tre Tempi"); S(K::Pesante, 0.9f); S(K::Pesante, 0.7f); S(K::Onda, 1.3f); } else { ComboName = TEXT("La Fossa si Apre"); S(K::Normale, 0.4f, 4); S(K::Onda, 0.8f, 3); S(K::Pesante, 1.0f); } }
 	else if (N.Contains(TEXT("Leshy"))) { ComboName = bAlt ? TEXT("Il Bosco Cammina") : TEXT("Radici dal Basso"); if (bAlt) { S(K::Normale, 0.5f, 1); S(K::Normale, 0.4f, 1); S(K::Onda, 1.2f); } else { S(K::Onda, 0.8f, 3); S(K::Normale, 0.5f); S(K::Imparabile, 1.2f); } }
