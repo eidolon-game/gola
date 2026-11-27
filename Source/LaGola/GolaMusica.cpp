@@ -71,7 +71,7 @@ void GolaMusicaTick(AGolaCharacter* P, float Dt) {
 	extern int32 GolaArenaFase(); const int32 Af = GolaArenaFase();
 	AGolaFoe* B = GM->ActiveBoss; FString Voluto;
 	if (B && !B->bDead && ((Af >= 2 && Af <= 3) || (B->Aware == EGolaAware::Allerta && FVector::Dist2D(B->GetActorLocation(), P->GetActorLocation()) < 4500.f))) {
-		FString Nb = B->BossName.IsEmpty() ? B->Def.Name : B->BossName; Nb.ReplaceInline(TEXT(" "), TEXT("")); Nb.ReplaceInline(TEXT("'"), TEXT("")); Nb.ReplaceInline(TEXT(","), TEXT(""));
+		FString Nb = B->BossName.IsEmpty() ? B->Def.Name : B->BossName; Nb.ReplaceInline(TEXT(" "), TEXT("")); Nb.ReplaceInline(TEXT("'"), TEXT("")); Nb.ReplaceInline(TEXT(","), TEXT("")); for (TCHAR& MzCh : Nb) { if (MzCh == 0xE0 || MzCh == 0xE1) MzCh = TEXT('a'); else if (MzCh == 0xE8 || MzCh == 0xE9) MzCh = TEXT('e'); else if (MzCh == 0xEC) MzCh = TEXT('i'); else if (MzCh == 0xF2) MzCh = TEXT('o'); else if (MzCh == 0xF9) MzCh = TEXT('u'); }   /* niente accenti nei nomi degli asset */
 		Voluto = GmPrimo({ TEXT("M_Boss_") + Nb, B->bMini ? FString(TEXT("M_MezzoPadrone")) : FString(), TEXT("M_Boss") });
 		GmPericoloT = 8.f; }
 	if (Voluto.IsEmpty()) {

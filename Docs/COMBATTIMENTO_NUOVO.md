@@ -110,3 +110,15 @@ Le meccaniche firma già scritte (GolaBossFirme.cpp) restano: diventano mosse de
 - **Mosse uniche** (GolaMosse.cpp) di Annis (Artigli, Balzo dal buio, Scarto e affondo, Mille Dita, Fuochi fatui) e Gashadokuro (Schiaffo d'ossa, Pugno della fossa, Carica delle ossa, Pioggia di ossa, Urlo della fame). Registro: righe `[MOSSA]` e `[ARENA]`.
 - **Padroni**: 4 schemi di combo (+ Raffica, + Colpo Trattenuto), ritmo variabile degli attacchi singoli.
 - Ancora da fare: retarget di Aurora (`gola_aurora_rt.py`), video a 60 fps con `bash Tools/giro_combat.sh aur nocomp arena=1`, collaudo.
+
+## 10. Direzione di Brendon (27 nov sera) — "appariscente, divertente, bello da guardare, sfidante (abbastanza difficile)"
+Riferimenti: **Metal Gear Rising** (Raiden: parata = attacco nella direzione del colpo, contrattacco istantaneo, Blade Mode/Zandatsu), **Stellar Blade** (parata e schivata perfette con rallentatore e contrattacco, combo appariscenti), **Black Myth: Wukong**, **Monster Hunter** (ogni arma un gioco diverso, parti rompibili), **Skyrim** (magie: carica, getto continuo, doppio lancio, rune), **archi** (tendere, mirare, rallentatore in aria, colpi deboli).
+Ordine di Brendon: padroni a coppie (5+10, 15+20, …) fino a tutti, poi i mostri normali; protagonista e mob devono attaccare bene. Modelli stilizzati/provvisori ma riggati: animazioni, attacchi e pattern devono restare uguali col modello vero (cambia solo il modello, al massimo le proporzioni).
+
+### Piano del protagonista
+1. **Parata alla Raiden**: premi attacco + direzione verso il nemico nell'istante del colpo (finestra 0,15 s) → scintille enormi, fermo, il nemico rimbalza, **contrattacco gratis** (colpo pesante istantaneo). Tre parate perfette di fila o postura rotta → **Taglio di grazia** (esecuzione al rallentatore, "Zandatsu": cura un po' e riempie la stamina).
+2. **Schivata perfetta alla Stellar Blade/Bayonetta**: rotolare nell'ultimo 0,15 s prima del colpo → mondo al 25% per 1 s, contrattacco con scatto dietro il nemico.
+3. **Combo per arma** (Monster Hunter): spada (rapida, catene di 4 + pesanti), spadone (cariche a 3 livelli, colpi lenti devastanti, super-armatura durante la carica), lance (portata, affondi e parata frontale), pugnali (raffiche e scatti), martello (stordisce la testa). Ogni arma: leggero, pesante, pesante tenuto (carica), attacco dopo schivata, attacco in corsa, attacco in aria.
+4. **Magie alla Skyrim**: tasto tenuto = carica (cerchio di energia in mano, più potente), getto continuo per il fuoco/gelo (consuma mana finché tieni), proiettili per tuono/vuoto, **doppio lancio** con magia in entrambe le mani (più grande, spinge indietro), **rune a terra** (trappole), mira con la camera.
+5. **Arco**: tieni per tendere (zoom e mira precisa, più danno a corda piena), rilascio; **rallentatore** se tendi in aria o subito dopo una schivata; colpi alla testa/punti deboli ×2; frecce elementali.
+6. **Difficoltà**: niente spam (la stamina finisce, un colpo a vuoto lascia scoperti), i mostri puniscono chi attacca a caso, i padroni leggono le schivate ripetute (colpo ritardato), danno alto: 3-5 colpi di padrone uccidono.
