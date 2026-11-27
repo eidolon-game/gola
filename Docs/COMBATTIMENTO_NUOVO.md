@@ -104,3 +104,9 @@ Le meccaniche firma già scritte (GolaBossFirme.cpp) restano: diventano mosse de
 - **Nemici**: mai lo stesso attacco di fila; ogni attacco la sua clip (Attack/Attack1/Attack2/Attack3, Special per imparabili e onde); reazioni Hit/Hurt alternate.
 - Da verificare al collaudo: la prova "Leggero e pesante" controlla il danno subito dopo il tasto, ora arriva 0,16-0,30 s dopo.
 - **Giro di prova pronto**: `bash Tools/giro_combat.sh aur` (in sottofondo: >10 min) = retarget Aurora + compila + video `-foto -clipcombat` a 60 fps + fogli in `Saved/Video/combat_fogli` (+ `combattimento_60fps.mp4`). Senza `aur` salta il retarget, `nocomp` salta la compilazione, `piano=N` sceglie il piano.
+
+## 9. 27 nov, 11:40 — compilato (DLL nuova), da provare
+- **Arena dei padroni**: F10 → "ARENA DEI PADRONI < 1. Annis Faccia Blu (piano 5) >" → Invio (GolaArena.cpp). Cinematica 4,3 s, poi duello; battuto → il successivo; caduto → si riprova.
+- **Mosse uniche** (GolaMosse.cpp) di Annis (Artigli, Balzo dal buio, Scarto e affondo, Mille Dita, Fuochi fatui) e Gashadokuro (Schiaffo d'ossa, Pugno della fossa, Carica delle ossa, Pioggia di ossa, Urlo della fame). Registro: righe `[MOSSA]` e `[ARENA]`.
+- **Padroni**: 4 schemi di combo (+ Raffica, + Colpo Trattenuto), ritmo variabile degli attacchi singoli.
+- Ancora da fare: retarget di Aurora (`gola_aurora_rt.py`), video a 60 fps con `bash Tools/giro_combat.sh aur nocomp arena=1`, collaudo.
