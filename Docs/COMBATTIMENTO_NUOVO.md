@@ -103,3 +103,4 @@ Le meccaniche firma già scritte (GolaBossFirme.cpp) restano: diventano mosse de
 - **Retarget di Aurora**: `Content/Python/gola_aurora_rt.py` (commandlet, 53 clip → `A_Gola_Corpo_Aur_*`). Da lanciare e controllare a occhio (pose giuste? piedi? spada nella mano destra?).
 - **Nemici**: mai lo stesso attacco di fila; ogni attacco la sua clip (Attack/Attack1/Attack2/Attack3, Special per imparabili e onde); reazioni Hit/Hurt alternate.
 - Da verificare al collaudo: la prova "Leggero e pesante" controlla il danno subito dopo il tasto, ora arriva 0,16-0,30 s dopo.
+- **Giro di prova pronto**: `bash Tools/giro_combat.sh aur` (in sottofondo: >10 min) = retarget Aurora + compila + video `-foto -clipcombat` a 60 fps + fogli in `Saved/Video/combat_fogli` (+ `combattimento_60fps.mp4`). Senza `aur` salta il retarget, `nocomp` salta la compilazione, `piano=N` sceglie il piano.
