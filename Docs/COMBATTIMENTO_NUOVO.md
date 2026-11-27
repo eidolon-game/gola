@@ -96,3 +96,10 @@ Le meccaniche firma già scritte (GolaBossFirme.cpp) restano: diventano mosse de
 3. Un nemico comune per tipo, poi **Annis e Gashadokuro da vetrina**.
 4. Ogni passo: video a 60 fps → foglio di fotogrammi accanto a Wukong, e lo giudica Brendon.
 5. Poi gli altri padroni, uno alla volta.
+
+## 8. Stato (27 nov mattina) — scritto, NON ancora compilato né provato
+- **Colpo a tempo** (GolaCharacter.cpp, `GolaColpoInizia/GolaColpoTick`): carica 0,16 s (leggero) / 0,30 s (pesante) con rotazione morbida e scatto fino al bersaglio (si ferma contro di lui), danno alla fine della carica, recupero 0,14 s col tasto in coda, niente camminata durante la carica (25% nel recupero), la capriola annulla la carica. Fermo anche del giocatore all'impatto (0,065 s, ×1,6 pesante). Regolazioni da console: `gola.CaricaLeggero`, `gola.CaricaPesante`, `gola.RecuperoColpo`, `gola.ScattoLeggero`, `gola.ScattoPesante`, `gola.FermoGiocatore`, `gola.DurataLeggero`, `gola.MuoviRecupero`.
+- **Catena leggera di 4 colpi diversi** (GolaPlayerBody.cpp): clip di Aurora se esistono (`Aur_Primary_Attack_A/B/C`, finale `Slow_B`), altrimenti Leggero1-3 + Attack3. Pesanti, picchiata, schivata (scatto avanti/indietro) e reazione: Aurora con ritorno alle vecchie.
+- **Retarget di Aurora**: `Content/Python/gola_aurora_rt.py` (commandlet, 53 clip → `A_Gola_Corpo_Aur_*`). Da lanciare e controllare a occhio (pose giuste? piedi? spada nella mano destra?).
+- **Nemici**: mai lo stesso attacco di fila; ogni attacco la sua clip (Attack/Attack1/Attack2/Attack3, Special per imparabili e onde); reazioni Hit/Hurt alternate.
+- Da verificare al collaudo: la prova "Leggero e pesante" controlla il danno subito dopo il tasto, ora arriva 0,16-0,30 s dopo.
