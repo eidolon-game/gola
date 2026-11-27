@@ -218,6 +218,33 @@ void AGolaCharacter::PhotoTick(float Dt) {
 			if ((MzCr -= Dt) <= 0.f && MzCn < 120) { MzCr = 0.1f; FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Video") / (TEXT("mare_") + MzCm) / FString::Printf(TEXT("f%04d.png"), MzCn++), false, false); }
 			if (MzCn >= 120 && MzCt > 13.f) { UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE clip mare %s"), *MzCm); PC->ConsoleCommand(TEXT("quit")); } }
 		return; } }
+	// (27 nov) -foto -clipcombat [-clipcombatpiano=N]: VIDEO DEL COMBATTIMENTO per confrontarlo con Wukong (Docs/COMBATTIMENTO_NUOVO.md).
+	// Da lanciare con -benchmark -fps=60: il tempo di gioco avanza di 1/60 s a fotogramma anche se lo scatto rallenta, quindi i PNG sono un vero 60 fps.
+	// Copione: catena leggera L-L-L-L, pesante, capriola, L-L-P (Squarcio), poi 4 s fermi a subire gli attacchi del mostro. Camera di tre quarti.
+	// Fotogrammi in Saved/Video/combat/f%04d.png; nel registro "[CLIP] t=... <azione>" per sapere cosa succede in ogni fotogramma.
+	{ static const bool bMzCc = FParse::Param(FCommandLine::Get(), TEXT("clipcombat")); static int32 MzCcF = 0, MzCcN = 0, MzCcPasso = 0; static float MzCcT = 0.f; static TWeakObjectPtr<AGolaFoe> MzCcFoe;
+	  if (bMzCc && GM) { bGodMode = true; MzCcT += Dt;
+		if (MzCcF == 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); int32 MzP = 2; FParse::Value(FCommandLine::Get(), TEXT("clipcombatpiano="), MzP); GM->EnterFloor(MzP); MzCcF = 1; MzCcT = 0.f; }
+		else if (MzCcF == 1 && MzCcT > 25.f) {
+			AGolaFoe* MzB = nullptr; float MzBd = 1e14f; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead && !It->bBoss && !It->bMini && It->bHostile) { const float d = FVector::DistSquared(It->GetActorLocation(), GetActorLocation()); if (d < MzBd) { MzBd = d; MzB = *It; } }
+			if (MzB) { MzCcFoe = MzB; const FVector Fl = MzB->GetActorLocation(); FVector Dr = GetActorLocation() - Fl; Dr.Z = 0.f; Dr = Dr.IsNearlyZero() ? FVector::ForwardVector : Dr.GetSafeNormal();
+				SetActorLocation(Fl + Dr * 300.f + FVector(0, 0, 30.f), false, nullptr, ETeleportType::TeleportPhysics); SetActorRotation(FRotator(0, (-Dr).Rotation().Yaw, 0)); LockTarget = MzB;
+				UE_LOG(LogTemp, Warning, TEXT("[CLIP] bersaglio %s a %.0f cm"), *MzB->Def.Name, FMath::Sqrt(MzBd)); }
+			else UE_LOG(LogTemp, Warning, TEXT("[CLIP] nessun mostro sul piano"));
+			MzCcF = 2; MzCcT = 0.f; MzCcPasso = 0; MzCcN = 0; }
+		else if (MzCcF == 2) {
+			AGolaFoe* Fo = MzCcFoe.Get(); const FVector Mid = Fo ? (GetActorLocation() + Fo->GetActorLocation()) * 0.5f : GetActorLocation();
+			const float Yw = GetActorRotation().Yaw; const FVector MzCl = Mid + FRotator(0, Yw + 115.f, 0).Vector() * 560.f + FVector(0, 0, 200.f);
+			FreeCam(MzCl, (Mid + FVector(0, 0, 60.f) - MzCl).Rotation());
+			struct FMzAz { float T; int32 A; const TCHAR* N; }; static const FMzAz Cop[] = { { 0.5f, 0, TEXT("leggero 1") }, { 0.85f, 0, TEXT("leggero 2") }, { 1.2f, 0, TEXT("leggero 3") }, { 1.55f, 0, TEXT("leggero 4") },
+				{ 3.0f, 1, TEXT("pesante") }, { 4.3f, 2, TEXT("capriola") }, { 4.9f, 0, TEXT("leggero") }, { 5.3f, 0, TEXT("leggero") }, { 5.7f, 1, TEXT("pesante (Squarcio)") } };
+			while (MzCcPasso < (int32)UE_ARRAY_COUNT(Cop) && MzCcT >= Cop[MzCcPasso].T) { const FMzAz& Az = Cop[MzCcPasso++];
+				if (Az.A == 1) { extern void GolaPesanteArma(); GolaPesanteArma(); AttackPressed(); } else if (Az.A == 2) RollPressed(); else AttackPressed();
+				UE_LOG(LogTemp, Warning, TEXT("[CLIP] t=%.2f f%04d %s (combo %d)"), MzCcT, MzCcN, Az.N, Combo); }
+			if (Fo && MzCcT > 1.f) { static float MzLog = 0.f; if ((MzLog -= Dt) <= 0.f) { MzLog = 0.25f; UE_LOG(LogTemp, Warning, TEXT("[CLIP] t=%.2f f%04d mostro vita %.0f/%.0f anim %s"), MzCcT, MzCcN, Fo->HP, Fo->MaxHP, *Fo->CurAnim); } }
+			if (MzCcT > 0.3f && MzCcT < 12.f && MzCcN < 800) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Video") / TEXT("combat") / FString::Printf(TEXT("f%04d.png"), MzCcN++), false, false);
+			if (MzCcT >= 12.f) { UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE clip combattimento (%d fotogrammi)"), MzCcN); PC->ConsoleCommand(TEXT("quit")); } }
+		return; } }
 	if (FParse::Param(FCommandLine::Get(), TEXT("fotofolla")) && GM) {
 		static TArray<TWeakObjectPtr<AActor>> MzFila; static const FVector MzSt(-52000.f, -52000.f, 0.f);
 		if (PhotoStep >= 3 + MzFila.Num() && PhotoStep > 3) { PhotoStep = -1; UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE")); PC->ConsoleCommand(TEXT("quit")); return; }
