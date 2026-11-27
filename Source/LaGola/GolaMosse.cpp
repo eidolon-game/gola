@@ -49,7 +49,7 @@ void GmuElenco(const AGolaFoe* F, const FGmuDef*& L, int32& N) {
 }
 float GmuTerra(const AGolaCharacter* P) { return P->GetActorLocation().Z - P->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 4.f; }
 void GmuAnim(AGolaFoe* F, std::initializer_list<const TCHAR*> Clip, float Lock, float StrikeIn = -1.f) {   // la prima clip che il modello ha
-	F->AnimLock = 0.f; for (const TCHAR* C : Clip) { F->PlayAnim(C, false, Lock, StrikeIn); if (F->CurAnim == C) return; } }
+	F->AnimLock = 0.f; for (const TCHAR* C : Clip) { const bool bMzLoop = FCString::Strcmp(C, TEXT("Run")) == 0 || FCString::Strcmp(C, TEXT("Walk")) == 0; F->PlayAnim(C, bMzLoop, Lock, StrikeIn); if (bMzLoop && F->CurAnim == C) F->AnimLock = Lock; if (F->CurAnim == C) return; } }
 void GmuRuna(AGolaGameMode* GM, const FVector& L, float Raggio, float Vita) { GM->SpawnVFX(TEXT("Cerchio_Runico"), L, FRotator::ZeroRotator, Raggio / 105.f, Raggio / 105.f * 1.05f, Vita, 90.f); }
 void GmuLinea(AGolaGameMode* GM, const FVector& A, const FVector& B, float Vita) {   // rune in fila: dove passerà la carica / le dita
 	const float Lg = FVector::Dist2D(A, B); const int32 N = FMath::Clamp(FMath::CeilToInt(Lg / 150.f), 1, 16);
