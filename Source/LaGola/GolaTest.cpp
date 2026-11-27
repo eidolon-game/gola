@@ -1375,7 +1375,7 @@ void AGolaCharacter::TestTick(float Dt) {
 			bGodMode = false; GM->EnterCity(); Next(); } } break;
 	// --- (19 nov) LEGGERO / PESANTE: la sequenza L-L-P fa lo Squarcio, P-P lo Spezzaguardia, i colpi riempiono la Fame ---
 	case 102: { static TWeakObjectPtr<AGolaFoe> Fc; static int32 C1 = -1, C2 = -1; static float Fa = 0.f; static FString MzPassi;
-		extern void GolaPesanteArma(); extern int32 GolaUltimaCombo(); extern float GolaFameVal(); extern void GolaFamePulisci();
+		extern void GolaPesanteArma(); extern int32 GolaUltimaCombo(); extern float GolaFameVal(); extern void GolaFamePulisci(); extern void GolaColpoIstantaneo(bool);
 		if (Once(0, 0.f) && GM) { bGodMode = true; SetClass(EGolaClass::Spadaccino); if (bFirstPerson) ToggleView(); GM->EnterFloor(3); }
 		if (Once(1, 2.f) && GM) { Fc = nullptr; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead && !It->bPhantom && !It->bBoss && !It->bMini) { Fc = *It; break; }
 			if (!Fc.IsValid()) { Res(TEXT("Leggero e pesante"), false, TEXT("nessun mostro")); bGodMode = false; GM->EnterCity(); Next(); break; }
@@ -1383,8 +1383,9 @@ void AGolaCharacter::TestTick(float Dt) {
 			const FVector Fl = Fc->GetActorLocation(); const FVector MzLib = FreeDir(Fl, 300.f, Fc.Get()); SetActorLocation(Fl + MzLib * 140.f + FVector(0, 0, 60.f), false, nullptr, ETeleportType::TeleportPhysics); SetActorRotation(FRotator(0, (-MzLib).Rotation().Yaw, 0));
 			GolaFamePulisci(); Stamina = MaxStamina; Combo = 0; LastRollEnd = -10.f; MoveInput = FVector2D::ZeroVector;
 			MzPassi.Empty(); auto MzNota = [&]() { MzPassi += FString::Printf(TEXT("%.1f/%.0f "), GolaFameVal(), Fc.IsValid() ? 1.0e6f - Fc->HP : -1.f); };
+			GolaColpoIstantaneo(true);   /* (27 nov) colpo a tempo: qui i tasti sono nello stesso fotogramma */
 			AttackCd = 0.f; AttackPressed(); MzNota(); AttackCd = 0.f; AttackPressed(); MzNota(); AttackCd = 0.f; GolaPesanteArma(); AttackPressed(); MzNota(); C1 = GolaUltimaCombo();
-			AttackCd = 0.f; GolaPesanteArma(); AttackPressed(); MzNota(); AttackCd = 0.f; GolaPesanteArma(); AttackPressed(); MzNota(); C2 = GolaUltimaCombo();
+			AttackCd = 0.f; GolaPesanteArma(); AttackPressed(); MzNota(); AttackCd = 0.f; GolaPesanteArma(); AttackPressed(); MzNota(); C2 = GolaUltimaCombo(); GolaColpoIstantaneo(false);
 			Fa = GolaFameVal(); }
 		if (Once(2, 3.f) && GM) { Res(TEXT("Leggero e pesante"), C1 == 2 && C2 == 4 && Fa > 3.f, FString::Printf(TEXT("L-L-P -> %d (2 = Squarcio), P-P -> %d (4 = Spezzaguardia), Fame %.1f; fame/danno dopo ogni colpo: %s; %s a %.0f cm"), C1, C2, Fa, *MzPassi, Fc.IsValid() ? *Fc->Def.Name : TEXT("?"), Fc.IsValid() ? FVector::Dist2D(Fc->GetActorLocation(), GetActorLocation()) : -1.f));
 			bGodMode = false; GM->EnterCity(); Next(); } } break;

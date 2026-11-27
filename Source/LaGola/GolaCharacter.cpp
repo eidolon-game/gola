@@ -255,6 +255,7 @@ static void GolaColpoTick(AGolaCharacter* P, float Dt) {   /* rotazione morbida 
 	if (GolaScattoResto > 0.f) { const float Mp = FMath::Min(GolaScattoResto, GolaScattoVel * Dt); GolaScattoResto -= Mp; FHitResult Hs; P->AddActorWorldOffset(GolaScattoDir * Mp, true, &Hs); if (Hs.bBlockingHit) GolaScattoResto = 0.f; } }
 static void GolaColpoAnnulla() { GolaColpoT = -1.f; GolaDopoColpoT = 0.f; GolaScattoResto = 0.f; GolaCodaL = GolaCodaP = false; }
 float GolaFermoGiocatore() { return GHitStopG; }
+static bool GolaColpoIstant = false; void GolaColpoIstantaneo(bool b) { GolaColpoIstant = b; }   /* collaudo: tanti tasti nello stesso fotogramma, il colpo parte subito come prima */
 
 // ---------------- Input handlers ----------------
 void AGolaCharacter::Move(const FInputActionValue& V) {
@@ -384,9 +385,10 @@ void AGolaCharacter::AttackPressed() {
 		  { const float MzLen = GolaAnimLunghezza(GetMesh()); const float MzVoluta = Tp == 5 ? 0.95f : 0.8f; if (MzLen > MzVoluta) GolaAnimRate(GetMesh(), FMath::Min(MzLen / MzVoluta, 2.8f)); PlayerAnimLock = MzVoluta; } }   /* le animazioni Mixamo sono lunghe: si accelerano per stare nel colpo */
 		if (Nome) Say(Nome);
 		GolaColpoInizia(this, true); MeleeHoldT = -1.f;   /* (27 nov) il danno parte alla fine della carica (Tick) */
+		if (GolaColpoIstant) { GolaColpoT = -1.f; GolaScattoResto = 0.f; GolaInColpo = true; DoSwing(); GolaInColpo = false; GolaDopoColpoT = 0.f; }
 		return; }
 	if (GolaColpoT > 0.f || GolaDopoColpoT > 0.f) { GolaCodaL = true; GolaCodaP = false; return; }
-	if (AttackCd > 0 && Combo >= 3) return;
+	if (AttackCd > 0.2f && Combo >= 3) return;   /* (27 nov) il 4° colpo in coda parte a fine recupero (0,3 s): prima il blocco lo perdeva */
 	{ const float Now = GetWorld()->GetTimeSeconds(); SwingGap = Now - LastSwingAt; LastSwingAt = Now;
 	  if (Now - GolaSeqT > 1.1f) GolaSeq.Empty(); GolaSeq += TEXT("L"); GolaSeqT = Now; if (GolaSeq.Len() > 4) GolaSeq = GolaSeq.Right(4); GolaTipoMemo = 0; GolaSwingTipo = 0; }
 	if (GolaCorsa && GetVelocity().Size2D() > 600.f && Stamina >= 8.f && GetWorld()->GetTimeSeconds() - LastRollEnd >= 0.35f) {   /* (13 nov) ATTACCO IN CORSA: il fendente sfrutta lo slancio */		Stamina -= 8.f; SwingMul = 1.4f; SwingRangeAdd = 60.f; LaunchCharacter(GetActorForwardVector() * 520.f, true, false); PlayerAnimLock = 0.f; GolaCorsa = false; if (GolaCorsaVelBase > 0.f) { GetCharacterMovement()->MaxWalkSpeed = GolaCorsaVelBase; GolaCorsaVelBase = 0.f; } }
@@ -395,6 +397,7 @@ void AGolaCharacter::AttackPressed() {
 		LaunchCharacter(GetActorForwardVector() * 750.f + FVector(0, 0, 40), true, false); PlayerAnimLock = 0.f; PlayerAnim(TEXT("Attack3"), false, 0.45f); Say(TEXT("Affondo")); }
 	bAttacking = true; AttackT = 0.f; AttackCd = 0.45f; Combo = (Combo + 1) % 4;
 	GolaColpoInizia(this, false); MeleeHoldT = 0.f;
+	if (GolaColpoIstant) { GolaColpoT = -1.f; GolaScattoResto = 0.f; GolaInColpo = true; DoSwing(); GolaInColpo = false; GolaDopoColpoT = 0.f; }
 }
 void AGolaCharacter::ChargedSpin() {
 	MeleeHoldT = -1.f; if (Stamina < 30.f) { Say(TEXT("Troppo stanco per il fendente caricato.")); return; }
