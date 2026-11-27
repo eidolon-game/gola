@@ -228,7 +228,7 @@ void AGolaCharacter::PhotoTick(float Dt) {
 		if (MzCcF == 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); FParse::Value(FCommandLine::Get(), TEXT("arena="), MzAr);
 			if (MzAr > 0) { GolaArenaAvvia(GM, MzAr - 1); MzCcF = 10; } else { int32 MzP = 2; FParse::Value(FCommandLine::Get(), TEXT("clipcombatpiano="), MzP); GM->EnterFloor(MzP); MzCcF = 1; } MzCcT = 0.f; }
 		else if (MzCcF == 10) {   /* -arena=N: padrone dell'arena, si registra anche la cinematica d'ingresso (intro_*.png) */
-			if (GolaArenaFase() == 2 && MzIn < 400) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Video") / TEXT("combat") / FString::Printf(TEXT("intro_%04d.png"), MzIn++), false, false);
+			static int32 MzInSalta = 0; if (GolaArenaFase() == 2 && MzIn < 160 && (++MzInSalta % 2) == 0) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Video") / TEXT("combat") / FString::Printf(TEXT("intro_%04d.png"), MzIn++), false, false);
 			if (GolaArenaFase() == 3 && GM->ActiveBoss) { AGolaFoe* MzB = GM->ActiveBoss; MzCcFoe = MzB; const FVector Fl = MzB->GetActorLocation(); FVector Dr = GetActorLocation() - Fl; Dr.Z = 0.f; Dr = Dr.IsNearlyZero() ? FVector::ForwardVector : Dr.GetSafeNormal();
 				SetActorLocation(Fl + Dr * (300.f + MzB->GetSimpleCollisionRadius()) + FVector(0, 0, 30.f), false, nullptr, ETeleportType::TeleportPhysics); SetActorRotation(FRotator(0, (-Dr).Rotation().Yaw, 0)); LockTarget = MzB;
 				UE_LOG(LogTemp, Warning, TEXT("[CLIP] padrone %s, cinematica %d fotogrammi"), *MzB->BossName, MzIn); MzCcF = 2; MzCcT = 0.f; MzCcPasso = 0; MzCcN = 0; }
@@ -250,7 +250,7 @@ void AGolaCharacter::PhotoTick(float Dt) {
 				if (Az.A == 1) { extern void GolaPesanteArma(); GolaPesanteArma(); AttackPressed(); } else if (Az.A == 2) RollPressed(); else AttackPressed();
 				UE_LOG(LogTemp, Warning, TEXT("[CLIP] t=%.2f f%04d %s (combo %d)"), MzCcT, MzCcN, Az.N, Combo); }
 			if (Fo && MzCcT > 1.f) { static float MzLog = 0.f; if ((MzLog -= Dt) <= 0.f) { MzLog = 0.25f; UE_LOG(LogTemp, Warning, TEXT("[CLIP] t=%.2f f%04d mostro vita %.0f/%.0f anim %s"), MzCcT, MzCcN, Fo->HP, Fo->MaxHP, *Fo->CurAnim); } }
-			if (MzCcT > 0.3f && MzCcT < 12.f && MzCcN < 800) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Video") / TEXT("combat") / FString::Printf(TEXT("f%04d.png"), MzCcN++), false, false);
+			static int32 MzCcSalta = 0; if (MzCcT > 0.3f && MzCcT < 12.f && MzCcN < 800 && (MzCcT < 6.5f || (++MzCcSalta % 3) == 0)) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Video") / TEXT("combat") / FString::Printf(TEXT("f%04d.png"), MzCcN++), false, false);
 			if (MzCcT >= 12.f) { UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE clip combattimento (%d fotogrammi)"), MzCcN); PC->ConsoleCommand(TEXT("quit")); } }
 		return; } }
 	if (FParse::Param(FCommandLine::Get(), TEXT("fotofolla")) && GM) {

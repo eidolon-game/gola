@@ -15,7 +15,7 @@ case " $* " in *" nocomp "*) ;; *)
   powershell -NoProfile -ExecutionPolicy Bypass -File Tools/compila.ps1 -Paralleli 4 2>&1 | tail -1; grep -aE "error C|error LNK" Saved/cc_compila.log | head -8;;
 esac
 rm -rf Saved/Video/combat Saved/Video/combat_fogli; mkdir -p Saved/Video/combat_fogli
-powershell -NoProfile -ExecutionPolicy Bypass -File Tools/misura_avvio.ps1 -Sec 200 -Log clipc.log -Arg "-foto -clipcombat -clipcombatpiano=$PIANO $ARENA -benchmark -fps=60 -ResX=1280 -ResY=720 -novideo -AssetGatherAll=false -DisablePlugins=$(cat Tools/plugin_spenti.txt)"
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools/misura_avvio.ps1 -Sec 380 -Log clipc.log -Arg "-foto -clipcombat -clipcombatpiano=$PIANO $ARENA -benchmark -fps=60 -ResX=1280 -ResY=720 -novideo -AssetGatherAll=false -DisablePlugins=$(cat Tools/plugin_spenti.txt)"
 N=$(ls Saved/Video/combat 2>/dev/null | wc -l); echo "fotogrammi: $N"
 grep -ah "\[CLIP\]" Saved/Logs/clipc.log | sed 's/.*\[CLIP\]/CLIP/' | grep -v "mostro vita" | head -20
 grep -aE "Fatal|Assertion|Unhandled" Saved/Logs/clipc.log | head -3
