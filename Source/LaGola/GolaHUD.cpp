@@ -1287,6 +1287,8 @@ void AGolaHUD::DrawArgano(float W, float H) {
 }
 
 // ---------------------------------------------------------------- MENU DI PROVA (F10)
+FString GolaArenaNome(AGolaGameMode* GM, int32 I); int32 GolaArenaNumero(AGolaGameMode* GM); void GolaArenaAvvia(AGolaGameMode* GM, int32 I);   /* GolaArena.cpp */
+static int32 GaMenuIdx = 0;
 void AGolaHUD::DrawDebugMenu(float W, float H) {
 	static const TCHAR* Bio[] = { TEXT("Saline"), TEXT("Bosco"), TEXT("Lago"), TEXT("Caldera"), TEXT("Mare"), TEXT("Pietra"), TEXT("Sole"), TEXT("Tempo"), TEXT("Ventre"), TEXT("Bocca") };
 	TArray<FString> It = {
@@ -1294,7 +1296,8 @@ void AGolaHUD::DrawDebugMenu(float W, float H) {
 		TEXT("Torna a Soglia (città)"), TEXT("Entra nella Gilda"), TEXT("Entra nella Fucina"), TEXT("Entra nella Locanda"), TEXT("Vai alla Stalla"),
 		TEXT("+500 monete"), TEXT("Prendi la Chiave del Piano"), P->bGodMode ? TEXT("Invincibile: SÌ") : TEXT("Invincibile: no"),
 		TEXT("Vita, stamina e sete al massimo"), TEXT("+1 livello (e punti)"), FString::Printf(TEXT("Classe: %s (cambia)"), P->Cls == EGolaClass::Spadaccino ? TEXT("Spadaccino") : P->Cls == EGolaClass::Scudiero ? TEXT("Scudiero") : P->Cls == EGolaClass::Arciere ? TEXT("Arciere") : TEXT("Pistolero")),
-		TEXT("Fai apparire un nemico qui"), TEXT("Uccidi i nemici vicini"), TEXT("Ora del giorno +6"), TEXT("Avvia il collaudo automatico"), TEXT("Chiudi") };
+		TEXT("Fai apparire un nemico qui"), TEXT("Uccidi i nemici vicini"), TEXT("Ora del giorno +6"), TEXT("Avvia il collaudo automatico"),
+		FString::Printf(TEXT("ARENA DEI PADRONI  < %s >"), *GolaArenaNome(GM, GaMenuIdx)), TEXT("Chiudi") };   /* (27 nov) combatti coi padroni uno dopo l'altro (GolaArena.cpp) */
 	const int32 N = It.Num();
 	DrawRect(FLinearColor(0, 0, 0, 0.55f), 0, 0, W, H);
 	const float PW = 560 * S, RH = 30 * S, PH = 70 * S + N * RH + 40 * S, PX = (W - PW) * 0.5f, PY = (H - PH) * 0.5f;
@@ -1303,6 +1306,7 @@ void AGolaHUD::DrawDebugMenu(float W, float H) {
 	if (Down()) DebugSel = (DebugSel + 1) % N; if (Up()) DebugSel = (DebugSel - 1 + N) % N;
 	if (DebugSel == 0) { if (Left()) DebugFloor = FMath::Max(1, DebugFloor - 1); if (Right()) DebugFloor = FMath::Min(100, DebugFloor + 1);
 		if (JP({ EKeys::PageUp })) DebugFloor = FMath::Max(1, DebugFloor - 10); if (JP({ EKeys::PageDown })) DebugFloor = FMath::Min(100, DebugFloor + 10); }
+	if (DebugSel == 16) { const int32 MzNa = FMath::Max(1, GolaArenaNumero(GM)); if (Left()) GaMenuIdx = (GaMenuIdx - 1 + MzNa) % MzNa; if (Right()) GaMenuIdx = (GaMenuIdx + 1) % MzNa; }
 	bool bGo = Confirm();
 	for (int i = 0; i < N; i++) { const float Y = PY + 56 * S + i * RH; const bool bSel = i == DebugSel;
 		if (bMouseMoved && In(PX + 16 * S, Y - 3 * S, PW - 32 * S, RH)) DebugSel = i; if (Click() && In(PX + 16 * S, Y - 3 * S, PW - 32 * S, RH)) { DebugSel = i; bGo = true; }
@@ -1325,6 +1329,7 @@ void AGolaHUD::DrawDebugMenu(float W, float H) {
 		case 13: for (TActorIterator<AGolaFoe> F(GetWorld()); F; ++F) if (!F->bDead && FVector::Dist(F->GetActorLocation(), P->GetActorLocation()) < 2500.f) F->Hurt(99999.f, P); break;
 		case 14: GM->World.Hour = FMath::Fmod(GM->World.Hour + 6.f, 24.f); break;
 		case 15: Close(); P->StartSelfTest(); break;
+		case 16: Close(); GolaArenaAvvia(GM, GaMenuIdx); break;
 		default: Close(); break;
 	}
 	if (Back() || JP({ EKeys::F10 })) Close();

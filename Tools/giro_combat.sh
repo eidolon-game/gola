@@ -5,7 +5,7 @@
 cd /d/LaGola; until ! tasklist | grep -qi "UnrealEditor"; do sleep 3; done
 U="/d/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor-Cmd.exe"
 FF="/d/Foodja Ads D/_tools/ffmpeg.exe"
-PIANO=2; for a in "$@"; do case $a in piano=*) PIANO=${a#piano=};; esac; done
+PIANO=2; ARENA=""; for a in "$@"; do case $a in piano=*) PIANO=${a#piano=};; arena=*) ARENA="-arena=${a#arena=}";; esac; done
 case " $* " in *" aur "*)
   "$U" D:/LaGola/LaGola.uproject -run=pythonscript -script=D:/LaGola/Content/Python/gola_aurora_rt.py -unattended -nosplash -nopause -log=aur.log >/dev/null 2>&1
   grep -ah "\[RETARGET\]" Saved/Logs/aur.log | sed 's/.*\[RETARGET\]/RT/' | grep -E "ERRORE|trovate|create|riepilogo|MANCANTE|FINE" | cut -c1-300
@@ -15,7 +15,7 @@ case " $* " in *" nocomp "*) ;; *)
   powershell -NoProfile -ExecutionPolicy Bypass -File Tools/compila.ps1 -Paralleli 4 2>&1 | tail -1; grep -aE "error C|error LNK" Saved/cc_compila.log | head -8;;
 esac
 rm -rf Saved/Video/combat Saved/Video/combat_fogli; mkdir -p Saved/Video/combat_fogli
-powershell -NoProfile -ExecutionPolicy Bypass -File Tools/misura_avvio.ps1 -Sec 200 -Log clipc.log -Arg "-foto -clipcombat -clipcombatpiano=$PIANO -benchmark -fps=60 -ResX=1280 -ResY=720 -novideo -AssetGatherAll=false -DisablePlugins=$(cat Tools/plugin_spenti.txt)"
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools/misura_avvio.ps1 -Sec 200 -Log clipc.log -Arg "-foto -clipcombat -clipcombatpiano=$PIANO $ARENA -benchmark -fps=60 -ResX=1280 -ResY=720 -novideo -AssetGatherAll=false -DisablePlugins=$(cat Tools/plugin_spenti.txt)"
 N=$(ls Saved/Video/combat 2>/dev/null | wc -l); echo "fotogrammi: $N"
 grep -ah "\[CLIP\]" Saved/Logs/clipc.log | sed 's/.*\[CLIP\]/CLIP/' | grep -v "mostro vita" | head -20
 grep -aE "Fatal|Assertion|Unhandled" Saved/Logs/clipc.log | head -3

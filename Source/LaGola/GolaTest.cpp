@@ -224,7 +224,15 @@ void AGolaCharacter::PhotoTick(float Dt) {
 	// Fotogrammi in Saved/Video/combat/f%04d.png; nel registro "[CLIP] t=... <azione>" per sapere cosa succede in ogni fotogramma.
 	{ static const bool bMzCc = FParse::Param(FCommandLine::Get(), TEXT("clipcombat")); static int32 MzCcF = 0, MzCcN = 0, MzCcPasso = 0; static float MzCcT = 0.f; static TWeakObjectPtr<AGolaFoe> MzCcFoe;
 	  if (bMzCc && GM) { bGodMode = true; MzCcT += Dt;
-		if (MzCcF == 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); int32 MzP = 2; FParse::Value(FCommandLine::Get(), TEXT("clipcombatpiano="), MzP); GM->EnterFloor(MzP); MzCcF = 1; MzCcT = 0.f; }
+		static int32 MzAr = 0; static int32 MzIn = 0; extern int32 GolaArenaFase(); extern void GolaArenaAvvia(AGolaGameMode*, int32);
+		if (MzCcF == 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); FParse::Value(FCommandLine::Get(), TEXT("arena="), MzAr);
+			if (MzAr > 0) { GolaArenaAvvia(GM, MzAr - 1); MzCcF = 10; } else { int32 MzP = 2; FParse::Value(FCommandLine::Get(), TEXT("clipcombatpiano="), MzP); GM->EnterFloor(MzP); MzCcF = 1; } MzCcT = 0.f; }
+		else if (MzCcF == 10) {   /* -arena=N: padrone dell'arena, si registra anche la cinematica d'ingresso (intro_*.png) */
+			if (GolaArenaFase() == 2 && MzIn < 400) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Video") / TEXT("combat") / FString::Printf(TEXT("intro_%04d.png"), MzIn++), false, false);
+			if (GolaArenaFase() == 3 && GM->ActiveBoss) { AGolaFoe* MzB = GM->ActiveBoss; MzCcFoe = MzB; const FVector Fl = MzB->GetActorLocation(); FVector Dr = GetActorLocation() - Fl; Dr.Z = 0.f; Dr = Dr.IsNearlyZero() ? FVector::ForwardVector : Dr.GetSafeNormal();
+				SetActorLocation(Fl + Dr * (300.f + MzB->GetSimpleCollisionRadius()) + FVector(0, 0, 30.f), false, nullptr, ETeleportType::TeleportPhysics); SetActorRotation(FRotator(0, (-Dr).Rotation().Yaw, 0)); LockTarget = MzB;
+				UE_LOG(LogTemp, Warning, TEXT("[CLIP] padrone %s, cinematica %d fotogrammi"), *MzB->BossName, MzIn); MzCcF = 2; MzCcT = 0.f; MzCcPasso = 0; MzCcN = 0; }
+			else if (MzCcT > 120.f) { UE_LOG(LogTemp, Warning, TEXT("[CLIP] arena non partita")); PC->ConsoleCommand(TEXT("quit")); } }
 		else if (MzCcF == 1 && MzCcT > 25.f) {
 			AGolaFoe* MzB = nullptr; float MzBd = 1e14f; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead && !It->bBoss && !It->bMini && It->bHostile) { const float d = FVector::DistSquared(It->GetActorLocation(), GetActorLocation()); if (d < MzBd) { MzBd = d; MzB = *It; } }
 			if (MzB) { MzCcFoe = MzB; const FVector Fl = MzB->GetActorLocation(); FVector Dr = GetActorLocation() - Fl; Dr.Z = 0.f; Dr = Dr.IsNearlyZero() ? FVector::ForwardVector : Dr.GetSafeNormal();
