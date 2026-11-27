@@ -17,7 +17,7 @@
 #include "Components/CapsuleComponent.h"
 
 namespace {
-enum class EGmu : uint8 { Graffi, Balzo, CaricaLato, CaricaAvanti, Dita, Salva, Spazzata, Martello, PioggiaOssa, Ruggito };
+enum class EGmu : uint8 { Graffi, Balzo, CaricaLato, CaricaAvanti, Dita, Salva, Spazzata, Martello, PioggiaOssa, Ruggito, Frusta, Radici, Gabbia, Soffio, Giravolta, Pozze };
 struct FGmuDef { EGmu Tipo; float Carica, Mul, DMin, DMax, Peso; const TCHAR* Nome; };
 struct FGmuStato {
 	int32 Mossa = -1; int32 Fase = 0; float T = 0.f, Cd = 3.f; int32 Ultima = -1, Passo = 0;
@@ -25,6 +25,8 @@ struct FGmuStato {
 	TArray<FVector> Punti; bool bColpito = false;
 };
 TMap<TWeakObjectPtr<AGolaFoe>, FGmuStato> GmuMappa;
+struct FGmuPozza { FVector P; float Fine = 0.f, Tic = 0.f; float Raggio = 170.f; };   /* pozze di veleno che restano a terra */
+TMap<TWeakObjectPtr<AGolaFoe>, TArray<FGmuPozza>> GmuPozze;
 int32 GmuUsate = 0;
 
 const FGmuDef GmuAnnis[] = {
@@ -42,10 +44,28 @@ const FGmuDef GmuGasha[] = {
 	{ EGmu::Ruggito,      0.80f, 0.60f,   0.f,  520.f, 2.f, TEXT("Urlo della fame") },
 };
 
+const FGmuDef GmuLeshy[] = {   /* piano 15, mezzo padrone: il bosco che combatte */
+	{ EGmu::Frusta,   0.70f, 0.90f,   0.f,  950.f, 3.f, TEXT("Frustata di rami") },
+	{ EGmu::Radici,   0.80f, 1.00f, 300.f, 1800.f, 3.f, TEXT("Radici dal basso") },
+	{ EGmu::Gabbia,   1.00f, 1.30f,   0.f, 1400.f, 2.f, TEXT("Il bosco si chiude") },
+	{ EGmu::Spazzata, 0.80f, 0.90f,   0.f,  500.f, 2.f, TEXT("Braccio di quercia") },
+	{ EGmu::Salva,    0.55f, 0.55f, 600.f, 2200.f, 2.f, TEXT("Spine volanti") },
+};
+const FGmuDef GmuChimera[] = {   /* piano 20, padrone: tre teste, tre modi di uccidere */
+	{ EGmu::Soffio,       0.85f, 0.35f, 200.f,  800.f, 3.f, TEXT("Soffio del leone") },
+	{ EGmu::Giravolta,    0.60f, 1.00f,   0.f,  420.f, 3.f, TEXT("Coda di serpe") },
+	{ EGmu::Pozze,        0.70f, 0.30f, 300.f, 1600.f, 2.f, TEXT("Veleno della serpe") },
+	{ EGmu::CaricaAvanti, 0.90f, 1.30f, 600.f, 2200.f, 2.f, TEXT("Carica della capra") },
+	{ EGmu::Balzo,        0.65f, 1.10f, 400.f, 1300.f, 2.f, TEXT("Balzo della belva") },
+	{ EGmu::Graffi,       0.45f, 0.50f,   0.f,  400.f, 2.f, TEXT("Artigli del leone") },
+};
+
 void GmuElenco(const AGolaFoe* F, const FGmuDef*& L, int32& N) {
 	const FString Nm = F->BossName.IsEmpty() ? F->Def.Name : F->BossName; L = nullptr; N = 0;
 	if (Nm.Contains(TEXT("Annis"))) { L = GmuAnnis; N = UE_ARRAY_COUNT(GmuAnnis); }
 	else if (Nm.Contains(TEXT("Gashadokuro")) || Nm.Contains(TEXT("Ossa Cave"))) { L = GmuGasha; N = UE_ARRAY_COUNT(GmuGasha); }
+	else if (Nm.Contains(TEXT("Leshy"))) { L = GmuLeshy; N = UE_ARRAY_COUNT(GmuLeshy); }
+	else if (Nm.Contains(TEXT("Chimera"))) { L = GmuChimera; N = UE_ARRAY_COUNT(GmuChimera); }
 }
 float GmuTerra(const AGolaCharacter* P) { return P->GetActorLocation().Z - P->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 4.f; }
 void GmuAnim(AGolaFoe* F, std::initializer_list<const TCHAR*> Clip, float Lock, float StrikeIn = -1.f) {   // la prima clip che il modello ha
@@ -65,7 +85,7 @@ void GmuGuarda(AGolaFoe* F, const FVector& L, float Dt, float Vel = 10.f) {
 bool GmuSposta(AGolaFoe* F, const FVector& Delta) { FHitResult H; F->AddActorWorldOffset(FVector(Delta.X, Delta.Y, 0.f), true, &H); return H.bBlockingHit && !Cast<AGolaCharacter>(H.GetActor()); }
 }
 int32 GolaMosseUsate() { return GmuUsate; }
-void GolaMossePulisci() { GmuMappa.Reset(); }
+void GolaMossePulisci() { GmuMappa.Reset(); GmuPozze.Reset(); }
 
 // chiamata da AGolaFoe::Tick (dopo AvoidHazards). true = il mostro sta facendo una mossa: il resto del Tick salta.
 bool GolaMossaTick(AGolaFoe* F, AGolaCharacter* P, float Dt, float& Windup, int32& CurAtk, float& AtkTimer, float StaggerT, float FreezeT) {
@@ -76,6 +96,10 @@ bool GolaMossaTick(AGolaFoe* F, AGolaCharacter* P, float Dt, float& Windup, int3
 	const float Rf = F->GetCapsuleComponent()->GetScaledCapsuleRadius();
 	const FVector Fl = F->GetActorLocation(), Pl = P->GetActorLocation(); const float Dp = FVector::Dist2D(Fl, Pl);
 	const float Fz = F->BossPhase >= 1 ? 0.85f : 1.f;   // seconda fase: segnali più corti
+	if (TArray<FGmuPozza>* Pz = GmuPozze.Find(F)) {   // POZZE: chi ci sta dentro perde vita ogni mezzo secondo
+		const float Ora = F->GetWorld()->GetTimeSeconds();
+		for (FGmuPozza& Q : *Pz) { if (Ora > Q.Fine) continue; Q.Tic -= Dt; if (Q.Tic <= 0.f && FVector::Dist2D(Q.P, Pl) < Q.Raggio) { Q.Tic = 0.5f; GmuColpisci(F, P, EGolaAtk::Imparabile, 0.18f, Q.P, FVector::ZeroVector); P->AccumulaStato(0, 12.f); } }
+		Pz->RemoveAll([Ora](const FGmuPozza& Q) { return Ora > Q.Fine; }); }
 	// barcolla, congelato, esausto o in trasformazione: la mossa si interrompe (la punizione del giocatore vale)
 	if (StaggerT > 0.f || FreezeT > 0.f || F->ExhaustT > 0.f || F->bInEvoluzione) { if (S.Mossa >= 0) { S.Mossa = -1; F->GetCharacterMovement()->SetMovementMode(MOVE_Walking); } return false; }
 	if (S.Mossa < 0) {
@@ -107,6 +131,19 @@ bool GolaMossaTick(AGolaFoe* F, AGolaCharacter* P, float Dt, float& Windup, int3
 		case EGmu::PioggiaOssa: { S.Punti.Add(Pg); const int32 Nc = F->BossPhase >= 1 ? 8 : 6; for (int32 i = 1; i < Nc; i++) S.Punti.Add(Pg + FRotator(0, i * 360.f / (Nc - 1) + FMath::FRandRange(-20.f, 20.f), 0).Vector() * FMath::FRandRange(260.f, 620.f));
 			for (const FVector& Q : S.Punti) GmuRuna(GM, Q, 175.f, S.T); GmuAnim(F, { TEXT("Special"), TEXT("Attack2") }, S.T + 0.4f); GolaSfx(F, TEXT("Ruggito"), Fl, 1.1f, 0.5f); GM->Msg(TEXT("Il soffitto trema.")); } break;
 		case EGmu::Ruggito: GmuAnim(F, { TEXT("Special"), TEXT("Attack2") }, S.T + 0.6f); GmuRuna(GM, FVector(Fl.X, Fl.Y, Tz), 120.f + Rf, S.T); break;
+		case EGmu::Frusta: { S.Dir = (Pl - Fl).GetSafeNormal2D(); const FVector A0(Fl.X, Fl.Y, Tz); S.Punti.Add(A0); S.Punti.Add(A0 + S.Dir * (Rf + 900.f)); GmuLinea(GM, A0, A0 + S.Dir * (Rf + 900.f), S.T);
+			GmuAnim(F, { TEXT("Attack1"), TEXT("Attack") }, S.T + 0.5f, S.T); GolaSfx(F, TEXT("Ruggito"), Fl, 0.6f, 1.3f); } break;
+		case EGmu::Radici: { S.Dir = (Pl - Fl).GetSafeNormal2D(); S.Partenza = FVector(Fl.X, Fl.Y, Tz); S.Dist = FMath::Clamp(Dp + 400.f, 900.f, 2000.f); GmuLinea(GM, S.Partenza, S.Partenza + S.Dir * S.Dist, S.T + 0.9f);
+			GmuAnim(F, { TEXT("Special"), TEXT("Attack2") }, S.T + 0.9f, S.T); } break;
+		case EGmu::Gabbia: { S.Bersaglio = Pg; const float Rg = 420.f; const float Varco = FMath::FRandRange(0.f, 360.f);   // anello di rovi con un solo varco, poi il centro esplode
+			for (int32 i = 0; i < 16; i++) { const float A = i * 22.5f; if (FMath::Abs(FMath::FindDeltaAngleDegrees(A, Varco)) < 25.f) continue; const FVector Q = Pg + FRotator(0, A, 0).Vector() * Rg; S.Punti.Add(Q); GmuRuna(GM, Q, 95.f, S.T + 1.2f); }
+			GmuRuna(GM, Pg, 330.f, S.T + 1.2f); S.Dir = FRotator(0, Varco, 0).Vector(); GmuAnim(F, { TEXT("Special"), TEXT("Attack2") }, S.T + 1.0f); GolaSfx2D(F, TEXT("Boss"), 0.6f, 0.8f); GM->Msg(TEXT("I rovi ti chiudono: trova il varco.")); } break;
+		case EGmu::Soffio: { S.Dir = (Pl - Fl).GetSafeNormal2D(); S.Passo = FMath::RandBool() ? 1 : -1; GmuAnim(F, { TEXT("Roar"), TEXT("Special"), TEXT("Attack2") }, S.T + 1.6f); GolaSfx(F, TEXT("Ruggito"), Fl, 1.f, 0.8f);
+			for (int32 k = -2; k <= 2; k++) GmuRuna(GM, FVector(Fl.X, Fl.Y, Tz) + FRotator(0, k * 22.f, 0).RotateVector(S.Dir) * (Rf + 420.f), 90.f, S.T); } break;
+		case EGmu::Giravolta: GmuAnim(F, { TEXT("Attack3"), TEXT("Attack2"), TEXT("Attack") }, S.T + 0.5f, S.T); GmuRuna(GM, FVector(Fl.X, Fl.Y, Tz), Rf + 360.f, S.T); break;
+		case EGmu::Pozze: { const int32 Nq = F->BossPhase >= 1 ? 6 : 4; S.Punti.Add(Pg + FVector(P->GetVelocity().X, P->GetVelocity().Y, 0.f) * 0.5f);
+			for (int32 i = 1; i < Nq; i++) S.Punti.Add(Pg + FRotator(0, FMath::FRandRange(0.f, 360.f), 0).Vector() * FMath::FRandRange(250.f, 550.f));
+			for (const FVector& Q : S.Punti) GmuRuna(GM, Q, 170.f, S.T); GmuAnim(F, { TEXT("Attack2"), TEXT("Special") }, S.T + 0.5f, S.T); } break;
 		}
 		return true;
 	}
@@ -188,6 +225,49 @@ bool GolaMossaTick(AGolaFoe* F, AGolaCharacter* P, float Dt, float& Windup, int3
 		{ bool bPreso = false; for (const FVector& Q : S.Punti) { GM->SpawnVFX(TEXT("Meteora"), Q + FVector(0, 0, 30.f), FRotator(0, FMath::FRandRange(0.f, 360.f), 0), 0.5f, 0.9f, 0.6f); if (FVector::Dist2D(Q, Pl) < 180.f) bPreso = true; }
 		  if (bPreso) GmuColpisci(F, P, EGolaAtk::Imparabile, D.Mul, Pl + FVector(0, 0, 300.f), FVector::ZeroVector);
 		  GolaSfx(F, TEXT("Esplosione"), Pl, 0.9f, 1.1f); P->Kick(9.f, 0.4f); Fine(0.6f); }
+		break;
+	case EGmu::Frusta:   // un ramo lunghissimo frusta la linea segnata: si schiva di lato
+		if (S.Fase == 0) { if (S.T <= 0.f) { S.Fase = 1; S.T = 0.f; } break; }
+		{ const FVector A0 = S.Punti[0], B0 = S.Punti[1]; for (int32 k = 1; k <= 5; k++) GM->SpawnVFX(TEXT("Fendente"), FMath::Lerp(A0, B0, k / 5.f) + FVector(0, 0, 50.f), FRotator(0, S.Dir.Rotation().Yaw + 90.f, 0), 0.6f, 1.0f, 0.25f);
+		  const FVector Q = FMath::ClosestPointOnSegment(FVector(Pl.X, Pl.Y, A0.Z), A0, B0); if (FVector::Dist2D(Q, Pl) < 95.f) GmuColpisci(F, P, EGolaAtk::Pesante, D.Mul, Fl, FVector(-S.Dir.Y, S.Dir.X, 0.f) * 650.f + FVector(0, 0, 200.f));
+		  GolaSfx(F, TEXT("Colpo_Carne"), Pl, 0.7f, 0.6f); P->Kick(6.f, 0.2f); Fine(0.8f); }
+		break;
+	case EGmu::Radici:   // le radici corrono a terra lungo la linea, un'onda che avanza: salta di lato o rotola al momento giusto
+		if (S.Fase == 0) { if (S.T <= 0.f) { S.Fase = 1; S.T = 0.f; S.Dist = FMath::Max(S.Dist, 900.f); S.Passo = 0; S.bColpito = false; } break; }
+		{   /* T scende sotto zero: -T = secondi dall inizio; fronte dell onda a 1300 cm/s */
+		  const float Fr = FMath::Min(1300.f * (-S.T), S.Dist); const int32 Ns = FMath::FloorToInt(Fr / 160.f);
+		  while (S.Passo < Ns) { S.Passo++; GM->SpawnVFX(TEXT("Mano_Gola"), S.Partenza + S.Dir * (S.Passo * 160.f), FRotator(0, FMath::FRandRange(0.f, 360.f), 0), 0.25f, 0.55f, 0.55f); }
+		  const FVector Fp = S.Partenza + S.Dir * Fr; if (!S.bColpito && FVector::Dist2D(Fp, Pl) < 120.f) { S.bColpito = true; GmuColpisci(F, P, EGolaAtk::Onda, D.Mul, Fp, FVector(0, 0, 650.f)); }
+		  if (Fr >= S.Dist) Fine(0.9f); }
+		break;
+	case EGmu::Gabbia:   // 1) l'anello di rovi esplode (chi è sull'anello prende danno) 2) 0,7 s dopo esplode il centro: esci dal varco
+		if (S.Fase == 0) { if (S.T <= 0.f) { S.Fase = 1; S.T = 0.7f; S.bColpito = false;
+				for (const FVector& Q : S.Punti) GM->SpawnVFX(TEXT("Mano_Gola"), Q, FRotator(0, FMath::FRandRange(0.f, 360.f), 0), 0.35f, 0.7f, 1.0f);
+				bool bSu = false; for (const FVector& Q : S.Punti) if (FVector::Dist2D(Q, Pl) < 110.f) bSu = true; if (bSu) GmuColpisci(F, P, EGolaAtk::Imparabile, D.Mul * 0.6f, Pl, FVector(0, 0, 300.f)); } break; }
+		if (S.T <= 0.f) { GM->SpawnVFX(TEXT("Onda_Urto"), S.Bersaglio, FRotator::ZeroRotator, 0.5f, 3.4f, 0.5f); for (int32 k = 0; k < 6; k++) GM->SpawnVFX(TEXT("Mano_Gola"), S.Bersaglio + FRotator(0, k * 60.f, 0).Vector() * 160.f, FRotator::ZeroRotator, 0.4f, 0.8f, 0.8f);
+			GolaSfx(F, TEXT("Esplosione"), S.Bersaglio, 1.f, 0.7f); P->Kick(12.f, 0.4f);
+			if (FVector::Dist2D(S.Bersaglio, Pl) < 360.f) GmuColpisci(F, P, EGolaAtk::Imparabile, D.Mul, S.Bersaglio, FVector(0, 0, 700.f));
+			Fine(1.2f); }
+		break;
+	case EGmu::Soffio:   // fiamme a ventaglio che spazzano da un lato all'altro per 1,4 s: mettiti dietro di lui
+		if (S.Fase == 0) { GmuGuarda(F, Pl, Dt, 8.f); if (S.T <= 0.f) { S.Fase = 1; S.T = 1.4f; S.Dir = F->GetActorForwardVector().GetSafeNormal2D(); } break; }
+		{ const float U = 1.f - FMath::Clamp(S.T / 1.4f, 0.f, 1.f); const float Ang = FMath::Lerp(-55.f, 55.f, U) * S.Passo; const FVector Dd = FRotator(0, Ang, 0).RotateVector(S.Dir);
+		  F->SetActorRotation(FRotator(0, Dd.Rotation().Yaw, 0));
+		  static float GmuFiammaT = 0.f; if ((GmuFiammaT -= Dt) <= 0.f) { GmuFiammaT = 0.07f; for (int32 k = 1; k <= 3; k++) GM->SpawnVFX(TEXT("Colonna_Fuoco"), FVector(Fl.X, Fl.Y, Tz) + Dd * (Rf + k * 220.f), FRotator::ZeroRotator, 0.25f + k * 0.08f, 0.45f + k * 0.1f, 0.35f); }
+		  const FVector Tp = (Pl - Fl).GetSafeNormal2D(); S.Dist -= Dt;
+		  if (Dp < Rf + 780.f && FVector::DotProduct(Tp, Dd) > FMath::Cos(FMath::DegreesToRadians(17.f)) && S.Dist <= 0.f) { S.Dist = 0.25f; if (GmuColpisci(F, P, EGolaAtk::Onda, D.Mul, Fl, Tp * 250.f)) P->AccumulaStato(1, 20.f); }
+		  if (S.T <= 0.f) Fine(1.0f); }
+		break;
+	case EGmu::Giravolta:   // la coda gira tutto attorno: 360 gradi, si schiva solo rotolando o stando lontani
+		if (S.Fase == 0) { if (S.T <= 0.f) { S.Fase = 1; S.T = 0.f; } break; }
+		{ GM->SpawnVFX(TEXT("Lame_Orbitanti"), Fl, FRotator::ZeroRotator, 1.0f + Rf / 150.f, 1.8f + Rf / 150.f, 0.4f, 900.f, F); GolaSfx(F, TEXT("Colpo_Metallo"), Fl, 0.8f, 0.7f);
+		  if (Dp < Rf + 380.f) GmuColpisci(F, P, EGolaAtk::Pesante, D.Mul, Fl, (Pl - Fl).GetSafeNormal2D() * 850.f + FVector(0, 0, 250.f)); Fine(0.8f); }
+		break;
+	case EGmu::Pozze:   // sputa veleno: le pozze restano a terra 6 s e fanno male finché ci stai dentro
+		if (S.Fase == 0) { GmuGuarda(F, Pl, Dt, 10.f); if (S.T <= 0.f) { S.Fase = 1; S.T = 0.f; } break; }
+		{ TArray<FGmuPozza>& Pz = GmuPozze.FindOrAdd(F); const float Ora = F->GetWorld()->GetTimeSeconds();
+		  for (const FVector& Q : S.Punti) { FGmuPozza Nq; Nq.P = Q; Nq.Fine = Ora + 6.f; Pz.Add(Nq); GM->SpawnVFX(TEXT("Cerchio_Runico"), Q, FRotator::ZeroRotator, 1.6f, 1.65f, 6.f, 25.f); GM->SpawnVFX(TEXT("Sfera"), Q + FVector(0, 0, 10.f), FRotator::ZeroRotator, 0.6f, 1.4f, 0.5f); }
+		  GolaSfx(F, TEXT("Fuoco_Freddo"), Fl, 0.8f, 0.6f); Fine(0.6f); }
 		break;
 	case EGmu::Ruggito:   // anello che si allarga dal padrone: si salta dentro rotolando al momento giusto
 		if (S.Fase == 0) { if (S.T <= 0.f) { S.Fase = 1; S.T = 0.45f; S.bColpito = false; GM->SpawnVFX(TEXT("Onda_Urto"), FVector(Fl.X, Fl.Y, Tz), FRotator::ZeroRotator, 0.5f, (Rf + 650.f) / 100.f, 0.45f); GolaSfx(F, TEXT("Ruggito"), Fl, 1.2f, 0.5f); P->Kick(8.f, 0.5f); } break; }
