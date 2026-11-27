@@ -72,14 +72,56 @@ void AGolaCharacter::CicloElemMagia() {
 	for (int32 k = 0; k < GOLA_NELEM; k++) { ElemMagia = (ElemMagia + 1) % GOLA_NELEM; if ((ElemMagia == 5 && bBuono) || (ElemMagia == 4 && !bBuono)) continue; break; }
 	Say(FString::Printf(TEXT("Magia: %s"), FGolaGear::ElemNome(ElemMagia)));
 }
+// ------------------------------------------------------------------ MAGIE ALLA SKYRIM (27 nov)
+// Fuoco e Gelo: GETTO continuo finché tieni il tasto (consuma stamina). Gli altri elementi si CARICANO tenendo premuto (fino a 1 s, danno fino a x2,3)
+// e partono al rilascio: Tuono salta su altri 2 nemici, Vento respinge, Vuoto esplode ad area, Sacro cura, Acqua ed Erba bloccano.
+// Magia in entrambe le mani: il tasto forte piazza una RUNA a terra che esplode quando un nemico ci passa sopra.
+static float GmgCarica = 0.f; static bool GmgGetto = false, GmgTiene = false, GmgForteTiene = false; static double GmgDa = 0.0; static float GmgGettoT = 0.f, GmgOrbT = 0.f;
+struct FGmgRuna { FVector P; double Fine; float Pot; int32 Elem; }; static TArray<FGmgRuna> GmgRune;
+static bool GmgEGetto(int32 E) { return E == 0 || E == 1; }
+void GolaMagiaPremi(AGolaCharacter* P, bool bForte) {
+	if (!P) return; if (bForte) { if (GmgForteTiene) return; GmgForteTiene = true; P->LanciaMagia(true); return; }
+	if (GmgTiene) return; GmgTiene = true; GmgDa = FPlatformTime::Seconds(); GmgCarica = 0.f; GmgGettoT = 0.f; GmgOrbT = 0.f; }
+void GolaMagiaRilascia(AGolaCharacter* P, bool bForte) {
+	if (!P) return; if (bForte) { GmgForteTiene = false; return; }
+	if (!GmgTiene) return; GmgTiene = false;
+	if (GmgEGetto(P->ElemMagia)) return;   // il getto si ferma da solo
+	GmgCarica = FMath::Clamp((float)(FPlatformTime::Seconds() - GmgDa) / 1.0f, 0.f, 1.f); P->LanciaMagia(false); GmgCarica = 0.f; }
+void GolaMagiaTick(AGolaCharacter* P, float Dt) {
+	if (!P) return; AGolaGameMode* G = GM_(P);
+	if (GmgTiene) {
+		if (GmgEGetto(P->ElemMagia)) { GmgGettoT -= Dt; if (GmgGettoT <= 0.f) { GmgGettoT = 0.13f; GmgGetto = true; P->LanciaMagia(false); GmgGetto = false; } }
+		else if (G) { GmgOrbT -= Dt; if (GmgOrbT <= 0.f) { GmgOrbT = 0.12f; const float C = FMath::Clamp((float)(FPlatformTime::Seconds() - GmgDa), 0.f, 1.f);   // sfera che cresce nella mano
+			G->SpawnVFX(TEXT("Sfera"), P->GetActorLocation() + P->GetActorForwardVector() * 55.f + P->GetActorRightVector() * 25.f + FVector(0, 0, 45.f), FRotator::ZeroRotator, 0.08f + 0.22f * C, 0.1f + 0.25f * C, 0.14f, 0.f, P); } } }
+	if (GmgRune.Num() && G) { const double Ora = FPlatformTime::Seconds();
+		for (int32 i = GmgRune.Num() - 1; i >= 0; i--) { FGmgRuna& R = GmgRune[i]; bool bScatta = Ora > R.Fine;
+			if (!bScatta) for (TActorIterator<AGolaFoe> It(P->GetWorld()); It; ++It) if (!It->bDead && It->bHostile && FVector::Dist2D(It->GetActorLocation(), R.P) < 220.f) { bScatta = true; break; }
+			if (!bScatta) continue;
+			GolaVfx_MagiaImpatto(P->GetWorld(), R.P, R.Elem, 380.f); G->SpawnVFX(TEXT("Onda_Urto"), R.P, FRotator::ZeroRotator, 0.4f, 3.8f, 0.45f); GolaSfx(P, TEXT("Esplosione"), R.P, 1.f, 0.9f); P->Kick(8.f, 0.3f);
+			for (TActorIterator<AGolaFoe> It(P->GetWorld()); It; ++It) if (!It->bDead && FVector::Dist2D(It->GetActorLocation(), R.P) < 380.f) { It->Hurt(R.Pot, P); if (!It->bDead) It->Stagger(0.9f); }
+			GmgRune.RemoveAt(i); } }
+}
 void AGolaCharacter::LanciaMagia(bool bForte) {
-	if (MagiaCd > 0.f) return;
+	if (MagiaCd > 0.f && !GmgGetto) return;
 	if (const AGolaGameMode* Gm = GM_(this)) if (Gm->MenuKind > 0 || Gm->InDialogue()) return;
-	const bool bGratis = ModoAtt == MVuoto; const float Costo = bGratis ? 0.f : (bForte ? 22.f : 9.f);
-	if (Stamina < Costo) { Say(TEXT("Troppo stanco per la magia.")); return; }
-	Stamina -= Costo; MagiaCd = bForte ? 1.1f : 0.45f; if (bGratis) AccumulaStato(5, bForte ? 6.f : 3.f);   // modalità Vuoto: gratis, ma sale la disperazione
+	const bool bGratis = ModoAtt == MVuoto; const float Costo = bGratis ? 0.f : (GmgGetto ? 2.6f : bForte ? 22.f : 9.f + 9.f * GmgCarica);
+	if (Stamina < Costo) { if (!GmgGetto) Say(TEXT("Troppo stanco per la magia.")); GmgTiene = false; return; }
+	Stamina -= Costo; if (!GmgGetto) MagiaCd = bForte ? 1.1f : 0.45f; if (bGratis) AccumulaStato(5, GmgGetto ? 0.6f : bForte ? 6.f : 3.f);   // modalità Vuoto: gratis, ma sale la disperazione
 	const FGolaArma* A = ArmaInMano(); const float MagArma = A ? A->Totale().Magia : 0.f;
-	const float Pot = (10.f + Pg.Magia * 0.35f + StatSpirito * 2.5f + MagArma * 0.5f) * (bForte ? 2.2f : 1.f) * (ManoSx == 3 ? 1.35f : 1.f) * (bGratis ? 2.f : 1.f);
+	const float Pot0 = (10.f + Pg.Magia * 0.35f + StatSpirito * 2.5f + MagArma * 0.5f) * (bForte ? 2.2f : 1.f) * (ManoSx == 3 ? 1.35f : 1.f) * (bGratis ? 2.f : 1.f);
+	if (GmgGetto) {   // GETTO: fiamme o gelo in un cono stretto davanti, a raffica
+		const float Pg_ = Pot0 * 0.3f; AGolaGameMode* G = GM_(this);
+		if (G) for (int32 k = 1; k <= 3; k++) G->SpawnVFX(ElemMagia == 0 ? TEXT("Colonna_Fuoco") : TEXT("Colonna_Fuoco_Freddo"), GetActorLocation() + GetActorForwardVector() * (90.f + k * 160.f) + FVector(0, 0, -40.f), FRotator::ZeroRotator, 0.15f + k * 0.06f, 0.3f + k * 0.08f, 0.25f);
+		if (PlayerAnimCur != TEXT("Cast")) PlayerAnim(TEXT("Cast"), false, 0.3f);
+		ElemColpoMagico = ElemMagia; MagiaPotenza = Pg_; bColpoMagico = true;
+		for (AGolaFoe* F : FoesInCone(650.f, 20.f)) { DealDamage(F, Pg_, false); if (ElemMagia == 1 && !F->bDead && FMath::FRand() < 0.15f) F->Stagger(0.3f); }
+		bColpoMagico = false; UsaAbilita(EGolaAbilita::Distruzione, Pg_ / 20.f); return; }
+	if (bForte && ManoSx == 3) {   // RUNA: trappola a terra dove guardi (o sotto il nemico agganciato)
+		FVector Rp = (LockTarget.IsValid() && !LockTarget->bDead) ? LockTarget->GetActorLocation() : GetActorLocation() + FRotator(0, GetControlRotation().Yaw, 0).Vector() * 450.f; Rp.Z = GetActorLocation().Z - 85.f;
+		FGmgRuna R; R.P = Rp; R.Fine = FPlatformTime::Seconds() + 20.0; R.Pot = Pot0 * 1.2f; R.Elem = ElemMagia; GmgRune.Add(R); if (GmgRune.Num() > 3) GmgRune.RemoveAt(0);
+		if (AGolaGameMode* G = GM_(this)) G->SpawnVFX(TEXT("Cerchio_Runico"), Rp, FRotator::ZeroRotator, 2.0f, 2.1f, 20.f, 40.f);
+		PlayerAnim(TEXT("CastAOE"), false, 0.6f); GolaSfx(this, TEXT("Magia"), GetActorLocation(), 0.8f, 0.6f); Say(TEXT("Runa piazzata")); return; }
+	const float Pot = Pot0 * (1.f + 1.3f * GmgCarica);   // carica: fino a x2,3
 	PlayerAnim(bForte ? TEXT("CastAOE") : TEXT("Cast"), false, bForte ? 0.7f : 0.35f); GolaSfx(this, TEXT("Magia"), GetActorLocation(), 0.8f, bForte ? 0.8f : 1.2f);
 	GolaVfx_MagiaLancio(GetWorld(), GetActorLocation() + GetActorForwardVector() * 50.f + FVector(0, 0, 40), GetActorForwardVector(), ElemMagia, bForte);
 	TArray<AGolaFoe*> Bers;
@@ -89,6 +131,14 @@ void AGolaCharacter::LanciaMagia(bool bForte) {
 		if (Best) Bers.Add(Best); }
 	ElemColpoMagico = ElemMagia; MagiaPotenza = Pot; bColpoMagico = true;
 	for (AGolaFoe* F : Bers) DealDamage(F, Pot, false);
+	if (!bForte && Bers.Num()) { AGolaFoe* B0 = Bers[0]; AGolaGameMode* G = GM_(this); const FVector C0 = B0->GetActorLocation();   /* (27 nov) ogni elemento ha il suo carattere */
+		if (ElemMagia == 2) { int32 Nc = 0; for (TActorIterator<AGolaFoe> It(GetWorld()); It && Nc < 2; ++It) if (*It != B0 && !It->bDead && It->bHostile && FVector::Dist(It->GetActorLocation(), C0) < 550.f) {   // TUONO: salta su altri due
+				DealDamage(*It, Pot * 0.6f, false); if (G) G->SpawnVFX(TEXT("Fulmine"), (C0 + It->GetActorLocation()) * 0.5f, (It->GetActorLocation() - C0).Rotation(), 0.6f, 1.0f, 0.2f); Nc++; } }
+		else if (ElemMagia == 3) { if (!B0->bDead && !B0->bBoss) B0->LaunchCharacter((C0 - GetActorLocation()).GetSafeNormal2D() * (700.f + 600.f * GmgCarica) + FVector(0, 0, 250.f), true, true); }   // VENTO: respinge
+		else if (ElemMagia == 5) { for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (*It != B0 && !It->bDead && It->bHostile && FVector::Dist(It->GetActorLocation(), C0) < 260.f + 140.f * GmgCarica) DealDamage(*It, Pot * 0.7f, false); }   // VUOTO: esplode ad area
+		else if (ElemMagia == 4) { HP = FMath::Min(MaxHP, HP + Pot * 0.15f); }   // SACRO: ti cura un poco
+		else if ((ElemMagia == 6 || ElemMagia == 7) && !B0->bDead) B0->Stagger(0.5f + 0.7f * GmgCarica);   // ACQUA / ERBA: lo blocca
+		if (GmgCarica > 0.6f) Kick(6.f + 6.f * GmgCarica, 0.2f); }
 	bColpoMagico = false;
 	UsaAbilita(EGolaAbilita::Distruzione, Pot / 12.f);
 	if (AGolaGameMode* G = GM_(this)) { const FVector To = Bers.Num() && !bForte ? Bers[0]->GetActorLocation() : GetActorLocation() + GetActorForwardVector() * 600.f;

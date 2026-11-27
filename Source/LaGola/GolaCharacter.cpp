@@ -358,8 +358,9 @@ void AGolaCharacter::AttackPressed() {
 		if (auto* GMw = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) { GMw->SpawnVFX(TEXT("Scia"), GetActorLocation(), FRotator(0, (MzDove - GetActorLocation()).Rotation().Yaw, 0), 0.8f, 1.4f, 0.3f); }
 		SetActorLocation(FVector(MzDove.X, MzDove.Y, GetActorLocation().Z), true, nullptr, ETeleportType::TeleportPhysics); SetActorRotation(FRotator(0, MzD.Rotation().Yaw, 0)); LockTarget = MzF;
 		SwingMul = FMath::Max(SwingMul, 2.5f); bCritNext = true; GolaColpoT = -1.f; GolaDopoColpoT = 0.f; GolaCodaL = GolaCodaP = false; AttackCd = 0.f; Say(TEXT("CONTRATTACCO")); }
-	if (ManoSx == 3) { LanciaMagia(false); return; }   // magia in entrambe le mani: R2 lancia, L2 lancia la magia forte
-	if (Cls == EGolaClass::Arciere) { bBowCharging = true; BowCharge = 0; return; }
+	if (ManoSx == 3) { extern void GolaMagiaPremi(AGolaCharacter*, bool); GolaMagiaPremi(this, false); return; }   // magia in entrambe le mani: tieni per caricare (o getto), rilascia per lanciare; L2 runa
+	if (Cls == EGolaClass::Arciere) { bBowCharging = true; BowCharge = 0;   /* (27 nov) tendere in aria o subito dopo una schivata = rallentatore per mirare */
+		if (!GolaRallentatore && (GetCharacterMovement()->IsFalling() || GetWorld()->GetTimeSeconds() - LastRollEnd < 0.6f)) { GolaRallenta(this, 1.3f, 0.3f); Say(TEXT("Mira...")); } return; }
 	if (Cls == EGolaClass::Pistolero) { DoShoot(); return; }
 	// MGR parry: the swing itself IS the parry when timed against an incoming hit (handled in ReceiveHit via AttackT window)
 	if (AGolaChest* Ch = NearChest()) if (Ch->bBig) { Ch->Open(this, 1); return; }
@@ -417,13 +418,13 @@ void AGolaCharacter::ChargedSpin() {
 	int32 N = 0; for (AGolaFoe* F : FoesInCone(330.f, 180.f)) { DealDamage(F, Base * 2.2f, false); if (!F->bDead) F->Stagger(0.6f); N++; }
 	Kick(16.f, 0.25f); Say(N > 0 ? FString::Printf(TEXT("FENDENTE CARICATO — %d colpiti"), N) : TEXT("Fendente caricato"));
 }
-void AGolaCharacter::AttackReleased() {
+void AGolaCharacter::AttackReleased() { { extern void GolaMagiaRilascia(AGolaCharacter*, bool); if (ManoSx == 3) GolaMagiaRilascia(this, false); }
 	MeleeHoldT = -1.f;
 	if (Cls == EGolaClass::Arciere && bBowCharging) { bBowCharging = false; DoShoot(); }
 }
 void AGolaCharacter::BlockPressed() {
-	if (ManoSx == 3) { LanciaMagia(true); return; }
-	if (ManoSx == 2 && !ArmaADueMani() && Cls != EGolaClass::Arciere) { LanciaMagia(false); return; }   // magia nell'altra mano: L2 la lancia
+	if (ManoSx == 3) { extern void GolaMagiaPremi(AGolaCharacter*, bool); GolaMagiaPremi(this, true); return; }
+	if (ManoSx == 2 && !ArmaADueMani() && Cls != EGolaClass::Arciere) { extern void GolaMagiaPremi(AGolaCharacter*, bool); GolaMagiaPremi(this, false); return; }   // magia nell'altra mano: L2 la lancia
 	if (Cls == EGolaClass::Scudiero) { if (bBlocking) return;   // l'input arriva a ogni frame finché tieni premuto: la guardia perfetta vale solo nell'istante in cui alzi lo scudo
 		bBlocking = true; BlockRaisedAt = GetWorld()->GetTimeSeconds(); GetCharacterMovement()->MaxWalkSpeed = 240.f; GolaSfx(this, TEXT("Blocco"), GetActorLocation(), 0.5f, 0.8f);
 		if (auto* GMv = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GMv->SpawnVFX(TEXT("Cupola_Scudo"), GetActorLocation() - FVector(0, 0, 80), FRotator::ZeroRotator, 0.8f, 1.0f, 0.45f, 0.f, this); }
@@ -434,7 +435,7 @@ void AGolaCharacter::BlockPressed() {
 		if (auto* GMq = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) if (GMq->MenuKind > 0 || GMq->InDialogue()) return;
 		GolaPesanteNext = true; AttackPressed(); GolaPesanteNext = false; }
 }
-void AGolaCharacter::BlockReleased() { bBlocking = false; GetCharacterMovement()->MaxWalkSpeed = 520.f; }
+void AGolaCharacter::BlockReleased() { { extern void GolaMagiaRilascia(AGolaCharacter*, bool); if (ManoSx == 3) GolaMagiaRilascia(this, true); else if (ManoSx == 2) GolaMagiaRilascia(this, false); } bBlocking = false; GetCharacterMovement()->MaxWalkSpeed = 520.f; }
 void AGolaCharacter::RollPressed() {
 	if (auto* Gq = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) if (Gq->QteAttivo()) { Gq->QtePremi(1, this); return; }
 	if (auto* GMm = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) if (GMm->MenuKind > 0) return;
@@ -655,7 +656,8 @@ void AGolaCharacter::DoShoot() {
 		if (AActor* T = GMt->Prop(GMt->CubeMesh, From + D * 0.5f, FVector(D.Size() / 100.f, 0.025f, 0.025f), Cls == EGolaClass::Arciere ? FLinearColor(0.9f, 0.85f, 0.6f) : FLinearColor(1.f, 0.7f, 0.25f), false)) { T->SetActorRotation(D.Rotation()); T->SetLifeSpan(Cls == EGolaClass::Arciere ? 0.15f : 0.07f); }
 		TracerCount++; }
 	if (bHitAny)
-		if (AGolaFoe* F = Cast<AGolaFoe>(H.GetActor())) { DealDamage(F, Weapon.Attack * Charge * (1.f + 0.03f * StatDestrezza) * (1.f + 0.08f * (WeaponLevel - 1)), false); if (bFull && HasPerk("punta_pesante")) F->Stagger(1.0f); }
+		if (AGolaFoe* F = Cast<AGolaFoe>(H.GetActor())) { const bool bMzTesta = H.ImpactPoint.Z > F->GetActorLocation().Z + F->GetSimpleCollisionHalfHeight() * 0.45f; if (bMzTesta) { Say(TEXT("COLPO ALLA TESTA")); Kick(6.f, 0.15f); }   /* (27 nov) testa e punti deboli: danno doppio */
+			DealDamage(F, (bMzTesta ? 2.f : 1.f) * Weapon.Attack * Charge * (1.f + 0.03f * StatDestrezza) * (1.f + 0.08f * (WeaponLevel - 1)), false); if (bFull && HasPerk("punta_pesante")) F->Stagger(1.0f); }
 	// freccia a piena carica: trapassa e colpisce anche chi sta dietro (metà danno)
 	if (bFull) { int32 N = 0; AGolaFoe* First = bHitAny ? Cast<AGolaFoe>(H.GetActor()) : nullptr; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) { AGolaFoe* F2 = *It; if (F2 == First || F2->bDead || N >= 3) continue; const FVector Pt = FMath::ClosestPointOnSegment(F2->GetActorLocation(), S, E); if (FVector::Dist(Pt, F2->GetActorLocation()) < F2->GetSimpleCollisionRadius() + 40.f && FVector::Dist(S, Pt) > 150.f) { DealDamage(F2, Weapon.Attack * Charge * 0.5f, false); N++; } } if (N > 0) Say(FString::Printf(TEXT("Freccia trapassante: +%d"), N)); }
 	if (bFull && HasPerk("pioggia")) for (AGolaFoe* F : FoesInCone(1800.f, 25.f)) { if (H.GetActor() != F) DealDamage(F, Weapon.Attack * Charge * 0.6f, false); }
@@ -980,7 +982,7 @@ void AGolaCharacter::VuotoTick(float Dt) {
 
 bool GolaVistaAttiva();   /* GolaHUD.cpp: menu PERSONAGGIO aperto */
 void GolaArmaVfxTick(AGolaCharacter* P, float Dt);   /* GolaArmaVfx.cpp: elemento sulla lama e scia dei fendenti */
-void AGolaCharacter::Tick(float Dt) { GOLA_PROF("Personaggio"); GolaArmaVfxTick(this, Dt); { extern void GolaArenaTick(AGolaCharacter*, float); GolaArenaTick(this, Dt); extern void GolaMusicaTick(AGolaCharacter*, float); GolaMusicaTick(this, Dt); }   /* (27 nov) arena dei padroni (GolaArena.cpp) */ { extern void GolaOsservatoreTick(UWorld*, APlayerController*, float); static float MzOssT = 0.f; MzOssT += Dt; GolaOsservatoreTick(GetWorld(), Cast<APlayerController>(GetController()), MzOssT); }   /* (20 nov) scatti e popping: Saved/osservatore.txt */
+void AGolaCharacter::Tick(float Dt) { GOLA_PROF("Personaggio"); GolaArmaVfxTick(this, Dt); { extern void GolaArenaTick(AGolaCharacter*, float); GolaArenaTick(this, Dt); extern void GolaMusicaTick(AGolaCharacter*, float); GolaMusicaTick(this, Dt); extern void GolaMagiaTick(AGolaCharacter*, float); GolaMagiaTick(this, Dt); }   /* (27 nov) arena dei padroni (GolaArena.cpp) */ { extern void GolaOsservatoreTick(UWorld*, APlayerController*, float); static float MzOssT = 0.f; MzOssT += Dt; GolaOsservatoreTick(GetWorld(), Cast<APlayerController>(GetController()), MzOssT); }   /* (20 nov) scatti e popping: Saved/osservatore.txt */
 	Super::Tick(Dt);
 	UpdatePlayerAnim(Dt); AuraTick(Dt); AdeguaStileAllArma(); StatiTick(Dt); GolaEbbrezzaTick(this);
 	GolaFameTick(this, Dt);   /* (19 nov) la Fame si spegne se non attacchi */
@@ -1037,6 +1039,8 @@ void AGolaCharacter::Tick(float Dt) { GOLA_PROF("Personaggio"); GolaArmaVfxTick(
 	if (ReloadT > 0) { ReloadT -= Dt; if (ReloadT <= 0) Ammo = MaxAmmo; }
 	ModoTick(Dt);
 	if (bBowCharging) BowCharge += Dt;
+	if (Cls == EGolaClass::Arciere && Cam) { static float MzFovBase = -1.f; if (MzFovBase < 0.f) MzFovBase = Cam->FieldOfView;   /* (27 nov) tendendo l arco la camera stringe: si mira */
+		const float MzFv = bBowCharging ? MzFovBase - 24.f * FMath::Clamp(BowCharge / 1.5f, 0.f, 1.f) : MzFovBase; if (!FMath::IsNearlyEqual(Cam->FieldOfView, MzFv, 0.05f)) Cam->SetFieldOfView(FMath::FInterpTo(Cam->FieldOfView, MzFv, Dt, 8.f)); }
 	const float Regen = (bBlocking ? 6.f : 18.f) * (Vuoto >= 50 ? 0.6f : 1.f) * (1.f + 0.03f * StatStamina) * (HasPerk("fiato_lungo") ? 1.3f : 1.f);
 	Stamina = FMath::Min(MaxStamina, Stamina + Regen * Dt);
 	{ // (13 nov) CORSA: tieni premuto Ctrl, oppure tieni premuto Spazio / B dopo la schivata. Consuma stamina; a secco ti fermi finché non riprendi fiato.
