@@ -253,3 +253,8 @@ Parla sempre **italiano**. Brendon fa il tester e dà review; il codice lo scriv
 - **Collaudo**: salvava una foto a fotogramma (2 fps): ora una ogni 2 s; usa `-novideo` (`Tools/giro_notte.sh`, ~42 min). 134/136.
 - **Trappole**: i comandi bash da più di 10 minuti passano in sottofondo e quello dopo parte subito → due Unreal insieme: metti tutto in UN giro (`pg_giro.sh`, `giro_notte.sh`). `pkill`/filtri su "misura_avvio" uccidono anche il proprio comando. Perl `s{}{}` con graffe non bilanciate rovina i file: usa sed o script piccoli.
 - Spazio D: elenco in `Saved/spazio_d.txt`; recuperabili col suo ok VaultCache 37, Trellis2 33, Progetti 22, ComfyUI 16 GB.
+
+## Notte 26→27 nov (Claude Code) — RAM piena tutta la notte, solo lavoro su testo
+- Chrome aperto tutta la notte (63 processi, memoria impegnata 28-30 GB su 33): il sistema di permessi NON lascia chiudere Chrome da script. **Niente compilazione con la memoria impegnata oltre ~27 GB**: si rischia di bloccare il PC.
+- Stanze: `Tools/valida_stanze.pl` (controllo), `Tools/ripara_stanze.pl` (SOLO per i catalogo_*: sulle sezioni a mano mura gli arredi voluti). Corrette l uscita del Mare chiusa nel cranio, il ponte sul crepaccio, il porto e 15 stanze del catalogo delle Cripte.
+- 30 stanze a mano nuove (`Content_Raw/Dati/mano_<bioma>.txt`, tutti i biomi). `GolaSezioni.cpp` le legge e le preferisce (bonus +2): **DA COMPILARE**, insieme alla copia di sicurezza dei salvataggi e allo slot di prova (`GolaGameMode.cpp`, 25 nov). Resoconto in `Docs/RESOCONTO_NOTTE_27_NOV.md`.
