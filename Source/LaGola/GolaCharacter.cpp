@@ -399,6 +399,7 @@ void AGolaCharacter::AttackPressed() {
 		if (GolaColpoIstant) { GolaColpoT = -1.f; GolaScattoResto = 0.f; GolaInColpo = true; DoSwing(); GolaInColpo = false; GolaDopoColpoT = 0.f; }
 		return; }
 	if (GolaColpoT > 0.f || GolaDopoColpoT > 0.f) { GolaCodaL = true; GolaCodaP = false; return; }
+	{ static float GStamLeggero = 6.f; static FAutoConsoleVariableRef CVarStL(TEXT("gola.StaminaLeggero"), GStamLeggero, TEXT("Stamina di un colpo leggero")); if (!bGodMode) { if (Stamina < GStamLeggero) { Say(TEXT("Troppo stanco: fermati un attimo.")); return; } Stamina -= GStamLeggero; } }   /* (27 nov) difficolta: niente colpi infiniti */
 	if (AttackCd > 0.2f && Combo >= 3) return;   /* (27 nov) il 4° colpo in coda parte a fine recupero (0,3 s): prima il blocco lo perdeva */
 	{ const float Now = GetWorld()->GetTimeSeconds(); SwingGap = Now - LastSwingAt; LastSwingAt = Now;
 	  if (Now - GolaSeqT > 1.1f) GolaSeq.Empty(); GolaSeq += TEXT("L"); GolaSeqT = Now; if (GolaSeq.Len() > 4) GolaSeq = GolaSeq.Right(4); GolaTipoMemo = 0; GolaSwingTipo = 0; }
