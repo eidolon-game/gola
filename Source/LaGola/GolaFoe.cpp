@@ -20,6 +20,7 @@
 #include "GolaAudio.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "Misc/PackageName.h"
 // LE CARICHE (18 nov) — Brendon: "se i mostri caricano potrebbero schiantarsi su muri, colonne, ostacoli"; "i boss non andranno mai nel vuoto, non si
 // metterebbero mai a caricarmi se c'è un dirupo nell'area". La carica ora è uno slancio che dura ~0,8 s: colpisce il giocatore se gli passa addosso;
 // se sbatte contro un ostacolo il mostro si schianta (barcolla, si ferisce, perde postura). Prima di caricare si controlla che sulla linea (e 4 m oltre)
@@ -289,12 +290,25 @@ void AGolaFoe::PlayAnim(const FString& Act, bool bLoop, float Lock, float Strike
 		const float Rate = FMath::Clamp(S->GetPlayLength() * Frac / StrikeIn, 0.35f, 2.5f); GetMesh()->SetPlayRate(Rate); AnimLock = FMath::Max(Lock, StrikeIn + 0.25f); }
 	else GetMesh()->SetPlayRate(1.f);
 }
+/* (27 nov) ogni attacco la sua clip: i modelli hanno Attack, Attack1, Attack2, Attack3, Special, Roar, Hit, ma si usavano solo Attack e Attack2.
+   Ruolo -> clip con controllo che esista (il modello si cambia senza toccare la logica: Docs/COMBATTIMENTO_NUOVO.md). */
+static bool GfClipEsiste(const AGolaFoe* F, const TCHAR* Act) {
+	static TMap<FString, bool> MzC; const FString K = F->CreatureRoot + TEXT("/") + F->CreatureAsset + TEXT("/") + Act;
+	if (const bool* B = MzC.Find(K)) return *B;
+	const bool bOk = FPackageName::DoesPackageExist(FString::Printf(TEXT("%s/%s/A_%s_%s"), *F->CreatureRoot, *F->CreatureAsset, *F->CreatureAsset, Act)); MzC.Add(K, bOk); return bOk; }
+static const TCHAR* GfClipAttacco(const AGolaFoe* F, int32 Atk, bool bHeavy) {
+	const bool bGrande = F->Def.Attacks.IsValidIndex(Atk) && (F->Def.Attacks[Atk].Kind == EGolaAtk::Imparabile || F->Def.Attacks[Atk].Kind == EGolaAtk::Onda);
+	if (bGrande && GfClipEsiste(F, TEXT("Special"))) return TEXT("Special");
+	static const TCHAR* MzN[4] = { TEXT("Attack"), TEXT("Attack1"), TEXT("Attack2"), TEXT("Attack3") };
+	const int32 MzS = bHeavy ? 2 : 0; for (int32 i = 0; i < 4; i++) { const TCHAR* C = MzN[(MzS + FMath::Max(0, Atk) + i) % 4]; if (GfClipEsiste(F, C)) return C; }
+	return bHeavy ? TEXT("Attack2") : TEXT("Attack"); }
+const TCHAR* GolaFoeClipFerita(const AGolaFoe* F) { return (FMath::FRand() < 0.5f && GfClipEsiste(F, TEXT("Hit"))) ? TEXT("Hit") : TEXT("Hurt"); }
 void AGolaFoe::UpdateAnim(float Dt) {
 	if (!bRigged) return;
 	AnimLock = FMath::Max(0.f, AnimLock - Dt);
 	if (bDead) { if (CurAnim != TEXT("Death")) PlayAnim(TEXT("Death"), false, 99.f); return; }
-	if (StaggerT > 0) { if (CurAnim != TEXT("Hurt")) PlayAnim(TEXT("Hurt"), false, 0.4f); return; }
-	if (Windup > 0 && CurAtk >= 0 && CurAnim != TEXT("Attack") && CurAnim != TEXT("Attack2")) { const bool bHeavy = Def.Attacks.IsValidIndex(CurAtk) && Def.Attacks[CurAtk].Kind != EGolaAtk::Normale; PlayAnim(bHeavy ? TEXT("Attack2") : TEXT("Attack"), false, 0.9f, Windup); if (bHeavy && (bBoss || bMini || Def.Scale > 1.5f)) GolaSfx(this, TEXT("Ruggito"), GetActorLocation(), bBoss ? 1.1f : 0.7f, bBoss ? 0.8f : 1.f); return; }
+	if (StaggerT > 0) { if (CurAnim != TEXT("Hurt") && CurAnim != TEXT("Hit")) PlayAnim(GolaFoeClipFerita(this), false, 0.4f); return; }
+	if (Windup > 0 && CurAtk >= 0 && !CurAnim.StartsWith(TEXT("Attack")) && CurAnim != TEXT("Special")) { const bool bHeavy = Def.Attacks.IsValidIndex(CurAtk) && Def.Attacks[CurAtk].Kind != EGolaAtk::Normale; PlayAnim(GfClipAttacco(this, CurAtk, bHeavy), false, 0.9f, Windup); if (bHeavy && (bBoss || bMini || Def.Scale > 1.5f)) GolaSfx(this, TEXT("Ruggito"), GetActorLocation(), bBoss ? 1.1f : 0.7f, bBoss ? 0.8f : 1.f); return; }
 	const float Spd = GetVelocity().Size2D();
 	{ const float Corsa = FMath::Max(300.f, Def.Speed * 0.95f);   /* (13 nov) andature: la corsa parte quando va davvero di corsa (relativa alla sua velocità), e il passo segue la velocità */
 	  PlayAnim(Spd > Corsa ? TEXT("Run") : Spd > 15.f ? TEXT("Walk") : TEXT("Idle"), true);
@@ -423,7 +437,7 @@ void AGolaFoe::Hurt(float Dmg, AGolaCharacter* By) {
 	if (bPhantom) { bDead = true; Destroy(); return; } // hallucination vanishes
 	if (ExhaustT > 0.f) Dmg *= 1.5f;   // boss esausto: la finestra per punirlo
 	if (bInEvoluzione) return;   // durante la cutscene di evoluzione non si tocca
-	HP -= Dmg; VoiceT = FMath::Min(VoiceT, 1.5f); if (HP > 0) PlayAnim(TEXT("Hurt"), false, 0.35f);
+	HP -= Dmg; VoiceT = FMath::Min(VoiceT, 1.5f); if (HP > 0) PlayAnim(GolaFoeClipFerita(this), false, 0.35f);
 	if (bBoss && BrainIdx >= 0) if (AGolaGameMode* GMb = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) {   // FASI DEI PADRONI: 2 barre
 		if (Barra == 1 && HP <= 0.f && GMb->BossFineBarra(this)) return;   /* fine della prima barra: con un evoluzione cutscene e fase 2, altrimenti muore (13 nov) */
 		if (Barra == 2 && !bMetaFatta && HP > 0.f && HP <= MaxHP * 0.5f) { bMetaFatta = true; GMb->BossMetaBarra(this); } }   // metà della seconda: la fase 3
