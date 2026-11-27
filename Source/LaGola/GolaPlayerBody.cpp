@@ -24,6 +24,7 @@ float GolaRollDurata(); bool GolaStaCorrendo();   /* GolaCharacter.cpp */
 #include "GroomComponent.h"
 #include "GroomAsset.h"
 #include "GroomBindingAsset.h"
+#include "Misc/PackageName.h"
 
 // nel gioco lanciato dall'editor le animazioni si comprimono in background: usarne una a metà compressione faceva crashare (8 nov)
 static bool GolaAnimPronta_Body(UAnimSequence* S) {
@@ -284,6 +285,9 @@ void AGolaCharacter::ApplyIris() {
 	}
 }
 
+/* (27 nov) la clip di Aurora se esiste (gola_aurora_rt.py le crea come A_Gola_Corpo_Aur_*), altrimenti quella vecchia; la risposta si ricorda */
+static const TCHAR* GpbAur(const TCHAR* Aur, const TCHAR* Vecchia) { static TMap<FString, bool> MzC; const FString K(Aur); if (const bool* B = MzC.Find(K)) return *B ? Aur : Vecchia;
+	const bool bOk = FPackageName::DoesPackageExist(FString::Printf(TEXT("/Game/LaGola/Creatures/Gola_Corpo/A_Gola_Corpo_%s"), Aur)); MzC.Add(K, bOk); return bOk ? Aur : Vecchia; }
 void AGolaCharacter::PlayerAnim(const TCHAR* Act, bool bLoop, float Lock) {
 	if (!bGolaBody) return;
 	if (PlayerAnimCur == Act && bLoop) return;
@@ -303,12 +307,14 @@ void AGolaCharacter::UpdatePlayerAnim(float Dt) {
 	PlayerAnimLock = FMath::Max(0.f, PlayerAnimLock - Dt);
 	if (WeaponMesh) { const FRotator WR(GArmaP, GArmaY, GArmaR); if (!WeaponMesh->GetRelativeRotation().Equals(WR, 0.01f)) WeaponMesh->SetRelativeRotation(WR); const FVector WL(GArmaX, 0.f, GArmaZ); if (!WeaponMesh->GetRelativeLocation().Equals(WL, 0.01f)) WeaponMesh->SetRelativeLocation(WL); }
 	if (HP <= 0.f) { if (PlayerAnimCur != TEXT("Death")) PlayerAnim(TEXT("Death"), false, 99.f); return; }
-	if (bRolling) { const float RD = GolaRollDurata(); const TCHAR* RA = RD < 0.f ? TEXT("Walk") : TEXT("Dodge");   /* passo indietro: camminata all'indietro veloce, non una capriola al contrario */
-		if (PlayerAnimCur != RA) { PlayerAnim(RA, RD < 0.f, FMath::Abs(RD)); { const float Len = GolaAnimLunghezza(GetMesh()); if (Len > 0.05f) GolaAnimRate(GetMesh(), RD < 0.f ? -2.2f : Len / RD); } } if (RD < 0.f) GolaAnimRate(GetMesh(), -2.2f); return; }   /* (13 nov) la capriola dura quanto il movimento */
-	if (bStaggered) { if (PlayerAnimCur != TEXT("Hurt")) PlayerAnim(TEXT("Hurt"), false, 0.35f); return; }
-	if (bAttacking && Combo != LastCombo) { LastCombo = Combo;   /* (27 nov) "attacca sempre uguale": la catena leggera usa i 3 colpi Mixamo nuovi (Leggero1-3) e chiude con l'Attack3; prima giravano solo i vecchi Attack/Attack2/Attack3 */
-		static const TCHAR* A[] = { TEXT("Attack3"), TEXT("Leggero1"), TEXT("Leggero2"), TEXT("Leggero3") }; extern float GolaDurataLeggero();
-		const float MzDur = GolaDurataLeggero() * (Combo == 0 ? 1.25f : 1.f); PlayerAnim(A[FMath::Abs(Combo) % 4], false, MzDur);
+	if (bRolling) { const float RD = GolaRollDurata(); const TCHAR* RA = RD < 0.f ? GpbAur(TEXT("Aur_Ability_RMB_Bwd"), TEXT("Walk")) : GpbAur(TEXT("Aur_Ability_RMB_Fwd"), TEXT("Dodge"));   /* passo indietro: scatto indietro di Aurora (27 nov), altrimenti camminata all'indietro veloce */
+		const bool bMzVecchio = RD < 0.f && FCString::Strcmp(RA, TEXT("Walk")) == 0;
+		if (PlayerAnimCur != RA) { PlayerAnim(RA, bMzVecchio, FMath::Abs(RD)); { const float Len = GolaAnimLunghezza(GetMesh()); if (Len > 0.05f) GolaAnimRate(GetMesh(), bMzVecchio ? -2.2f : Len / FMath::Abs(RD)); } } if (bMzVecchio) GolaAnimRate(GetMesh(), -2.2f); return; }   /* (13 nov) la capriola dura quanto il movimento */
+	if (bStaggered) { const TCHAR* MzH = GpbAur(TEXT("Aur_HitReact_Front"), TEXT("Hurt")); if (PlayerAnimCur != MzH) PlayerAnim(MzH, false, 0.35f); return; }
+	if (bAttacking && Combo != LastCombo) { LastCombo = Combo;   /* (27 nov) "attacca sempre uguale": catena di 4 colpi diversi; le clip di Aurora (gola_aurora_rt.py) se ci sono, altrimenti Leggero1-3 Mixamo */
+		static const TCHAR* A[] = { TEXT("Attack3"), TEXT("Leggero1"), TEXT("Leggero2"), TEXT("Leggero3") };
+		static const TCHAR* Au[] = { TEXT("Aur_Primary_Attack_Slow_B"), TEXT("Aur_Primary_Attack_A"), TEXT("Aur_Primary_Attack_B"), TEXT("Aur_Primary_Attack_C") }; extern float GolaDurataLeggero();
+		const int32 MzI = FMath::Abs(Combo) % 4; const float MzDur = GolaDurataLeggero() * (Combo == 0 ? 1.25f : 1.f); PlayerAnim(GpbAur(Au[MzI], A[MzI]), false, MzDur);
 		{ const float MzLen = GolaAnimLunghezza(GetMesh()); if (MzLen > 0.05f) GolaAnimRate(GetMesh(), FMath::Clamp(MzLen / MzDur, 0.6f, 2.6f)); } return; }
 	if (!bAttacking) LastCombo = -1;
 	if (bBlocking) { PlayerAnim(TEXT("Block"), true); return; }

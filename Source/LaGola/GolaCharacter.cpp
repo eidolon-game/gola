@@ -364,7 +364,7 @@ void AGolaCharacter::AttackPressed() {
 		if (GetCharacterMovement()->IsFalling()) { FHitResult Hg; FCollisionQueryParams Qg; Qg.AddIgnoredActor(this);
 			const bool bAlto = !GetWorld()->LineTraceSingleByChannel(Hg, GetActorLocation(), GetActorLocation() - FVector(0, 0, 260.f), ECC_WorldStatic, Qg);
 			if (bAlto) { GolaPicchiata = true; GolaPicchiataT = 2.f; GolaTipoMemo = 8; LaunchCharacter(GetActorForwardVector() * 250.f + FVector(0, 0, -2400.f), true, true);
-				bAttacking = true; AttackT = 0.f; AttackCd = 0.8f; PlayerAnimLock = 0.f; PlayerAnim(GolaAnimOVecchia(TEXT("Picchiata")), false, 0.6f); LastCombo = 0; Say(TEXT("Picchiata")); GolaSeq.Empty(); return; } }
+				bAttacking = true; AttackT = 0.f; AttackCd = 0.8f; PlayerAnimLock = 0.f; PlayerAnim(FCString::Strcmp(GolaAnimOVecchia(TEXT("Aur_Melee_Attack_Air")), TEXT("Attack3")) != 0 ? TEXT("Aur_Melee_Attack_Air") : GolaAnimOVecchia(TEXT("Picchiata")), false, 0.6f); LastCombo = 0; Say(TEXT("Picchiata")); GolaSeq.Empty(); return; } }
 		int32 Tp = 1; const TCHAR* Nome = nullptr;
 		if (Ora - LastRollEnd < 0.35f || GolaCodaPesante) { Tp = 6; Nome = TEXT("Affondo pesante"); LastRollEnd = -10.f; GolaCodaPesante = false;
 			LaunchCharacter(GetActorForwardVector() * 950.f + FVector(0, 0, 40), true, false); }
@@ -378,7 +378,9 @@ void AGolaCharacter::AttackPressed() {
 		GolaSwingTipo = Tp; GolaTipoMemo = Tp;
 		bAttacking = true; AttackT = 0.f; AttackCd = Tp == 5 ? 0.9f : 0.75f; Combo = 0;   // Combo 0 = colpo pesante per animazione e spinta
 		{ static const TCHAR* MzAn[8] = { TEXT("Attack3"), TEXT("Pesante"), TEXT("Squarcio"), TEXT("Rintocco"), TEXT("Spezzaguardia"), TEXT("Mietitura"), TEXT("AffondoPesante"), TEXT("Spallata") };   /* animazioni Mixamo riadattate (Tools/Blender/mixamo_retarget.py) */
-		  PlayerAnimLock = 0.f; PlayerAnim(GolaAnimOVecchia(MzAn[FMath::Clamp(Tp, 0, 7)]), false, Tp == 5 ? 0.7f : 0.55f); LastCombo = 0;
+		  PlayerAnimLock = 0.f; { static const TCHAR* MzAu[8] = { nullptr, TEXT("Aur_Primary_Attack_Slow_A"), nullptr, TEXT("Aur_Primary_Attack_Slow_D"), TEXT("Aur_Primary_Attack_Slow_C"), nullptr, TEXT("Aur_Primary_Attack_Slow_B"), nullptr };   /* (27 nov) colpi pesanti di Aurora dove ci sono */
+		    const int32 MzT = FMath::Clamp(Tp, 0, 7); const TCHAR* MzSc = MzAu[MzT] && FCString::Strcmp(GolaAnimOVecchia(MzAu[MzT]), TEXT("Attack3")) != 0 ? MzAu[MzT] : GolaAnimOVecchia(MzAn[MzT]);
+		    PlayerAnim(MzSc, false, Tp == 5 ? 0.7f : 0.55f); LastCombo = 0; }
 		  { const float MzLen = GolaAnimLunghezza(GetMesh()); const float MzVoluta = Tp == 5 ? 0.95f : 0.8f; if (MzLen > MzVoluta) GolaAnimRate(GetMesh(), FMath::Min(MzLen / MzVoluta, 2.8f)); PlayerAnimLock = MzVoluta; } }   /* le animazioni Mixamo sono lunghe: si accelerano per stare nel colpo */
 		if (Nome) Say(Nome);
 		GolaColpoInizia(this, true); MeleeHoldT = -1.f;   /* (27 nov) il danno parte alla fine della carica (Tick) */
