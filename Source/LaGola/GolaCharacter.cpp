@@ -255,6 +255,10 @@ static void GolaColpoTick(AGolaCharacter* P, float Dt) {   /* rotazione morbida 
 	if (GolaScattoResto > 0.f) { const float Mp = FMath::Min(GolaScattoResto, GolaScattoVel * Dt); GolaScattoResto -= Mp; FHitResult Hs; P->AddActorWorldOffset(GolaScattoDir * Mp, true, &Hs); if (Hs.bBlockingHit) GolaScattoResto = 0.f; } }
 static void GolaColpoAnnulla() { GolaColpoT = -1.f; GolaDopoColpoT = 0.f; GolaScattoResto = 0.f; GolaCodaL = GolaCodaP = false; }
 float GolaFermoGiocatore() { return GHitStopG; }
+static bool GolaRallentatore = false; static double GolaContrattaccoFino = 0.0; static TWeakObjectPtr<AGolaFoe> GolaContrattaccoSu;   /* (27 nov) schivata/parata perfetta: rallentatore e contrattacco */
+static void GolaRallenta(AGolaCharacter* P, float SecReali, float Scala) {   /* il mondo rallenta, tu no (Stellar Blade / Bayonetta) */
+	GolaRallentatore = true; UGameplayStatics::SetGlobalTimeDilation(P, Scala); P->CustomTimeDilation = 1.f / Scala; TWeakObjectPtr<AGolaCharacter> WP = P; FTimerHandle Th;
+	P->GetWorldTimerManager().SetTimer(Th, [WP]() { GolaRallentatore = false; if (WP.IsValid()) { UGameplayStatics::SetGlobalTimeDilation(WP.Get(), 1.f); WP->CustomTimeDilation = 1.f; } }, SecReali * Scala, false); }
 static bool GolaColpoIstant = false; void GolaColpoIstantaneo(bool b) { GolaColpoIstant = b; }   /* collaudo: tanti tasti nello stesso fotogramma, il colpo parte subito come prima */
 
 // ---------------- Input handlers ----------------
@@ -348,6 +352,12 @@ void AGolaCharacter::AttackPressed() {
 	if (auto* GMm = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) if (GMm->MenuKind > 0) return;
 	if (auto* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) if (GM->InDialogue()) { const int32 N = GM->CurDlg.Nodes[GM->DlgNode].Choices.Num(); GM->Choose(N > 0 ? FMath::Clamp(DlgSel, 0, N - 1) : 0); DlgSel = 0; return; }
 	if (bMounted) { Say(TEXT("Smonta per combattere (E alla stalla o premi 1)")); return; }
+	if (FPlatformTime::Seconds() < GolaContrattaccoFino && GolaContrattaccoSu.IsValid() && !GolaContrattaccoSu->bDead && Cls != EGolaClass::Arciere && Cls != EGolaClass::Pistolero) {   /* (27 nov) CONTRATTACCO: scatto alle sue spalle e colpo critico */
+		AGolaFoe* MzF = GolaContrattaccoSu.Get(); GolaContrattaccoFino = 0.0; GolaContrattaccoSu = nullptr;
+		const FVector MzD = MzF->GetActorForwardVector().GetSafeNormal2D(); const FVector MzDove = MzF->GetActorLocation() - MzD * (MzF->GetSimpleCollisionRadius() + 110.f);
+		if (auto* GMw = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) { GMw->SpawnVFX(TEXT("Scia"), GetActorLocation(), FRotator(0, (MzDove - GetActorLocation()).Rotation().Yaw, 0), 0.8f, 1.4f, 0.3f); }
+		SetActorLocation(FVector(MzDove.X, MzDove.Y, GetActorLocation().Z), true, nullptr, ETeleportType::TeleportPhysics); SetActorRotation(FRotator(0, MzD.Rotation().Yaw, 0)); LockTarget = MzF;
+		SwingMul = FMath::Max(SwingMul, 2.5f); bCritNext = true; GolaColpoT = -1.f; GolaDopoColpoT = 0.f; GolaCodaL = GolaCodaP = false; AttackCd = 0.f; Say(TEXT("CONTRATTACCO")); }
 	if (ManoSx == 3) { LanciaMagia(false); return; }   // magia in entrambe le mani: R2 lancia, L2 lancia la magia forte
 	if (Cls == EGolaClass::Arciere) { bBowCharging = true; BowCharge = 0; return; }
 	if (Cls == EGolaClass::Pistolero) { DoShoot(); return; }
@@ -740,7 +750,7 @@ void AGolaCharacter::DealDamage(AGolaFoe* F, float Dmg, bool bPerfect) {
 	Kick(F->bDead ? 11.f : bPerfect ? 14.f : Combo == 0 ? 8.f : 4.f, F->bDead ? 0.2f : 0.12f);
 	// "peso" del colpo: il mostro si blocca per un istante quando lo prendi (hit-stop), così il colpo si sente
 	{ extern float GolaFermoGiocatore(); const float MzFg = GolaFermoGiocatore() * (Combo == 0 ? 1.6f : 1.f) * (F->bDead ? 1.4f : 1.f);   /* (27 nov) FERMO anche del giocatore (Wukong: entrambi fermi ~0,1 s); conserva la dilatazione delle modalità */
-	  if (GolaInColpo && MzFg > 0.f && CustomTimeDilation > 0.2f) { const float MzPrima = CustomTimeDilation; CustomTimeDilation = MzPrima * 0.04f; TWeakObjectPtr<AGolaCharacter> WP = this; FTimerHandle Thp;
+	  if (GolaInColpo && !GolaRallentatore && MzFg > 0.f && CustomTimeDilation > 0.2f) { const float MzPrima = CustomTimeDilation; CustomTimeDilation = MzPrima * 0.04f; TWeakObjectPtr<AGolaCharacter> WP = this; FTimerHandle Thp;
 		GetWorldTimerManager().SetTimer(Thp, [WP, MzPrima]() { if (WP.IsValid() && WP->CustomTimeDilation < MzPrima * 0.1f) WP->CustomTimeDilation = MzPrima; }, MzFg, false); } }
 	if (!F->bDead) { F->CustomTimeDilation = 0.05f; TWeakObjectPtr<AGolaFoe> WF = F; FTimerHandle Th; GetWorldTimerManager().SetTimer(Th, [WF]() { if (WF.IsValid()) WF->CustomTimeDilation = 1.f; }, Combo == 0 ? 0.12f : 0.07f, false); }   /* (19 nov) i colpi pesanti si fermano di più */
 	Pops.Add({ F->GetActorLocation() + FVector(FMath::FRandRange(-30.f, 30.f), FMath::FRandRange(-30.f, 30.f), 110.f * F->GetActorScale3D().Z), Dmg, (float)GetWorld()->GetTimeSeconds(), false }); Pops.Last().Elem = PopElem; Pops.Last().bCrit = bPopCrit; PopElem = -1; bPopCrit = false; if (Pops.Num() > 24) Pops.RemoveAt(0);
@@ -811,12 +821,12 @@ void AGolaCharacter::OnKilledFoe(AGolaFoe* F) {
 // ---------------- Being hit: MGR parry / shield / roll ----------------
 bool AGolaCharacter::TryParry(AGolaFoe* From, const FGolaAttackDef& Atk, const FVector& FromLoc, bool& bPerfect) {
 	bPerfect = false;
-	if (Cls != EGolaClass::Spadaccino || !Atk.Parryable()) return false;
+	if (Cls == EGolaClass::Arciere || Cls == EGolaClass::Pistolero || !Atk.Parryable()) return false;   /* (27 nov) parata alla Raiden con ogni arma da mischia, non solo lo Spadaccino */
 	// MGR rule: must be pushing a direction toward the attacker (within 75°) AND have pressed attack recently (window 0.30s, perfect <=0.10s)
-	if (MoveInput.IsNearlyZero()) return false;
-	const FVector Want = FRotator(0, GetControlRotation().Yaw, 0).RotateVector(FVector(MoveInput.Y, MoveInput.X, 0)).GetSafeNormal();
-	FVector ToFoe = FromLoc - GetActorLocation(); ToFoe.Z = 0; ToFoe.Normalize();
-	if (FVector::DotProduct(Want, ToFoe) < FMath::Cos(FMath::DegreesToRadians(75.f))) return false;
+	if (MoveInput.IsNearlyZero()) { FVector MzTf = FromLoc - GetActorLocation(); MzTf.Z = 0; if (FVector::DotProduct(GetActorForwardVector(), MzTf.GetSafeNormal()) < 0.5f) return false; }   /* senza direzione vale se lo stai guardando */
+	else { const FVector Want = FRotator(0, GetControlRotation().Yaw, 0).RotateVector(FVector(MoveInput.Y, MoveInput.X, 0)).GetSafeNormal();
+		FVector ToFoe = FromLoc - GetActorLocation(); ToFoe.Z = 0; ToFoe.Normalize();
+		if (FVector::DotProduct(Want, ToFoe) < FMath::Cos(FMath::DegreesToRadians(75.f))) return false; }
 	const float Win = HasPerk("occhio_freddo") ? 0.45f : 0.30f, PWin = HasPerk("occhio_freddo") ? 0.15f : 0.10f;
 	if (!bAttacking || AttackT > Win) return false;
 	if (SwingGap < 0.5f) return false;   // martellare l'attacco non para: la parata vuole un colpo singolo a tempo
@@ -825,8 +835,10 @@ bool AGolaCharacter::TryParry(AGolaFoe* From, const FGolaAttackDef& Atk, const F
 }
 void AGolaCharacter::Riposte(AGolaFoe* F) {
 	const bool bTempo = HasPerk("tempo_lento"); if (bTempo) Stamina = MaxStamina;
-	UGameplayStatics::SetGlobalTimeDilation(this, 0.25f);
-	FTimerHandle T; GetWorldTimerManager().SetTimer(T, [this]{ UGameplayStatics::SetGlobalTimeDilation(this, 1.f); }, bTempo ? 0.4f : 0.18f, false);
+	/* (27 nov) parata perfetta alla Raiden: lampo, rallentatore lungo, scossa forte, il prossimo colpo è critico e ti porta addosso a lui */
+	if (!GolaRallentatore) GolaRallenta(this, bTempo ? 0.9f : 0.6f, 0.2f); bCritNext = true; GolaContrattaccoFino = FPlatformTime::Seconds() + 1.0; GolaContrattaccoSu = F;
+	Kick(16.f, 0.3f); GolaSfx(this, TEXT("Colpo_Metallo"), GetActorLocation(), 1.4f, 1.3f); GolaSfx2D(this, TEXT("Blocco"), 1.f, 0.7f);
+	if (auto* GMf = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) { const FVector Mz = (GetActorLocation() + F->GetActorLocation()) * 0.5f + FVector(0, 0, 60.f); GMf->SpawnVFX(TEXT("Onda_Urto"), Mz, FRotator(90.f, 0.f, 0.f), 0.2f, 2.2f, 0.25f); GMf->SpawnVFX(TEXT("Fulmine"), Mz, FRotator::ZeroRotator, 0.4f, 0.9f, 0.2f); }
 	if (auto* GMv = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GMv->SpawnVFX(TEXT("Catene"), F->GetActorLocation() - FVector(0, 0, 60), FRotator::ZeroRotator, 0.7f, 1.1f, 0.8f, 90.f, F);   // catene che lo inchiodano
 	F->Stagger(1.4f);
 	if (auto* GMv = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GMv->SpawnVFX(TEXT("Onda_Urto"), F->GetActorLocation() - FVector(0, 0, 60), FRotator::ZeroRotator, 0.3f, 1.4f, 0.35f);
@@ -837,8 +849,9 @@ bool AGolaCharacter::ReceiveHit(AGolaFoe* From, const FGolaAttackDef& Atk, const
 	if (From) { LastHitBy = From; LastHitTime = GetWorld()->GetTimeSeconds(); }
 	if ((IFrames > 0 || bRolling) && !bGodMode && From && PerfectDodgeCd <= 0.f && GetWorld()->GetTimeSeconds() - RollStartAt < 0.3f) {
 		// SCHIVATA PERFETTA: hai schivato all'ultimo istante -> mondo al rallentatore per un attimo e il prossimo colpo è critico
-		PerfectDodgeCd = 1.5f; bCritNext = true; GolaFameAggiungi(8.f); Stamina = FMath::Min(MaxStamina, Stamina + 15.f); Say(TEXT("SCHIVATA PERFETTA — il prossimo colpo è critico"));
-		UGameplayStatics::SetGlobalTimeDilation(this, 0.3f); FTimerHandle Td; GetWorldTimerManager().SetTimer(Td, [this]{ UGameplayStatics::SetGlobalTimeDilation(this, 1.f); }, 0.12f, false);
+		PerfectDodgeCd = 1.2f; bCritNext = true; GolaFameAggiungi(8.f); Stamina = FMath::Min(MaxStamina, Stamina + 15.f); Say(TEXT("SCHIVATA PERFETTA — attacca: gli sei alle spalle"));
+		/* (27 nov) alla Stellar Blade: il mondo al 25% per 0,7 s (tu a velocità piena) e un attacco ora ti porta dietro di lui */
+		if (!GolaRallentatore) GolaRallenta(this, 0.7f, 0.25f); GolaContrattaccoFino = FPlatformTime::Seconds() + 0.9; GolaContrattaccoSu = From; GolaSfx2D(this, TEXT("Magia"), 0.6f, 0.6f);
 		if (auto* GMv = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GMv->SpawnVFX(TEXT("Onda_Urto"), GetActorLocation() - FVector(0, 0, 85), FRotator::ZeroRotator, 0.2f, 1.6f, 0.3f);
 		Kick(6.f, 0.15f); }
 	if (IFrames > 0 || bRolling || bGodMode) return false;            // roll i-frames (e modalità invincibile del menu di prova)
