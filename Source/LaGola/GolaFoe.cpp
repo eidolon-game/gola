@@ -616,7 +616,9 @@ void AGolaFoe::Tick(float Dt) { GOLA_PROF("Mostri");
 	if (!bBoss && !bMini && !bGuard && Aware == EGolaAware::Allerta && !Home.IsZero()) { const float DH = FVector::Dist2D(GetActorLocation(), Home), DP = FVector::Dist2D(GetActorLocation(), P->GetActorLocation());
 		if (DH > 3200.f + Def.Wits * 400.f && DP > 900.f) { Aware = EGolaAware::Ignaro; Suspicion = 0.f; Target = nullptr; HP = FMath::Min(MaxHP, HP + MaxHP * 0.3f); bLeashing = true; } }
 	if (bLeashing) { if (AAIController* AI = Cast<AAIController>(GetController())) AI->MoveToLocation(Home, 80.f); if (FVector::Dist2D(GetActorLocation(), Home) < 200.f || Aware == EGolaAware::Allerta) bLeashing = false; else return; }
-	if (AvoidHazards(Dt)) return; if (UniqueTick(Dt, P)) return; if (TacticsTick(Dt, P)) return;
+	if (AvoidHazards(Dt)) return;
+	{ extern bool GolaMossaTick(AGolaFoe*, AGolaCharacter*, float, float&, int32&, float&, float, float); if (GolaMossaTick(this, P, Dt, Windup, CurAtk, AtkTimer, StaggerT, FreezeT)) return; }   /* (27 nov) mosse uniche dei padroni (GolaMosse.cpp) */
+	if (UniqueTick(Dt, P)) return; if (TacticsTick(Dt, P)) return;
 	if (bBoss || bMini) BossPhaseTick(P);
 	// ---- AURA pulsante ----
 	if (AuraLight && AuraLight->IsVisible() && AuraLight->Intensity > 1000.f) { AuraT += Dt; AuraLight->SetIntensity((2500.f + 2500.f * Def.Rank) * (0.75f + 0.25f * FMath::Sin(AuraT * 2.6f))); }
