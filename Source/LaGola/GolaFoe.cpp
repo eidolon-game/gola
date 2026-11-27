@@ -445,6 +445,8 @@ void AGolaFoe::StartAttack(AGolaCharacter* P) {
 	// IA: sceglie l'attacco adatto alla distanza (a distanza se lontano, pesante se il giocatore sta bloccando, imparabile se sta facendo parry spesso)
 	const float D = P ? FVector::Dist(P->GetActorLocation(), GetActorLocation()) : 0.f;
 	TArray<float> Wts; float Tot = 0;
+	static TMap<TWeakObjectPtr<AGolaFoe>, int32> GfUltimoAtk; if (GfUltimoAtk.Num() > 400) GfUltimoAtk.Reset();   /* (27 nov) mai lo stesso attacco due volte di fila */
+	const int32* GfUltimo = GfUltimoAtk.Find(this); const int32 GfUlt = GfUltimo ? *GfUltimo : -1;
 	for (const FGolaAttackDef& A : Def.Attacks) {
 		float w = 1.f;
 		if (A.Kind == EGolaAtk::Proiettile) w = D > 500.f ? 4.f : 0.4f;
@@ -453,9 +455,11 @@ void AGolaFoe::StartAttack(AGolaCharacter* P) {
 		if (P && P->bBlocking && (A.Kind == EGolaAtk::Pesante || A.Kind == EGolaAtk::Imparabile)) w *= 2.5f;   // rompe la guardia
 		if (ParriedCount >= 2 && !A.Parryable()) w *= 3.f;                                                   // se lo pari sempre, passa agli imparabili
 		if (A.Kind == EGolaAtk::Imparabile) w *= 0.6f;
+		if (Def.Attacks.Num() > 1 && GfUlt == Wts.Num()) w *= 0.08f;
 		Wts.Add(w); Tot += w;
 	}
 	float r = FMath::FRand() * Tot; CurAtk = 0; for (int32 i = 0; i < Wts.Num(); i++) { r -= Wts[i]; if (r <= 0) { CurAtk = i; break; } }
+	GfUltimoAtk.Add(this, CurAtk);
 	const FGolaAttackDef& A = Def.Attacks[CurAtk];
 	Windup = A.Windup; AtkTimer = A.Cooldown + A.Windup;
 	{ const float MzWu = GfFirmaPrepara(this, P, D, GfFirmaSempre); if (MzWu > 0.f) { Windup = MzWu; AtkTimer = A.Cooldown + MzWu; bAmbushStrike = false; return; } }   /* (19 nov) mossa firma della famiglia */

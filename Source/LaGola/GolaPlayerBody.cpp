@@ -306,7 +306,10 @@ void AGolaCharacter::UpdatePlayerAnim(float Dt) {
 	if (bRolling) { const float RD = GolaRollDurata(); const TCHAR* RA = RD < 0.f ? TEXT("Walk") : TEXT("Dodge");   /* passo indietro: camminata all'indietro veloce, non una capriola al contrario */
 		if (PlayerAnimCur != RA) { PlayerAnim(RA, RD < 0.f, FMath::Abs(RD)); { const float Len = GolaAnimLunghezza(GetMesh()); if (Len > 0.05f) GolaAnimRate(GetMesh(), RD < 0.f ? -2.2f : Len / RD); } } if (RD < 0.f) GolaAnimRate(GetMesh(), -2.2f); return; }   /* (13 nov) la capriola dura quanto il movimento */
 	if (bStaggered) { if (PlayerAnimCur != TEXT("Hurt")) PlayerAnim(TEXT("Hurt"), false, 0.35f); return; }
-	if (bAttacking && Combo != LastCombo) { LastCombo = Combo; static const TCHAR* A[] = { TEXT("Attack"), TEXT("Attack2"), TEXT("Attack3") }; PlayerAnim(A[FMath::Abs(Combo) % 3], false, 0.45f); return; }
+	if (bAttacking && Combo != LastCombo) { LastCombo = Combo;   /* (27 nov) "attacca sempre uguale": la catena leggera usa i 3 colpi Mixamo nuovi (Leggero1-3) e chiude con l'Attack3; prima giravano solo i vecchi Attack/Attack2/Attack3 */
+		static const TCHAR* A[] = { TEXT("Attack3"), TEXT("Leggero1"), TEXT("Leggero2"), TEXT("Leggero3") }; extern float GolaDurataLeggero();
+		const float MzDur = GolaDurataLeggero() * (Combo == 0 ? 1.25f : 1.f); PlayerAnim(A[FMath::Abs(Combo) % 4], false, MzDur);
+		{ const float MzLen = GolaAnimLunghezza(GetMesh()); if (MzLen > 0.05f) GolaAnimRate(GetMesh(), FMath::Clamp(MzLen / MzDur, 0.6f, 2.6f)); } return; }
 	if (!bAttacking) LastCombo = -1;
 	if (bBlocking) { PlayerAnim(TEXT("Block"), true); return; }
 	if (bMounted) { PlayerAnim(TEXT("Ride"), true); UpdateMountAnim(); return; }   // in sella: postura da cavaliere, il cavallo cammina/galoppa da sé
