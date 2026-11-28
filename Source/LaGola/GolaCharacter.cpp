@@ -1001,11 +1001,29 @@ void AGolaCharacter::Tick(float Dt) { GOLA_PROF("Personaggio"); GolaArmaVfxTick(
 	if (LastMsgT > 0.f) { LastMsgT -= Dt; if (LastMsgT <= 0.f) LastMsg.Empty(); }
 	if (UIState == 3 && !GolaVistaAttiva()) {   // al chiuso la camera sbatteva sul muro dietro e il cappello copriva mezza stanza: si alza e guarda sopra la testa
 		bool bChiuso = false; if (const AGolaGameMode* Gi = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) bChiuso = Gi->InInterior();
-		const FVector Base = bChiuso ? FVector(0, 115, 210) : FVector(0, 60, 70); if (!bMounted) Boom->TargetArmLength = FMath::FInterpTo(Boom->TargetArmLength, bChiuso ? 470.f : 420.f, Dt, 4.f);   // al chiuso più di lato e più lontana: il cappello copriva ancora il centro in basso (richiesta 2 di Brendon, 8 nov)
+		/* (28 nov) INQUADRATURA DA DUELLO alla Wukong: con un nemico agganciato vicino la camera si avvicina e si abbassa, il protagonista sta a sinistra e il nemico a destra (prima: lontana, alta, il protagonista scuro dentro la sagoma del padrone). gola.CamDuello 0 per spegnerla. */
+		static int32 GCamDuello = 1; static FAutoConsoleVariableRef CVarCamD(TEXT("gola.CamDuello"), GCamDuello, TEXT("Camera piu vicina e di lato col bersaglio agganciato"));
+		static float GDuelloK = 0.f; const bool bDuello = GCamDuello && !bChiuso && !bMounted && LockTarget.IsValid() && !LockTarget->bDead && FVector::Dist2D(LockTarget->GetActorLocation(), GetActorLocation()) < 1600.f;
+		GDuelloK = FMath::FInterpTo(GDuelloK, bDuello ? 1.f : 0.f, Dt, 3.f);
+		{ /* (28 nov) LUCE DI RIEMPIMENTO sulla camera nei piani: il protagonista vestito di scuro spariva contro le pareti delle cripte. Debole, senza ombre. gola.LuceEroe 0 per spegnerla. */
+		  static float GLuceEroe = 1.f; static FAutoConsoleVariableRef CVarLE(TEXT("gola.LuceEroe"), GLuceEroe, TEXT("Forza della luce di riempimento sul protagonista nei piani (0 = spenta)"));
+		  static TWeakObjectPtr<UPointLightComponent> GLe; const AGolaGameMode* Gle = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this)); const bool bLeOn = GLuceEroe > 0.f && Gle && Gle->CurrentFloor > 0 && !bChiuso;
+		  if (bLeOn && !GLe.IsValid() && Cam) { UPointLightComponent* L = NewObject<UPointLightComponent>(this); L->SetupAttachment(Boom); L->SetRelativeLocation(FVector(-150.f, 20.f, 70.f)); L->SetCastShadows(false); L->SetIntensityUnits(ELightUnits::Candelas);
+			L->SetAttenuationRadius(420.f); L->SetLightColor(FLinearColor(1.f, 0.9f, 0.78f)); L->SetSourceRadius(40.f); L->bAffectsWorld = true; L->RegisterComponent(); GLe = L; }
+		  if (UPointLightComponent* L = GLe.Get()) { L->SetVisibility(bLeOn); if (bLeOn) L->SetIntensity(18.f * GLuceEroe * (1.f + 0.6f * GDuelloK)); } }
+		{ /* (28 nov) NIENTE OGGETTI TRA CAMERA E PROTAGONISTA: statue, colonne e arredi piccoli che coprono la visuale spariscono finché coprono (i muri li gestisce gia il braccio della camera). gola.Copertura 0 per spegnere. */
+		  static int32 GCopertura = 1; static FAutoConsoleVariableRef CVarCop(TEXT("gola.Copertura"), GCopertura, TEXT("Nasconde gli oggetti piccoli fra camera e protagonista"));
+		  static TMap<TWeakObjectPtr<UPrimitiveComponent>, float> GCop; const float MzOra = GetWorld()->GetTimeSeconds();
+		  if (GCopertura && Cam && !bFirstPerson) { TArray<FHitResult> MzHs; FCollisionQueryParams Qp(SCENE_QUERY_STAT(GolaCopertura), false, this); if (LockTarget.IsValid()) Qp.AddIgnoredActor(LockTarget.Get());
+			const FVector A0 = Cam->GetComponentLocation(); const FVector A1 = GetActorLocation() + FVector(0, 0, 40.f);
+			GetWorld()->SweepMultiByObjectType(MzHs, A0, A1, FQuat::Identity, FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllObjects), FCollisionShape::MakeSphere(30.f), Qp);
+			for (const FHitResult& Hh : MzHs) { UPrimitiveComponent* Pc = Hh.GetComponent(); if (!Pc || Pc->Bounds.SphereRadius > 450.f || Cast<APawn>(Hh.GetActor())) continue; if (!GCop.Contains(Pc) && !Pc->IsVisible()) continue; GCop.FindOrAdd(Pc) = MzOra + 0.35f; Pc->SetVisibility(false); } }
+		  for (auto It = GCop.CreateIterator(); It; ++It) if (!GCopertura || MzOra > It->Value) { if (UPrimitiveComponent* Pc = It->Key.Get()) Pc->SetVisibility(true); It.RemoveCurrent(); } }
+		const FVector Base = bChiuso ? FVector(0, 115, 210) : FMath::Lerp(FVector(0, 60, 70), FVector(0, 95, 40), GDuelloK); if (!bMounted) Boom->TargetArmLength = FMath::FInterpTo(Boom->TargetArmLength, bChiuso ? 470.f : FMath::Lerp(420.f, 320.f, GDuelloK), Dt, 4.f);   // al chiuso più di lato e più lontana: il cappello copriva ancora il centro in basso (richiesta 2 di Brendon, 8 nov)
 		if (ShakeT > 0.f) { ShakeT -= Dt; const float K = ShakeAmp * FGolaOpt::Get().Scossa * FMath::Max(0.f, ShakeT / ShakeDur); Boom->SocketOffset = Base + FVector(0, FMath::FRandRange(-K, K), FMath::FRandRange(-K, K)); } else Boom->SocketOffset = Base; }
 	if (MeleeHoldT >= 0.f && (Cls == EGolaClass::Spadaccino || Cls == EGolaClass::Scudiero)) { MeleeHoldT += Dt; if (MeleeHoldT > 0.25f && MeleeHoldT - Dt <= 0.25f) GolaSfx(this, TEXT("Blocco"), GetActorLocation(), 0.35f, 1.6f); if (MeleeHoldT >= 0.7f) ChargedSpin(); }
 	if (LockTarget.IsValid()) { AGolaFoe* LT = LockTarget.Get(); if (LT->bDead || FVector::Dist(LT->GetActorLocation(), GetActorLocation()) > 2200.f) LockTarget = nullptr;
-		else if (APlayerController* LPC = Cast<APlayerController>(GetController())) { const FRotator Want = (LT->GetActorLocation() - GetActorLocation()).Rotation(); FRotator Cur = LPC->GetControlRotation(); Cur.Yaw = FMath::RInterpTo(FRotator(0, Cur.Yaw, 0), FRotator(0, Want.Yaw, 0), Dt, 8.f).Yaw; LPC->SetControlRotation(Cur); } }
+		else if (APlayerController* LPC = Cast<APlayerController>(GetController())) { const FRotator Want = (LT->GetActorLocation() - GetActorLocation()).Rotation(); FRotator Cur = LPC->GetControlRotation(); Cur.Yaw = FMath::RInterpTo(FRotator(0, Cur.Yaw, 0), FRotator(0, Want.Yaw, 0), Dt, 8.f).Yaw; { float Pc = FRotator::NormalizeAxis(Cur.Pitch); Pc = FMath::FInterpTo(Pc, FMath::Clamp(Want.Pitch * 0.5f - 6.f, -18.f, 8.f), Dt, 3.f); Cur.Pitch = Pc; }   /* (28 nov) camera bassa sul duello: guarda il nemico quasi orizzontale */ LPC->SetControlRotation(Cur); } }
 	if (TestStep >= 0) TestTick(Dt);
 	if (PartitaT >= 0.f) PartitaTick(Dt);
 	if (PhotoStep >= 0) PhotoTick(Dt);
