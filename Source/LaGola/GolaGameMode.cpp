@@ -347,7 +347,7 @@ AActor* AGolaGameMode::Prop(UStaticMesh* M, FVector Loc, FVector Scale, FLinearC
 	FloorActors.Add(A); return A;
 }
 
-void AGolaGameMode::ClearFloor() { GolaRilievoImposta(0.f, 0, 0.f); { extern void GolaFunghiPulisci(); GolaFunghiPulisci(); extern void GolaMossePulisci(); GolaMossePulisci(); extern void GolaRampinoPulisci(); GolaRampinoPulisci(); extern void GolaTrappolePulisci(); GolaTrappolePulisci(); extern void GolaAcquaPulisci(); GolaAcquaPulisci(); extern void GolaPosturaPulisci(); { extern void GolaFamePulisci(); GolaFamePulisci(); extern void GolaBossFirmePulisci(); GolaBossFirmePulisci(); } GolaPosturaPulisci(); }
+void AGolaGameMode::ClearFloor() { GolaRilievoImposta(0.f, 0, 0.f); { extern void GolaFunghiPulisci(); GolaFunghiPulisci(); extern void GolaMossePulisci(); GolaMossePulisci(); extern void GolaStanzaBossDimentica(); GolaStanzaBossDimentica(); extern void GolaRampinoPulisci(); GolaRampinoPulisci(); extern void GolaTrappolePulisci(); GolaTrappolePulisci(); extern void GolaAcquaPulisci(); GolaAcquaPulisci(); extern void GolaPosturaPulisci(); { extern void GolaFamePulisci(); GolaFamePulisci(); extern void GolaBossFirmePulisci(); GolaBossFirmePulisci(); } GolaPosturaPulisci(); }
 	for (AActor* A : FloorActors) if (A) A->Destroy();
 	FloorActors.Empty(); Interactables.Empty(); Coins.Empty(); KeyDrop = nullptr; ActiveBoss = nullptr; BossBarName.Empty();
 	for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) It->Destroy();
