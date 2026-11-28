@@ -21,7 +21,7 @@ namespace {
 struct FGsbTavolozza { FLinearColor Pavimento, Parete, Colonna, Luce; };
 const FGsbTavolozza GsbBiomi[10] = {
 	{ FLinearColor(0.20f, 0.19f, 0.17f), FLinearColor(0.16f, 0.15f, 0.14f), FLinearColor(0.24f, 0.22f, 0.20f), FLinearColor(1.00f, 0.62f, 0.32f) },   // Cripte: pietra e torce
-	{ FLinearColor(0.12f, 0.16f, 0.09f), FLinearColor(0.10f, 0.12f, 0.08f), FLinearColor(0.16f, 0.13f, 0.09f), FLinearColor(0.55f, 1.00f, 0.45f) },   // Bosco: muschio, luce verde
+	{ FLinearColor(0.11f, 0.13f, 0.08f), FLinearColor(0.11f, 0.09f, 0.07f), FLinearColor(0.15f, 0.12f, 0.08f), FLinearColor(0.60f, 0.95f, 0.50f) },   // Bosco: muschio a terra, pareti di corteccia scura, luce verde
 	{ FLinearColor(0.10f, 0.14f, 0.18f), FLinearColor(0.08f, 0.11f, 0.15f), FLinearColor(0.14f, 0.17f, 0.20f), FLinearColor(0.40f, 0.70f, 1.00f) },   // Lago: blu freddo
 	{ FLinearColor(0.16f, 0.09f, 0.06f), FLinearColor(0.12f, 0.07f, 0.05f), FLinearColor(0.18f, 0.10f, 0.07f), FLinearColor(1.00f, 0.38f, 0.12f) },   // Caldera: basalto e lava
 	{ FLinearColor(0.09f, 0.15f, 0.16f), FLinearColor(0.07f, 0.12f, 0.13f), FLinearColor(0.12f, 0.16f, 0.15f), FLinearColor(0.30f, 0.90f, 0.85f) },   // Mare: corallo scuro
