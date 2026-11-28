@@ -601,7 +601,8 @@ void AGolaCharacter::DoSwing() {
 		if (Best) { const FVector D = Best->GetActorLocation() - GetActorLocation(); SetActorRotation(FRotator(0, D.Rotation().Yaw, 0)); } }
 	if (auto* GMv = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) {   // fendente visibile: mezzaluna che si apre davanti
 		const FRotator R(bHeavy ? -8.f : 0.f, GetActorRotation().Yaw + GSlashYaw, (Combo % 2) ? 25.f : -25.f);   // nel video la mezzaluna usciva a sinistra del personaggio: +90 la porta davanti   // la mezzaluna di Blender è centrata sull'origine e si apre verso +X
-		GMv->SpawnVFX(bDanza ? TEXT("Lame_Orbitanti") : bHeavy ? TEXT("Fendente_Sangue") : TEXT("Fendente"), GetActorLocation() + FVector(0, 0, 20), R, bDanza ? 1.2f : 0.9f, bDanza ? 1.6f : 1.25f, bDanza ? 0.45f : 0.32f, bDanza ? 720.f : 0.f, bDanza ? this : nullptr);
+		static int32 GMzMezzaluna = 0; static FAutoConsoleVariableRef CVarMzMl(TEXT("gola.Mezzaluna"), GMzMezzaluna, TEXT("(28 nov) 1 = vecchia mezzaluna grigia del fendente (ora c e la scia vera della lama, GolaArmaVfx)"));
+		if (bDanza || GMzMezzaluna) GMv->SpawnVFX(bDanza ? TEXT("Lame_Orbitanti") : bHeavy ? TEXT("Fendente_Sangue") : TEXT("Fendente"), GetActorLocation() + FVector(0, 0, 20), R, bDanza ? 1.2f : 0.9f, bDanza ? 1.6f : 1.25f, bDanza ? 0.45f : 0.32f, bDanza ? 720.f : 0.f, bDanza ? this : nullptr);
 		// la SCIA DELL'ELEMENTO: ogni elemento dell'arma aggiunge la sua mezzaluna (fuoco, ghiaccio, fulmine, vento, luce, vuoto).
 		// Con più elementi le scie si sovrappongono sfalsate: l'arma di Fuoco e Tuono fa una mezzaluna rossa con dentro una azzurra che sfrigola
 		if (!bDanza) if (FGolaArma* Ae = ArmaInMano()) { const FGolaArmaValori Tv = Ae->Totale(); int32 n = 0;
@@ -1020,6 +1021,15 @@ void AGolaCharacter::Tick(float Dt) { GOLA_PROF("Personaggio"); GolaArmaVfxTick(
 	AttackCd = FMath::Max(0.f, AttackCd - Dt); IFrames = FMath::Max(0.f, IFrames - Dt);
 	{ const float CdMul = HasPerk("abbraccio_grigio") ? 1.33f : 1.f; DonoCd1 = FMath::Max(0.f, DonoCd1 - Dt * CdMul); DonoCd2 = FMath::Max(0.f, DonoCd2 - Dt * CdMul); DonoCd3 = FMath::Max(0.f, DonoCd3 - Dt * CdMul); }
 	if (bAttacking) { AttackT += Dt; if (AttackT > 0.5f) bAttacking = false; }
+	{ /* (28 nov) SCENDI DALLA TESTA: dopo un balzo del padrone il protagonista restava in bilico sulla capsula del mostro, "in caduta" ferma, finché la sentinella non lo riportava giù (6 s, camera in alto, lui invisibile). Ora scivola subito di lato. */
+	  static float MzSopraT = 0.f; UCharacterMovementComponent* MzCm = GetCharacterMovement();
+	  if (MzCm && MzCm->IsFalling() && FMath::Abs(GetVelocity().Z) < 120.f) { MzSopraT += Dt;
+		if (MzSopraT > 0.15f) { for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) { AGolaFoe* Mf = *It; if (Mf->bDead) continue; const float Rr = Mf->GetSimpleCollisionRadius() + GetSimpleCollisionRadius();
+			FVector Dd = GetActorLocation() - Mf->GetActorLocation(); if (Dd.Z <= 0.f || Dd.Size2D() > Rr + 10.f) continue;
+			Dd.Z = 0.f; Dd = Dd.IsNearlyZero() ? -GetActorForwardVector() : Dd.GetSafeNormal(); const FVector MzDest = Mf->GetActorLocation() + Dd * (Rr + 40.f) + FVector(0, 0, GetActorLocation().Z - Mf->GetActorLocation().Z);
+			FHitResult MzH; SetActorLocation(MzDest, true, &MzH, ETeleportType::TeleportPhysics); MzCm->Velocity = Dd * 300.f + FVector(0, 0, -200.f); MzSopraT = 0.f;
+			UE_LOG(LogTemp, Warning, TEXT("[COLPO] scivolato giu da %s"), *Mf->GetName()); break; } } }
+	  else MzSopraT = 0.f; }
 	{ GolaColpoTick(this, Dt);   /* (27 nov) colpo a tempo: carica -> colpo -> recupero con la coda */
 	  if (GolaColpoT > 0.f) { if (bStaggered || HP <= 0.f) GolaColpoAnnulla(); else { GolaColpoT -= Dt; if (GolaColpoT <= 0.f) { GolaColpoT = -1.f; bAttacking = true; GolaInColpo = true; DoSwing(); GolaInColpo = false; GolaDopoColpoT = GRecuperoAtk; } } }
 	  else if (GolaDopoColpoT > 0.f) { GolaDopoColpoT -= Dt; if (GolaDopoColpoT <= 0.f && (GolaCodaL || GolaCodaP) && !bRolling && !bStaggered) { const bool bMzP = GolaCodaP; GolaCodaL = GolaCodaP = false; GolaPesanteNext = bMzP; AttackPressed(); GolaPesanteNext = false; } } }

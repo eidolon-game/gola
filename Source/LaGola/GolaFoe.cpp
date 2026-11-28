@@ -174,7 +174,7 @@ AGolaFoe::AGolaFoe() {
 	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore); GetMesh()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 	AIControllerClass = AAIController::StaticClass();
-	GetCapsuleComponent()->InitCapsuleSize(40.f, 90.f);
+	GetCapsuleComponent()->InitCapsuleSize(40.f, 90.f); GetCapsuleComponent()->CanCharacterStepUpOn = ECB_No;   /* (28 nov) il protagonista non ci sale sopra */
 	GetMesh()->SetVisibility(false);
 	GetCharacterMovement()->bOrientRotationToMovement = true;
 	GetCharacterMovement()->RotationRate = FRotator(0, 540, 0);
