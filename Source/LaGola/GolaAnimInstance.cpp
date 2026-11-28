@@ -32,7 +32,14 @@ void FGolaAnimProxy::PreUpdate(UAnimInstance* I, float Dt) {
 bool FGolaAnimProxy::Evaluate(FPoseContext& Output) {
 	int32 Primo = -1; for (int32 i = 0; i < Strati.Num(); i++) if (Strati[i].Seq) { Primo = i; break; }
 	if (Primo < 0) { Output.ResetToRefPose(); return true; }
-	auto Valuta = [&](const FGolaAnimStrato& Sx, FPoseContext& Dove) { FAnimationPoseData Pd(Dove); Sx.Seq->GetAnimationPose(Pd, FAnimExtractContext((double)Sx.T, false, FDeltaTimeRecord(), Sx.bLoop)); };
+	/* (28 nov) RADICE IN SCALA DIVERSA: le clip di Aurora riadattate hanno la radice a 1 e le ossa in cm, il corpo ha la radice a ~100 e le ossa in m.
+	   Forzare solo la scala faceva esplodere il corpo (testa a 80 m); lasciarla lo rimpiccioliva (2 cm, invisibile). Ogni clip, prima della fusione,
+	   riporta le traslazioni delle ossa figlie nel rapporto delle due scale e prende la scala della radice del modello. */
+	auto Normalizza = [&](FPoseContext& Dove) { if (bFissaBacino || Dove.Pose.GetNumBones() < 2) return; const FCompactPoseBoneIndex Ci(0); FTransform Tb = Dove.Pose[Ci];
+		const float Sa = Tb.GetScale3D().X, Sr = Dove.Pose.GetRefPose(Ci).GetScale3D().X; if (Sr <= KINDA_SMALL_NUMBER || Sa <= KINDA_SMALL_NUMBER || FMath::Abs(Sa / Sr - 1.f) < 0.05f) return;
+		const float K = Sa / Sr; for (int32 Bi = 1; Bi < Dove.Pose.GetNumBones(); Bi++) { const FCompactPoseBoneIndex Cb(Bi); FTransform Tc = Dove.Pose[Cb]; Tc.SetTranslation(Tc.GetTranslation() * K); Dove.Pose[Cb] = Tc; }
+		Tb.SetScale3D(Dove.Pose.GetRefPose(Ci).GetScale3D()); Dove.Pose[Ci] = Tb; };
+	auto Valuta = [&](const FGolaAnimStrato& Sx, FPoseContext& Dove) { FAnimationPoseData Pd(Dove); Sx.Seq->GetAnimationPose(Pd, FAnimExtractContext((double)Sx.T, false, FDeltaTimeRecord(), Sx.bLoop)); Normalizza(Dove); };
 	Valuta(Strati[Primo], Output);
 	for (int32 i = Primo + 1; i < Strati.Num(); i++) { const FGolaAnimStrato& Sx = Strati[i]; if (!Sx.Seq) continue;
 		if (Sx.Peso >= 0.999f) { Valuta(Sx, Output); continue; }
@@ -41,7 +48,6 @@ bool FGolaAnimProxy::Evaluate(FPoseContext& Output) {
 		FAnimationPoseData A(Output); const FAnimationPoseData B(Nuova);
 		FAnimationRuntime::BlendTwoPosesTogetherInPlace(A, B, 1.f - FMath::SmoothStep(0.f, 1.f, Sx.Peso)); }
 	if (bFissaBacino) for (int32 Bi = 0; Bi < FMath::Min(2, Output.Pose.GetNumBones()); Bi++) { const FCompactPoseBoneIndex Ci(Bi); FTransform Tb = Output.Pose[Ci]; Tb.SetTranslation(Output.Pose.GetRefPose(Ci).GetTranslation()); Tb.SetScale3D(Output.Pose.GetRefPose(Ci).GetScale3D()); Output.Pose[Ci] = Tb; }   /* (21 nov) anche la scala: i MakeHuman hanno la radice x100 (FBX in metri), le animazioni riadattate la riportavano a 1 = omino di 1,5 cm, invisibile */
-	else if (Output.Pose.GetNumBones() > 0) { const FCompactPoseBoneIndex Ci(0); FTransform Tb = Output.Pose[Ci]; Tb.SetScale3D(Output.Pose.GetRefPose(Ci).GetScale3D()); Output.Pose[Ci] = Tb; }   /* (28 nov) la SCALA della radice viene sempre dal modello: le clip di Aurora riadattate hanno la radice a 1 contro 100 del corpo, e il protagonista diventava alto 2 cm (invisibile) appena attaccava */
 	return true;
 }
 
