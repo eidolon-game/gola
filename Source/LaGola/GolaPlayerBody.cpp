@@ -25,6 +25,7 @@ float GolaRollDurata(); bool GolaStaCorrendo();   /* GolaCharacter.cpp */
 #include "GroomAsset.h"
 #include "GroomBindingAsset.h"
 #include "Misc/PackageName.h"
+#include "GolaFoe.h"
 
 // nel gioco lanciato dall'editor le animazioni si comprimono in background: usarne una a metà compressione faceva crashare (8 nov)
 static bool GolaAnimPronta_Body(UAnimSequence* S) {
