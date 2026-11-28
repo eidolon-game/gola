@@ -219,7 +219,7 @@ void AGolaCharacter::SetupPlayerInputComponent(UInputComponent* PIC) {
 	if (IA_Class2) EIC->BindActionValueLambda(IA_Class2, ETriggerEvent::Started, [=](const FInputActionValue&){ ClassOrChoice(1); });
 	if (IA_Class3) EIC->BindActionValueLambda(IA_Class3, ETriggerEvent::Started, [=](const FInputActionValue&){ ClassOrChoice(2); });
 	if (IA_Class4) EIC->BindActionValueLambda(IA_Class4, ETriggerEvent::Started, [=](const FInputActionValue&){ ClassOrChoice(3); });
-	if (IA_Throw) EIC->BindActionValueLambda(IA_Throw, ETriggerEvent::Completed, [this](const FInputActionValue&) { extern void GolaCaricaRilascia(AGolaCharacter*); GolaCaricaRilascia(this); });   /* (28 nov) rilascio del colpo forte caricato */
+	if (IA_Throw) EIC->BindActionValueLambda(IA_Throw, ETriggerEvent::Completed, [this](const FInputActionValue&) { extern bool GolaCaricaRilascia(AGolaCharacter*); extern void GolaPesanteArma(); if (GolaCaricaRilascia(this)) { GolaPesanteArma(); AttackPressed(); } });   /* (28 nov) rilascio del colpo forte caricato */
 }
 
 // ---------------- COLPO A TEMPO (27 nov, Docs/COMBATTIMENTO_NUOVO.md) ----------------
@@ -551,20 +551,20 @@ void AGolaCharacter::GrabPressed() {
 void GolaAnimRate(USkeletalMeshComponent* M, float R);   /* GolaAnimInstance.cpp */
 static bool GolaCaricaPes = false; static double GolaCaricaDa = 0.0; static int32 GolaCaricaLiv = 0;
 bool GolaCaricaInCorso() { return GolaCaricaPes; }
-void GolaCaricaRilascia(AGolaCharacter* P) {
-	if (!GolaCaricaPes || !P) return; GolaCaricaPes = false;
+bool GolaCaricaRilascia(AGolaCharacter* P) {   /* true = ora parte il colpo forte (lo lancia il chiamante, che puo chiamare AttackPressed) */
+	if (!GolaCaricaPes || !P) return false; GolaCaricaPes = false;
 	const float Tenuto = (float)(FPlatformTime::Seconds() - GolaCaricaDa); const int32 Liv = Tenuto < 0.25f ? 0 : Tenuto < 0.75f ? 1 : Tenuto < 1.25f ? 2 : 3;
 	if (Liv > 0) { P->SwingMul = FMath::Max(P->SwingMul, 1.f + 0.55f * Liv); P->SwingRangeAdd = FMath::Max(P->SwingRangeAdd, 30.f * Liv); P->Say(FString::Printf(TEXT("COLPO CARICATO %s"), Liv == 3 ? TEXT("AL MASSIMO") : Liv == 2 ? TEXT("II") : TEXT("I"))); if (Liv == 3) P->Kick(14.f, 0.3f); }
 	if (P->GetMesh()) GolaAnimRate(P->GetMesh(), 1.f); P->PlayerAnimLock = 0.f;
-	GolaPesanteNext = true; P->AttackPressed(); GolaPesanteNext = false; }
-static void GolaCaricaTick(AGolaCharacter* P, float Dt) {
-	if (!GolaCaricaPes) return;
-	if (P->bRolling || P->bStaggered || P->HP <= 0.f) { GolaCaricaPes = false; if (P->GetMesh()) GolaAnimRate(P->GetMesh(), 1.f); P->PlayerAnimLock = 0.f; return; }
+	return true; }
+static bool GolaCaricaTick(AGolaCharacter* P, float Dt) {
+	if (!GolaCaricaPes) return false;
+	if (P->bRolling || P->bStaggered || P->HP <= 0.f) { GolaCaricaPes = false; if (P->GetMesh()) GolaAnimRate(P->GetMesh(), 1.f); P->PlayerAnimLock = 0.f; return false; }
 	const float Tenuto = (float)(FPlatformTime::Seconds() - GolaCaricaDa); const int32 Liv = Tenuto < 0.25f ? 0 : Tenuto < 0.75f ? 1 : Tenuto < 1.25f ? 2 : 3;
 	if (Liv > GolaCaricaLiv) { GolaCaricaLiv = Liv;   // lampo sull'arma a ogni livello
 		if (AGolaGameMode* G = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(P))) G->SpawnVFX(TEXT("Sfera"), P->GetActorLocation() + P->GetActorForwardVector() * 60.f + FVector(0, 0, 40.f), FRotator::ZeroRotator, 0.15f + 0.12f * Liv, 0.35f + 0.25f * Liv, 0.25f, 0.f, P);
 		GolaSfx2D(P, TEXT("Blocco"), 0.5f + 0.2f * Liv, 0.7f + 0.2f * Liv); P->Kick(3.f + 2.f * Liv, 0.12f); }
-	if (Tenuto > 1.6f) GolaCaricaRilascia(P); }
+	return Tenuto > 1.6f && GolaCaricaRilascia(P); }
 void AGolaCharacter::ThrowPressed() {
 	if (bCreatorOpen) { CreatorIdx = (CreatorIdx + 1) % FGolaCreator::Fields().Num(); return; }
 	if (bSkillsOpen) { SkillsCycle(+1); return; }
@@ -1092,7 +1092,7 @@ void AGolaCharacter::Tick(float Dt) { GOLA_PROF("Personaggio"); GolaArmaVfxTick(
 			FHitResult MzH; SetActorLocation(MzDest, true, &MzH, ETeleportType::TeleportPhysics); MzCm->Velocity = Dd * 300.f + FVector(0, 0, -200.f); MzSopraT = 0.f;
 			UE_LOG(LogTemp, Warning, TEXT("[COLPO] scivolato giu da %s"), *Mf->GetName()); break; } } }
 	  else MzSopraT = 0.f; }
-	GolaCaricaTick(this, Dt);
+	if (GolaCaricaTick(this, Dt)) { GolaPesanteNext = true; AttackPressed(); GolaPesanteNext = false; }   /* carica al massimo: parte da sola */
 	{ GolaColpoTick(this, Dt);   /* (27 nov) colpo a tempo: carica -> colpo -> recupero con la coda */
 	  if (GolaColpoT > 0.f) { if (bStaggered || HP <= 0.f) GolaColpoAnnulla(); else { GolaColpoT -= Dt; if (GolaColpoT <= 0.f) { GolaColpoT = -1.f; bAttacking = true; GolaInColpo = true; DoSwing(); GolaInColpo = false; GolaDopoColpoT = GRecuperoAtk * GolaStileDi(this).Recupero; } } }
 	  else if (GolaDopoColpoT > 0.f) { GolaDopoColpoT -= Dt; if (GolaDopoColpoT <= 0.f && (GolaCodaL || GolaCodaP) && !bRolling && !bStaggered) { const bool bMzP = GolaCodaP; GolaCodaL = GolaCodaP = false; GolaPesanteNext = bMzP; AttackPressed(); GolaPesanteNext = false; } } }
