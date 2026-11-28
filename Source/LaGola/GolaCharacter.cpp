@@ -851,7 +851,7 @@ bool AGolaCharacter::TryParry(AGolaFoe* From, const FGolaAttackDef& Atk, const F
 	else { const FVector Want = FRotator(0, GetControlRotation().Yaw, 0).RotateVector(FVector(MoveInput.Y, MoveInput.X, 0)).GetSafeNormal();
 		FVector ToFoe = FromLoc - GetActorLocation(); ToFoe.Z = 0; ToFoe.Normalize();
 		if (FVector::DotProduct(Want, ToFoe) < FMath::Cos(FMath::DegreesToRadians(75.f))) return false; }
-	const float Win = HasPerk("occhio_freddo") ? 0.45f : 0.30f, PWin = HasPerk("occhio_freddo") ? 0.15f : 0.10f;
+	const float Win = (HasPerk("occhio_freddo") ? 0.45f : 0.30f) + (Atk.Kind == EGolaAtk::Normale ? 0.15f : 0.f), PWin = HasPerk("occhio_freddo") ? 0.15f : 0.10f;   /* (28 nov) come Raiden: i colpi normali si parano con piu margine, la parata perfetta resta stretta */
 	if (!bAttacking || AttackT > Win) return false;
 	if (SwingGap < 0.5f) return false;   // martellare l'attacco non para: la parata vuole un colpo singolo a tempo
 	bPerfect = AttackT <= PWin;
