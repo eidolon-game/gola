@@ -27,6 +27,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "EngineUtils.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "InputMappingContext.h"
 #include "InputAction.h"
@@ -1017,7 +1018,7 @@ void AGolaCharacter::Tick(float Dt) { GOLA_PROF("Personaggio"); GolaArmaVfxTick(
 		  if (GCopertura && Cam && !bFirstPerson) { TArray<FHitResult> MzHs; FCollisionQueryParams Qp(SCENE_QUERY_STAT(GolaCopertura), false, this); if (LockTarget.IsValid()) Qp.AddIgnoredActor(LockTarget.Get());
 			const FVector A0 = Cam->GetComponentLocation(); const FVector A1 = GetActorLocation() + FVector(0, 0, 40.f);
 			GetWorld()->SweepMultiByObjectType(MzHs, A0, A1, FQuat::Identity, FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllObjects), FCollisionShape::MakeSphere(30.f), Qp);
-			for (const FHitResult& Hh : MzHs) { UPrimitiveComponent* Pc = Hh.GetComponent(); if (!Pc || Pc->Bounds.SphereRadius > 450.f || Cast<APawn>(Hh.GetActor())) continue; if (!GCop.Contains(Pc) && !Pc->IsVisible()) continue; GCop.FindOrAdd(Pc) = MzOra + 0.35f; Pc->SetVisibility(false); } }
+			for (const FHitResult& Hh : MzHs) { UPrimitiveComponent* Pc = Hh.GetComponent(); if (!Pc || Pc->Bounds.SphereRadius > 800.f || Cast<APawn>(Hh.GetActor()) || Cast<UInstancedStaticMeshComponent>(Pc)) continue; if (!GCop.Contains(Pc) && !Pc->IsVisible()) continue; GCop.FindOrAdd(Pc) = MzOra + 0.35f; Pc->SetVisibility(false); } }
 		  for (auto It = GCop.CreateIterator(); It; ++It) if (!GCopertura || MzOra > It->Value) { if (UPrimitiveComponent* Pc = It->Key.Get()) Pc->SetVisibility(true); It.RemoveCurrent(); } }
 		const FVector Base = bChiuso ? FVector(0, 115, 210) : FMath::Lerp(FVector(0, 60, 70), FVector(0, 95, 40), GDuelloK); if (!bMounted) Boom->TargetArmLength = FMath::FInterpTo(Boom->TargetArmLength, bChiuso ? 470.f : FMath::Lerp(420.f, 320.f, GDuelloK), Dt, 4.f);   // al chiuso più di lato e più lontana: il cappello copriva ancora il centro in basso (richiesta 2 di Brendon, 8 nov)
 		if (ShakeT > 0.f) { ShakeT -= Dt; const float K = ShakeAmp * FGolaOpt::Get().Scossa * FMath::Max(0.f, ShakeT / ShakeDur); Boom->SocketOffset = Base + FVector(0, FMath::FRandRange(-K, K), FMath::FRandRange(-K, K)); } else Boom->SocketOffset = Base; }

@@ -10,6 +10,7 @@
 #include "GolaAudio.h"
 #include "Kismet/GameplayStatics.h"
 #include "EngineUtils.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -52,6 +53,19 @@ static AGolaFoe* GaFaiNascere(AGolaGameMode* GM, AGolaCharacter* P) {
 	// pulizia: via tutti gli altri mostri del piano (anche il padrone che vaga), così è un duello
 	for (TActorIterator<AGolaFoe> It(P->GetWorld()); It; ++It) if (!It->bDead) It->Destroy();
 	GM->ActiveBoss = nullptr;
+	{ /* (28 nov) IL PUNTO PIU APERTO del piano: si arrivava all accampamento e il duello finiva in un corridoio (Gashadokuro di 8 m fra due pareti, bracieri davanti alla camera).
+	     Fra 400 caselle a caso si sceglie quella con piu caselle calpestabili attorno (11x11 = 28 m) e il protagonista ci viene portato. */
+	  FIntPoint MzBest(-1, -1); int32 MzBestN = -1;
+	  for (int32 k = 0; k < 400; k++) { const FIntPoint T = GM->RandomWalkable(); int32 Nw = 0; for (int32 dy = -5; dy <= 5; dy++) for (int32 dx = -5; dx <= 5; dx++) if (GM->Walk(FIntPoint(T.X + dx, T.Y + dy))) Nw++; if (Nw > MzBestN) { MzBestN = Nw; MzBest = T; } }
+	  if (MzBestN > 60) { const FVector W = GM->TileToWorld(MzBest, 0.f); FHitResult H; FCollisionQueryParams Q; Q.AddIgnoredActor(P);
+		if (P->GetWorld()->LineTraceSingleByChannel(H, FVector(W.X, W.Y, P->GetActorLocation().Z + 250.f), FVector(W.X, W.Y, P->GetActorLocation().Z - 1500.f), ECC_WorldStatic, Q)) { P->SetActorLocation(H.ImpactPoint + FVector(0, 0, P->GetSimpleCollisionHalfHeight() + 5.f), false, nullptr, ETeleportType::TeleportPhysics);
+		  UE_LOG(LogTemp, Warning, TEXT("[ARENA] punto aperto: %d caselle libere su 121"), MzBestN); } } }
+	{ /* (28 nov) ARENA SGOMBRA: via gli arredi piccoli (tombe, bracieri, casse, vasi) entro 14 m: finivano davanti alla camera e in mezzo ai colpi. Pareti e pavimenti (grandi) restano. */
+	  const FVector Cz = P->GetActorLocation(); int32 MzVia = 0;
+	  for (TActorIterator<AActor> It(P->GetWorld()); It; ++It) { AActor* A = *It; if (A == P || Cast<APawn>(A) || !A->GetRootComponent()) continue; UPrimitiveComponent* Pc = Cast<UPrimitiveComponent>(A->GetRootComponent()); if (!Pc || Cast<UInstancedStaticMeshComponent>(Pc)) continue;
+		if (Pc->Bounds.SphereRadius > 420.f || FVector::Dist2D(Pc->Bounds.Origin, Cz) > 1400.f || FMath::Abs(Pc->Bounds.Origin.Z - Cz.Z) > 400.f) continue;
+		if (!Cast<UStaticMeshComponent>(Pc)) continue; A->SetActorHiddenInGame(true); A->SetActorEnableCollision(false); MzVia++; }
+	  UE_LOG(LogTemp, Warning, TEXT("[ARENA] arredi tolti: %d"), MzVia); }
 	// un punto calpestabile a 11-17 m da te, visibile, il più vicino possibile a 14 m
 	const FVector PL = P->GetActorLocation(); FVector Best = PL + P->GetActorForwardVector() * 1400.f; float BestS = 1e9f;
 	for (int32 k = 0; k < 160; k++) { const FIntPoint T = GM->RandomWalkable(); const FVector W = GM->TileToWorld(T, 0.f); const float Dd = FVector::Dist2D(W, PL); if (Dd < 1100.f || Dd > 1700.f) continue;
