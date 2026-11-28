@@ -17,6 +17,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 
+UMaterialInterface* GolaVfxAdditivo(const FString& NomeMat);   /* GolaVfx.cpp */
 namespace {
 enum class EGmu : uint8 { Graffi, Balzo, CaricaLato, CaricaAvanti, Dita, Salva, Spazzata, Martello, PioggiaOssa, Ruggito, Frusta, Radici, Gabbia, Soffio, Giravolta, Pozze, Tuffo, CaricaTripla, AnelliMulti, Risucchio, Sguardo, Eco };
 struct FGmuDef { EGmu Tipo; float Carica, Mul, DMin, DMax, Peso; const TCHAR* Nome; };
@@ -259,7 +260,6 @@ void GmuElenco(const AGolaFoe* F, const FGmuDef*& L, int32& N) {
 float GmuTerra(const AGolaCharacter* P) { return P->GetActorLocation().Z - P->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 4.f; }
 void GmuAnim(AGolaFoe* F, std::initializer_list<const TCHAR*> Clip, float Lock, float StrikeIn = -1.f) {   // la prima clip che il modello ha
 	F->AnimLock = 0.f; for (const TCHAR* C : Clip) { const bool bMzLoop = FCString::Strcmp(C, TEXT("Run")) == 0 || FCString::Strcmp(C, TEXT("Walk")) == 0; F->PlayAnim(C, bMzLoop, Lock, StrikeIn); if (bMzLoop && F->CurAnim == C) F->AnimLock = Lock; if (F->CurAnim == C) return; } }
-UMaterialInterface* GolaVfxAdditivo(const FString& NomeMat);   /* GolaVfx.cpp */
 void GmuRuna(AGolaGameMode* GM, const FVector& L, float Raggio, float Vita) {   /* (28 nov) segnale a terra ROSSO e tenue: le rune bianche coprivano tutto il pavimento */
 	AActor* A = GM->SpawnVFX(TEXT("Cerchio_Runico"), L, FRotator::ZeroRotator, Raggio / 105.f, Raggio / 105.f * 1.05f, Vita, 90.f); if (!A) return;
 	if (UMaterialInterface* Mr = GolaVfxAdditivo(TEXT("Pericolo"))) if (UStaticMeshComponent* Cm = A->FindComponentByClass<UStaticMeshComponent>()) for (int32 i = 0; i < Cm->GetNumMaterials(); i++) Cm->SetMaterial(i, Mr); }
