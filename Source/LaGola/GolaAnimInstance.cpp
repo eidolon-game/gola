@@ -41,6 +41,7 @@ bool FGolaAnimProxy::Evaluate(FPoseContext& Output) {
 		FAnimationPoseData A(Output); const FAnimationPoseData B(Nuova);
 		FAnimationRuntime::BlendTwoPosesTogetherInPlace(A, B, 1.f - FMath::SmoothStep(0.f, 1.f, Sx.Peso)); }
 	if (bFissaBacino) for (int32 Bi = 0; Bi < FMath::Min(2, Output.Pose.GetNumBones()); Bi++) { const FCompactPoseBoneIndex Ci(Bi); FTransform Tb = Output.Pose[Ci]; Tb.SetTranslation(Output.Pose.GetRefPose(Ci).GetTranslation()); Tb.SetScale3D(Output.Pose.GetRefPose(Ci).GetScale3D()); Output.Pose[Ci] = Tb; }   /* (21 nov) anche la scala: i MakeHuman hanno la radice x100 (FBX in metri), le animazioni riadattate la riportavano a 1 = omino di 1,5 cm, invisibile */
+	else if (Output.Pose.GetNumBones() > 0) { const FCompactPoseBoneIndex Ci(0); FTransform Tb = Output.Pose[Ci]; Tb.SetScale3D(Output.Pose.GetRefPose(Ci).GetScale3D()); Output.Pose[Ci] = Tb; }   /* (28 nov) la SCALA della radice viene sempre dal modello: le clip di Aurora riadattate hanno la radice a 1 contro 100 del corpo, e il protagonista diventava alto 2 cm (invisibile) appena attaccava */
 	return true;
 }
 

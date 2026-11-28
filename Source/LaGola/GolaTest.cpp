@@ -250,7 +250,7 @@ void AGolaCharacter::PhotoTick(float Dt) {
 			while (MzCcPasso < (int32)UE_ARRAY_COUNT(Cop) && MzCcT >= Cop[MzCcPasso].T) { const FMzAz& Az = Cop[MzCcPasso++];
 				if (Az.A == 1) { extern void GolaPesanteArma(); GolaPesanteArma(); AttackPressed(); } else if (Az.A == 2) RollPressed(); else AttackPressed();
 				UE_LOG(LogTemp, Warning, TEXT("[CLIP] t=%.2f f%04d %s (combo %d)"), MzCcT, MzCcN, Az.N, Combo); }
-			if (Fo && MzCcT > 1.f) { static float MzLog = 0.f; if ((MzLog -= Dt) <= 0.f) { MzLog = 0.25f; UE_LOG(LogTemp, Warning, TEXT("[CLIP] t=%.2f f%04d mostro vita %.0f/%.0f anim %s"), MzCcT, MzCcN, Fo->HP, Fo->MaxHP, *Fo->CurAnim); } }
+			if (Fo && MzCcT > 1.f) { static float MzLog = 0.f; if ((MzLog -= Dt) <= 0.f) { MzLog = 0.25f; UE_LOG(LogTemp, Warning, TEXT("[CLIP] t=%.2f f%04d mostro vita %.0f/%.0f anim %s | io %s cam %s vista %s fp %d braccio %.0f"), MzCcT, MzCcN, Fo->HP, Fo->MaxHP, *Fo->CurAnim, *GetActorLocation().ToCompactString(), PC->PlayerCameraManager ? *PC->PlayerCameraManager->GetCameraLocation().ToCompactString() : TEXT("?"), *GetNameSafe(PC->GetViewTarget()), (int32)bFirstPerson, Boom ? Boom->TargetArmLength : -1.f); } }
 			static int32 MzCcSalta = 0; if (MzCcT > 0.3f && MzCcT < 12.f && MzCcN < 800 && (MzCcT < 6.5f || (++MzCcSalta % 3) == 0)) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Video") / TEXT("combat") / FString::Printf(TEXT("f%04d.png"), MzCcN++), false, false);
 			if (MzCcT >= 12.f) { UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE clip combattimento (%d fotogrammi)"), MzCcN); PC->ConsoleCommand(TEXT("quit")); } }
 		return; } }
