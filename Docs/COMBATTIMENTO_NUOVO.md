@@ -147,3 +147,10 @@ Ogni padrone ha la SUA stanza, identica ogni volta (non il punto aperto casuale 
 ## 13. 28 nov pomeriggio
 - **Musiche nel gioco**: 52 brani generati con ACE-Step 1.5 (D:\AI\musica.ps1, ~5 minuti l'uno, senza il modello linguistico che ne richiedeva 40) e importati in /Game/LaGola/Musica in loop. Calma/pericolo per Soglia, interni, 10 biomi, Velluto; tema unico per i 20 padroni.
 - **Tana vera = stanza del padrone** (compilato 12:58), **stile per arma**, **super armatura** con armi pesanti, **posa di guardia** col bersaglio agganciato.
+
+## 14. 28 nov sera (da compilare)
+- **Capriola come Dark Souls**: invulnerabile 0,4 s (0,5 col talento), non tutta la capriola; armatura pesante = capriola lenta e meno protetta.
+- **Parata come Raiden**: finestra piu larga per i colpi normali, perfetta sempre stretta con contrattacco automatico.
+- **Esecuzione alla Zandatsu** a postura rotta: raffica di tagli, vita +15%, stamina piena.
+- **Colpo forte caricato** (Triangolo/R tenuto, 3 livelli, super armatura mentre carichi).
+- **Da fare stanotte**: pad identico a Revengeance (Quadrato leggero, Triangolo forte, X schivata, Cerchio interagisci, R1 corsa, L1 mossa speciale, R2 aggancio, L2 magia/scudo): prima `gola_comandi_elenco.py` per leggere IMC_Gola, poi riscrittura dei tasti e del codice (corsa su R1, mossa speciale su L1).
