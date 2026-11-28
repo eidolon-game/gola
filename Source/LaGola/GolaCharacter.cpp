@@ -236,7 +236,24 @@ static FAutoConsoleVariableRef CVarScP(TEXT("gola.ScattoPesante"), GScattoMaxP, 
 static FAutoConsoleVariableRef CVarHsG(TEXT("gola.FermoGiocatore"), GHitStopG, TEXT("Fermo del giocatore all'impatto (s)"));
 static FAutoConsoleVariableRef CVarDurL(TEXT("gola.DurataLeggero"), GDurataLeggero, TEXT("Durata dell'animazione del colpo leggero (s)"));
 static FAutoConsoleVariableRef CVarMvR(TEXT("gola.MuoviRecupero"), GMuoviRecupero, TEXT("Quanto ti muovi durante il recupero (0-1)"));
+/* (28 nov) STILE PER ARMA alla Monster Hunter: ogni arma un ritmo diverso. Moltiplica i tempi e le misure di base qui sopra.
+   Carica (tempo prima del colpo), Recupero, Scatto (quanto ti porta avanti), Portata, Angolo, Danno, Stamina, Durata dell'animazione, Colpi della catena. */
+struct FGolaStile { float Carica, Recupero, Scatto, Portata, Angolo, Danno, Stamina, Durata; int32 Colpi; const TCHAR* Nome; };
+static FGolaStile GolaStileDi(AGolaCharacter* P) {
+	using T = EGolaArmaTipo; T Tp = T::Spada;
+	if (FGolaArma* A = P ? P->ArmaInMano() : nullptr) if (const FGolaArmaDef* D = FGolaGear::Arma(A->Def)) Tp = D->Tipo;
+	switch (Tp) {
+	case T::SpadaCorta:                 return { 0.75f, 0.70f, 0.90f, 0.90f, 1.00f, 0.85f, 0.75f, 0.80f, 4, TEXT("spada corta: rapida") };
+	case T::Spadone: case T::LamaLunga: return { 1.85f, 1.90f, 0.80f, 1.25f, 1.35f, 1.70f, 1.80f, 1.55f, 3, TEXT("spadone: lento e devastante") };
+	case T::Ascia:                      return { 1.50f, 1.60f, 0.90f, 1.10f, 1.15f, 1.45f, 1.50f, 1.35f, 3, TEXT("ascia: pesante") };
+	case T::Mazza:                      return { 1.60f, 1.70f, 0.85f, 1.05f, 1.20f, 1.50f, 1.65f, 1.40f, 3, TEXT("mazza: stordisce") };
+	case T::Lancia:                     return { 1.10f, 1.10f, 1.40f, 1.45f, 0.50f, 1.05f, 1.00f, 1.05f, 4, TEXT("lancia: portata lunga, colpi dritti") };
+	case T::Pugnali: case T::DoppieLame:return { 0.55f, 0.55f, 0.85f, 0.80f, 1.15f, 0.60f, 0.60f, 0.62f, 6, TEXT("pugnali: raffiche") };
+	case T::Bastone:                    return { 1.10f, 1.10f, 0.90f, 1.15f, 1.10f, 0.90f, 1.00f, 1.10f, 3, TEXT("bastone") };
+	default:                            return { 1.00f, 1.00f, 1.00f, 1.00f, 1.00f, 1.00f, 1.00f, 1.00f, 4, TEXT("spada") };
+	} }
 float GolaDurataLeggero() { return GDurataLeggero; }   /* GolaPlayerBody.cpp */
+float GolaDurataLeggeroDi(AGolaCharacter* P) { return GDurataLeggero * GolaStileDi(P).Durata; }
 static AGolaFoe* GolaMiraScegli(AGolaCharacter* P) {   /* il bersaglio del colpo: quello agganciato, altrimenti il più vicino davanti alla camera */
 	if (P->LockTarget.IsValid() && !P->LockTarget->bDead && FVector::Dist2D(P->LockTarget->GetActorLocation(), P->GetActorLocation()) < 450.f) return P->LockTarget.Get();
 	AGolaFoe* MzBest = nullptr; const FVector Cf = FRotator(0, P->GetControlRotation().Yaw, 0).Vector(); float BS = 1e9f;
@@ -244,8 +261,8 @@ static AGolaFoe* GolaMiraScegli(AGolaCharacter* P) {   /* il bersaglio del colpo
 		const float Dot = FVector::DotProduct(Cf, D.GetSafeNormal()); if (Dot < -0.2f && Dd > 120.f) continue; const float S = Dd * (2.f - Dot); if (S < BS) { BS = S; MzBest = *It; } }
 	return MzBest; }
 static void GolaColpoInizia(AGolaCharacter* P, bool bPesante) {   /* parte la carica: bersaglio, scatto verso di lui */
-	GolaColpoT = bPesante ? GCaricaP : GCaricaL; GolaDopoColpoT = 0.f; AGolaFoe* Mz = P->bFirstPerson ? nullptr : GolaMiraScegli(P); GolaMira = Mz;
-	const float MzMax = bPesante ? GScattoMaxP : GScattoMaxL;
+	const FGolaStile MzSt = GolaStileDi(P); GolaColpoT = (bPesante ? GCaricaP : GCaricaL) * MzSt.Carica; GolaDopoColpoT = 0.f; AGolaFoe* Mz = P->bFirstPerson ? nullptr : GolaMiraScegli(P); GolaMira = Mz;
+	const float MzMax = (bPesante ? GScattoMaxP : GScattoMaxL) * MzSt.Scatto;
 	if (Mz) { FVector D = Mz->GetActorLocation() - P->GetActorLocation(); D.Z = 0.f; const float Cont = D.Size() - Mz->GetSimpleCollisionRadius() - P->GetSimpleCollisionRadius() - 40.f;
 		GolaScattoDir = D.GetSafeNormal(); GolaScattoResto = FMath::Clamp(Cont, 0.f, MzMax); }
 	else { GolaScattoDir = FRotator(0, (P->MoveInput.IsNearlyZero() ? P->GetActorRotation().Yaw : P->GetControlRotation().Yaw + FMath::RadiansToDegrees(FMath::Atan2(P->MoveInput.X, P->MoveInput.Y))), 0).Vector(); GolaScattoResto = MzMax * 0.4f; }
@@ -400,15 +417,15 @@ void AGolaCharacter::AttackPressed() {
 		if (GolaColpoIstant) { GolaColpoT = -1.f; GolaScattoResto = 0.f; GolaInColpo = true; DoSwing(); GolaInColpo = false; GolaDopoColpoT = 0.f; }
 		return; }
 	if (GolaColpoT > 0.f || GolaDopoColpoT > 0.f) { GolaCodaL = true; GolaCodaP = false; return; }
-	{ static float GStamLeggero = 6.f; static FAutoConsoleVariableRef CVarStL(TEXT("gola.StaminaLeggero"), GStamLeggero, TEXT("Stamina di un colpo leggero")); if (!bGodMode) { if (Stamina < GStamLeggero) { Say(TEXT("Troppo stanco: fermati un attimo.")); return; } Stamina -= GStamLeggero; } }   /* (27 nov) difficolta: niente colpi infiniti */
-	if (AttackCd > 0.2f && Combo >= 3) return;   /* (27 nov) il 4° colpo in coda parte a fine recupero (0,3 s): prima il blocco lo perdeva */
+	{ static float GStamLeggero = 6.f; static FAutoConsoleVariableRef CVarStL(TEXT("gola.StaminaLeggero"), GStamLeggero, TEXT("Stamina di un colpo leggero")); if (!bGodMode) { const float MzStL = GStamLeggero * GolaStileDi(this).Stamina; if (Stamina < MzStL) { Say(TEXT("Troppo stanco: fermati un attimo.")); return; } Stamina -= MzStL; } }   /* (27 nov) difficolta: niente colpi infiniti */
+	if (AttackCd > 0.2f && Combo >= GolaStileDi(this).Colpi - 1) return;   /* (27 nov) il 4° colpo in coda parte a fine recupero (0,3 s): prima il blocco lo perdeva */
 	{ const float Now = GetWorld()->GetTimeSeconds(); SwingGap = Now - LastSwingAt; LastSwingAt = Now;
 	  if (Now - GolaSeqT > 1.1f) GolaSeq.Empty(); GolaSeq += TEXT("L"); GolaSeqT = Now; if (GolaSeq.Len() > 4) GolaSeq = GolaSeq.Right(4); GolaTipoMemo = 0; GolaSwingTipo = 0; }
 	if (GolaCorsa && GetVelocity().Size2D() > 600.f && Stamina >= 8.f && GetWorld()->GetTimeSeconds() - LastRollEnd >= 0.35f) {   /* (13 nov) ATTACCO IN CORSA: il fendente sfrutta lo slancio */		Stamina -= 8.f; SwingMul = 1.4f; SwingRangeAdd = 60.f; LaunchCharacter(GetActorForwardVector() * 520.f, true, false); PlayerAnimLock = 0.f; GolaCorsa = false; if (GolaCorsaVelBase > 0.f) { GetCharacterMovement()->MaxWalkSpeed = GolaCorsaVelBase; GolaCorsaVelBase = 0.f; } }
 	if (GetWorld()->GetTimeSeconds() - LastRollEnd < 0.35f && Stamina >= 10.f) {   // AFFONDO: attacchi appena finita la capriola -> scatto in avanti, colpo più forte e più lungo
 		Stamina -= 10.f; SwingMul = 1.8f; SwingRangeAdd = 90.f; LastRollEnd = -10.f;
 		LaunchCharacter(GetActorForwardVector() * 750.f + FVector(0, 0, 40), true, false); PlayerAnimLock = 0.f; PlayerAnim(TEXT("Attack3"), false, 0.45f); Say(TEXT("Affondo")); }
-	bAttacking = true; AttackT = 0.f; AttackCd = 0.45f; Combo = (Combo + 1) % 4;
+	bAttacking = true; AttackT = 0.f; AttackCd = 0.45f; Combo = (Combo + 1) % FMath::Max(2, GolaStileDi(this).Colpi);   /* (28 nov) catena lunga quanto vuole l arma */
 	GolaColpoInizia(this, false); MeleeHoldT = 0.f;
 	if (GolaColpoIstant) { GolaColpoT = -1.f; GolaScattoResto = 0.f; GolaInColpo = true; DoSwing(); GolaInColpo = false; GolaDopoColpoT = 0.f; }
 }
@@ -623,6 +640,7 @@ void AGolaCharacter::DoSwing() {
 	  switch (Tp) { case 1: Rg = 240.f; An = 70.f; Mt = 1.7f; Pz = 12.f; break; case 2: Rg = 230.f; An = 60.f; Mt = 2.0f; Pz = 10.f; break;
 		case 3: Rg = 320.f; An = 180.f; Mt = 1.8f; Pz = 16.f; break; case 4: Rg = 240.f; An = 60.f; Mt = 1.5f; Pz = 36.f; break;
 		case 5: Rg = 300.f; An = 180.f; Mt = 1.5f; Pz = 8.f; break; case 6: Rg = 270.f; An = 50.f; Mt = 2.4f; Pz = 20.f; break; case 7: Rg = 220.f; An = 70.f; Mt = 1.2f; Pz = 18.f; break; default: break; }
+	  if (!bDanza) { const FGolaStile MzSw = GolaStileDi(this); Rg *= MzSw.Portata; An = FMath::Min(180.f, An * MzSw.Angolo); Mt *= MzSw.Danno; if (MzSw.Danno >= 1.45f && Tp == 0) Pz = FMath::Max(Pz, 6.f); }   /* (28 nov) stile dell arma; le armi pesanti rompono anche la postura col leggero */
 	  if (Tp > 0) if (auto* GMx = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) {   // effetti propri dei colpi pesanti
 		if (Tp == 3) GMx->SpawnVFX(TEXT("Onda_Urto"), GetActorLocation() - FVector(0, 0, 85), FRotator::ZeroRotator, 0.3f, 2.6f, 0.4f);
 		if (Tp == 5) GMx->SpawnVFX(TEXT("Lame_Orbitanti"), GetActorLocation(), FRotator::ZeroRotator, 1.0f, 1.7f, 0.5f, 900.f, this);
@@ -1050,7 +1068,7 @@ void AGolaCharacter::Tick(float Dt) { GOLA_PROF("Personaggio"); GolaArmaVfxTick(
 			UE_LOG(LogTemp, Warning, TEXT("[COLPO] scivolato giu da %s"), *Mf->GetName()); break; } } }
 	  else MzSopraT = 0.f; }
 	{ GolaColpoTick(this, Dt);   /* (27 nov) colpo a tempo: carica -> colpo -> recupero con la coda */
-	  if (GolaColpoT > 0.f) { if (bStaggered || HP <= 0.f) GolaColpoAnnulla(); else { GolaColpoT -= Dt; if (GolaColpoT <= 0.f) { GolaColpoT = -1.f; bAttacking = true; GolaInColpo = true; DoSwing(); GolaInColpo = false; GolaDopoColpoT = GRecuperoAtk; } } }
+	  if (GolaColpoT > 0.f) { if (bStaggered || HP <= 0.f) GolaColpoAnnulla(); else { GolaColpoT -= Dt; if (GolaColpoT <= 0.f) { GolaColpoT = -1.f; bAttacking = true; GolaInColpo = true; DoSwing(); GolaInColpo = false; GolaDopoColpoT = GRecuperoAtk * GolaStileDi(this).Recupero; } } }
 	  else if (GolaDopoColpoT > 0.f) { GolaDopoColpoT -= Dt; if (GolaDopoColpoT <= 0.f && (GolaCodaL || GolaCodaP) && !bRolling && !bStaggered) { const bool bMzP = GolaCodaP; GolaCodaL = GolaCodaP = false; GolaPesanteNext = bMzP; AttackPressed(); GolaPesanteNext = false; } } }
 	GolaRollCoda = FMath::Max(0.f, GolaRollCoda - Dt); GolaAtkCoda = FMath::Max(0.f, GolaAtkCoda - Dt);
 	if (bRolling) { RollT -= Dt; UCharacterMovementComponent* RCm = GetCharacterMovement();

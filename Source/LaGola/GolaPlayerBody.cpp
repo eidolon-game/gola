@@ -313,8 +313,8 @@ void AGolaCharacter::UpdatePlayerAnim(float Dt) {
 	if (bStaggered) { const TCHAR* MzH = GpbAur(TEXT("Aur_HitReact_Front"), TEXT("Hurt")); if (PlayerAnimCur != MzH) PlayerAnim(MzH, false, 0.35f); return; }
 	if (bAttacking && Combo != LastCombo) { LastCombo = Combo;   /* (27 nov) "attacca sempre uguale": catena di 4 colpi diversi; le clip di Aurora (gola_aurora_rt.py) se ci sono, altrimenti Leggero1-3 Mixamo */
 		static const TCHAR* A[] = { TEXT("Attack3"), TEXT("Leggero1"), TEXT("Leggero2"), TEXT("Leggero3") };
-		static const TCHAR* Au[] = { TEXT("Aur_Primary_Attack_Slow_B"), TEXT("Aur_Primary_Attack_A"), TEXT("Aur_Primary_Attack_B"), TEXT("Aur_Primary_Attack_C") }; extern float GolaDurataLeggero();
-		const int32 MzI = FMath::Abs(Combo) % 4; const float MzDur = GolaDurataLeggero() * (Combo == 0 ? 1.25f : 1.f); PlayerAnim(GpbAur(Au[MzI], A[MzI]), false, MzDur);
+		static const TCHAR* Au[] = { TEXT("Aur_Primary_Attack_Slow_B"), TEXT("Aur_Primary_Attack_A"), TEXT("Aur_Primary_Attack_B"), TEXT("Aur_Primary_Attack_C") }; extern float GolaDurataLeggeroDi(AGolaCharacter*);
+		const int32 MzI = FMath::Abs(Combo) % 4; const float MzDur = GolaDurataLeggeroDi(this) * (Combo == 0 ? 1.25f : 1.f); PlayerAnim(GpbAur(Au[MzI], A[MzI]), false, MzDur);
 		{ const float MzLen = GolaAnimLunghezza(GetMesh()); if (MzLen > 0.05f) GolaAnimRate(GetMesh(), FMath::Clamp(MzLen / MzDur, 0.6f, 2.6f)); } return; }
 	if (!bAttacking) LastCombo = -1;
 	if (bBlocking) { PlayerAnim(TEXT("Block"), true); return; }
