@@ -37,7 +37,7 @@ bool FGolaAnimProxy::Evaluate(FPoseContext& Output) {
 	   riporta le traslazioni delle ossa figlie nel rapporto delle due scale e prende la scala della radice del modello. */
 	auto Normalizza = [&](FPoseContext& Dove) { if (bFissaBacino || Dove.Pose.GetNumBones() < 2) return; const FCompactPoseBoneIndex Ci(0); FTransform Tb = Dove.Pose[Ci];
 		const float Sa = Tb.GetScale3D().X, Sr = Dove.Pose.GetRefPose(Ci).GetScale3D().X; if (Sr <= KINDA_SMALL_NUMBER || Sa <= KINDA_SMALL_NUMBER || FMath::Abs(Sa / Sr - 1.f) < 0.05f) return;
-		const float K = Sa / Sr; for (int32 Bi = 1; Bi < Dove.Pose.GetNumBones(); Bi++) { const FCompactPoseBoneIndex Cb(Bi); FTransform Tc = Dove.Pose[Cb]; Tc.SetTranslation(Tc.GetTranslation() * K); Dove.Pose[Cb] = Tc; }
+		const float K = Sa / Sr; for (int32 Bi = 1; Bi < Dove.Pose.GetNumBones(); Bi++) { const FCompactPoseBoneIndex Cb(Bi); FTransform Tc = Dove.Pose[Cb]; const float Lr = Dove.Pose.GetRefPose(Cb).GetTranslation().Size(), La = Tc.GetTranslation().Size(); if (La > 10.f * FMath::Max(Lr, 0.001f)) { Tc.SetTranslation(Tc.GetTranslation() * K); Dove.Pose[Cb] = Tc; } }   /* solo le ossa in cm (il bacino): le altre sono gia in m come il modello, scalarle faceva collassare il corpo in una palla */
 		Tb.SetScale3D(Dove.Pose.GetRefPose(Ci).GetScale3D()); Dove.Pose[Ci] = Tb; };
 	auto Valuta = [&](const FGolaAnimStrato& Sx, FPoseContext& Dove) { FAnimationPoseData Pd(Dove); Sx.Seq->GetAnimationPose(Pd, FAnimExtractContext((double)Sx.T, false, FDeltaTimeRecord(), Sx.bLoop)); Normalizza(Dove); };
 	Valuta(Strati[Primo], Output);
