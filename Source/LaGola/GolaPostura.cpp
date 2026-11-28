@@ -62,12 +62,14 @@ float GolaPosturaEsecuzione(AGolaFoe* F, float Dmg, AGolaCharacter* P)
 		if (AGolaGameMode* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(W))) GM->SpawnVFX(TEXT("Onda_Urto"), F->GetActorLocation() - FVector(0, 0, 60), FRotator::ZeroRotator, 0.5f, 2.2f, 0.5f); }
 	GolaSfx(F, TEXT("Colpo_Metallo"), F->GetActorLocation(), 1.4f, 0.4f);
 	/* (28 nov) ESECUZIONE alla Zandatsu (Revengeance): raffica di tagli attorno al nemico, sangue, e il premio: vita e stamina tornano (ti nutri del colpo) */
-	if (UWorld* W2 = F->GetWorld()) if (AGolaGameMode* GM2 = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(W2))) {
+	const bool bMzDebole = !F->bBoss && !F->bMini && !F->bElite;   /* Brendon: la Zandatsu solo sui nemici deboli (come in Revengeance) */
+	if (bMzDebole) if (UWorld* W2 = F->GetWorld()) if (AGolaGameMode* GM2 = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(W2))) {
 		const FVector Fc = F->GetActorLocation() + FVector(0, 0, 40.f);
 		for (int32 k = 0; k < 6; k++) GM2->SpawnVFX(k % 2 ? TEXT("Fendente_Sangue") : TEXT("Fendente"), Fc + FVector(0, 0, k * 12.f - 30.f), FRotator(FMath::FRandRange(-40.f, 40.f), k * 60.f, FMath::FRandRange(-60.f, 60.f)), 0.9f, 1.6f, 0.35f + k * 0.04f);
 		GM2->SpawnVFX(TEXT("Lame_Orbitanti"), F->GetActorLocation(), FRotator::ZeroRotator, 1.0f, 1.8f, 0.4f, 1200.f, F); }
-	if (P) { P->HP = FMath::Min(P->MaxHP, P->HP + P->MaxHP * 0.15f); P->Stamina = P->MaxStamina; P->Kick(18.f, 0.35f);
+	if (P && bMzDebole) { P->HP = FMath::Min(P->MaxHP, P->HP + P->MaxHP * 0.15f); P->Stamina = P->MaxStamina; P->Kick(18.f, 0.35f);
 		P->Say(FString::Printf(TEXT("ESECUZIONE — %s  (vita +15%%, stamina piena)"), *F->Def.Name)); }
+	else if (P) P->Say(FString::Printf(TEXT("ESECUZIONE — %s"), *F->Def.Name));   /* padroni ed elite: colpo di grazia senza Zandatsu */
 	return D;
 }
 
