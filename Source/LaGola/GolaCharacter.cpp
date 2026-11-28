@@ -931,7 +931,7 @@ bool AGolaCharacter::ReceiveHit(AGolaFoe* From, const FGolaAttackDef& Atk, const
 	if (ModoAtt == 15 && !bModoRespiro && HP - Dmg <= 0.f) { bModoRespiro = true; Dmg = 0.f; HP = MaxHP * 0.5f; IFrames = 1.f; Say(TEXT("ULTIMO RESPIRO: ti rialzi con metà vita.")); }
 	BarraMossa = FMath::Min(100.f, BarraMossa + Dmg * 0.6f); BarraModo = FMath::Min(100.f, BarraModo + Dmg * 0.4f);   // anche venire colpiti carica le barre
 	HP -= Dmg; if (Dmg > 0.f) GolaVfx_Sangue(GetWorld(), GetActorLocation() + FVector(0, 0, 40), GetActorLocation() - FromLoc, FMath::Clamp(Dmg / FMath::Max(1.f, MaxHP) * 4.f, 0.2f, 1.f)); bAttacking = false; Kick(FMath::Clamp(Dmg * 0.6f, 6.f, 22.f), 0.22f); GolaSfx(this, TEXT("Colpo_Giocatore"), GetActorLocation(), 0.9f); Pops.Add({ GetActorLocation() + FVector(0, 0, 90), Dmg, (float)GetWorld()->GetTimeSeconds(), true });
-	if ((Atk.Kind == EGolaAtk::Pesante || Atk.Kind == EGolaAtk::Carica) && ModoAtt != 0 && ModoAtt != 14) { bStaggered = true; StaggerT = 0.5f; }   // Berserk e Corazza Viva: non ti fermi
+	if ((Atk.Kind == EGolaAtk::Pesante || Atk.Kind == EGolaAtk::Carica) && ModoAtt != 0 && ModoAtt != 14 && !(GolaColpoT > 0.f && GolaStileDi(this).Danno >= 1.45f)) { bStaggered = true; StaggerT = 0.5f; }   /* (28 nov) super armatura: caricando con spadone, ascia o mazza non ti interrompono */   // Berserk e Corazza Viva: non ti fermi
 	if (HP <= 0) Die();
 	return true;
 }
