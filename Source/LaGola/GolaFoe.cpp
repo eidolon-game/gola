@@ -547,6 +547,7 @@ void AGolaFoe::Tick(float Dt) { GOLA_PROF("Mostri");
 		  if (StaggerT > 0.f) MzR = FMath::Sin(MzT * 45.f) * 12.f; }
 		Body->SetRelativeRotation((FRotator(MzP, 0.f, MzR).Quaternion() * GfRattoRot.Quaternion()).Rotator()); Body->SetRelativeLocation(GfRattoPos + FVector(MzX, 0.f, MzZ)); } GfCaricaTick(this, Dt); if ((bBoss || bMini) && !bDead) GolaBossFirmaTick(this, Dt);
 	Super::Tick(Dt);
+	{ extern int32 GolaArenaFase(); if (bBoss && GolaArenaFase() == 2) return; }   /* (28 nov) durante la cinematica dell arena il padrone ruggisce ma non attacca (saltava addosso al protagonista coi comandi bloccati) */
 	if ((bBoss || bMini || Def.Scale > 1.5f) && GetMesh()) if (APlayerController* CPcf = UGameplayStatics::GetPlayerController(this, 0)) if (CPcf->PlayerCameraManager) {   /* (13 nov) la camera dentro un mostro gigante (le ossa di Gashadokuro riempivano lo schermo): il corpo sparisce finché la camera non ne esce */
 		static TSet<TWeakObjectPtr<AGolaFoe>> Nascosti; const FBoxSphereBounds Bc = GetMesh()->Bounds; const FVector Cc = CPcf->PlayerCameraManager->GetCameraLocation();
 		const bool bDentro = FBox(Bc.Origin - Bc.BoxExtent * 0.85f, Bc.Origin + Bc.BoxExtent * 0.85f).IsInside(Cc);

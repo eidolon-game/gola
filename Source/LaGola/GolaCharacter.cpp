@@ -1041,9 +1041,9 @@ void AGolaCharacter::Tick(float Dt) { GOLA_PROF("Personaggio"); GolaArmaVfxTick(
 	if (bAttacking) { AttackT += Dt; if (AttackT > 0.5f) bAttacking = false; }
 	{ /* (28 nov) SCENDI DALLA TESTA: dopo un balzo del padrone il protagonista restava in bilico sulla capsula del mostro, "in caduta" ferma, finché la sentinella non lo riportava giù (6 s, camera in alto, lui invisibile). Ora scivola subito di lato. */
 	  static float MzSopraT = 0.f; UCharacterMovementComponent* MzCm = GetCharacterMovement();
-	  if (MzCm && MzCm->IsFalling() && FMath::Abs(GetVelocity().Z) < 120.f) { MzSopraT += Dt;
-		if (MzSopraT > 0.15f) { for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) { AGolaFoe* Mf = *It; if (Mf->bDead) continue; const float Rr = Mf->GetSimpleCollisionRadius() + GetSimpleCollisionRadius();
-			FVector Dd = GetActorLocation() - Mf->GetActorLocation(); if (Dd.Z <= 0.f || Dd.Size2D() > Rr + 10.f) continue;
+	  if (MzCm && MzCm->IsFalling()) { MzSopraT += Dt;   /* (28 nov) senza condizione sulla velocita: in cima rimbalzava */
+		if (MzSopraT > 0.3f) { for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) { AGolaFoe* Mf = *It; if (Mf->bDead) continue; const float Rr = Mf->GetSimpleCollisionRadius() + GetSimpleCollisionRadius();
+			FVector Dd = GetActorLocation() - Mf->GetActorLocation(); if (Dd.Z <= Mf->GetSimpleCollisionHalfHeight() * 0.5f || Dd.Size2D() > Rr + 30.f) continue;
 			Dd.Z = 0.f; Dd = Dd.IsNearlyZero() ? -GetActorForwardVector() : Dd.GetSafeNormal(); const FVector MzDest = Mf->GetActorLocation() + Dd * (Rr + 40.f) + FVector(0, 0, GetActorLocation().Z - Mf->GetActorLocation().Z);
 			FHitResult MzH; SetActorLocation(MzDest, true, &MzH, ETeleportType::TeleportPhysics); MzCm->Velocity = Dd * 300.f + FVector(0, 0, -200.f); MzSopraT = 0.f;
 			UE_LOG(LogTemp, Warning, TEXT("[COLPO] scivolato giu da %s"), *Mf->GetName()); break; } } }
