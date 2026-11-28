@@ -295,7 +295,7 @@ void AGolaCharacter::PlayerAnim(const TCHAR* Act, bool bLoop, float Lock) {
 	if (GolaMHAttivo && !GolaMHAnimV) return;
 	UAnimSequence* S = GolaMHAttivo ? LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/LaGola/MetaHuman/Anim/A_MH_%s.A_MH_%s"), Act, Act)) : LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/Gola_Corpo/A_Gola_Corpo_%s.A_Gola_Corpo_%s"), Act, Act));   /* corpo MetaHuman: animazioni riadattate */
 	if (!GolaAnimPronta_Body(S)) return;
-	const FString MzAk(Act); const bool bMzLoco = MzAk == TEXT("Idle") || MzAk == TEXT("Walk") || MzAk == TEXT("Run");   /* (20 nov) dissolvenze: lente per il passo, rapide per colpi e ferite */
+	const FString MzAk(Act); const bool bMzLoco = MzAk == TEXT("Idle") || MzAk == TEXT("Walk") || MzAk == TEXT("Run") || MzAk == TEXT("Aur_Idle") || MzAk == TEXT("Aur_Jog_Fwd_Combat");   /* (20 nov) dissolvenze: lente per il passo, rapide per colpi e ferite */
 	const float MzFz = bMzLoco ? (MzAk == TEXT("Idle") ? 0.22f : 0.25f) : MzAk == TEXT("Death") ? 0.2f : MzAk == TEXT("Block") ? 0.12f : MzAk == TEXT("Hurt") ? 0.06f : MzAk == TEXT("Dodge") ? 0.07f : 0.1f;
 	GolaAnimGioca(GetMesh(), S, bLoop, MzFz, bMzLoco && MzAk != TEXT("Idle") && (PlayerAnimCur == TEXT("Walk") || PlayerAnimCur == TEXT("Run"))); GolaAnimRate(GetMesh(), 1.f); PlayerAnimCur = Act; PlayerAnimLock = Lock;
 }
@@ -321,7 +321,8 @@ void AGolaCharacter::UpdatePlayerAnim(float Dt) {
 	if (bMounted) { PlayerAnim(TEXT("Ride"), true); UpdateMountAnim(); return; }   // in sella: postura da cavaliere, il cavallo cammina/galoppa da sé
 	const float V = GetVelocity().Size2D();
 	const bool bCorre = GolaStaCorrendo() || V > 650.f;   /* (13 nov) camminata e corsa distinte: prima a 520 partiva già l'animazione di corsa */
-	PlayerAnim(bCorre ? TEXT("Run") : V > 20.f ? TEXT("Walk") : TEXT("Idle"), true);
+	const bool bMzGuardia = LockTarget.IsValid() && !LockTarget->bDead;   /* (28 nov) in combattimento (bersaglio agganciato): posa di guardia e corsa da combattimento di Aurora */
+	PlayerAnim(bCorre ? (bMzGuardia ? GpbAur(TEXT("Aur_Jog_Fwd_Combat"), TEXT("Run")) : TEXT("Run")) : V > 20.f ? TEXT("Walk") : (bMzGuardia ? GpbAur(TEXT("Aur_Idle"), TEXT("Idle")) : TEXT("Idle")), true);
 	if (PlayerAnimLock <= 0.f && V > 20.f) GolaAnimRate(GetMesh(), bCorre ? FMath::Clamp(V / 760.f, 0.8f, 1.35f) : FMath::Clamp(V / 430.f, 0.55f, 1.3f));   /* passo a tempo con la velocità: niente piedi che scivolano */
 	else if (V <= 20.f && PlayerAnimLock <= 0.f) GolaAnimRate(GetMesh(), 1.f);
 	{ /* (20 nov) inclinazione in curva: il corpo si piega verso l interno della svolta, proporzionale a velocità e rapidità della svolta */
