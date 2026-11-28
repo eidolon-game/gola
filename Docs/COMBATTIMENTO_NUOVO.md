@@ -143,3 +143,7 @@ Ordine di Brendon: padroni a coppie (5+10, 15+20, …) fino a tutti, poi i mostr
 
 ## 12. 28 nov, Brendon: "le stanze del boss siano sempre uguali esteticamente"
 Ogni padrone ha la SUA stanza, identica ogni volta (non il punto aperto casuale del piano): arena costruita sempre con la stessa ricetta (forma, colonne, luci, materiali del bioma, ingresso), in un posto fisso fuori dalla mappa generata. Vale sia per l'arena di prova (F10) sia per la tana vera nel piano.
+
+## 13. 28 nov pomeriggio
+- **Musiche nel gioco**: 52 brani generati con ACE-Step 1.5 (D:\AI\musica.ps1, ~5 minuti l'uno, senza il modello linguistico che ne richiedeva 40) e importati in /Game/LaGola/Musica in loop. Calma/pericolo per Soglia, interni, 10 biomi, Velluto; tema unico per i 20 padroni.
+- **Tana vera = stanza del padrone** (compilato 12:58), **stile per arma**, **super armatura** con armi pesanti, **posa di guardia** col bersaglio agganciato.
