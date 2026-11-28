@@ -473,7 +473,8 @@ void AGolaCharacter::RollPressed() {
 	const bool bDiCorsa = GolaCorsa && GetVelocity().Size2D() > 600.f;
 	GolaRollDir = MoveInput.IsNearlyZero() ? (bSoloPasso ? -GetActorForwardVector() : GetActorForwardVector()) : FRotator(0, GetControlRotation().Yaw, 0).RotateVector(FVector(MoveInput.Y, MoveInput.X, 0)).GetSafeNormal2D();
 	GolaRollDur = bSoloPasso ? 0.32f : (bDiCorsa ? 0.62f : 0.52f); GolaRollDist = bSoloPasso ? 230.f : (bDiCorsa ? 520.f : 400.f); RollT = GolaRollDur; GolaRollPasso = bSoloPasso; GolaRollStart = GetActorLocation();
-	IFrames = bSoloPasso ? 0.2f : (HasPerk("schivata_ombra") ? 0.45f : 0.32f);
+	{ bool bMzPes = false; for (const FGolaArmatura& MzA : Indossa) bMzPes |= MzA.bPesante;   /* (28 nov) come Dark Souls: ~0,4 s di invulnerabilita su una capriola di ~0,6; armatura pesante = capriola corta e lenta, meno protetta */
+	  IFrames = bSoloPasso ? 0.2f : (HasPerk("schivata_ombra") ? 0.5f : 0.4f) * (bMzPes ? 0.7f : 1.f); if (bMzPes && !bSoloPasso) { GolaRollDur *= 1.2f; GolaRollDist *= 0.8f; RollT = GolaRollDur; } }
 	if (!bSoloPasso) SetActorRotation(FRotator(0, GolaRollDir.Rotation().Yaw, 0));
 	UCharacterMovementComponent* RCm = GetCharacterMovement(); if (GolaRollVelBase <= 0.f) GolaRollVelBase = RCm->MaxWalkSpeed; GolaRollAccBase = RCm->MaxAcceleration; RCm->MaxAcceleration = 20000.f;
 	RCm->bOrientRotationToMovement = false;
@@ -877,7 +878,7 @@ bool AGolaCharacter::ReceiveHit(AGolaFoe* From, const FGolaAttackDef& Atk, const
 		if (!GolaRallentatore) GolaRallenta(this, 0.7f, 0.25f); GolaContrattaccoFino = FPlatformTime::Seconds() + 0.9; GolaContrattaccoSu = From; GolaSfx2D(this, TEXT("Magia"), 0.6f, 0.6f);
 		if (auto* GMv = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GMv->SpawnVFX(TEXT("Onda_Urto"), GetActorLocation() - FVector(0, 0, 85), FRotator::ZeroRotator, 0.2f, 1.6f, 0.3f);
 		Kick(6.f, 0.15f); }
-	if (IFrames > 0 || bRolling || bGodMode) return false;            // roll i-frames (e modalità invincibile del menu di prova)
+	if (IFrames > 0 || bGodMode) return false;            /* (28 nov) invulnerabile solo nei primi istanti della capriola (IFrames 0,32 s), non per tutta la capriola: era quasi immortale */
 	if (bAvatar) { HP -= Atk.Damage * 0.3f; return true; } // Ultima Forma: no stagger
 	bool bPerfect;
 	if (TryParry(From, Atk, FromLoc, bPerfect)) { GolaVfx_Parata(GetWorld(), GetActorLocation() + (FromLoc - GetActorLocation()).GetSafeNormal2D() * 50.f + FVector(0, 0, 30), FromLoc - GetActorLocation(), bPerfect); UsaAbilita(EGolaAbilita::Parata, Atk.Damage / 5.f); bAttacking = false; if (From) From->ParriedCount++; if (bPerfect && From) Riposte(From); else Say(TEXT("Parato")); { extern void GolaPosturaColpo(AGolaFoe* F, float Q, AGolaCharacter* P); GolaPosturaColpo(From, bPerfect ? 38.f : 16.f, this); } return false; }   /* il parry sbilancia: dopo il contraccolpo, cosi non diventa subito un esecuzione */
