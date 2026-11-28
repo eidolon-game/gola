@@ -308,7 +308,7 @@ void AGolaCharacter::UpdatePlayerAnim(float Dt) {
 	PlayerAnimLock = FMath::Max(0.f, PlayerAnimLock - Dt);
 	if (WeaponMesh) { const FRotator WR(GArmaP, GArmaY, GArmaR); if (!WeaponMesh->GetRelativeRotation().Equals(WR, 0.01f)) WeaponMesh->SetRelativeRotation(WR); const FVector WL(GArmaX, 0.f, GArmaZ); if (!WeaponMesh->GetRelativeLocation().Equals(WL, 0.01f)) WeaponMesh->SetRelativeLocation(WL); }
 	if (HP <= 0.f) { if (PlayerAnimCur != TEXT("Death")) PlayerAnim(TEXT("Death"), false, 99.f); return; }
-	if (bRolling) { const float RD = GolaRollDurata(); const TCHAR* RA = RD < 0.f ? GpbAur(TEXT("Aur_Ability_RMB_Bwd"), TEXT("Walk")) : GpbAur(TEXT("Aur_Ability_RMB_Fwd"), TEXT("Dodge"));   /* passo indietro: scatto indietro di Aurora (27 nov), altrimenti camminata all'indietro veloce */
+	if (bRolling) { const float RD = GolaRollDurata(); const TCHAR* RA = RD < 0.f ? GpbAur(TEXT("Aur_Ability_RMB_Bwd"), TEXT("Walk")) : TEXT("Dodge");   /* (29 nov) la capriola vera: lo scatto di Aurora sembrava un lampo di un istante */   /* passo indietro: scatto indietro di Aurora (27 nov), altrimenti camminata all'indietro veloce */
 		const bool bMzVecchio = RD < 0.f && FCString::Strcmp(RA, TEXT("Walk")) == 0;
 		if (PlayerAnimCur != RA) { PlayerAnim(RA, bMzVecchio, FMath::Abs(RD)); { const float Len = GolaAnimLunghezza(GetMesh()); if (Len > 0.05f) GolaAnimRate(GetMesh(), bMzVecchio ? -2.2f : Len / FMath::Abs(RD)); } } if (bMzVecchio) GolaAnimRate(GetMesh(), -2.2f); return; }   /* (13 nov) la capriola dura quanto il movimento */
 	if (bStaggered) { const TCHAR* MzH = GpbAur(TEXT("Aur_HitReact_Front"), TEXT("Hurt")); if (PlayerAnimCur != MzH) PlayerAnim(MzH, false, 0.35f); return; }

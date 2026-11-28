@@ -474,7 +474,7 @@ void AGolaCharacter::RollPressed() {
 	Stamina -= Costo; bRolling = true; RollStartAt = GetWorld()->GetTimeSeconds(); bAttacking = false; GolaColpoAnnulla(); PlayerAnimLock = 0.f; if (bBlocking) BlockReleased();
 	const bool bDiCorsa = GolaCorsa && GetVelocity().Size2D() > 600.f;
 	GolaRollDir = MoveInput.IsNearlyZero() ? (bSoloPasso ? -GetActorForwardVector() : GetActorForwardVector()) : FRotator(0, GetControlRotation().Yaw, 0).RotateVector(FVector(MoveInput.Y, MoveInput.X, 0)).GetSafeNormal2D();
-	GolaRollDur = bSoloPasso ? 0.32f : (bDiCorsa ? 0.62f : 0.52f); GolaRollDist = bSoloPasso ? 230.f : (bDiCorsa ? 520.f : 400.f); RollT = GolaRollDur; GolaRollPasso = bSoloPasso; GolaRollStart = GetActorLocation();
+	GolaRollDur = bSoloPasso ? 0.36f : (bDiCorsa ? 0.72f : 0.62f); GolaRollDist = bSoloPasso ? 240.f : (bDiCorsa ? 540.f : 430.f);   /* (29 nov) durata da Dark Souls */ RollT = GolaRollDur; GolaRollPasso = bSoloPasso; GolaRollStart = GetActorLocation();
 	{ bool bMzPes = false; for (const FGolaArmatura& MzA : Indossa) bMzPes |= MzA.bPesante;   /* (28 nov) come Dark Souls: ~0,4 s di invulnerabilita su una capriola di ~0,6; armatura pesante = capriola corta e lenta, meno protetta */
 	  IFrames = bSoloPasso ? 0.2f : (HasPerk("schivata_ombra") ? 0.5f : 0.4f) * (bMzPes ? 0.7f : 1.f); if (bMzPes && !bSoloPasso) { GolaRollDur *= 1.2f; GolaRollDist *= 0.8f; RollT = GolaRollDur; } }
 	if (!bSoloPasso) SetActorRotation(FRotator(0, GolaRollDir.Rotation().Yaw, 0));
