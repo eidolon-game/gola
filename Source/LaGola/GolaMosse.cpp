@@ -15,6 +15,7 @@
 #include "AIController.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/StaticMeshComponent.h"
 
 namespace {
 enum class EGmu : uint8 { Graffi, Balzo, CaricaLato, CaricaAvanti, Dita, Salva, Spazzata, Martello, PioggiaOssa, Ruggito, Frusta, Radici, Gabbia, Soffio, Giravolta, Pozze, Tuffo, CaricaTripla, AnelliMulti, Risucchio, Sguardo, Eco };
@@ -258,7 +259,10 @@ void GmuElenco(const AGolaFoe* F, const FGmuDef*& L, int32& N) {
 float GmuTerra(const AGolaCharacter* P) { return P->GetActorLocation().Z - P->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 4.f; }
 void GmuAnim(AGolaFoe* F, std::initializer_list<const TCHAR*> Clip, float Lock, float StrikeIn = -1.f) {   // la prima clip che il modello ha
 	F->AnimLock = 0.f; for (const TCHAR* C : Clip) { const bool bMzLoop = FCString::Strcmp(C, TEXT("Run")) == 0 || FCString::Strcmp(C, TEXT("Walk")) == 0; F->PlayAnim(C, bMzLoop, Lock, StrikeIn); if (bMzLoop && F->CurAnim == C) F->AnimLock = Lock; if (F->CurAnim == C) return; } }
-void GmuRuna(AGolaGameMode* GM, const FVector& L, float Raggio, float Vita) { GM->SpawnVFX(TEXT("Cerchio_Runico"), L, FRotator::ZeroRotator, Raggio / 105.f, Raggio / 105.f * 1.05f, Vita, 90.f); }
+UMaterialInterface* GolaVfxAdditivo(const FString& NomeMat);   /* GolaVfx.cpp */
+void GmuRuna(AGolaGameMode* GM, const FVector& L, float Raggio, float Vita) {   /* (28 nov) segnale a terra ROSSO e tenue: le rune bianche coprivano tutto il pavimento */
+	AActor* A = GM->SpawnVFX(TEXT("Cerchio_Runico"), L, FRotator::ZeroRotator, Raggio / 105.f, Raggio / 105.f * 1.05f, Vita, 90.f); if (!A) return;
+	if (UMaterialInterface* Mr = GolaVfxAdditivo(TEXT("Pericolo"))) if (UStaticMeshComponent* Cm = A->FindComponentByClass<UStaticMeshComponent>()) for (int32 i = 0; i < Cm->GetNumMaterials(); i++) Cm->SetMaterial(i, Mr); }
 void GmuLinea(AGolaGameMode* GM, const FVector& A, const FVector& B, float Vita) {   // rune in fila: dove passerà la carica / le dita
 	const float Lg = FVector::Dist2D(A, B); const int32 N = FMath::Clamp(FMath::CeilToInt(Lg / 150.f), 1, 16);
 	for (int32 i = 1; i <= N; i++) GmuRuna(GM, FMath::Lerp(A, B, (float)i / N), 70.f, Vita); }
@@ -509,7 +513,7 @@ bool GolaMossaTick(AGolaFoe* F, AGolaCharacter* P, float Dt, float& Windup, int3
 	case EGmu::Pozze:   // sputa veleno: le pozze restano a terra 6 s e fanno male finché ci stai dentro
 		if (S.Fase == 0) { GmuGuarda(F, Pl, Dt, 10.f); if (S.T <= 0.f) { S.Fase = 1; S.T = 0.f; } break; }
 		{ TArray<FGmuPozza>& Pz = GmuPozze.FindOrAdd(F); const float Ora = F->GetWorld()->GetTimeSeconds();
-		  for (const FVector& Q : S.Punti) { FGmuPozza Nq; Nq.P = Q; Nq.Fine = Ora + 6.f; Pz.Add(Nq); GM->SpawnVFX(TEXT("Cerchio_Runico"), Q, FRotator::ZeroRotator, 1.6f, 1.65f, 6.f, 25.f); GM->SpawnVFX(TEXT("Sfera"), Q + FVector(0, 0, 10.f), FRotator::ZeroRotator, 0.6f, 1.4f, 0.5f); }
+		  for (const FVector& Q : S.Punti) { FGmuPozza Nq; Nq.P = Q; Nq.Fine = Ora + 6.f; Pz.Add(Nq); GmuRuna(GM, Q, 170.f, 6.f); GM->SpawnVFX(TEXT("Sfera"), Q + FVector(0, 0, 10.f), FRotator::ZeroRotator, 0.6f, 1.4f, 0.5f); }
 		  GolaSfx(F, TEXT("Fuoco_Freddo"), Fl, 0.8f, 0.6f); Fine(0.6f); }
 		break;
 	case EGmu::Ruggito:   // anello che si allarga dal padrone: si salta dentro rotolando al momento giusto
