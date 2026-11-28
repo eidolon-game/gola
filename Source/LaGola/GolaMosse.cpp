@@ -301,7 +301,7 @@ bool GolaMossaTick(AGolaFoe* F, AGolaCharacter* P, float Dt, float& Windup, int3
 		float R = FMath::FRand() * Tot; int32 Sc = 0; for (int32 i = 0; i < N; i++) { R -= W[i]; if (R <= 0.f) { Sc = i; break; } }
 		S = FGmuStato(); S.Mossa = Sc; S.Ultima = Sc; S.Fase = 0; S.T = L[Sc].Carica * Fz; Windup = 0.f; CurAtk = -1; GmuUsate++;
 		if (AAIController* AI = Cast<AAIController>(F->GetController())) AI->StopMovement();
-		UE_LOG(LogTemp, Warning, TEXT("[MOSSA] %s: %s (a %.0f m)"), *F->BossName, L[Sc].Nome, Dp / 100.f);
+		UE_LOG(LogTemp, Warning, TEXT("[MOSSA] %s: %s (a %.0f m)"), F->BossName.IsEmpty() ? *F->Def.Name : *F->BossName, L[Sc].Nome, Dp / 100.f);
 		const float Tz = GmuTerra(P); const FVector Pg(Pl.X, Pl.Y, Tz);
 		switch (L[Sc].Tipo) {   // ---- SEGNALI ----
 		case EGmu::Graffi: GmuAnim(F, { TEXT("Attack1"), TEXT("Attack") }, S.T + 0.2f, S.T); GolaSfx(F, TEXT("Urlo_Goblin"), Fl, 0.5f, 0.7f); break;

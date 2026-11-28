@@ -234,13 +234,15 @@ void AGolaCharacter::PhotoTick(float Dt) {
 				UE_LOG(LogTemp, Warning, TEXT("[CLIP] padrone %s, cinematica %d fotogrammi"), *MzB->BossName, MzIn); MzCcF = 2; MzCcT = 0.f; MzCcPasso = 0; MzCcN = 0; }
 			else if (MzCcT > 120.f) { UE_LOG(LogTemp, Warning, TEXT("[CLIP] arena non partita")); PC->ConsoleCommand(TEXT("quit")); } }
 		else if (MzCcF == 1 && MzCcT > 25.f) {
-			AGolaFoe* MzB = nullptr; float MzBd = 1e14f; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead && !It->bBoss && !It->bMini && It->bHostile) { const float d = FVector::DistSquared(It->GetActorLocation(), GetActorLocation()); if (d < MzBd) { MzBd = d; MzB = *It; } }
+			AGolaFoe* MzB = nullptr; float MzBd = 1e14f; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead && !It->bBoss && !It->bMini && It->bHostile) { const float d = FVector::DistSquared(It->GetActorLocation(), GetActorLocation()); const float Sc = d / FMath::Max(1.f, It->MaxHP * It->MaxHP); if (Sc < MzBd) { MzBd = Sc; MzB = *It; } }   /* (28 nov) il piu resistente vicino (prima un ratto: morto in 2 colpi, video vuoto) */
 			if (MzB) { MzCcFoe = MzB; const FVector Fl = MzB->GetActorLocation(); FVector Dr = GetActorLocation() - Fl; Dr.Z = 0.f; Dr = Dr.IsNearlyZero() ? FVector::ForwardVector : Dr.GetSafeNormal();
 				SetActorLocation(Fl + Dr * 300.f + FVector(0, 0, 30.f), false, nullptr, ETeleportType::TeleportPhysics); SetActorRotation(FRotator(0, (-Dr).Rotation().Yaw, 0)); LockTarget = MzB;
-				UE_LOG(LogTemp, Warning, TEXT("[CLIP] bersaglio %s a %.0f cm"), *MzB->Def.Name, FMath::Sqrt(MzBd)); }
+				UE_LOG(LogTemp, Warning, TEXT("[CLIP] bersaglio %s (vita %.0f)"), *MzB->Def.Name, MzB->MaxHP); }
 			else UE_LOG(LogTemp, Warning, TEXT("[CLIP] nessun mostro sul piano"));
 			MzCcF = 2; MzCcT = 0.f; MzCcPasso = 0; MzCcN = 0; }
 		else if (MzCcF == 2) {
+			if (MzCcFoe.IsValid() && MzCcFoe->bDead && !MzCcFoe->bBoss) { AGolaFoe* MzNx = nullptr; float MzNd = 2000.f * 2000.f; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead && It->bHostile) { const float d = FVector::DistSquared(It->GetActorLocation(), GetActorLocation()); if (d < MzNd) { MzNd = d; MzNx = *It; } }
+				if (MzNx) { MzCcFoe = MzNx; LockTarget = MzNx; UE_LOG(LogTemp, Warning, TEXT("[CLIP] t=%.2f nuovo bersaglio %s"), MzCcT, *MzNx->Def.Name); } }   /* (28 nov) morto il primo, si passa al vicino */
 			AGolaFoe* Fo = MzCcFoe.Get(); const FVector Mid = Fo ? (GetActorLocation() + Fo->GetActorLocation()) * 0.5f : GetActorLocation();
 			const float Yw = GetActorRotation().Yaw; const FVector MzCl = Mid + FRotator(0, Yw + 115.f, 0).Vector() * 560.f + FVector(0, 0, 200.f);
 			static const bool bMzLato = FParse::Param(FCommandLine::Get(), TEXT("clipcamlato"));   /* (28 nov) di base la camera VERA di gioco (quella di lato metteva il padrone davanti al protagonista) */

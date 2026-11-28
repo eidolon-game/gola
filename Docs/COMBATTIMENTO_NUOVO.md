@@ -129,3 +129,14 @@ Ordine di Brendon: padroni a coppie (5+10, 15+20, …) fino a tutti, poi i mostr
 - **Protagonista**: parata alla Raiden per ogni arma da mischia; parata e schivata perfette con rallentatore (mondo al 20-25%, tu a velocità piena) e CONTRATTACCO alle spalle; magie alla Skyrim (getto, carica, rune, carattere per elemento); arco (rallentatore in aria/dopo schivata, zoom, colpo alla testa x2); stamina anche per il leggero.
 - **Aurora**: 53 clip riadattate (`A_Gola_Corpo_Aur_*`), usate dalla catena leggera, pesanti, schivata, reazione e picchiata.
 - **Musica**: sistema pronto (GolaMusica.cpp), 52 brani in generazione con ACE-Step 1.5 (`D:\AI\musica.ps1`, elenco `Content_Raw/Dati/musiche.txt`), import `gola_musica_import.py`.
+
+## 12. Notte 27→28 nov (turno automatico, fermato alle 04:20 su richiesta)
+- **Protagonista invisibile negli attacchi**: le clip di Aurora hanno la radice in scala 1 e SOLO il bacino in cm (le altre ossa in m come il corpo, radice ~97). `GolaAnimInstance` (`Normalizza`) riporta in scala solo le ossa con traslazione >10x quella del modello e mette la scala della radice del modello, clip per clip prima della fusione. Ora i fendenti di Aurora si vedono a figura intera.
+- Protagonista in bilico sulla testa del padrone dopo un balzo: scivola di lato (GolaCharacter, `[COLPO] scivolato`); capsule dei mostri non calpestabili.
+- Vecchia mezzaluna grigia del fendente spenta (`gola.Mezzaluna 1`); effetti grigi: MID con padre MID (GolaAI SpawnVFX) corretto.
+- Camera da duello col bersaglio agganciato (`gola.CamDuello`), luce di riempimento sul protagonista nei piani (`gola.LuceEroe`), oggetti piccoli fra camera e protagonista nascosti (`gola.Copertura`).
+- Arena: il padrone non attacca durante la cinematica; duello nel punto più aperto del piano, arredi piccoli entro 14 m tolti.
+- HUD: riga del livello sotto la barra della Fame, etichette della mossa speciale sopra le barre, niente obiettivo/racconti nell'arena.
+- Prova `-clipcombat`: camera vera di gioco (`-clipcamlato` per la vecchia), registro con camera, corpo, ossa, posizione a schermo e orientamento del padrone.
+- **NON compilato** (ultimo commit): la prova sceglie il mostro più resistente e passa al successivo se muore; nome del mostro nelle righe `[MOSSA]` dei mostri comuni.
+- Da guardare: nel video contro i mostri comuni (piano 3) il bersaglio era un ratto; le mosse dei mostri comuni partono (Scarto, Affondo, Balzo) ma vanno viste in video.
