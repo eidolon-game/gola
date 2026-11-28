@@ -679,7 +679,7 @@ void AGolaCharacter::TestTick(float Dt) {
 		if (Once(0, 0.f)) { SetClass(EGolaClass::Spadaccino); Combo = 0; AttackCd = 0.f; GT.Npc.Empty(); }
 		for (int k = 0; k < 3; k++) if (Once(1 + k, 0.3f + k * 0.42f)) { Press(IA_Attack); }
 		if (Ph >= 2 && Ph <= 4 && !PlayerAnimCur.IsEmpty() && !GT.Npc.Contains(PlayerAnimCur)) GT.Npc += PlayerAnimCur + TEXT(" ");
-		if (Once(4, 2.0f)) { int32 Distinct = 0; for (const TCHAR* An : { TEXT("Attack "), TEXT("Attack2 "), TEXT("Attack3 ") }) if (GT.Npc.Contains(An)) Distinct++; Res(TEXT("Combo a 3 colpi"), Distinct >= 2, FString::Printf(TEXT("animazioni viste: %s"), *GT.Npc)); Next(); } } break;
+		if (Once(4, 2.0f)) { int32 Distinct = 0; for (const TCHAR* An : { TEXT("Attack "), TEXT("Attack2 "), TEXT("Attack3 "), TEXT("Leggero1 "), TEXT("Leggero2 "), TEXT("Leggero3 "), TEXT("Aur_Primary_Attack_A "), TEXT("Aur_Primary_Attack_B "), TEXT("Aur_Primary_Attack_C "), TEXT("Aur_Primary_Attack_Slow_B ") })   /* (28 nov) la catena ora usa Leggero1-3 o le clip di Aurora */ if (GT.Npc.Contains(An)) Distinct++; Res(TEXT("Combo a 3 colpi"), Distinct >= 2, FString::Printf(TEXT("animazioni viste: %s"), *GT.Npc)); Next(); } } break;
 	case 20: {   // parata alla Metal Gear: attacco verso il nemico mentre ti colpisce
 		AGolaFoe* F = nullptr; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead) { F = *It; break; }
 		if (!F) { Res(TEXT("Parata (attacco verso il nemico)"), false, TEXT("nessun mostro")); Next(); break; }
