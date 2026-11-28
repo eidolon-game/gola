@@ -243,7 +243,8 @@ void AGolaCharacter::PhotoTick(float Dt) {
 		else if (MzCcF == 2) {
 			AGolaFoe* Fo = MzCcFoe.Get(); const FVector Mid = Fo ? (GetActorLocation() + Fo->GetActorLocation()) * 0.5f : GetActorLocation();
 			const float Yw = GetActorRotation().Yaw; const FVector MzCl = Mid + FRotator(0, Yw + 115.f, 0).Vector() * 560.f + FVector(0, 0, 200.f);
-			FreeCam(MzCl, (Mid + FVector(0, 0, 60.f) - MzCl).Rotation());
+			static const bool bMzLato = FParse::Param(FCommandLine::Get(), TEXT("clipcamlato"));   /* (28 nov) di base la camera VERA di gioco (quella di lato metteva il padrone davanti al protagonista) */
+			if (bMzLato) FreeCam(MzCl, (Mid + FVector(0, 0, 60.f) - MzCl).Rotation()); else if (PC->GetViewTarget() != this) PC->SetViewTarget(this);
 			struct FMzAz { float T; int32 A; const TCHAR* N; }; static const FMzAz Cop[] = { { 0.5f, 0, TEXT("leggero 1") }, { 0.85f, 0, TEXT("leggero 2") }, { 1.2f, 0, TEXT("leggero 3") }, { 1.55f, 0, TEXT("leggero 4") },
 				{ 3.0f, 1, TEXT("pesante") }, { 4.3f, 2, TEXT("capriola") }, { 4.9f, 0, TEXT("leggero") }, { 5.3f, 0, TEXT("leggero") }, { 5.7f, 1, TEXT("pesante (Squarcio)") } };
 			while (MzCcPasso < (int32)UE_ARRAY_COUNT(Cop) && MzCcT >= Cop[MzCcPasso].T) { const FMzAz& Az = Cop[MzCcPasso++];

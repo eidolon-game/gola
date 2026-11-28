@@ -1339,7 +1339,8 @@ void AGolaHUD::DrawDebugMenu(float W, float H) {
 void AGolaHUD::DrawObjective(float W, float H) {
 	FString T, Sub; FVector Where;
 	const bool bHas = GM->CurrentObjective(P, T, Where, Sub); if (!bHas || T.IsEmpty()) return;
-	const float X = 22 * S, Y = 128 * S; const float BW = FMath::Max(TxtW(T, FM(), 1.f), TxtW(Sub, FS(), 1.f)) + 36 * S;
+	{ extern int32 GolaArenaFase(); if (GolaArenaFase() >= 2) return; }   /* (28 nov) nell arena dei padroni niente "trova la chiave" */
+	const float X = 22 * S, Y = (GM->CurrentFloor > 0 ? 146 : 128) * S; const float BW = FMath::Max(TxtW(T, FM(), 1.f), TxtW(Sub, FS(), 1.f)) + 36 * S;
 	DrawRect(FLinearColor(0, 0, 0, 0.45f), X - 8 * S, Y - 6 * S, BW, Sub.IsEmpty() ? 46 * S : 64 * S); DrawRect(CGold, X - 8 * S, Y - 6 * S, 3 * S, Sub.IsEmpty() ? 46 * S : 64 * S);
 	Txt(TEXT("OBIETTIVO"), X + 4 * S, Y, FS(), 0.9f, CGold);
 	Txt(T, X + 4 * S, Y + 15 * S, FM(), 1.f, FLinearColor::White);
@@ -1585,7 +1586,7 @@ void AGolaHUD::DrawPlay(float W, float H) {
 		Txt(Fv >= 75.f ? TEXT("FAME — divora") : TEXT("Fame"), X + BW * 0.85f + 8 * S, 83 * S, FS(), 0.85f, Fv >= 75.f ? FLinearColor(1.f, 0.4f, 0.3f) : CDim);
 		MzFameY = 14.f; }
 	// STATI ALTERATI: una targhetta colorata per stato, con la barra che si svuota; se luce o buio ti combattono, bordo rosso che pulsa
-	{ float SX = X, SY = ((GM->CurrentFloor > 0 ? 86.f : 58.f) + MzFameY) * S; const float Tw = 118.f * S, Th = 20.f * S; const float Tm = GetWorld()->GetRealTimeSeconds();
+	{ float SX = X, SY = ((GM->CurrentFloor > 0 ? 86.f : 58.f) + MzFameY + (GM->CurrentFloor > 0 ? 30.f : 0.f)) * S; const float Tw = 118.f * S, Th = 20.f * S; const float Tm = GetWorld()->GetRealTimeSeconds();
 	  for (int32 i = 0; i < 6; i++) { const float V = P->Stato[i]; if (V < 1.f) continue; const FLinearColor C = AGolaCharacter::ColoreStato(i);
 		const bool bNem = (i == 4 && P->LuceNemica()) || (i == 5 && P->BuioNemico()); const bool bAmico = (i == 4 && P->KarmaOra() >= 0.f) || (i == 5 && P->KarmaOra() <= 0.f);
 		const float Pul = bNem ? 0.5f + 0.5f * FMath::Sin(Tm * 9.f) : 0.f;
@@ -1599,9 +1600,9 @@ void AGolaHUD::DrawPlay(float W, float H) {
 	  int32 Top = -1; float TV = 15.f; for (int32 i = 0; i < 6; i++) if (P->Stato[i] > TV) { TV = P->Stato[i]; Top = i; }
 	  if (Top >= 0) { const FLinearColor C = AGolaCharacter::ColoreStato(Top); const bool bSof = P->LuceNemica() || P->BuioNemico(); const float A0 = FMath::Clamp(TV / 100.f, 0.f, 1.f) * (bSof ? 0.35f + 0.2f * FMath::Sin(Tm * 7.f) : 0.22f);
 		for (int i = 0; i < 6; i++) { const float T = (6 - i) / 6.f * A0; const float B = 70 * S * i / 6.f; DrawRect(FLinearColor(C.R, C.G, C.B, T * 0.5f), 0, B, W, 12 * S); DrawRect(FLinearColor(C.R, C.G, C.B, T * 0.5f), 0, H - B - 12 * S, W, 12 * S); DrawRect(FLinearColor(C.R, C.G, C.B, T * 0.5f), B, 0, 12 * S, H); DrawRect(FLinearColor(C.R, C.G, C.B, T * 0.5f), W - B - 12 * S, 0, 12 * S, H); } } }
-	Txt(FString::Printf(TEXT("Livello %d   ·   rango %s   ·   %s   ·   erbe %d   ·   monete %d%s"), P->Level, *AGolaGameMode::RankName((int32)P->Rank), *(P->ArmaInMano() ? P->ArmaInMano()->Def : P->Weapon.Name), P->Potions, P->Monete, P->Cls == EGolaClass::Pistolero ? *FString::Printf(TEXT("   ·   colpi %d/%d%s"), P->Ammo, P->MaxAmmo, P->ReloadT > 0 ? TEXT(" (ricarica)") : TEXT("")) : TEXT("")), X, (GM->CurrentFloor > 0 ? 88 : 60) * S, FS(), 0.95f, CText);
+	Txt(FString::Printf(TEXT("Livello %d   ·   rango %s   ·   %s   ·   erbe %d   ·   monete %d%s"), P->Level, *AGolaGameMode::RankName((int32)P->Rank), *(P->ArmaInMano() ? P->ArmaInMano()->Def : P->Weapon.Name), P->Potions, P->Monete, P->Cls == EGolaClass::Pistolero ? *FString::Printf(TEXT("   ·   colpi %d/%d%s"), P->Ammo, P->MaxAmmo, P->ReloadT > 0 ? TEXT(" (ricarica)") : TEXT("")) : TEXT("")), X, (GM->CurrentFloor > 0 ? 101 : 60) * S, FS(), 0.95f, CText);   /* (28 nov) sotto la barra della Fame (a 88 ci finiva sopra) */
 	{ FString Doni; if (P->LacerLevel() >= 2) Doni += FString::Printf(TEXT("%s Passo Grigio %s   "), *K(TEXT("dono1")), P->DonoCd1 > 0 ? *FString::Printf(TEXT("%.0fs"), P->DonoCd1) : TEXT("pronto")); if (P->LacerLevel() >= 3) Doni += FString::Printf(TEXT("%s Mano di Cenere %s   "), *K(TEXT("dono2")), P->DonoCd2 > 0 ? *FString::Printf(TEXT("%.0fs"), P->DonoCd2) : TEXT("pronto")); if (P->LacerLevel() >= 5) Doni += FString::Printf(TEXT("%s Ultima Forma %s"), *K(TEXT("dono3")), P->DonoCd3 > 0 ? *FString::Printf(TEXT("%.0fs"), P->DonoCd3) : TEXT("pronto"));
-	  if (!Doni.IsEmpty()) Txt(Doni, X, (GM->CurrentFloor > 0 ? 104 : 76) * S, FS(), 0.9f, FLinearColor(0.75f, 0.7f, 0.8f)); }
+	  if (!Doni.IsEmpty()) Txt(Doni, X, (GM->CurrentFloor > 0 ? 116 : 76) * S, FS(), 0.9f, FLinearColor(0.75f, 0.7f, 0.8f)); }
 	if (!GM->InDialogue() && !P->bSkillsOpen) DrawObjective(W, H);
 
 	// percezione dei mostri: "?" sospetta, "!" ti ha visto
@@ -1656,8 +1657,9 @@ void AGolaHUD::DrawPlay(float W, float H) {
 	}
 	// messaggi: sottotitolo in basso al centro
 	{ float Y = H * 0.76f;
-	  if (GM->WorldMsgT > 0 && !GM->InDialogue()) { const float A = FMath::Clamp(GM->WorldMsgT, 0.f, 1.f); const float WW = FMath::Min(W * 0.6f, TxtW(GM->WorldMsg, FM(), 1.f) + 40 * S);
-		DrawRect(FLinearColor(0, 0, 0, 0.5f * A), W * 0.5f - WW * 0.5f, Y - 6 * S, WW, 34 * S); Wrap(GM->WorldMsg, W * 0.5f, Y, W * 0.58f, FM(), 1.f, FLinearColor(1.f, 0.95f, 0.85f, A), 24 * S, 1); Y += 40 * S; }
+	  extern int32 GolaArenaFase(); const bool bMzArena = GolaArenaFase() >= 2;
+	  if (GM->WorldMsgT > 0 && !GM->InDialogue() && !bMzArena) { const float A = FMath::Clamp(GM->WorldMsgT, 0.f, 1.f); const float WW = FMath::Min(W * 0.5f, TxtW(GM->WorldMsg, FM(), 1.f) + 40 * S);
+		DrawRect(FLinearColor(0, 0, 0, 0.5f * A), W * 0.5f - WW * 0.5f, Y - 6 * S, WW, 34 * S); Wrap(GM->WorldMsg, W * 0.5f, Y, W * 0.48f, FM(), 1.f, FLinearColor(1.f, 0.95f, 0.85f, A), 24 * S, 1); Y += 40 * S; }
 	  if (!P->LastMsg.IsEmpty() && !GM->InDialogue()) { const float A = FMath::Clamp(P->LastMsgT, 0.f, 1.f); Wrap(P->LastMsg, W * 0.5f, Y, W * 0.6f, FS(), 1.15f, FLinearColor(1.f, 0.82f, 0.45f, A), 20 * S, 1); Y += 26 * S; }
 	  if (GM->ShoutT > 0 && !GM->InDialogue()) Txt(GM->ShoutMsg, W * 0.5f, Y, FS(), 1.05f, FLinearColor(0.72f, 0.72f, 0.8f, FMath::Clamp(GM->ShoutT, 0.f, 1.f)), 1); }
 	// suggerimento
@@ -1695,16 +1697,16 @@ void AGolaHUD::DrawPlay(float W, float H) {
 	if (GM->MenuKind == 0 && !bPauseOpen) MiniCitta(W, H);   // in città: minimappa ritagliata dalla foto dall'alto
 	if (!bDebugOpen && !bPauseOpen && !GM->InDialogue() && GM->MenuKind == 0 && !P->bSkillsOpen) {   // MOSSA SPECIALE (X o L1+R1) e MODALITÀ (T o L3+R3)
 		if (JP({ EKeys::X })) P->MossaSpeciale(); if (JP({ EKeys::T })) P->AttivaModalita();
-		const float MzBX = 24 * S, MzBW = 210 * S, MzBH = 9 * S, MzBY = H - 158 * S;   /* sopra il riquadro SUGGERIMENTO (prima ci finivano sopra) */
+		const float MzBX = 24 * S, MzBW = 210 * S, MzBH = 9 * S, MzBY = H - 166 * S;   /* (28 nov) etichette SOPRA le barre: a destra finivano sotto il sottotitolo */   /* sopra il riquadro SUGGERIMENTO (prima ci finivano sopra) */
 		const bool MzbPronta = P->BarraMossa >= 100.f; const float MzLamp = MzbPronta ? 0.6f + 0.4f * FMath::Abs(FMath::Sin(GetWorld()->GetRealTimeSeconds() * 4.f)) : 1.f;
 		DrawRect(FLinearColor(0, 0, 0, 0.55f), MzBX - 2, MzBY - 2, MzBW + 4, MzBH + 4); DrawRect(FLinearColor(1.f, 0.55f, 0.15f, MzLamp), MzBX, MzBY, MzBW * P->BarraMossa / 100.f, MzBH);
-		Txt(MzbPronta ? TEXT("MOSSA SPECIALE PRONTA  (X / L1+R1)") : TEXT("Mossa speciale"), MzBX + MzBW + 8 * S, MzBY - 4 * S, FS(), 0.75f, MzbPronta ? CGold : CDim);
-		const float MzMY = MzBY + 20 * S; DrawRect(FLinearColor(0, 0, 0, 0.55f), MzBX - 2, MzMY - 2, MzBW + 4, MzBH + 4);
+		Txt(MzbPronta ? TEXT("MOSSA SPECIALE PRONTA  (X / L1+R1)") : TEXT("Mossa speciale"), MzBX, MzBY - 15 * S, FS(), 0.75f, MzbPronta ? CGold : CDim);
+		const float MzMY = MzBY + 28 * S; DrawRect(FLinearColor(0, 0, 0, 0.55f), MzBX - 2, MzMY - 2, MzBW + 4, MzBH + 4);
 		if (P->ModoAtt >= 0) { const float MzFr = FMath::Clamp(P->ModoT / FMath::Max(0.1f, P->ModoDur), 0.f, 1.f); const bool MzbUlt = P->ModoT < 2.f && FMath::Frac(GetWorld()->GetRealTimeSeconds() * 3.f) < 0.5f;
 			DrawRect(MzbUlt ? FLinearColor(1.f, 0.2f, 0.2f) : FLinearColor(0.75f, 0.3f, 1.f), MzBX, MzMY, MzBW * MzFr, MzBH);
-			Txt(FString::Printf(TEXT("%s  %.0f s"), AGolaCharacter::NomeModo(P->ModoAtt), FMath::Max(0.f, P->ModoT)), MzBX + MzBW + 8 * S, MzMY - 4 * S, FS(), 0.8f, FLinearColor(0.85f, 0.6f, 1.f)); }
+			Txt(FString::Printf(TEXT("%s  %.0f s"), AGolaCharacter::NomeModo(P->ModoAtt), FMath::Max(0.f, P->ModoT)), MzBX, MzMY - 15 * S, FS(), 0.8f, FLinearColor(0.85f, 0.6f, 1.f)); }
 		else { DrawRect(FLinearColor(0.55f, 0.3f, 0.85f, P->BarraModo >= 100.f ? MzLamp : 0.8f), MzBX, MzMY, MzBW * P->BarraModo / 100.f, MzBH);
-			Txt(P->ModoScelto >= 0 ? FString::Printf(TEXT("Modalità: %s%s"), AGolaCharacter::NomeModo(P->ModoScelto), P->BarraModo >= 100.f ? TEXT("  (T / L3+R3)") : TEXT("")) : FString(TEXT("Modalità: nessuna (si sbloccano negli alberi)")), MzBX + MzBW + 8 * S, MzMY - 4 * S, FS(), 0.75f, CDim); } }
+			Txt(P->ModoScelto >= 0 ? FString::Printf(TEXT("Modalità: %s%s"), AGolaCharacter::NomeModo(P->ModoScelto), P->BarraModo >= 100.f ? TEXT("  (T / L3+R3)") : TEXT("")) : FString(TEXT("Modalità: nessuna (si sbloccano negli alberi)")), MzBX, MzMY - 15 * S, FS(), 0.75f, CDim); } }
 	if (P->LockTarget.IsValid()) { const FVector Sc = Canvas->Project(P->LockTarget->GetActorLocation() + FVector(0, 0, 40)); if (Sc.Z > 0.f) { const float R = 14 * S; DrawRect(CGold, Sc.X - R, Sc.Y - 1, 2 * R, 2); DrawRect(CGold, Sc.X - 1, Sc.Y - R, 2, 2 * R); } }
 	if (bDebugOpen) {}
 	else if (!bPauseOpen && !GM->InDialogue() && JP({ EKeys::F10 })) { bDebugOpen = true; DebugSel = 0; DebugFloor = FMath::Max(1, GM->CurrentFloor); if (!GM->bPaused) GM->TogglePause(); }
