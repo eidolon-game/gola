@@ -140,3 +140,6 @@ Ordine di Brendon: padroni a coppie (5+10, 15+20, …) fino a tutti, poi i mostr
 - Prova `-clipcombat`: camera vera di gioco (`-clipcamlato` per la vecchia), registro con camera, corpo, ossa, posizione a schermo e orientamento del padrone.
 - **NON compilato** (ultimo commit): la prova sceglie il mostro più resistente e passa al successivo se muore; nome del mostro nelle righe `[MOSSA]` dei mostri comuni.
 - Da guardare: nel video contro i mostri comuni (piano 3) il bersaglio era un ratto; le mosse dei mostri comuni partono (Scarto, Affondo, Balzo) ma vanno viste in video.
+
+## 12. 28 nov, Brendon: "le stanze del boss siano sempre uguali esteticamente"
+Ogni padrone ha la SUA stanza, identica ogni volta (non il punto aperto casuale del piano): arena costruita sempre con la stessa ricetta (forma, colonne, luci, materiali del bioma, ingresso), in un posto fisso fuori dalla mappa generata. Vale sia per l'arena di prova (F10) sia per la tana vera nel piano.
