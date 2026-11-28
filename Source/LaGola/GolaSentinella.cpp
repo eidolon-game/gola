@@ -110,7 +110,8 @@ void GolaSentinellaTick(AGolaGameMode* GM, float Dt)
 	const bool bDungeon = GM->CurrentFloor > 0 && !GM->InInterior();
 	extern bool GolaSuPedana(const FVector& L); extern bool GolaInCorrente(); extern bool GolaInAcqua(const FVector& L);   /* (15 nov) funghi-pedana e correnti del Bosco Rovesciato (GolaFunghi.cpp) */
 	extern bool GolaArenaAttiva();   /* (28 nov) la stanza del padrone sta fuori dalle caselle del piano */
-	const bool bFuori = bDungeon && bATerra && !GolaArenaAttiva() && !GM->IsWalkableWorld(L) && !GolaSuPedana(L) && !GolaInAcqua(L);
+	extern bool GolaStanzaBossDentro(const FVector& L);
+	const bool bFuori = bDungeon && bATerra && !GolaArenaAttiva() && !GolaStanzaBossDentro(L) && !GM->IsWalkableWorld(L) && !GolaSuPedana(L) && !GolaInAcqua(L);
 	const float Mosso = FVector::Dist2D(L, GS.UltimaPos); GS.UltimaPos = L;
 	if (Mosso > 2000.f) { GS.Sicure.Reset(); GS.IncastroT = GS.FuoriT = GS.CadutaT = GS.FermoT = 0.f; GS.ProssimaSicura = Ora + 1.0; return; }   // (13 nov) teletrasporto (foto, prove, porte): le posizioni sicure di prima non valgono
 

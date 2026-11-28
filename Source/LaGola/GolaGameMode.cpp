@@ -1216,9 +1216,10 @@ void AGolaGameMode::SpawnBossActor(int32 B) {
 		FIntPoint Best = T; float BestD = Lontano(T);
 		for (int32 k = 0; k < 80 && BestD < 25000.f; k++) { const FIntPoint Q = RandomWalkable(); const float Dq = Lontano(Q); if (Dq > BestD) { BestD = Dq; Best = Q; } }
 		T = Best; UE_LOG(LogTemp, Warning, TEXT("[Gola] padrone %s: comparsa a %.0f m da te e dall'arrivo (tu a %s, arrivo %s)"), *D.Name, BestD / 100.f, *PL.ToCompactString(), *TileToWorld(StairsUp).ToCompactString()); }
-	AGolaFoe* Foe = GetWorld()->SpawnActorDeferred<AGolaFoe>(AGolaFoe::StaticClass(), FTransform(TileToWorld(T, 160)), nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);   // mai dentro la scenografia
+	extern FVector GolaStanzaBoss(AGolaGameMode*, const FString&, int32); const FVector MzSpL = (!D.bMini && T == Lair) ? GolaStanzaBoss(this, D.Name, D.LairFloor) + FVector(0.f, 650.f, 160.f) : TileToWorld(T, 160);   /* (28 nov) nella tana: la stanza del padrone sempre uguale */
+	AGolaFoe* Foe = GetWorld()->SpawnActorDeferred<AGolaFoe>(AGolaFoe::StaticClass(), FTransform(MzSpL), nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);   // mai dentro la scenografia
 	Foe->InitBoss(D, CurrentFloor);
-	Foe->FinishSpawning(FTransform(TileToWorld(T, 160))); if (!D.bMini) BossApplicaStadi(Foe, B); ActiveBoss = Foe; BossBarName = Foe->BossName + Foe->BossTitolo;   // gli stadi (fino a 3 evoluzioni) dopo la nascita: Build fuori dal Tick
+	Foe->FinishSpawning(FTransform(MzSpL)); if (!D.bMini) BossApplicaStadi(Foe, B); ActiveBoss = Foe; BossBarName = Foe->BossName + Foe->BossTitolo;   // gli stadi (fino a 3 evoluzioni) dopo la nascita: Build fuori dal Tick
 	Msg(FString::Printf(TEXT("%s%s è qui."), *Foe->BossName, *Foe->BossTitolo));
 	if (!D.bMini && T == Lair && Brains[B].Stadio() > 0) {   // tornato nella tana già evoluto: lo trovi chino sui resti, a mangiare
 		for (int32 k = 0; k < 3; k++) { const FVector Rl = TileToWorld(T, 0) + FVector(FMath::FRandRange(-260.f, 260.f), FMath::FRandRange(-260.f, 260.f), 2.f);
@@ -1278,6 +1279,11 @@ void AGolaGameMode::OnFoeDied(AGolaFoe* F) {
 	if (F && F->bCarriesKey) { F->bCarriesKey = false; DropKey(F->GetActorLocation()); }   // ucciso da un altro mostro o da una trappola: la chiave cade lo stesso
 	if (F && F->bHostile && Cast<AGolaCharacter>(F->LastHitter)) QuestKill(F);
 	if ((F->bBoss || F->bMini) && bExamActive) { Flags.Add("exam_done"); Msg(TEXT("Hai la zanna del guardiano. Torna da Orwen.")); }
+	extern bool GolaArenaAttiva(); if (F->bBoss && CurrentFloor % 10 == 0 && !GolaArenaAttiva()) {   /* (28 nov) padrone battuto nella sua stanza: dopo 5 s torni nel piano, davanti alla tana aperta */
+		extern bool GolaStanzaBossDentro(const FVector& L); AGolaCharacter* MzPw = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+		if (MzPw && GolaStanzaBossDentro(MzPw->GetActorLocation())) { TWeakObjectPtr<AGolaCharacter> MzWp = MzPw; const FVector MzRit = TileToWorld(Lair, 140.f); FTimerHandle MzTh;
+			GetWorldTimerManager().SetTimer(MzTh, [MzWp, MzRit]() { if (MzWp.IsValid() && MzWp->HP > 0.f) MzWp->SetActorLocation(MzRit, false, nullptr, ETeleportType::TeleportPhysics); }, 5.f, false);
+			Msg(TEXT("La tana trema. Fra poco la Gola ti riporta fuori.")); } }
 	if (F->bBoss && !bLairOpen && CurrentFloor % 10 == 0) { bLairOpen = true; for (FInteractable& I : Interactables) if (I.Kind == TEXT("lair_door") && I.Actor) { I.Actor->Destroy(); I.Actor = nullptr; } Interactables.RemoveAll([](const FInteractable& I) { return I.Kind == TEXT("lair_door"); }); }
 	if (F->bBoss) if (AGolaCharacter* Pw = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) if (Pw->Armi.Num() < 30) {   // il padrone lascia un'arma della LINEA 10 (non si vende in nessun negozio)
 		TArray<const FGolaArmaDef*> Cand; for (const FGolaArmaDef& D : FGolaGear::Armi()) if (D.bCatalogo && D.Linea == 10 && D.Livello == 1 && D.PianoMin <= CurrentFloor + 5) Cand.Add(&D);
@@ -1779,6 +1785,12 @@ void AGolaGameMode::Interact(AGolaCharacter* P) {
 		P->bHasFloorKey = false; bLairOpen = true; for (FInteractable& I : Interactables) if (I.Kind == TEXT("lair_door") && I.Actor) { I.Actor->Destroy(); I.Actor = nullptr; }
 		Interactables.RemoveAll([](const FInteractable& I) { return I.Kind == TEXT("lair_door"); }); GolaSfx2D(this, TEXT("Porta"), 1.f, 0.7f);
 		Msg(TEXT("La chiave gira da sola, come se la porta la aspettasse. La tana è aperta."));
+		{ const int32 MzLb = MajorBrainOf(CurrentFloor);   /* (28 nov) la porta della tana porta nella STANZA DEL PADRONE, sempre uguale (GolaStanzaBoss.cpp) */
+		  if (MzLb >= 0 && Brains[MzLb].bAlive) { extern FVector GolaStanzaBoss(AGolaGameMode*, const FString&, int32); const FVector MzC = GolaStanzaBoss(this, Bosses[MzLb].Name, Bosses[MzLb].LairFloor);
+			P->SetActorLocation(MzC + FVector(0.f, -1550.f, P->GetSimpleCollisionHalfHeight() + 10.f), false, nullptr, ETeleportType::TeleportPhysics); P->SetActorRotation(FRotator(0.f, 90.f, 0.f));
+			if (APlayerController* MzPc = Cast<APlayerController>(P->GetController())) MzPc->SetControlRotation(FRotator(-8.f, 90.f, 0.f));
+			if (ActiveBoss && !ActiveBoss->bDead && ActiveBoss->bBoss) { ActiveBoss->SetActorLocation(MzC + FVector(0.f, 650.f, 200.f), false, nullptr, ETeleportType::TeleportPhysics); P->LockTarget = ActiveBoss; IntroFloor = -1; }
+			Msg(FString::Printf(TEXT("Entri nella tana di %s."), *Bosses[MzLb].Name)); } }
 		{ const int32 LB = MajorBrainOf(CurrentFloor); if (LB >= 0 && Brains[LB].bAlive && Brains[LB].Floor != CurrentFloor) {   // RICHIAMO: la tana aperta richiama il padrone, niente caccia obbligata
 			FBossBrain& B = Brains[LB]; B.bRoaming = false; B.bTraveling = true; B.Dest = CurrentFloor; B.TravelT = 6.f; B.Restless = 0;
 			Msg(FString::Printf(TEXT("Dalla tana sale un richiamo. %s torna a casa: hai pochi secondi."), *Bosses[LB].Name)); } }

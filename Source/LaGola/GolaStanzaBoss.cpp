@@ -78,3 +78,4 @@ FVector GolaStanzaBoss(AGolaGameMode* GM, const FString& NomePadrone, int32 Pian
 	return C;
 }
 void GolaStanzaBossDimentica() { GsbPianoFatto = -1; GsbCentro = FVector::ZeroVector; }
+bool GolaStanzaBossDentro(const FVector& L) { return !GsbCentro.IsZero() && FVector::Dist2D(L, GsbCentro) < 3200.f; }   /* la sentinella non deve riportarti indietro: la stanza sta fuori dalle caselle */
