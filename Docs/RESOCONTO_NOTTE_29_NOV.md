@@ -22,6 +22,7 @@
 - Le scritte del rampino dicevano ancora "Y": ora "L1+Cerchio".
 - Bukavac: partiva con una carica gia durante la cinematica, poi aspettava 3-5 s tra una mossa e l altra. Ora niente mosse durante la presentazione e i padroni incalzano: una mossa ogni 2-3,5 s.
 - Nuckelavee: si combatte bene; il modello e ancora provvisorio (cavallo rosa senza texture).
+- Arene registrate stanotte: 1-8 (Annis, Gashadokuro, Leshy, Chimera, Bukavac, Nuckelavee, Cuore di Ghiaccio, Surtr).
 
 ## Collaudo
 - 132 prove ok su 135 (a inizio notte 129 su 135).
@@ -36,4 +37,6 @@
 - Il "blocco di 30 secondi" era l'avvio del gioco (primo fotogramma), non il passaggio tra città e piano.
 
 ## Ancora aperto
+- **Cuore di Ghiaccio (35) e Surtr (40)**: per gran parte del combattimento la camera sta dentro la roccia. Probabilmente la stanza del padrone nasce dentro la roccia piena del piano (Caldera) e i blocchi entrano nell arena. È la prima cosa da sistemare.
+- Su quel piano Yuki-onna fa una mossa prima che compaia il padrone dell arena: nell arena non dovrebbero esserci altri padroni.
 - Restano 2 scatti di 1-1,5 s in 7 minuti (cittadini nuovi caricati sul momento).
