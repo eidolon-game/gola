@@ -141,6 +141,7 @@ void GolaPrecaricaTick(AGolaGameMode* GM, float Dt)
 	if (Vuole < 0) return;
 	if (Vuole != GpStrato) { GpStrato = Vuole; GpIndice = 0; GpFatti = 0; GpT0 = FPlatformTime::Seconds(); GpLista.Reset(); FFileHelper::LoadFileToStringArray(GpLista, *GpFile(Vuole));
 		TSet<FString> Serve(GpLista); for (auto It = GpTenuti.CreateIterator(); It; ++It) if (!Serve.Contains(It.Key())) It.RemoveCurrent(); }
+	if (F <= 0 && !GM->InInterior() && !GM->InDialogue() && !UGameplayStatics::IsGamePaused(GM)) { const AGolaCharacter* MzPc = Cast<AGolaCharacter>(UGameplayStatics::GetPlayerPawn(GM, 0)); if (MzPc && MzPc->UIState == 3 && !FParse::Param(FCommandLine::Get(), TEXT("annotastrati"))) return; }   /* (29 nov) in citta si prepara solo dentro gli edifici, nei dialoghi, in pausa o nel creatore: per strada ogni pezzo letto dall editor bloccava 0,6-1,5 s */
 	if (GpInVolo > 0 || GpIndice >= GpLista.Num()) return;   /* uno per volta: il disco serve anche al gioco */
 	static float Guardia = 0.f; Guardia -= 0.1f; static bool bPoca = false;
 	if (Guardia <= 0.f) { Guardia = 1.f; bPoca = FPlatformMemory::GetStats().AvailablePhysical < 1536ull * 1024 * 1024; } if (bPoca) return;
