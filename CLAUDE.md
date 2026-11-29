@@ -259,3 +259,13 @@ Parla sempre **italiano**. Brendon fa il tester e dà review; il codice lo scriv
 - Chrome aperto tutta la notte (63 processi, memoria impegnata 28-30 GB su 33): il sistema di permessi NON lascia chiudere Chrome da script. **Niente compilazione con la memoria impegnata oltre ~27 GB**: si rischia di bloccare il PC.
 - Stanze: `Tools/valida_stanze.pl` (controllo), `Tools/ripara_stanze.pl` (SOLO per i catalogo_*: sulle sezioni a mano mura gli arredi voluti). Corrette l uscita del Mare chiusa nel cranio, il ponte sul crepaccio, il porto e 15 stanze del catalogo delle Cripte.
 - 30 stanze a mano nuove (`Content_Raw/Dati/mano_<bioma>.txt`, tutti i biomi). `GolaSezioni.cpp` le legge e le preferisce (bonus +2): **DA COMPILARE**, insieme alla copia di sicurezza dei salvataggi e allo slot di prova (`GolaGameMode.cpp`, 25 nov). Resoconto in `Docs/RESOCONTO_NOTTE_27_NOV.md`.
+
+## 29 nov (Claude Code) — combattimento finito, poi carta bianca
+- **Brendon**: finito il combattimento decido io la priorità (memoria `carta-bianca-dopo-combat.md`). Spunti di storia suoi in `Docs/Lore/Spunti_di_Brendon/`.
+- **Arene**: tutte e 20 viste e sistemate (resoconto in `Docs/COMBATTIMENTO_NUOVO.md` sez. 15-16). Stanza del padrone a 250 m dal piano; aggancio dei padroni fino a 50 m; camera da duello scalata anche sull'altezza (max 3,4).
+- **Segnali di pericolo**: anello rosso (`SM_VFX_Anello_Cura` tinto via SpawnVFX). **Trappola**: una MID non può avere per padre una MID (`GolaVfxAdditivo` restituisce MID: usa `Parent` + `CopyParameterOverrides`); il materiale additivo su un cilindro qualsiasi resta invisibile (vuole le UV dei modelli VFX).
+- **Occlusione della camera** (`GolaCameraOcclusione` in GolaCharacter.cpp): oggetti con raggio < 9 m tra camera e giocatore (o attorno alla camera, < 20 m) nascosti finché coprono. I muri grandi restano.
+- **Scatti in città**: la precarica dall'editor legge i pacchetti sul thread del gioco (0,6-4,6 s): niente modelli scheletrici in sottofondo e, in città, solo dentro edifici/dialoghi/pausa/creatore. `Tools/scalda_ddc.sh` (gioco con `-scaldaddc`) prepara la cache, ma da solo cambia poco. L'avvio lento (fino a 200 s) è il disco meccanico (1000 pacchetti al primo fotogramma).
+- **Trappola, compilazione appesa**: un UnrealBuildTool (`dotnet ... -WaitMutex`) rimasto aperto blocca le compilazioni dopo (giro_notte fermo 4 ore). Se una compilazione non finisce: `Get-CimInstance Win32_Process` → chiudi il dotnet di UnrealBuildTool.
+- **Chiave del piano**: dopo 6 minuti senza chiave compaiono le orme del portatore; pietà dopo 25 uccisioni.
+- Prove: `bash Tools/giro_combat.sh nocomp piano=N` registra il combattimento coi mostri comuni di un piano; `-foto` + fogli di miniature in `Saved/Foto/_foglio_*.png`.
