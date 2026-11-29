@@ -1109,7 +1109,12 @@ void AGolaCharacter::Tick(float Dt) { GOLA_PROF("Personaggio"); GolaArmaVfxTick(
 	if (bRolling) { RollT -= Dt; UCharacterMovementComponent* RCm = GetCharacterMovement();
 		const float U = FMath::Clamp(1.f - RollT / FMath::Max(0.05f, GolaRollDur), 0.f, 1.f);
 		{ const float MzCurva = GolaRollDist / (GolaRollDur * 0.75f) * (1.f - 0.75f * U * U); const float MzResto = FMath::Max(0.f, GolaRollDist - FVector::Dist2D(GetActorLocation(), GolaRollStart));
-		  RCm->MaxWalkSpeed = FMath::Clamp(FMath::Max(MzCurva * 0.6f, MzResto / FMath::Max(RollT, Dt)), 0.f, GolaRollDist / GolaRollDur * 2.2f); }   /* (13 nov) scatto e frenata, ma guidata dalla strada che manca: con pochi fps prima la capriola restava corta (246 cm su 400) */
+		  RCm->MaxWalkSpeed = FMath::Clamp(FMath::Max(MzCurva * 0.6f, MzResto / FMath::Max(RollT, Dt)), 0.f, GolaRollDist / GolaRollDur * 2.2f);
+		  /* (29 nov) capriola INDIPENDENTE dagli fps: in ogni istante si sa dove dovresti essere (curva che rallenta alla fine) e la velocita porta esattamente li.
+		     Prima con pochi fps restava a un terzo della strada (33-80 cm su 240, "dura un millisecondo"). */
+		  const float MzMeta = GolaRollDist * (1.f - (1.f - U) * (1.f - U)); const float MzFatto = FVector::Dist2D(GetActorLocation(), GolaRollStart);
+		  const float MzVel = FMath::Clamp((MzMeta - MzFatto) / FMath::Max(Dt, 0.004f), 0.f, 3500.f);
+		  RCm->Velocity.X = GolaRollDir.X * MzVel; RCm->Velocity.Y = GolaRollDir.Y * MzVel; RCm->MaxWalkSpeed = FMath::Max(RCm->MaxWalkSpeed, MzVel + 50.f); }
 		AddMovementInput(GolaRollDir, 1.f);
 		if (RollT <= 0) { bRolling = false; LastRollEnd = GetWorld()->GetTimeSeconds(); RCm->MaxAcceleration = GolaRollAccBase; RCm->bOrientRotationToMovement = !bFirstPerson;
 			RCm->MaxWalkSpeed = GolaRollVelBase > 0.f ? GolaRollVelBase : 520.f; GolaRollVelBase = 0.f;
