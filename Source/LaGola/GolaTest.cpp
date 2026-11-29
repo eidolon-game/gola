@@ -885,6 +885,7 @@ void AGolaCharacter::TestTick(float Dt) {
 	// --- ogni padrone ha combo sue (nessuno ricade su quelle generiche di famiglia) ---
 	case 58: if (Once(0, 0.f) && GM) { GM->SpawnMob(1, true); }
 		if (Once(1, 0.8f) && GM) { AGolaFoe* F = nullptr; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead && It->bHostile && !It->bGuard) { F = *It; break; }
+			if (!F) { GM->SpawnMob(FMath::Max(1, GM->CurrentFloor), true); for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (!It->bDead && It->bHostile && !It->bGuard) { F = *It; break; } }   /* (29 nov) nessun mostro a portata: se ne fa nascere uno */
 			static const TCHAR* Gen[] = { TEXT("Assalto"), TEXT("Colpo Trattenuto"), TEXT("Danza Spettrale"), TEXT("Inganno"), TEXT("Soffio e Coda"), TEXT("Ricordo di Discensore") };
 			int32 Own = 0; FString Miss;
 			if (F) { const FString Old = F->BossName; for (const FGolaBossDef& B : GM->Bosses) { F->BossName = B.Name; bool bGen = !F->BuildBossCombo(); for (const TCHAR* G : Gen) if (F->ComboName == G) bGen = true; if (bGen) Miss += B.Name + TEXT(", "); else Own++; } F->ComboQ.Empty(); F->BossName = Old; }
