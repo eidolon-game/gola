@@ -37,6 +37,6 @@
 - Il "blocco di 30 secondi" era l'avvio del gioco (primo fotogramma), non il passaggio tra città e piano.
 
 ## Ancora aperto
-- **Cuore di Ghiaccio (35) e Surtr (40)**: per gran parte del combattimento la camera sta dentro la roccia. Probabilmente la stanza del padrone nasce dentro la roccia piena del piano (Caldera) e i blocchi entrano nell arena. È la prima cosa da sistemare.
+- Cuore di Ghiaccio (35) e Surtr (40): la camera finiva dentro la roccia, perché la stanza del padrone era troppo vicina al piano e nella Caldera la roccia ci entrava. Ho spostato la stanza più lontano: Surtr ora si vede intero (provato). Il Cuore di Ghiaccio va ancora riprovato.
 - Su quel piano Yuki-onna fa una mossa prima che compaia il padrone dell arena: nell arena non dovrebbero esserci altri padroni.
 - Restano 2 scatti di 1-1,5 s in 7 minuti (cittadini nuovi caricati sul momento).

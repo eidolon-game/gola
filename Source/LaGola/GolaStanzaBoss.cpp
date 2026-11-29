@@ -40,7 +40,7 @@ FVector GolaStanzaBoss(AGolaGameMode* GM, const FString& NomePadrone, int32 Pian
 	if (!GM) return FVector::ZeroVector;
 	if (GsbPianoFatto == GM->CurrentFloor && !GsbCentro.IsZero()) return GsbCentro;
 	const float Z0 = GM->TileToWorld(GM->StairsUp, 0.f).Z;
-	const FVector C(0.f, -(GM->MapN * GM->Tile * 0.5f + 9000.f), Z0);   // fuori dalla mappa del piano, sempre nello stesso punto
+	const FVector C(0.f, -(GM->MapN * GM->Tile * 0.5f + 25000.f), Z0);   // fuori dalla mappa del piano, sempre nello stesso punto (29 nov: 250 m; a 90 m nella Caldera entrava la roccia del piano)
 	const FGsbTavolozza& Tv = GsbBiomi[FMath::Clamp((PianoTana - 1) / 10, 0, 9)];
 	const uint32 Seme = GetTypeHash(NomePadrone);
 	const float R = 2200.f;
