@@ -300,6 +300,7 @@ bool GolaMossaTick(AGolaFoe* F, AGolaCharacter* P, float Dt, float& Windup, int3
 	// barcolla, congelato, esausto o in trasformazione: la mossa si interrompe (la punizione del giocatore vale)
 	if (StaggerT > 0.f || FreezeT > 0.f || F->ExhaustT > 0.f || F->bInEvoluzione) { if (S.Mossa >= 0) { S.Mossa = -1; F->GetCharacterMovement()->SetMovementMode(MOVE_Walking); F->SetActorHiddenInGame(false); F->SetActorEnableCollision(true); } return false; }
 	if (S.Mossa < 0) {
+		if (!bMob && !F->BossName.IsEmpty() && F->IsHidden()) { F->SetActorHiddenInGame(false); F->SetActorEnableCollision(true); UE_LOG(LogTemp, Warning, TEXT("[MOSSA] %s era rimasto nascosto senza mosse: rimesso visibile"), *F->BossName); }   /* (29 nov) Bakunawa spariva dopo il tuffo */
 		S.Cd -= Dt;
 		if (!bMob) { static float MzDiagT = 0.f; MzDiagT -= Dt; if (MzDiagT <= 0.f && S.Cd <= 0.f) { MzDiagT = 3.f; UE_LOG(LogTemp, Log, TEXT("[MOSSA] %s in attesa: allerta %d carica %.2f combo %d/%d dist %.0f"), *F->BossName, (int32)(F->Aware == EGolaAware::Allerta), Windup, F->ComboQ.Num(), (int32)F->bComboActive, Dp); } }   /* (29 nov) diagnosi: perche un padrone resta fermo */
 		if (S.Cd > 0.f || F->Aware != EGolaAware::Allerta || Windup > 0.f || F->ComboQ.Num() > 0 || F->bComboActive || P->HP <= 0.f) return false;
