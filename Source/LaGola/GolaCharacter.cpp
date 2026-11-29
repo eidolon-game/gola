@@ -1098,6 +1098,9 @@ void AGolaCharacter::Tick(float Dt) { GOLA_PROF("Personaggio"); GolaArmaVfxTick(
 			FHitResult MzH; SetActorLocation(MzDest, true, &MzH, ETeleportType::TeleportPhysics); MzCm->Velocity = Dd * 300.f + FVector(0, 0, -200.f); MzSopraT = 0.f;
 			UE_LOG(LogTemp, Warning, TEXT("[COLPO] scivolato giu da %s"), *Mf->GetName()); break; } } }
 	  else MzSopraT = 0.f; }
+	{ /* (29 nov) GUARDIA del tempo del personaggio: rallentatore e fermo all impatto cambiano CustomTimeDilation; se resta alterato (timer saltato) tutto il personaggio va a 4x o si blocca. Lo si rimette a 1 e lo si scrive nel registro. */
+	  static double GolaDilVisto = 0.0; const float MzGd = UGameplayStatics::GetGlobalTimeDilation(this); const bool MzStrano = !GolaRallentatore && !FMath::IsNearlyEqual(CustomTimeDilation, 1.f, 0.01f) && (MzGd >= 0.99f || CustomTimeDilation < 0.5f);
+	  if (!MzStrano) GolaDilVisto = 0.0; else { const double MzOra = FPlatformTime::Seconds(); if (GolaDilVisto <= 0.0) GolaDilVisto = MzOra; else if (MzOra - GolaDilVisto > 0.6) { UE_LOG(LogTemp, Warning, TEXT("[DIL] tempo del personaggio rimesso a 1 (era %.2f, mondo %.2f)"), CustomTimeDilation, MzGd); CustomTimeDilation = 1.f; GolaDilVisto = 0.0; } } }
 	if (GolaCaricaTick(this, Dt)) { GolaPesanteNext = true; AttackPressed(); GolaPesanteNext = false; }   /* carica al massimo: parte da sola */
 	{ GolaColpoTick(this, Dt);   /* (27 nov) colpo a tempo: carica -> colpo -> recupero con la coda */
 	  if (GolaColpoT > 0.f) { if (bStaggered || HP <= 0.f) GolaColpoAnnulla(); else { GolaColpoT -= Dt; if (GolaColpoT <= 0.f) { GolaColpoT = -1.f; bAttacking = true; GolaInColpo = true; DoSwing(); GolaInColpo = false; GolaDopoColpoT = GRecuperoAtk * GolaStileDi(this).Recupero; } } }

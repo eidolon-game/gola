@@ -609,7 +609,7 @@ void AGolaCharacter::TestTick(float Dt) {
 		int32 Miss = 0; for (UInputAction* A : { IA_Move, IA_Look, IA_Attack, IA_Block, IA_Roll, IA_Interact, IA_View, IA_Grab, IA_Throw, IA_Dono1, IA_Dono2, IA_Dono3, IA_Pause, IA_Potion, IA_Drink, IA_Skills, IA_Compass }) if (!A) Miss++;
 		Res(TEXT("Azioni di input caricate"), Miss == 0, FString::Printf(TEXT("%d mancanti"), Miss));
 		if (Sub) { int32 Pad = 0, Arr = 0; for (UInputAction* A : { IA_Move, IA_Look, IA_Attack, IA_Block, IA_Roll, IA_Interact, IA_View, IA_Grab, IA_Throw, IA_Dono1, IA_Dono2, IA_Dono3, IA_Pause, IA_Potion, IA_Drink, IA_Skills, IA_Compass }) if (A) for (const FKey& Kk : Sub->QueryKeysMappedToAction(A)) { if (Kk.IsGamepadKey()) Pad++; if (A == IA_Move && (Kk == EKeys::Up || Kk == EKeys::Down)) Arr++; }
-		  Res(TEXT("Tasti controller"), Pad >= 14, FString::Printf(TEXT("%d mappature gamepad"), Pad)); Res(TEXT("Frecce per muoversi"), Arr >= 2, FString::Printf(TEXT("%d"), Arr)); }
+		  Res(TEXT("Tasti controller"), Pad >= 12,   /* (29 nov) pad alla Revengeance: L1, R1 e R2 li gestisce il codice */ FString::Printf(TEXT("%d mappature gamepad"), Pad)); Res(TEXT("Frecce per muoversi"), Arr >= 2, FString::Printf(TEXT("%d"), Arr)); }
 		Res(TEXT("Corpo del giocatore"), bGolaBody, bGolaBody ? TEXT("SK_Gola_Corpo") : TEXT("manichino di riserva"));
 		Res(TEXT("Vestiti della classe"), GearMesh && GearMesh->GetSkinnedAsset() && GearMesh->IsVisible(), GearMesh && GearMesh->GetSkinnedAsset() ? *GearMesh->GetSkinnedAsset()->GetName() : TEXT("nessun set caricato"));
 		Res(TEXT("Animazione"), !PlayerAnimCur.IsEmpty(), PlayerAnimCur);

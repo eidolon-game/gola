@@ -86,6 +86,7 @@ void GolaArenaTick(AGolaCharacter* P, float Dt) {
 	if (GaFase == 2) {   // CINEMATICA: 0-1,4 s camera bassa sui piedi che sale; 1,4 s ruggito e scossa; 2,2 s nome; 3,6 s ritorno alla camera di gioco
 		if (!F) { GaInput(PC, false); GolaArenaFerma(); return; }
 		const float Sc = FMath::Max(1.f, F->GetActorScale3D().Z), Alt = F->GetSimpleCollisionHalfHeight();
+		{ FVector MzVp = P->GetActorLocation() - F->GetActorLocation(); MzVp.Z = 0.f; if (!MzVp.IsNearlyZero()) F->SetActorRotation(FRotator(0.f, MzVp.Rotation().Yaw, 0.f)); }   /* (29 nov) guarda il giocatore per tutta la cinematica: compariva di spalle */
 		const FVector Fc = F->GetActorLocation(); const float Y0 = (P->GetActorLocation() - F->GetActorLocation()).Rotation().Yaw;   /* (28 nov) dal lato del giocatore: prima la camera lo inquadrava di spalle (il modello non guarda lungo il suo asse X) */
 		const float U = FMath::Clamp(GaT / 3.6f, 0.f, 1.f), E = U * U * (3.f - 2.f * U);
 		const float Ang = Y0 + FMath::Lerp(35.f, -25.f, E), Dist = FMath::Lerp(260.f, 620.f, E) * FMath::Sqrt(Sc), Hc = FMath::Lerp(-0.6f, 0.15f, E) * Alt;
