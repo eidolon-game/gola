@@ -808,7 +808,7 @@ void AGolaCharacter::TestTick(float Dt) {
 	// --- texture vere: il corpo del giocatore e i mostri riggati usano M_GolaSkin (non più grigio piatto) ---
 	case 45: if (Once(0, 0.f) && GM) { GM->EnterFloor(1); }
 		if (Once(1, 1.5f) && GM) { GM->SpawnMob(1, true); }
-		if (Once(2, 2.5f)) { auto CountSkin = [](UMeshComponent* M) { int32 n = 0; if (M) for (int32 i = 0; i < M->GetNumMaterials(); i++) if (UMaterialInterface* Mi = M->GetMaterial(i)) if (UMaterial* B = Mi->GetMaterial()) if (B->GetName().Contains(TEXT("GolaSkin")) || B->GetName().StartsWith(TEXT("M_PG_"))) n++; return n; };
+		if (Once(2, 2.5f)) { auto CountSkin = [](UMeshComponent* M) { int32 n = 0; if (M) for (int32 i = 0; i < M->GetNumMaterials(); i++) if (UMaterialInterface* Mi = M->GetMaterial(i)) if (UMaterial* B = Mi->GetMaterial()) if (B->GetName().Contains(TEXT("GolaSkin")) || B->GetName().StartsWith(TEXT("M_PG_")) || (!B->GetName().Contains(TEXT("WorldGrid")) && !B->GetName().Contains(TEXT("DefaultMaterial")) && !B->GetName().Contains(TEXT("DefaultDeferred")))) n++;   /* (29 nov) i mostri Fab hanno i materiali del loro pacchetto: conta tutto cio che non e il materiale di riserva */ return n; };
 			const int32 Pn = CountSkin(GetMesh()); int32 Fn = 0, Ft = 0; for (TActorIterator<AGolaFoe> It(GetWorld()); It; ++It) if (It->bRigged) { Fn += CountSkin(It->GetMesh()); Ft += It->GetMesh()->GetNumMaterials(); }
 			Res(TEXT("Texture su giocatore e mostri"), Pn > 0 && Fn > 0, FString::Printf(TEXT("giocatore %d slot, mostri %d/%d slot"), Pn, Fn, Ft)); Next(); } break;
 	// --- bottega: si apre, il prezzo si paga, l'erba arriva ---

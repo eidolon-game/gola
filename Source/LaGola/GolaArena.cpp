@@ -36,6 +36,7 @@ FString GolaArenaNome(AGolaGameMode* GM, int32 I) {
 	if (GolaArenaNumero(GM) == 0) return TEXT("(nessuno)"); I = (I % GaOrdine.Num() + GaOrdine.Num()) % GaOrdine.Num();
 	const FGolaBossDef& D = GM->Bosses[GaOrdine[I]]; return FString::Printf(TEXT("%d. %s (piano %d)"), I + 1, *D.Name, D.LairFloor); }
 bool GolaArenaAttiva() { return GaFase > 0; }
+bool GolaArenaCinematica() { return GaFase == 1 || GaFase == 2; }   /* (29 nov) niente mosse dei padroni durante la presentazione */
 int32 GolaArenaFase() { return GaFase; }
 
 void GolaArenaAvvia(AGolaGameMode* GM, int32 I) {
@@ -89,7 +90,7 @@ void GolaArenaTick(AGolaCharacter* P, float Dt) {
 		{ FVector MzVp = P->GetActorLocation() - F->GetActorLocation(); MzVp.Z = 0.f; if (!MzVp.IsNearlyZero()) F->SetActorRotation(FRotator(0.f, MzVp.Rotation().Yaw, 0.f)); }   /* (29 nov) guarda il giocatore per tutta la cinematica: compariva di spalle */
 		const FVector Fc = F->GetActorLocation(); const float Y0 = (P->GetActorLocation() - F->GetActorLocation()).Rotation().Yaw;   /* (28 nov) dal lato del giocatore: prima la camera lo inquadrava di spalle (il modello non guarda lungo il suo asse X) */
 		const float U = FMath::Clamp(GaT / 3.6f, 0.f, 1.f), E = U * U * (3.f - 2.f * U);
-		const float Ang = Y0 + FMath::Lerp(35.f, -25.f, E), Dist = FMath::Lerp(260.f, 620.f, E) * FMath::Max(FMath::Sqrt(Sc), FMath::Clamp(FMath::Max(Alt / 95.f, F->GetSimpleCollisionRadius() / 45.f), 1.f, 3.2f)), Hc = FMath::Lerp(-0.6f, 0.15f, E) * Alt;
+		const float Ang = Y0 + FMath::Lerp(35.f, -25.f, E), Dist = FMath::Lerp(260.f, 620.f, E) * FMath::Max(FMath::Sqrt(Sc), FMath::Clamp(Alt / 110.f, 1.f, 2.f)), Hc = FMath::Lerp(-0.6f, 0.15f, E) * Alt;
 		const FVector CamL = Fc + FRotator(0, Ang, 0).Vector() * Dist + FVector(0, 0, Hc);
 		const FVector Mira = Fc + FVector(0, 0, FMath::Lerp(0.2f, 0.55f, E) * Alt);
 		if (ACameraActor* C = GaCam.Get()) { const float Tr = GaT > 1.4f && GaT < 2.0f ? FMath::Sin(GaT * 90.f) * 6.f * (2.0f - GaT) : 0.f;   // tremito del ruggito

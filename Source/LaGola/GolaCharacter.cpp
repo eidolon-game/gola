@@ -227,6 +227,7 @@ void AGolaCharacter::SetupPlayerInputComponent(UInputComponent* PIC) {
 // morbido verso il bersaglio e scatta verso di lui, niente camminata), poi il colpo (DoSwing), il FERMO di entrambi all'impatto
 // e un RECUPERO in cui il tasto premuto resta in coda. La capriola annulla la carica. Tutto regolabile da console senza compilare.
 static float GolaColpoT = -1.f, GolaDopoColpoT = 0.f, GolaScattoResto = 0.f, GolaScattoVel = 0.f; static FVector GolaScattoDir = FVector::ForwardVector;
+static float GolaParaT = -10.f, GolaParaGap = 10.f;   /* (29 nov) ultima pressione del colpo leggero e distanza dalla precedente (parata) */
 static bool GolaCodaL = false, GolaCodaP = false, GolaInColpo = false; static TWeakObjectPtr<AGolaFoe> GolaMira;
 static float GCaricaL = 0.16f, GCaricaP = 0.30f, GRecuperoAtk = 0.14f, GScattoMaxL = 160.f, GScattoMaxP = 240.f, GHitStopG = 0.065f, GDurataLeggero = 0.55f, GMuoviRecupero = 0.25f;
 static FAutoConsoleVariableRef CVarCaricaL(TEXT("gola.CaricaLeggero"), GCaricaL, TEXT("Secondi fra il tasto e il colpo leggero"));
@@ -371,6 +372,7 @@ void GolaPesanteArma() { GolaPesanteNext = true; }   /* il prossimo AttackPresse
 void AGolaCharacter::AttackPressed() {
 	if (GolaL1Tenuto(this) && !GolaPesanteNext) { GolaL1Usato = true; Dono1(); return; }   /* (29 nov) L1+Quadrato = primo dono */
 	const bool bPes = GolaPesanteNext; GolaPesanteNext = false;
+	if (!bPes) { const float MzOra = GetWorld()->GetTimeSeconds(); GolaParaGap = MzOra - GolaParaT; GolaParaT = MzOra; }   /* (29 nov) parata alla Raiden: conta il momento in cui premi, anche se il colpo va in coda al recupero */
 	if (auto* Gq = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) if (Gq->QteAttivo()) { Gq->QtePremi(0, this); return; }   // tasti a tempo del gigante
 	if (bRolling) { GolaAtkCoda = RollT + 0.25f; GolaCodaPesante = bPes; return; }   /* (13 nov) premuto in capriola: parte appena finisce (ed è un Affondo) */ if (bStaggered) return;
 	if (auto* GMm = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) if (GMm->MenuKind > 0) return;
@@ -881,9 +883,9 @@ bool AGolaCharacter::TryParry(AGolaFoe* From, const FGolaAttackDef& Atk, const F
 		FVector ToFoe = FromLoc - GetActorLocation(); ToFoe.Z = 0; ToFoe.Normalize();
 		if (FVector::DotProduct(Want, ToFoe) < FMath::Cos(FMath::DegreesToRadians(75.f))) return false; }
 	const float Win = (HasPerk("occhio_freddo") ? 0.45f : 0.30f) + (Atk.Kind == EGolaAtk::Normale ? 0.15f : 0.f), PWin = HasPerk("occhio_freddo") ? 0.15f : 0.10f;   /* (28 nov) come Raiden: i colpi normali si parano con piu margine, la parata perfetta resta stretta */
-	if (!bAttacking || AttackT > Win) return false;
-	if (SwingGap < 0.5f) return false;   // martellare l'attacco non para: la parata vuole un colpo singolo a tempo
-	bPerfect = AttackT <= PWin;
+	const float MzDaPress = FMath::Min(GetWorld()->GetTimeSeconds() - GolaParaT, bAttacking ? AttackT : 99.f); if (MzDaPress > Win) return false;   /* (29 nov) dal momento della pressione (anche in coda al recupero) */
+	if (GolaParaGap < 0.5f) return false;   // martellare l'attacco non para: la parata vuole un colpo singolo a tempo
+	bPerfect = MzDaPress <= PWin;
 	return true;
 }
 void AGolaCharacter::Riposte(AGolaFoe* F) {

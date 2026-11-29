@@ -17,7 +17,11 @@
 - Gashadokuro ora si vede intero (camera da duello più lontana coi padroni grandi).
 - Annis compariva di spalle nella cinematica: corretto.
 - Capriola cortissima con pochi fps: corretto.
-- Scatti di 2-3 secondi in giro: animazioni compresse al volo la prima volta → compresse in anticipo stanotte.
+- Leshy e Chimera: la camera della presentazione era troppo vicina ai padroni grandi: ora si allontana in base all altezza.
+- Segnali rossi di pericolo a terra troppo accesi: attenuati.
+- Le scritte del rampino dicevano ancora "Y": ora "L1+Cerchio".
+- Bukavac: partiva con una carica gia durante la cinematica, poi aspettava 3-5 s tra una mossa e l altra. Ora niente mosse durante la presentazione e i padroni incalzano: una mossa ogni 2-3,5 s.
+- Nuckelavee: si combatte bene; il modello e ancora provvisorio (cavallo rosa senza texture).
 
 ## Collaudo
 - 129 prove ok su 135.
@@ -33,4 +37,3 @@
 
 ## Ancora aperto
 - Restano 2 scatti di 1-1,5 s in 7 minuti (cittadini nuovi caricati sul momento).
-- Arene di Leshy e Chimera: la camera della presentazione era troppo vicina ai padroni grandi (corretto); i segnali rossi di pericolo a terra erano troppo accesi (attenuati); le scritte del rampino dicevano ancora "Y" (ora L1+Cerchio).

@@ -280,8 +280,9 @@ int32 GolaMosseUsate() { return GmuUsate; }
 void GolaMossePulisci() { GmuMappa.Reset(); GmuPozze.Reset(); }
 
 // chiamata da AGolaFoe::Tick (dopo AvoidHazards). true = il mostro sta facendo una mossa: il resto del Tick salta.
+extern bool GolaArenaCinematica();
 bool GolaMossaTick(AGolaFoe* F, AGolaCharacter* P, float Dt, float& Windup, int32& CurAtk, float& AtkTimer, float StaggerT, float FreezeT) {
-	if (!F || !P || F->bDead || F->bPhantom || F->bGuard || !F->bHostile || F->bSeduce || F->bArresa) return false;
+	if (!F || !P || F->CustomTimeDilation < 0.05f || ((F->bBoss || F->bMini) && GolaArenaCinematica()) || F->bDead || F->bPhantom || F->bGuard || !F->bHostile || F->bSeduce || F->bArresa) return false;
 	const bool bMob = !(F->bBoss || F->bMini);   /* (27 nov) anche i mostri normali: mosse più rare e segnali più lunghi */
 	const FGmuDef* L; int32 N; GmuElenco(F, L, N); if (!L || N == 0) return false;
 	AGolaGameMode* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(F)); if (!GM) return false;
@@ -298,6 +299,7 @@ bool GolaMossaTick(AGolaFoe* F, AGolaCharacter* P, float Dt, float& Windup, int3
 	if (StaggerT > 0.f || FreezeT > 0.f || F->ExhaustT > 0.f || F->bInEvoluzione) { if (S.Mossa >= 0) { S.Mossa = -1; F->GetCharacterMovement()->SetMovementMode(MOVE_Walking); F->SetActorHiddenInGame(false); F->SetActorEnableCollision(true); } return false; }
 	if (S.Mossa < 0) {
 		S.Cd -= Dt;
+		if (!bMob) { static float MzDiagT = 0.f; MzDiagT -= Dt; if (MzDiagT <= 0.f && S.Cd <= 0.f) { MzDiagT = 3.f; UE_LOG(LogTemp, Log, TEXT("[MOSSA] %s in attesa: allerta %d carica %.2f combo %d/%d dist %.0f"), *F->BossName, (int32)(F->Aware == EGolaAware::Allerta), Windup, F->ComboQ.Num(), (int32)F->bComboActive, Dp); } }   /* (29 nov) diagnosi: perche un padrone resta fermo */
 		if (S.Cd > 0.f || F->Aware != EGolaAware::Allerta || Windup > 0.f || F->ComboQ.Num() > 0 || F->bComboActive || P->HP <= 0.f) return false;
 		// scelta: adatta alla distanza, mai la stessa due volte di fila
 		float Tot = 0.f; TArray<float> W; for (int32 i = 0; i < N; i++) { float w = (Dp >= L[i].DMin + Rf * 0.5f && Dp <= L[i].DMax + Rf) ? L[i].Peso : 0.f; if (i == S.Ultima) w *= 0.1f; W.Add(w); Tot += w; }
@@ -350,7 +352,7 @@ bool GolaMossaTick(AGolaFoe* F, AGolaCharacter* P, float Dt, float& Windup, int3
 	const FGmuDef& D = L[S.Mossa]; S.T -= Dt;
 	if (AAIController* AI = Cast<AAIController>(F->GetController())) AI->StopMovement();
 	auto Fine = [&](float Recupero) { S.Fase = 2; S.T = Recupero; };
-	auto Chiudi = [&]() { S.Mossa = -1; S.Cd = FMath::FRandRange(2.8f, 5.0f) * Fz * (bMob ? 2.2f : 1.f); AtkTimer = FMath::Max(AtkTimer, 0.8f); F->GetCharacterMovement()->SetMovementMode(MOVE_Walking); F->AnimLock = 0.f; F->SetActorHiddenInGame(false); F->SetActorEnableCollision(true); };
+	auto Chiudi = [&]() { S.Mossa = -1; S.Cd = (bMob ? FMath::FRandRange(2.8f, 5.0f) * 2.2f : FMath::FRandRange(1.8f, 3.4f)) * Fz;   /* (29 nov) padroni piu incalzanti: una mossa ogni 2-3,5 s (prima 3-5) */  AtkTimer = FMath::Max(AtkTimer, 0.8f); F->GetCharacterMovement()->SetMovementMode(MOVE_Walking); F->AnimLock = 0.f; F->SetActorHiddenInGame(false); F->SetActorEnableCollision(true); };
 	if (S.Fase == 2) { if (S.T <= 0.f) Chiudi(); return true; }   // RECUPERO: fermo e scoperto
 	const float Tz = GmuTerra(P);
 	switch (D.Tipo) {
