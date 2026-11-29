@@ -22,7 +22,7 @@
 #include "EngineUtils.h"
 
 // IL RAMPINO IN COMBATTIMENTO (18 nov) — Brendon: "rendi tutto più divertente con il rampino, come Just Cause ma non troppo op: forte ma non un dio".
-// Guarda un mostro (entro 14 m, vista libera) quando non c'è un anello in mira e premi [Y / rotella]:
+// Guarda un mostro (entro 14 m, vista libera) quando non c'è un anello in mira e premi [L1+Cerchio / rotella]:
 //  - mostro piccolo: STRAPPO, lo tiri verso di te e arriva sbilanciato (se stava caricando un colpo, anche a distanza, lo interrompi);
 //  - mostro grosso, élite, padrone: LANCIO, la corda tira te e lo colpisci con un calcio volante (postura; ai padroni poca e niente barcollo).
 // Limiti: 2 cariche di corda, una torna ogni 5 s; i padroni non si tirano mai (e quindi mai nel vuoto).
@@ -132,7 +132,7 @@ if (AGolaFoe* Fp = GrPreso.Get()) { GrPresoT -= Dt;   /* STRAPPO in corso */		co
 		Best = i; BestS = Dot;
 	}
 	for (int32 i = 0; i < GrAncore.Num(); i++) if (UMaterialInstanceDynamic* Md = GrAncore[i].Md.Get()) Md->SetScalarParameterValue(TEXT("Forza"), i == Best ? 4.f + 1.5f * FMath::Sin(T * 10.f) : 1.5f);
-	if (Best != GrMira && Best >= 0) P->Say(TEXT("[Y / rotella] Rampino"));
+	if (Best != GrMira && Best >= 0) P->Say(TEXT("[L1+Cerchio / rotella] Rampino"));
 	GrMira = Best;
 	if (Best >= 0 && GM->MenuKind == 0 && !GM->InDialogue() && (PC->WasInputKeyJustPressed(EKeys::Y) || PC->WasInputKeyJustPressed(EKeys::MiddleMouseButton))) {
 		GrTiro = Best; GrTiroT = 0.f; GolaSfx(P, TEXT("Colpo_Metallo"), P->GetActorLocation(), 0.5f, 1.4f);
@@ -155,7 +155,7 @@ if (AGolaFoe* Fp = GrPreso.Get()) { GrPresoT -= Dt;   /* STRAPPO in corso */		co
 			FHitResult H; FCollisionQueryParams Qf; Qf.AddIgnoredActor(P); Qf.AddIgnoredActor(F);
 			if (W->LineTraceSingleByChannel(H, P->GetActorLocation() + FVector(0, 0, 60.f), F->GetActorLocation() + FVector(0, 0, 30.f), ECC_WorldStatic, Qf)) continue;
 			Bf = F; Bs = Dot; }
-		if (Bf && Bf != GrFoeMira.Get()) P->Say(GrPiccolo(Bf) ? TEXT("[Y / rotella] Strappo: tiralo a te") : TEXT("[Y / rotella] Lancio: calcio di corda"));
+		if (Bf && Bf != GrFoeMira.Get()) P->Say(GrPiccolo(Bf) ? TEXT("[L1+Cerchio / rotella] Strappo: tiralo a te") : TEXT("[L1+Cerchio / rotella] Lancio: calcio di corda"));
 		GrFoeMira = Bf;
 	}
 	AGolaFoe* Fm = GrFoeMira.Get();

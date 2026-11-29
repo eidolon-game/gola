@@ -294,7 +294,7 @@ void AGolaGameMode::HazardTick(float Dt, AGolaCharacter* P) {
 // ---------------------------------------------------------------- VFX DEI POTERI
 UMaterialInterface* GolaVfxAdditivo(const FString& NomeMat);   /* GolaVfx.cpp */
 AActor* AGolaGameMode::SpawnVFX(const TCHAR* Name, const FVector& Loc, const FRotator& Rot, float S0, float S1, float Life, float SpinYaw, AActor* Follow) {
-	UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/VFX/SM_VFX_%s.SM_VFX_%s"), Name, Name)); if (!M) return nullptr;
+	static TMap<FString, TObjectPtr<UStaticMesh>> VxCache; UStaticMesh* M = nullptr; if (TObjectPtr<UStaticMesh>* VxC0 = VxCache.Find(Name)) M = *VxC0; else { M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/VFX/SM_VFX_%s.SM_VFX_%s"), Name, Name), nullptr, LOAD_NoWarn | LOAD_Quiet); if (M) M->AddToRoot(); VxCache.Add(Name, M); }   /* (29 nov) cache: ogni effetto rifaceva un caricamento sincrono (scatti) */ if (!M) return nullptr;
 	AStaticMeshActor* A = GetWorld()->SpawnActor<AStaticMeshActor>(Loc, Rot); if (!A) return nullptr;
 	A->SetMobility(EComponentMobility::Movable); UStaticMeshComponent* C = A->GetStaticMeshComponent(); C->SetStaticMesh(M);
 	if (FCString::Strstr(Name, TEXT("Sangue"))) { C->SetRenderCustomDepth(true); C->SetCustomDepthStencilValue(1); }   // sangue: a colori anche nella Soglia grigia

@@ -15,6 +15,10 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/SkeletalMesh.h"
 #include "Misc/FileHelper.h"
+#if WITH_EDITOR
+#include "AssetCompilingManager.h"
+#endif
+#include "Engine/Engine.h"
 #include "Misc/Paths.h"
 #include "Misc/PackageName.h"
 #include "UObject/StrongObjectPtr.h"
@@ -89,8 +93,35 @@ static void GpRaggiungibile(AGolaGameMode* GM)
 	if (GM->CurrentFloor % 10 == 0) bTana = Vicino(GM->TileToWorld(GM->Lair));
 	UE_LOG(LogTemp, Warning, TEXT("[RAGGIUNGIBILE] piano %d: caselle %d/%d, uscita %s%s"), GM->CurrentFloor, Tot, Walk, bUsc ? TEXT("si") : TEXT("NO"), GM->CurrentFloor % 10 == 0 ? (bTana ? TEXT(", tana si") : TEXT(", tana NO")) : TEXT(""));
 }
+/* (29 nov) -scaldaddc: prepara nella cache (Zen/DDC) texture, modelli e animazioni dell elenco Saved/Precarica/scalda.txt
+   (scritto da Content/Python/gola_scalda_ddc.py), poi chiude il gioco. Nel gioco avviato dall editor ogni pezzo mai costruito
+   si costruiva in partita (scatti di 1-4,6 s); il commandlet non ha il renderer e non li costruisce. Righe [SCALDA] nel registro. */
+static bool GpScaldaTick(AGolaGameMode* GM)
+{
+	static const bool bScalda = FParse::Param(FCommandLine::Get(), TEXT("scaldaddc")); if (!bScalda) return false;
+	static TArray<FString> SdLista; static int32 SdI = -1; static double SdT0 = 0.0;
+	if (SdI < 0) { FFileHelper::LoadFileToStringArray(SdLista, *(FPaths::ProjectSavedDir() / TEXT("Precarica") / TEXT("scalda.txt"))); SdI = 0; SdT0 = FPlatformTime::Seconds();
+		UE_LOG(LogTemp, Warning, TEXT("[SCALDA] elenco: %d pezzi"), SdLista.Num()); }
+	const double SdTick = FPlatformTime::Seconds();
+	while (SdI < SdLista.Num() && FPlatformTime::Seconds() - SdTick < 0.5) {
+		const FString Sp = SdLista[SdI++].TrimStartAndEnd(); if (Sp.IsEmpty()) continue;
+		const FString Sn = Sp + TEXT(".") + FPackageName::GetShortName(Sp);
+		LoadObject<UObject>(nullptr, *Sn, nullptr, LOAD_NoWarn | LOAD_Quiet);
+#if WITH_EDITOR
+		if (SdI % 25 == 0) FAssetCompilingManager::Get().FinishAllCompilation();
+#endif
+		if (SdI % 200 == 0) { UE_LOG(LogTemp, Warning, TEXT("[SCALDA] %d/%d (%.0f s)"), SdI, SdLista.Num(), FPlatformTime::Seconds() - SdT0); if (GEngine) GEngine->ForceGarbageCollection(true); }
+	}
+	if (SdI >= SdLista.Num()) {
+#if WITH_EDITOR
+		FAssetCompilingManager::Get().FinishAllCompilation();
+#endif
+		UE_LOG(LogTemp, Warning, TEXT("[SCALDA] FINE: %d pezzi in %.0f s"), SdLista.Num(), FPlatformTime::Seconds() - SdT0); FPlatformMisc::RequestExit(false); SdI = SdLista.Num() + 1000000; }
+	return true;
+}
 void GolaPrecaricaTick(AGolaGameMode* GM, float Dt)
 {
+	if (GpScaldaTick(GM)) return;
 	static const bool bNoColl = FParse::Param(FCommandLine::Get(), TEXT("collaudo")); if (!GM || bNoColl || CVarGolaPrecarica.GetValueOnGameThread() == 0) return;   /* nel collaudo si salta di continuo: la preparazione riempiva disco e RAM (1 fps) */
 	GpAttesa -= Dt; if (GpAttesa > 0.f) return; GpAttesa = 0.1f;
 	const int32 F = GM->CurrentFloor;
@@ -114,7 +145,8 @@ void GolaPrecaricaTick(AGolaGameMode* GM, float Dt)
 	static float Guardia = 0.f; Guardia -= 0.1f; static bool bPoca = false;
 	if (Guardia <= 0.f) { Guardia = 1.f; bPoca = FPlatformMemory::GetStats().AvailablePhysical < 1536ull * 1024 * 1024; } if (bPoca) return;
 	const FString Pk = GpLista[GpIndice++]; if (Pk.IsEmpty() || GpTenuti.Contains(Pk) || !FPackageName::DoesPackageExist(Pk)) return;
-	const FString Nome = FPackageName::GetShortName(Pk); GpInVolo++; const int32 Mio = GpStrato;
+	const FString Nome = FPackageName::GetShortName(Pk); if (Nome.StartsWith(TEXT("SK_")) && !FParse::Param(FCommandLine::Get(), TEXT("precaricask"))) return;   /* (29 nov) i modelli scheletrici no: dall editor si leggono tutti sul thread del gioco (1-4,6 s di blocco in citta); si caricano con la schermata del piano */
+	GpInVolo++; const int32 Mio = GpStrato;
 	LoadPackageAsync(Pk, FLoadPackageAsyncDelegate::CreateLambda([Pk, Nome, Mio](const FName&, UPackage* P, EAsyncLoadingResult::Type Esito) {
 		GpInVolo--; if (!P || Esito != EAsyncLoadingResult::Succeeded || Mio != GpStrato) return;
 		if (UObject* O = StaticFindObject(UObject::StaticClass(), P, *Nome)) GpTenuti.Add(Pk, TStrongObjectPtr<UObject>(O));

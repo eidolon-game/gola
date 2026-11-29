@@ -93,7 +93,7 @@ UMaterialInterface* GolaVfxAdditivo(const FString& NomeMat) {
 	if (NomeMat.Contains(TEXT("Sangue"))) return nullptr;   // il sangue resta opaco (gocce scure)
 	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/LaGola/VFX/M_VFX_Additivo.M_VFX_Additivo"), nullptr, LOAD_NoWarn | LOAD_Quiet); if (!Base) return nullptr;
 	struct FC { const TCHAR* K; FLinearColor C; float F; };
-	static const FC T[] = { { TEXT("Pericolo"), FLinearColor(1.f, 0.06f, 0.03f), 1.1f }, { TEXT("Fuoco_Freddo"), FLinearColor(0.35f, 0.75f, 1.f), 3.f }, { TEXT("Fuoco"), FLinearColor(1.f, 0.42f, 0.1f), 4.f }, { TEXT("Meteora_Lava"), FLinearColor(1.f, 0.35f, 0.05f), 4.f },
+	static const FC T[] = { { TEXT("Pericolo"), FLinearColor(1.f, 0.06f, 0.03f), 0.4f }, { TEXT("Fuoco_Freddo"), FLinearColor(0.35f, 0.75f, 1.f), 3.f }, { TEXT("Fuoco"), FLinearColor(1.f, 0.42f, 0.1f), 4.f }, { TEXT("Meteora_Lava"), FLinearColor(1.f, 0.35f, 0.05f), 4.f },
 		{ TEXT("Ghiaccio"), FLinearColor(0.55f, 0.85f, 1.f), 2.5f }, { TEXT("Fulmine"), FLinearColor(0.6f, 0.75f, 1.f), 5.f }, { TEXT("Scia"), FLinearColor(0.8f, 1.f, 0.85f), 1.6f },
 		{ TEXT("Cura"), FLinearColor(1.f, 0.85f, 0.5f), 2.5f }, { TEXT("Vuoto"), FLinearColor(0.5f, 0.12f, 0.8f), 2.5f }, { TEXT("Ombra"), FLinearColor(0.35f, 0.1f, 0.5f), 1.5f },
 		{ TEXT("Rune"), FLinearColor(1.f, 0.75f, 0.35f), 2.5f }, { TEXT("Onda"), FLinearColor(0.9f, 0.85f, 0.75f), 1.2f }, { TEXT("Fendente"), FLinearColor(1.f, 0.9f, 0.75f), 1.4f },
