@@ -66,7 +66,7 @@ FVector GolaStanzaBoss(AGolaGameMode* GM, const FString& NomePadrone, int32 Pian
 			L->PointLightComponent->SetMobility(EComponentMobility::Movable); L->PointLightComponent->SetIntensity(7000.f); L->PointLightComponent->SetAttenuationRadius(1900.f);
 			L->PointLightComponent->SetCastShadows(i % 4 == 0); L->PointLightComponent->SetLightColor(Tv.Luce); GM->FloorActors.Add(L); GM->FloorLights.Add(L); } }
 	if (APointLight* Lc = GM->GetWorld()->SpawnActor<APointLight>(C + FVector(0, 0, 1600.f), FRotator::ZeroRotator)) {   // luce fioca dall'alto: si leggono le forme
-		Lc->PointLightComponent->SetMobility(EComponentMobility::Movable); Lc->PointLightComponent->SetIntensity(9000.f); Lc->PointLightComponent->SetAttenuationRadius(3200.f);
+		Lc->PointLightComponent->SetMobility(EComponentMobility::Movable); Lc->PointLightComponent->SetIntensity(22000.f); Lc->PointLightComponent->SetAttenuationRadius(4200.f);   /* (29 nov) piu forte: nella Pietra (55) non si vedeva il giocatore */
 		Lc->PointLightComponent->SetCastShadows(false); Lc->PointLightComponent->SetLightColor(FMath::Lerp(Tv.Luce, FLinearColor::White, 0.6f)); GM->FloorActors.Add(Lc); GM->FloorLights.Add(Lc); }
 	// navigazione della stanza
 	if (ANavMeshBoundsVolume* NB = GM->GetWorld()->SpawnActor<ANavMeshBoundsVolume>(C, FRotator::ZeroRotator)) {
