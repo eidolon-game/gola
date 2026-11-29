@@ -7,12 +7,13 @@ if imc is None:
     log("IMC_Gola non trovato")
 else:
     maps = None
-    for nome in ("mappings", "default_key_mappings"):
+    for nome in ("default_key_mappings", "mappings"):
         try:
             v = imc.get_editor_property(nome)
             if nome == "default_key_mappings":
                 v = v.get_editor_property("mappings")
-            maps = v; log("proprieta usata: " + nome); break
+            if v: maps = v; log("proprieta usata: %s (%d)" % (nome, len(v))); break
+            log("vuota: " + nome)
         except Exception as e:
             log("niente %s: %s" % (nome, e))
     for m in (maps or []):

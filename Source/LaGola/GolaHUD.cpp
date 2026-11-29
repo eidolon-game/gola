@@ -383,13 +383,13 @@ void AGolaHUD::DrawControls(float W, float H) {
 	struct FR { const TCHAR* What; const TCHAR* Kb; const TCHAR* Pad; };
 	static const FR R[] = {
 		{ TEXT("Muoversi"), TEXT("W A S D  oppure  frecce"), TEXT("levetta sinistra") }, { TEXT("Girare la visuale"), TEXT("mouse"), TEXT("levetta destra") },
-		{ TEXT("Attaccare  (tieni premuto: fendente caricato)"), TEXT("clic sinistro"), TEXT("RT") }, { TEXT("Parare / caricare l'arco"), TEXT("clic destro (tieni premuto)"), TEXT("LT (tieni premuto)") },
-		{ TEXT("Schivare  (all'ultimo: schivata perfetta; poi attacca: affondo; premi di nuovo: un'altra)"), TEXT("Spazio"), TEXT("B") }, { TEXT("Correre  (tieni premuto; attacca correndo: fendente in corsa)"), TEXT("Ctrl / tieni Spazio"), TEXT("tieni B") }, { TEXT("Parlare / usare / aprire"), TEXT("E"), TEXT("A") },
-		{ TEXT("Afferrare / lanciare oggetti"), TEXT("Q  /  R"), TEXT("X  /  Y") }, { TEXT("Erba curativa"), TEXT("H"), TEXT("croce su") },
-		{ TEXT("Acqua benedetta (sete)"), TEXT("J"), TEXT("croce giù") }, { TEXT("Doni del Grigiore"), TEXT("Shift,  F,  G"), TEXT("LB,  RB,  L3") },
-		{ TEXT("Abilità"), TEXT("K"), TEXT("View") }, { TEXT("Mossa speciale (cambia con l'arma)"), TEXT("X"), TEXT("L1 + R1") }, { TEXT("Modalità (Berserk, Furtiva...)"), TEXT("T"), TEXT("L3 + R3") }, { TEXT("Bussola di sangue"), TEXT("B"), TEXT("croce sinistra") },
-		{ TEXT("Prima / terza persona"), TEXT("V"), TEXT("R3") }, { TEXT("Aggancia il nemico"), TEXT("Tab  o  rotellina"), TEXT("—") }, { TEXT("Pausa"), TEXT("Esc"), TEXT("Start") },
-		{ TEXT("Risposte nei dialoghi"), TEXT("frecce + E  (o 1-4)"), TEXT("croce + A") },
+		{ TEXT("Colpo leggero  (verso il nemico mentre ti colpisce: PARATA)"), TEXT("clic sinistro"), TEXT("Quadrato") }, { TEXT("Colpo forte  (tieni premuto: carica a 3 livelli)"), TEXT("R"), TEXT("Triangolo") }, { TEXT("Magia / scudo / arco"), TEXT("clic destro (tieni premuto)"), TEXT("L2 (tieni premuto)") },
+		{ TEXT("Schivare  (all'ultimo: schivata perfetta; poi attacca: affondo; premi di nuovo: un'altra)"), TEXT("Spazio"), TEXT("X") }, { TEXT("Correre  (tieni premuto; attacca correndo: fendente in corsa)"), TEXT("Ctrl / tieni Spazio"), TEXT("tieni R1") }, { TEXT("Parlare / usare / aprire"), TEXT("E"), TEXT("Cerchio") },
+		{ TEXT("Afferrare / strappo col rampino"), TEXT("Q"), TEXT("L1 + Cerchio") }, { TEXT("Erba curativa"), TEXT("H"), TEXT("croce su") },
+		{ TEXT("Acqua benedetta (sete)"), TEXT("J"), TEXT("croce giù") }, { TEXT("Doni del Grigiore"), TEXT("Shift,  F,  G"), TEXT("L1+Quadrato,  L1+Triangolo,  L3") },
+		{ TEXT("Abilità"), TEXT("K"), TEXT("View") }, { TEXT("Mossa speciale (cambia con l arma)"), TEXT("X"), TEXT("L1") }, { TEXT("Modalità (Berserk, Furtiva...)"), TEXT("T"), TEXT("L3 + R3") }, { TEXT("Bussola di sangue"), TEXT("B"), TEXT("—") },
+		{ TEXT("Prima / terza persona"), TEXT("V"), TEXT("R3") }, { TEXT("Aggancia il nemico"), TEXT("Tab  o  rotellina"), TEXT("R2") }, { TEXT("Pausa"), TEXT("Esc"), TEXT("Options") },
+		{ TEXT("Risposte nei dialoghi"), TEXT("frecce + E  (o 1-4)"), TEXT("frecce + Cerchio") },
 		{ TEXT("Personaggio ed equipaggiamento"), TEXT("C"), TEXT("View") }, { TEXT("Inventario  (Tab: armi, mappa)"), TEXT("I"), TEXT("—") },
 		{ TEXT("Richiama / lascia la cavalcatura"), TEXT("1"), TEXT("—") }, { TEXT("Diario (pagine trovate)"), TEXT("L"), TEXT("—") }, { TEXT("Menu di prova (aree, monete, nemici)"), TEXT("F10"), TEXT("—") } };
 	const float C0 = PX + 40 * S, C1 = PX + PW * 0.42f, C2 = PX + PW * 0.72f;
@@ -1680,7 +1680,7 @@ void AGolaHUD::DrawPlay(float W, float H) {
 	if (GM->MenuKind > 0) DrawGuildMenu(W, H);
 	if (bPauseOpen) { if (!GM->bPaused) bPauseOpen = false; else DrawPause(W, H); }
 	if (bDebugOpen) DrawDebugMenu(W, H);
-	if (!bDebugOpen && !bPauseOpen && !GM->InDialogue() && JP({ EKeys::Tab, EKeys::MiddleMouseButton })) P->ToggleLock();
+	if (!bDebugOpen && !bPauseOpen && !GM->InDialogue() && JP({ EKeys::Tab, EKeys::MiddleMouseButton, EKeys::Gamepad_RightTrigger })) P->ToggleLock();   /* R2 aggancia, come in Revengeance */
 	if (!bDebugOpen && !bPauseOpen && !GM->InDialogue() && GM->MenuKind == 0 && JP({ EKeys::L })) GM->OpenMenu(3);   // diario: pagine trovate
 	if (!bDebugOpen && !bPauseOpen && !GM->InDialogue() && GM->MenuKind == 0 && JP({ EKeys::I })) { OggSel = 0; GM->OpenMenu(14); }   // I: inventario
 	if (!bDebugOpen && !bPauseOpen && !GM->InDialogue() && GM->MenuKind == 0 && JP({ EKeys::C, EKeys::Gamepad_Special_Left })) { EqSel = 0; EqCol = 0; EqListSel = 0; GM->OpenMenu(15); }   // C: personaggio ed equipaggiamento
@@ -1697,10 +1697,13 @@ void AGolaHUD::DrawPlay(float W, float H) {
 	if (GM->MenuKind == 0 && !bPauseOpen) MiniCitta(W, H);   // in città: minimappa ritagliata dalla foto dall'alto
 	if (!bDebugOpen && !bPauseOpen && !GM->InDialogue() && GM->MenuKind == 0 && !P->bSkillsOpen) {   // MOSSA SPECIALE (X o L1+R1) e MODALITÀ (T o L3+R3)
 		if (JP({ EKeys::X })) P->MossaSpeciale(); if (JP({ EKeys::T })) P->AttivaModalita();
+		{ /* (29 nov) pad alla Revengeance: L1 da solo = mossa speciale (al rilascio, se non lo hai usato con Quadrato/Triangolo/Cerchio) */
+		  static bool MzL1Giu = false; extern bool GolaL1ModificatoreUsato(); APlayerController* MzPc = GetOwningPlayerController(); const bool MzL1 = MzPc && MzPc->IsInputKeyDown(EKeys::Gamepad_LeftShoulder);
+		  if (MzL1 && !MzL1Giu) GolaL1ModificatoreUsato(); if (!MzL1 && MzL1Giu && !GolaL1ModificatoreUsato()) P->MossaSpeciale(); MzL1Giu = MzL1; }
 		const float MzBX = 24 * S, MzBW = 210 * S, MzBH = 9 * S, MzBY = H - 166 * S;   /* (28 nov) etichette SOPRA le barre: a destra finivano sotto il sottotitolo */   /* sopra il riquadro SUGGERIMENTO (prima ci finivano sopra) */
 		const bool MzbPronta = P->BarraMossa >= 100.f; const float MzLamp = MzbPronta ? 0.6f + 0.4f * FMath::Abs(FMath::Sin(GetWorld()->GetRealTimeSeconds() * 4.f)) : 1.f;
 		DrawRect(FLinearColor(0, 0, 0, 0.55f), MzBX - 2, MzBY - 2, MzBW + 4, MzBH + 4); DrawRect(FLinearColor(1.f, 0.55f, 0.15f, MzLamp), MzBX, MzBY, MzBW * P->BarraMossa / 100.f, MzBH);
-		Txt(MzbPronta ? TEXT("MOSSA SPECIALE PRONTA  (X / L1+R1)") : TEXT("Mossa speciale"), MzBX, MzBY - 15 * S, FS(), 0.75f, MzbPronta ? CGold : CDim);
+		Txt(MzbPronta ? TEXT("MOSSA SPECIALE PRONTA  (X / L1)") : TEXT("Mossa speciale"), MzBX, MzBY - 15 * S, FS(), 0.75f, MzbPronta ? CGold : CDim);
 		const float MzMY = MzBY + 28 * S; DrawRect(FLinearColor(0, 0, 0, 0.55f), MzBX - 2, MzMY - 2, MzBW + 4, MzBH + 4);
 		if (P->ModoAtt >= 0) { const float MzFr = FMath::Clamp(P->ModoT / FMath::Max(0.1f, P->ModoDur), 0.f, 1.f); const bool MzbUlt = P->ModoT < 2.f && FMath::Frac(GetWorld()->GetRealTimeSeconds() * 3.f) < 0.5f;
 			DrawRect(MzbUlt ? FLinearColor(1.f, 0.2f, 0.2f) : FLinearColor(0.75f, 0.3f, 1.f), MzBX, MzMY, MzBW * MzFr, MzBH);

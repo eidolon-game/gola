@@ -279,6 +279,9 @@ static bool GolaRallentatore = false; static double GolaContrattaccoFino = 0.0; 
 static void GolaRallenta(AGolaCharacter* P, float SecReali, float Scala) {   /* il mondo rallenta, tu no (Stellar Blade / Bayonetta) */
 	GolaRallentatore = true; UGameplayStatics::SetGlobalTimeDilation(P, Scala); P->CustomTimeDilation = 1.f / Scala; TWeakObjectPtr<AGolaCharacter> WP = P; FTimerHandle Th;
 	P->GetWorldTimerManager().SetTimer(Th, [WP]() { GolaRallentatore = false; if (WP.IsValid()) { UGameplayStatics::SetGlobalTimeDilation(WP.Get(), 1.f); WP->CustomTimeDilation = 1.f; } }, SecReali * Scala, false); }
+static bool GolaL1Usato = false;   /* (29 nov) L1 usato come modificatore: al rilascio niente mossa speciale */
+bool GolaL1ModificatoreUsato() { const bool b = GolaL1Usato; GolaL1Usato = false; return b; }
+static bool GolaL1Tenuto(const AGolaCharacter* P) { const APlayerController* Pc = P ? Cast<APlayerController>(P->GetController()) : nullptr; return Pc && Pc->IsInputKeyDown(EKeys::Gamepad_LeftShoulder); }
 static bool GolaColpoIstant = false; void GolaColpoIstantaneo(bool b) { GolaColpoIstant = b; }   /* collaudo: tanti tasti nello stesso fotogramma, il colpo parte subito come prima */
 
 // ---------------- Input handlers ----------------
@@ -366,6 +369,7 @@ void GolaPosturaColpo(AGolaFoe* F, float Q, AGolaCharacter* P);   /* GolaPostura
 int32 GolaUltimaCombo() { return GolaTipoMemo; }   /* per il collaudo: tipo dell'ultimo colpo (0 leggero, 1 pesante, 2 Squarcio, 3 Rintocco, 4 Spezzaguardia, 5 Mietitura, 6 affondo pesante, 7 spallata, 8 picchiata) */
 void GolaPesanteArma() { GolaPesanteNext = true; }   /* il prossimo AttackPressed è un colpo pesante (collaudo) */
 void AGolaCharacter::AttackPressed() {
+	if (GolaL1Tenuto(this) && !GolaPesanteNext) { GolaL1Usato = true; Dono1(); return; }   /* (29 nov) L1+Quadrato = primo dono */
 	const bool bPes = GolaPesanteNext; GolaPesanteNext = false;
 	if (auto* Gq = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) if (Gq->QteAttivo()) { Gq->QtePremi(0, this); return; }   // tasti a tempo del gigante
 	if (bRolling) { GolaAtkCoda = RollT + 0.25f; GolaCodaPesante = bPes; return; }   /* (13 nov) premuto in capriola: parte appena finisce (ed è un Affondo) */ if (bStaggered) return;
@@ -527,6 +531,7 @@ FGolaBersaglio AGolaCharacter::BersaglioDi(const AGolaFoe* F) {
 }
 void AGolaCharacter::PotionPressed() { if (Potions <= 0) { Say(TEXT("Niente erbe.")); return; } Potions--; PlayerAnim(TEXT("Drink"), false, 0.9f); GolaSfx(this, TEXT("Pozione"), GetActorLocation(), 0.8f); const bool bDenso = HasPerk("sangue_denso"); if (!bDenso) Lacer = FMath::Min(100.f, Lacer + 1.f); AddVuoto(-25.f); HP = FMath::Min(MaxHP * (1.f - Lacer / 200.f), HP + (bDenso ? 65.f : 40.f)); if (auto* GMv = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) GMv->SpawnVFX(TEXT("Anello_Cura"), GetActorLocation() - FVector(0, 0, 80), FRotator::ZeroRotator, 0.6f, 1.1f, 1.0f, 120.f, this); Say(bDenso ? TEXT("Erba amara: +65 vita, Vuoto -25") : TEXT("Erba amara: +40 vita, Vuoto -25, Grigiore +1")); }
 void AGolaCharacter::InteractPressed() {
+	if (GolaL1Tenuto(this)) { GolaL1Usato = true; GrabPressed(); return; }   /* (29 nov) L1+Cerchio = strappo/rampino */
 	if (auto* Gq = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) if (Gq->QteAttivo()) { Gq->QtePremi(2, this); return; }
 	if (bSkillsOpen) { SkillsBuy(SkillSel); return; }
 	if (auto* GM = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) if (GM->InDialogue()) { const int32 N = GM->CurDlg.Nodes[GM->DlgNode].Choices.Num(); GM->Choose(N > 0 ? FMath::Clamp(DlgSel, 0, N - 1) : 0); DlgSel = 0; return; }
@@ -566,6 +571,7 @@ static bool GolaCaricaTick(AGolaCharacter* P, float Dt) {
 		GolaSfx2D(P, TEXT("Blocco"), 0.5f + 0.2f * Liv, 0.7f + 0.2f * Liv); P->Kick(3.f + 2.f * Liv, 0.12f); }
 	return Tenuto > 1.6f && GolaCaricaRilascia(P); }
 void AGolaCharacter::ThrowPressed() {
+	if (GolaL1Tenuto(this)) { GolaL1Usato = true; Dono2(); return; }   /* (29 nov) pad alla Revengeance: L1+Triangolo = secondo dono */
 	if (bCreatorOpen) { CreatorIdx = (CreatorIdx + 1) % FGolaCreator::Fields().Num(); return; }
 	if (bSkillsOpen) { SkillsCycle(+1); return; }
 	if (!Held) {   /* (19 nov) senza un oggetto in mano, R / Y del pad è il COLPO PESANTE */
@@ -1119,7 +1125,7 @@ void AGolaCharacter::Tick(float Dt) { GOLA_PROF("Personaggio"); GolaArmaVfxTick(
 	Stamina = FMath::Min(MaxStamina, Stamina + Regen * Dt);
 	{ // (13 nov) CORSA: tieni premuto Ctrl, oppure tieni premuto Spazio / B dopo la schivata. Consuma stamina; a secco ti fermi finché non riprendi fiato.
 	  static bool bStanco = false; APlayerController* CPc = Cast<APlayerController>(GetController()); UCharacterMovementComponent* CCm = GetCharacterMovement();
-	  const bool bTasto = CPc && (CPc->IsInputKeyDown(EKeys::LeftControl) || CPc->IsInputKeyDown(EKeys::RightControl) || CPc->IsInputKeyDown(EKeys::SpaceBar) || CPc->IsInputKeyDown(EKeys::Gamepad_FaceButton_Right));
+	  const bool bTasto = CPc && (CPc->IsInputKeyDown(EKeys::LeftControl) || CPc->IsInputKeyDown(EKeys::RightControl) || CPc->IsInputKeyDown(EKeys::SpaceBar) || CPc->IsInputKeyDown(EKeys::Gamepad_RightShoulder));   /* (29 nov) corsa su R1 come la Ninja Run di Revengeance */
 	  if (Stamina <= 1.f) bStanco = true; else if (Stamina >= 30.f) bStanco = false;
 	  const bool bVuole = bTasto && !bStanco && MoveInput.Size() > 0.4f && !bBlocking && !bMounted && !bAttacking && !bStaggered && HP > 0.f && CCm->IsMovingOnGround();
 	  if (bRolling) { /* la capriola decide da sé; la corsa riprende appena finisce, se tieni ancora premuto */ }
