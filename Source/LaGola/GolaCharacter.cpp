@@ -1,4 +1,5 @@
 #include "GolaCharacter.h"
+#include "Engine/OverlapResult.h"
 #include "GolaAnimInstance.h"
 #include "Misc/PackageName.h"
 #include "Animation/AnimSingleNodeInstance.h"
@@ -1035,7 +1036,21 @@ void AGolaCharacter::VuotoTick(float Dt) {
 
 bool GolaVistaAttiva();   /* GolaHUD.cpp: menu PERSONAGGIO aperto */
 void GolaArmaVfxTick(AGolaCharacter* P, float Dt);   /* GolaArmaVfx.cpp: elemento sulla lama e scia dei fendenti */
-void AGolaCharacter::Tick(float Dt) { GOLA_PROF("Personaggio"); GolaArmaVfxTick(this, Dt); { extern void GolaArenaTick(AGolaCharacter*, float); GolaArenaTick(this, Dt); extern void GolaMusicaTick(AGolaCharacter*, float); GolaMusicaTick(this, Dt); extern void GolaMagiaTick(AGolaCharacter*, float); GolaMagiaTick(this, Dt); }   /* (27 nov) arena dei padroni (GolaArena.cpp) */ { extern void GolaOsservatoreTick(UWorld*, APlayerController*, float); static float MzOssT = 0.f; MzOssT += Dt; GolaOsservatoreTick(GetWorld(), Cast<APlayerController>(GetController()), MzOssT); }   /* (20 nov) scatti e popping: Saved/osservatore.txt */
+/* (29 nov) OCCLUSIONE DELLA CAMERA: pilastri, casse e pali tra la camera e il giocatore spariscono finche coprono (nelle Cripte
+   si vedeva solo pietra per secondi interi). Solo oggetti piccoli e medi (raggio < 9 m): muri e pavimenti restano. */
+static TSet<TWeakObjectPtr<UPrimitiveComponent>> GolaOcclNascosti;
+static void GolaCameraOcclusione(AGolaCharacter* P) {
+	if (!P || !P->Cam || P->bFirstPerson) return;
+	const FVector Da = P->Cam->GetComponentLocation(), A = P->GetActorLocation() + FVector(0, 0, 40.f);
+	TArray<FHitResult> Hits; FCollisionQueryParams Q(SCENE_QUERY_STAT(GolaOccl), false, P); FCollisionObjectQueryParams Oq; Oq.AddObjectTypesToQuery(ECC_WorldStatic); Oq.AddObjectTypesToQuery(ECC_WorldDynamic);
+	TSet<UPrimitiveComponent*> Ora;
+	if (P->GetWorld()->SweepMultiByObjectType(Hits, Da, A, FQuat::Identity, Oq, FCollisionShape::MakeSphere(18.f), Q))
+		for (const FHitResult& H : Hits) { UPrimitiveComponent* C = H.GetComponent(); if (!C || Cast<AGolaFoe>(H.GetActor()) || C->Bounds.SphereRadius > 900.f) continue; Ora.Add(C); }
+	{ TArray<FOverlapResult> Ov; if (P->GetWorld()->OverlapMultiByObjectType(Ov, Da, FQuat::Identity, Oq, FCollisionShape::MakeSphere(30.f), Q)) for (const FOverlapResult& O : Ov) { UPrimitiveComponent* C = O.GetComponent(); if (C && !Cast<AGolaFoe>(O.GetActor()) && C->Bounds.SphereRadius < 2000.f) Ora.Add(C); } }   /* camera dentro un blocco: la scansione partiva gia dentro e non lo vedeva */
+	for (auto It = GolaOcclNascosti.CreateIterator(); It; ++It) { UPrimitiveComponent* C = It->Get(); if (!C) { It.RemoveCurrent(); continue; } if (!Ora.Contains(C)) { C->SetVisibility(true); It.RemoveCurrent(); } }
+	for (UPrimitiveComponent* C : Ora) if (C->IsVisible() && !GolaOcclNascosti.Contains(C)) { C->SetVisibility(false); GolaOcclNascosti.Add(C); }
+}
+void AGolaCharacter::Tick(float Dt) { GOLA_PROF("Personaggio"); GolaCameraOcclusione(this); GolaArmaVfxTick(this, Dt); { extern void GolaArenaTick(AGolaCharacter*, float); GolaArenaTick(this, Dt); extern void GolaMusicaTick(AGolaCharacter*, float); GolaMusicaTick(this, Dt); extern void GolaMagiaTick(AGolaCharacter*, float); GolaMagiaTick(this, Dt); }   /* (27 nov) arena dei padroni (GolaArena.cpp) */ { extern void GolaOsservatoreTick(UWorld*, APlayerController*, float); static float MzOssT = 0.f; MzOssT += Dt; GolaOsservatoreTick(GetWorld(), Cast<APlayerController>(GetController()), MzOssT); }   /* (20 nov) scatti e popping: Saved/osservatore.txt */
 	Super::Tick(Dt);
 	UpdatePlayerAnim(Dt); AuraTick(Dt); AdeguaStileAllArma(); StatiTick(Dt); GolaEbbrezzaTick(this);
 	GolaFameTick(this, Dt);   /* (19 nov) la Fame si spegne se non attacchi */
