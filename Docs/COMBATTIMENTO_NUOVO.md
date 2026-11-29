@@ -154,3 +154,12 @@ Ogni padrone ha la SUA stanza, identica ogni volta (non il punto aperto casuale 
 - **Esecuzione alla Zandatsu** a postura rotta: raffica di tagli, vita +15%, stamina piena.
 - **Colpo forte caricato** (Triangolo/R tenuto, 3 livelli, super armatura mentre carichi).
 - **Da fare stanotte**: pad identico a Revengeance (Quadrato leggero, Triangolo forte, X schivata, Cerchio interagisci, R1 corsa, L1 mossa speciale, R2 aggancio, L2 magia/scudo): prima `gola_comandi_elenco.py` per leggere IMC_Gola, poi riscrittura dei tasti e del codice (corsa su R1, mossa speciale su L1).
+
+## 15. Notte 29 nov (fatto e provato)
+- Pad come Revengeance in gioco (IMC_Gola riscritto, L1/R1/R2 nel codice); scritte del rampino "L1+Cerchio".
+- Capriola indipendente dagli fps; Zandatsu solo sui nemici deboli.
+- Parata dal momento della pressione di Quadrato (anche in coda al recupero del colpo precedente).
+- Padroni: niente mosse durante la presentazione dell arena, una mossa ogni 2-3,5 s; camera della presentazione scalata sull altezza; stanza del padrone a 250 m dal piano (a 90 m nella Caldera entrava la roccia).
+- Precarica in sottofondo senza modelli scheletrici (scatti in citta da 9-12 a 2 in 7 minuti).
+- Collaudo 132/135. Arene viste: 1-8.
+- **Prossimo**: riprovare l arena 7 (Cuore di Ghiaccio) e proseguire con le arene 9-20; togliere gli altri padroni del piano dall arena (Yuki-onna al 35); borseggio nel collaudo.
