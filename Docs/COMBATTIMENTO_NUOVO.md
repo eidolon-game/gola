@@ -163,3 +163,12 @@ Ogni padrone ha la SUA stanza, identica ogni volta (non il punto aperto casuale 
 - Precarica in sottofondo senza modelli scheletrici (scatti in citta da 9-12 a 2 in 7 minuti).
 - Collaudo 132/135. Arene viste: 1-8.
 - **Prossimo**: riprovare l arena 7 (Cuore di Ghiaccio) e proseguire con le arene 9-20; togliere gli altri padroni del piano dall arena (Yuki-onna al 35); borseggio nel collaudo.
+
+## 16. 29 nov giorno: giro di tutte e 20 le arene
+- Segnali di pericolo: anello rosso (modello Anello_Cura tinto) al posto del cerchio runico; le sue linee lunghe, sovrapposte, coprivano il pavimento di righe (Hafgufa).
+- Pietra (55): stanza troppo buia, luce dall alto da 9000 a 22000.
+- Madre di Pietra (60): la camera da duello guardava solo la larghezza del padrone, ora anche l altezza (max 3,4 volte coi giganti).
+- Bakunawa (70) ed Erebo (100): dopo una mossa a distanza il bersaglio si sganciava (limite 22 m in una stanza larga 44): per i padroni ora 50 m.
+- Arene viste e senza difetti nuovi: Kraken Giovane, Camazotz, Cronomante Cieco, Ouroboros, La Lingua, Falag, La Prima Gola.
+- Modelli provvisori (da sostituire, logica gia separata): Bukavac, Nuckelavee, Cuore di Ghiaccio, Hafgufa, Pastore Pietrificato, Madre di Pietra, Ouroboros, La Lingua, Falag, Erebo.
+- **Prossimo**: i mostri normali (come attaccano e come si combattono), poi il borseggio nel collaudo.
