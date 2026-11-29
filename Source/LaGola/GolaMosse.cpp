@@ -16,6 +16,8 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMeshActor.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 UMaterialInterface* GolaVfxAdditivo(const FString& NomeMat);   /* GolaVfx.cpp */
 namespace {
@@ -260,9 +262,14 @@ void GmuElenco(const AGolaFoe* F, const FGmuDef*& L, int32& N) {
 float GmuTerra(const AGolaCharacter* P) { return P->GetActorLocation().Z - P->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 4.f; }
 void GmuAnim(AGolaFoe* F, std::initializer_list<const TCHAR*> Clip, float Lock, float StrikeIn = -1.f) {   // la prima clip che il modello ha
 	F->AnimLock = 0.f; for (const TCHAR* C : Clip) { const bool bMzLoop = FCString::Strcmp(C, TEXT("Run")) == 0 || FCString::Strcmp(C, TEXT("Walk")) == 0; F->PlayAnim(C, bMzLoop, Lock, StrikeIn); if (bMzLoop && F->CurAnim == C) F->AnimLock = Lock; if (F->CurAnim == C) return; } }
-void GmuRuna(AGolaGameMode* GM, const FVector& L, float Raggio, float Vita) {   /* (28 nov) segnale a terra ROSSO e tenue: le rune bianche coprivano tutto il pavimento */
-	AActor* A = GM->SpawnVFX(TEXT("Cerchio_Runico"), L, FRotator::ZeroRotator, Raggio / 105.f, Raggio / 105.f * 1.05f, Vita, 90.f); if (!A) return;
-	if (UMaterialInterface* Mr = GolaVfxAdditivo(TEXT("Pericolo"))) if (UStaticMeshComponent* Cm = A->FindComponentByClass<UStaticMeshComponent>()) for (int32 i = 0; i < Cm->GetNumMaterials(); i++) Cm->SetMaterial(i, Mr); }
+void GmuRuna(AGolaGameMode* GM, const FVector& L, float Raggio, float Vita) {   /* (29 nov) disco rosso tenue alla Monster Hunter: il cerchio runico aveva linee lunghe che, sovrapposte, coprivano il pavimento di righe */
+	if (!GM || !GM->CylMesh) return;
+	AStaticMeshActor* A = GM->GetWorld()->SpawnActor<AStaticMeshActor>(L + FVector(0, 0, 3.f), FRotator::ZeroRotator); if (!A) return;
+	A->SetMobility(EComponentMobility::Movable); UStaticMeshComponent* C = A->GetStaticMeshComponent(); C->SetStaticMesh(GM->CylMesh);
+	C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCollisionResponseToAllChannels(ECR_Ignore); C->CanCharacterStepUpOn = ECB_No; C->SetCastShadow(false); A->SetActorEnableCollision(false);
+	A->SetActorScale3D(FVector(Raggio / 50.f, Raggio / 50.f, 0.01f));
+	if (UMaterialInterface* Mr = GolaVfxAdditivo(TEXT("Pericolo"))) { UMaterialInstanceDynamic* Mi = UMaterialInstanceDynamic::Create(Mr, A); Mi->SetScalarParameterValue(TEXT("Dissolvenza"), 1.f); Mi->SetScalarParameterValue(TEXT("Forza"), 0.35f); for (int32 i = 0; i < C->GetNumMaterials(); i++) C->SetMaterial(i, Mi); }   /* materiale suo: la dissolvenza condivisa partiva da 0 (disco invisibile) */
+	A->SetLifeSpan(FMath::Max(0.1f, Vita)); }
 void GmuLinea(AGolaGameMode* GM, const FVector& A, const FVector& B, float Vita) {   // rune in fila: dove passerà la carica / le dita
 	const float Lg = FVector::Dist2D(A, B); const int32 N = FMath::Clamp(FMath::CeilToInt(Lg / 150.f), 1, 16);
 	for (int32 i = 1; i <= N; i++) GmuRuna(GM, FMath::Lerp(A, B, (float)i / N), 70.f, Vita); }
