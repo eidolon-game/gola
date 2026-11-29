@@ -1339,8 +1339,10 @@ void AGolaHUD::DrawDebugMenu(float W, float H) {
 void AGolaHUD::DrawObjective(float W, float H) {
 	FString T, Sub; FVector Where;
 	const bool bHas = GM->CurrentObjective(P, T, Where, Sub); if (!bHas || T.IsEmpty()) return;
+	while (Sub.Len() > 20 && TxtW(Sub, FS(), 1.f) > W * 0.4f) Sub = Sub.Left(Sub.Len() - 6).TrimEnd() + TEXT("…");   /* (29 nov) la descrizione lunga allargava il riquadro fin sotto il titolo del piano */
 	{ extern int32 GolaArenaFase(); if (GolaArenaFase() >= 2) return; }   /* (28 nov) nell arena dei padroni niente "trova la chiave" */
-	const float X = 22 * S, Y = (GM->CurrentFloor > 0 ? 146 : 128) * S; const float BW = FMath::Max(TxtW(T, FM(), 1.f), TxtW(Sub, FS(), 1.f)) + 36 * S;
+	int32 MzNSt = 0; for (int32 MzI = 0; MzI < 6; MzI++) if (P->Stato[MzI] >= 1.f) MzNSt++;   /* (29 nov) con le targhette degli stati l obiettivo scende: "Luccicanza +" ci finiva sopra */
+	const float X = 22 * S, Y = ((GM->CurrentFloor > 0 ? 146 : 128) + (MzNSt > 0 ? 28 + 28 * ((MzNSt - 1) / 3) : 0)) * S; const float BW = FMath::Max(TxtW(T, FM(), 1.f), TxtW(Sub, FS(), 1.f)) + 36 * S;
 	DrawRect(FLinearColor(0, 0, 0, 0.45f), X - 8 * S, Y - 6 * S, BW, Sub.IsEmpty() ? 46 * S : 64 * S); DrawRect(CGold, X - 8 * S, Y - 6 * S, 3 * S, Sub.IsEmpty() ? 46 * S : 64 * S);
 	Txt(TEXT("OBIETTIVO"), X + 4 * S, Y, FS(), 0.9f, CGold);
 	Txt(T, X + 4 * S, Y + 15 * S, FM(), 1.f, FLinearColor::White);
@@ -1663,9 +1665,10 @@ void AGolaHUD::DrawPlay(float W, float H) {
 	  if (!P->LastMsg.IsEmpty() && !GM->InDialogue()) { const float A = FMath::Clamp(P->LastMsgT, 0.f, 1.f); const float MzHm = Wrap(P->LastMsg, W * 0.5f, Y, W * 0.6f, FS(), 1.15f, FLinearColor(1.f, 0.82f, 0.45f, A), 20 * S, 1); Y += FMath::Max(26 * S, MzHm + 6 * S); }   /* (29 nov) su due righe si sovrapponeva alla battuta sotto */
 	  if (GM->ShoutT > 0 && !GM->InDialogue()) Txt(GM->ShoutMsg, W * 0.5f, Y, FS(), 1.05f, FLinearColor(0.72f, 0.72f, 0.8f, FMath::Clamp(GM->ShoutT, 0.f, 1.f)), 1); }
 	// suggerimento
-	if (!TipCur.IsEmpty() && !GM->InDialogue()) { const float A = FMath::Clamp(FMath::Min(TipT, 7.f - TipT) * 2.f, 0.f, 1.f); const float TW = TxtW(TipCur, FS(), 1.1f) + 50 * S;
-		DrawRect(FLinearColor(0.05f, 0.04f, 0.02f, 0.75f * A), 22 * S, H - 110 * S, TW, 40 * S); DrawRect(FLinearColor(CGold.R, CGold.G, CGold.B, A), 22 * S, H - 110 * S, 3 * S, 40 * S);
-		Txt(TEXT("SUGGERIMENTO"), 34 * S, H - 106 * S, FS(), 0.8f, FLinearColor(CGold.R, CGold.G, CGold.B, A)); Txt(TipCur, 34 * S, H - 92 * S, FS(), 1.1f, FLinearColor(1, 1, 1, A)); }
+	if (!TipCur.IsEmpty() && !GM->InDialogue()) { const float A = FMath::Clamp(FMath::Min(TipT, 7.f - TipT) * 2.f, 0.f, 1.f); const float MzMax = W * 0.34f; const bool bMz2 = TxtW(TipCur, FS(), 1.1f) > MzMax;   /* (29 nov) i suggerimenti lunghi andavano a capo: arrivavano al centro e coprivano i messaggi */
+		const float TW = bMz2 ? MzMax + 50 * S : TxtW(TipCur, FS(), 1.1f) + 50 * S, TH = bMz2 ? 62 * S : 40 * S, TY = H - 70 * S - TH;
+		DrawRect(FLinearColor(0.05f, 0.04f, 0.02f, 0.75f * A), 22 * S, TY, TW, TH); DrawRect(FLinearColor(CGold.R, CGold.G, CGold.B, A), 22 * S, TY, 3 * S, TH);
+		Txt(TEXT("SUGGERIMENTO"), 34 * S, TY + 4 * S, FS(), 0.8f, FLinearColor(CGold.R, CGold.G, CGold.B, A)); Wrap(TipCur, 34 * S, TY + 18 * S, MzMax, FS(), 1.1f, FLinearColor(1, 1, 1, A), 20 * S, 0); }
 	Txt(FString::Printf(TEXT("%s comandi"), *K(TEXT("comandi"))), 22 * S, H - 26 * S, FS(), 0.9f, FLinearColor(0.5f, 0.5f, 0.5f));
 	if (P->Familiar) Txt(P->Familiar->Describe(), 22 * S, H - 44 * S, FS(), 0.9f, FLinearColor(0.75f, 0.85f, 0.75f));
 	// mirino in prima persona
