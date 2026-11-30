@@ -34,6 +34,7 @@
 
 ## Le tue idee di storia
 - Salvate in `Docs/Lore/Spunti_di_Brendon/`: le uso quando non so come proseguire.
+- Ho scritto una proposta (`PROPOSTA_INNESTO.md`, stessa cartella) su come si incastrano con la trama attuale. Il fratello che "non c era" la mattina combacia con Abel. Il dungeon "finto" della Gilda, i giganti e i titani starebbero bene dopo il 101, come seguito o post-game, senza buttare la lore attuale. **Serve una tua decisione.**
 
 ## Ancora aperto
 - Avvio lento, fino a 3 minuti a disco freddo: è il disco meccanico, che al primo fotogramma legge circa mille pacchetti. Per accorciarlo bisogna caricare meno cose all'avvio.
