@@ -21,7 +21,7 @@
 - **Avvio: da 181 a 32 secondi.** L'indice degli asset era fermo al 24 novembre: dopo ogni pacchetto nuovo (per esempio le 52 musiche) il gioco lo rifaceva a ogni avvio. Rigenerato stanotte; d'ora in poi lo rifaccio dopo ogni importazione.
 - Scritte in basso che si sovrapponevano; suggerimenti lunghi che coprivano i messaggi; riquadro dell'obiettivo sotto il titolo del piano.
 - Gli obiettivi delle storie in città comparivano due volte.
-- Scatti in città: oltre 300 ms passati da 28 a 13 in 7 minuti di camminata. La preparazione del piano successivo ora si fa solo dentro gli edifici, nei dialoghi o in pausa.
+- Scatti in città: oltre 300 ms passati da 28 a 11 in 7 minuti di camminata, 2 oltre il secondo. La preparazione del piano successivo ora si fa solo dentro gli edifici, nei dialoghi o in pausa. Resta uno scatto di 2 s, una volta sola, quando il gioco prepara il filtro grigio della città.
 - Una compilazione appesa per 4 ore (strumento di Unreal rimasto aperto): trovata e annotata.
 
 ## Collaudo
