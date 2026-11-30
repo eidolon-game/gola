@@ -37,6 +37,11 @@
 - Ho scritto una proposta (`PROPOSTA_INNESTO.md`, stessa cartella) su come si incastrano con la trama attuale. Il fratello che "non c era" la mattina combacia con Abel. Il dungeon "finto" della Gilda, i giganti e i titani starebbero bene dopo il 101, come seguito o post-game, senza buttare la lore attuale. **Serve una tua decisione.**
 
 ## Ancora aperto
-- Avvio lento, fino a 3 minuti a disco freddo: è il disco meccanico, che al primo fotogramma legge circa mille pacchetti. Per accorciarlo bisogna caricare meno cose all'avvio.
+- **Avvio lento**: stanotte 181 s anche a disco caldo (il 24 nov erano 25-31 s).
+  - Circa 70 s li prende il motore partito dall'editor.
+  - Circa 70 s servono a costruire la città: case, pozzo e bancarelle letti e preparati dall'editor.
+  - Il resto va nei primi fotogrammi.
+  - Il rimedio vero sarebbe la **build cotta**, che mi avevi detto di ignorare: se l'avvio ti pesa, dimmi se ci riprovo (con 16 GB va fatta a pezzi).
+  - In alternativa posso far comparire prima il titolo e costruire la città dopo.
 - Piano 69 (Velluto): pavimento rosa trapuntato e blocchi bianchi senza texture. È estetica, per ultima.
 - Abitanti con corpi chiari senza texture (estetica).
