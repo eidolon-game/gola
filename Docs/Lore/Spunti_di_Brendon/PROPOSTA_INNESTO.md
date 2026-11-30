@@ -28,7 +28,7 @@ Niente è applicato al gioco: sono proposte da decidere con Brendon.
   - Superata la Gola, il capo della Gilda ti dà il pass e ti rivela che la Gola non è l'unica e che fuori ci sono le altre città.
   - Il seguito (o un post-game) è "uccidi 100 giganti, raggiungi la seconda cinta", fino alla rivelazione dei titani mandati dagli dei.
   - Così non si contraddice il finale di Abel.
-- **Da decidere**: post-game dentro questo gioco, seguito, oppure riscrivere la verità sulla Gola (sconsigliato: butta via mesi di lore già scritta e nel codice).
+- **Decisione di Brendon (30 nov): più avanti.** Per ora niente giganti, titani e seconda cinta; se ne riparla dopo.
 
 ## 5. Le città diverse (montagna, vulcano, scogliera)
 - Combaciano con i blocchi di biomi; restano naturali per il seguito o il post-game del punto 4.
