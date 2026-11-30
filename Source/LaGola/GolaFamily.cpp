@@ -42,7 +42,7 @@ FString AGolaGameMode::FamilyLine(const FString& Who) const {
 	/* (30 nov, spunto di Brendon) IL FRATELLO CHE STAMATTINA NON C'ERA: prima della prima discesa la culla e vuota da anni;
 	   al primo ritorno dalla Gola dentro c'e Abel e in casa tutti lo trattano come se ci fosse sempre stato. Tu non lo ricordi. */
 	if (FamPath != 2 && DeepestFloor < 1 && Who == TEXT("fam_neonato")) return TEXT("La vecchia culla dove dormivate tu e Mira. È vuota da anni: la mamma la tiene lì «per ricordo».");
-	if (FamPath != 2 && DeepestFloor >= 1 && !Flags.Contains(TEXT("abel_visto"))) {
+	if (FamPath != 2 && DeepestFloor >= 1 && St == 0 && !Flags.Contains(TEXT("fam_fatto")) && !Flags.Contains(TEXT("abel_visto"))) {   /* solo a famiglia ancora intatta: dopo il degrado contano le battute di quello stato */
 		if (Who == TEXT("fam_neonato")) return TEXT("Nella culla c'è un neonato. Ti stringe il dito. La mamma sorride: «Su, saluta Abel.» Abel. Stamattina, quando sei uscito, quella culla era vuota. Ne sei sicuro.");
 		if (Who == TEXT("fam_mamma")) return TEXT("Mamma: «Che faccia. Non hai mai visto tuo fratello? Prendilo in braccio, Abel non morde.»");
 		if (Who == TEXT("fam_papa")) return TEXT("Papà: «Abel ha pianto tutta la notte, come ogni notte da quando è nato. Tu dormivi come un sasso.»");
