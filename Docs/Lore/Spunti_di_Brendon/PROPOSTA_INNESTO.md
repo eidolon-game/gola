@@ -1,7 +1,7 @@
 # Come innestare gli spunti della chat ChatGPT nella trama de La Gola (proposta, 30 nov)
 
 Testo di partenza: `STORIA_CHATGPT_29_NOV.md`. Trama attuale: `Docs/Lore/TRAMA.md`.
-Niente è applicato al gioco: sono proposte da decidere con Brendon.
+**Brendon (30 nov): la lore di questa chat si svolgerà in gran parte in un GIOCO SUCCESSIVO** (giganti, titani, seconda cinta, altre città, dei). In La Gola restano solo i pezzi che combaciano con la trama attuale (Abel comparso, avventurieri che sviano).
 
 ## 1. Il fratello che "non c'era" la mattina (combacia quasi del tutto)
 - **Nella trama attuale** Abel è il fratellino comparso col patto. Il Portatore non ha un falso ricordo della nascita, ma un **vuoto** che non ha mai notato (TRAMA, revisione punto 5).

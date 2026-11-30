@@ -1,6 +1,7 @@
 # Idee di storia di Brendon (chat ChatGPT, 29 nov)
 
 Fonte: https://chatgpt.com/share/6b0848a5-8bac-83ed-a003-6cdbda98f273 ("Descrivi storia RPG Fantasy").
+**Brendon (30 nov): questa lore è in gran parte per il gioco successivo, non per La Gola.**
 Nella pagina condivisa c'è solo la richiesta di Brendon, non la risposta.
 **Uso**: quando non sappiamo come proseguire, prendiamo spunti da qui. Non è un ordine di riscrivere la storia de La Gola: va confrontata con quella esistente (`Eredità\LEGGIMI.md`, `Docs\Lore\`) e si prende ciò che si sposa.
 
