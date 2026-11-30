@@ -24,7 +24,7 @@
 - Una compilazione appesa per 4 ore (strumento di Unreal rimasto aperto): trovata e annotata.
 
 ## Collaudo
-- 133 prove ok su 135, con tutte le modifiche di oggi.
+- 131-133 prove ok su 135 nei giri di stanotte. Le poche che cambiano da un giro all altro dipendono dai tempi della prova: il collaudo gira a circa 10 fps, perché cambia piano di continuo.
 - Rese piu affidabili due prove che fallivano per colpa della prova stessa: la capriola, che ora parte verso lo spazio libero, e la caduta del padrone, che ora conta solo sotto il pavimento.
 - Rampino in combattimento corretto: lo strappo ora porta il mostro da 9 m a 1,7 m. Prima si fermava al primo gradino o mostro.
 - Borseggio: la prova metteva il ladro davanti alla camera, dove da novembre nessun abitante prende un corpo (in partita il ladro arriva da dietro): corretta, ora passa.
