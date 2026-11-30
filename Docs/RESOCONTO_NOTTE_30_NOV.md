@@ -18,6 +18,7 @@
 - Restano provvisori (come d'accordo) i modelli di: Bukavac, Nuckelavee, Cuore di Ghiaccio, Hafgufa, Pastore, Madre di Pietra, Ouroboros, La Lingua, Falag, Erebo.
 
 ## Altro sistemato
+- **Avvio: da 181 a 32 secondi.** L'indice degli asset era fermo al 24 novembre: dopo ogni pacchetto nuovo (per esempio le 52 musiche) il gioco lo rifaceva a ogni avvio. Rigenerato stanotte; d'ora in poi lo rifaccio dopo ogni importazione.
 - Scritte in basso che si sovrapponevano; suggerimenti lunghi che coprivano i messaggi; riquadro dell'obiettivo sotto il titolo del piano.
 - Gli obiettivi delle storie in città comparivano due volte.
 - Scatti in città: oltre 300 ms passati da 28 a 13 in 7 minuti di camminata. La preparazione del piano successivo ora si fa solo dentro gli edifici, nei dialoghi o in pausa.
@@ -37,11 +38,5 @@
 - Ho scritto una proposta (`PROPOSTA_INNESTO.md`, stessa cartella) su come si incastrano con la trama attuale. Il fratello che "non c era" la mattina combacia con Abel. Il dungeon "finto" della Gilda, i giganti e i titani starebbero bene dopo il 101, come seguito o post-game, senza buttare la lore attuale. **Serve una tua decisione.**
 
 ## Ancora aperto
-- **Avvio lento**: stanotte 181 s anche a disco caldo (il 24 nov erano 25-31 s).
-  - Circa 70 s li prende il motore partito dall'editor.
-  - Circa 70 s servono a costruire la città: case, pozzo e bancarelle letti e preparati dall'editor.
-  - Il resto va nei primi fotogrammi.
-  - Il rimedio vero sarebbe la **build cotta**, che mi avevi detto di ignorare: se l'avvio ti pesa, dimmi se ci riprovo (con 16 GB va fatta a pezzi).
-  - In alternativa posso far comparire prima il titolo e costruire la città dopo.
 - Piano 69 (Velluto): pavimento rosa trapuntato e blocchi bianchi senza texture. È estetica, per ultima.
 - Abitanti con corpi chiari senza texture (estetica).
