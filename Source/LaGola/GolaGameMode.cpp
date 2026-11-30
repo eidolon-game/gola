@@ -1633,8 +1633,8 @@ void AGolaGameMode::EnterInterior(const FString& Kind, const FString& Label, AAc
 				InteriorActors.Add(SA); FloorActors.Add(SA); Who = SA; }
 			if (!Who) Who = Box(F.At + FVector(0, 0, 85), FVector(45, 45, 170), FLinearColor(0.5f, 0.4f, 0.35f));
 			Interactables.Add({Who, F.Id, F.Label}); }
-		AActor* Crib = Box(FVector(-300, 260, 35), FVector(90, 60, 50), Plank); if (FamPath != 2) Box(FVector(-300, 260, 66), FVector(30, 30, 18), FLinearColor(0.9f, 0.85f, 0.75f), false);   // culla e fagottino (vuota se Abel è sparito)
-		Interactables.Add({Crib, TEXT("fam_neonato"), FamPath == 2 ? TEXT("La culla di Abel") : TEXT("Il tuo fratellino (Abel), nella culla")}); }
+		AActor* Crib = Box(FVector(-300, 260, 35), FVector(90, 60, 50), Plank); if (FamPath != 2 && DeepestFloor >= 1) Box(FVector(-300, 260, 66), FVector(30, 30, 18), FLinearColor(0.9f, 0.85f, 0.75f), false);   // culla e fagottino (vuota se Abel è sparito)
+		Interactables.Add({Crib, TEXT("fam_neonato"), FamPath == 2 ? TEXT("La culla di Abel") : (DeepestFloor < 1 ? TEXT("La vecchia culla, vuota") : TEXT("Il tuo fratellino (Abel), nella culla"))}); }
 	if (!bTemple) for (int i = 0; i < 5; i++) if (UStaticMesh* CM = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LaGola/Env/SM_Cassa_Piccola.SM_Cassa_Piccola"))) Add(Prop(CM, O + FVector(R.FRandRange(-W / 2 + 80, W / 2 - 80), -D / 2 + 90 + R.FRandRange(0, 60), 0), FVector(1.f), FLinearColor(1, 1, 1, 0)));
 	// luci calde (e una fredda nel tempio)
 	const FLinearColor LC = bTemple ? FLinearColor(1.f, 0.7f, 0.42f) : FLinearColor(1.f, 0.66f, 0.34f);   /* (15 nov) la chiesa: la luce fredda viene dalle finestre, quella calda dalle candele */
@@ -1747,7 +1747,7 @@ void AGolaGameMode::Interact(AGolaCharacter* P) {
 	if (K.StartsWith(TEXT("luogo:"))) { Msg(Best->Label); return; }   // gli altri luoghi raccontano solo cosa sono
 	if (K == TEXT("fam_sorella")) { MiraOpen(); return; }   // con Mira puoi passare del tempo
 	if (K == TEXT("fam_mamma") || K == TEXT("fam_papa")) { FamTalk(K); return; }   // visite: tutte le opzioni di dialogo
-	if (K.StartsWith(TEXT("fam_"))) { Msg(FamilyLine(K)); return; }   // la famiglia: dipende dal karma e da quanto sei stato via
+	if (K.StartsWith(TEXT("fam_"))) { Msg(FamilyLine(K)); if (K == TEXT("fam_neonato") && DeepestFloor >= 1) Flags.Add(TEXT("abel_visto")); return; }   // la famiglia: dipende dal karma e da quanto sei stato via
 	if (K.StartsWith(TEXT("ratto:"))) { const int32 Ix = FCString::Atoi(*K.Mid(6)); RattiScommessa(Ix % 4, Ix / 4 == 0 ? 20 : Ix / 4 == 1 ? 100 : 500, P); return; }
 	if (K == TEXT("setta") && SettaPrendi(P)) return;
 	if (K == TEXT("setta_muro")) { if (Flags.Contains(TEXT("campana_ossidiana"))) { Msg(TEXT("La campana d'ossidiana vibra senza suono. Il muro si apre come una bocca.")); EnterSetta(1); } else Msg(TEXT("Un muro con inciso una campana senza batacchio. La pietra è tiepida, come se dietro ci fosse qualcuno.")); return; }
