@@ -33,6 +33,10 @@ Niente è applicato al gioco: sono proposte da decidere con Brendon.
 ## 5. Le città diverse (montagna, vulcano, scogliera)
 - Combaciano con i blocchi di biomi; restano naturali per il seguito o il post-game del punto 4.
 
+## Fatto (30 nov, dopo il "vai" di Brendon)
+- Punto 1: la culla è vuota prima della prima discesa; al primo ritorno c'è Abel e tutti in casa lo trattano come se ci fosse sempre stato (GolaFamily.cpp, flag `abel_visto`).
+- Punto 2: nei dialoghi compare "Ti ricordi di mio fratello? Di Abel?". Brannock, Ghorza, Orwen, Dorn e Ysolde sviano il discorso, gli altri si stupiscono (GolaNPC.cpp, GolaGameMode.cpp).
+
 ## Cosa farei per primo (se Brendon approva)
 1. La scena della sera della prima discesa con Abel già in casa (punto 1): è breve e dà subito il mistero.
 2. Le battute degli avventurieri che sviano il discorso (punto 2).
