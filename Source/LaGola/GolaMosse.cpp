@@ -499,13 +499,13 @@ bool GolaMossaTick(AGolaFoe* F, AGolaCharacter* P, float Dt, float& Windup, int3
 			if (FVector::Dist2D(Q, Pl) < 170.f) GmuColpisci(F, P, EGolaAtk::Imparabile, D.Mul * 0.6f, Q, FVector(0, 0, 400.f)); S.T = 0.18f; }
 		break;
 	case EGmu::Tuffo:   // sparisce sotto terra, la scia di polvere corre verso di te, riemerge sotto i tuoi piedi con un'esplosione
-		if (S.Fase == 0) { if (S.T <= 0.f) { S.Fase = 1; S.T = 1.3f; S.Passo = 0; F->SetActorHiddenInGame(true); F->SetActorEnableCollision(false);
+		if (S.Fase == 0) { if (S.T <= 0.f) { S.Fase = 1; S.T = 1.3f; S.Passo = 0; F->SetActorHiddenInGame(true); F->SetActorEnableCollision(false); F->GetCharacterMovement()->StopMovementImmediately(); F->GetCharacterMovement()->SetMovementMode(MOVE_Flying);   /* (30 nov) senza collisione e con la gravita sprofondava sotto il pavimento (Bakunawa spariva) */
 				GM->SpawnVFX(TEXT("Onda_Urto"), FVector(Fl.X, Fl.Y, Tz), FRotator::ZeroRotator, 0.4f, 2.4f, 0.4f); GolaSfx(F, TEXT("Esplosione"), Fl, 0.7f, 1.3f); } break; }
 		if (S.Passo == 0) {   // corre sotto terra verso di te (lascia una scia), 0,45 s prima di uscire segna il punto
 			const FVector To = Pl - F->GetActorLocation(); const float Mp = FMath::Min(To.Size2D(), 1500.f * Dt); F->AddActorWorldOffset(FVector(To.GetSafeNormal2D() * Mp), false);
 			static float GmuScia = 0.f; if ((GmuScia -= Dt) <= 0.f) { GmuScia = 0.12f; GM->SpawnVFX(TEXT("Onda_Urto"), FVector(F->GetActorLocation().X, F->GetActorLocation().Y, Tz), FRotator::ZeroRotator, 0.2f, 0.7f, 0.4f); }
 			if (S.T <= 0.45f) { S.Passo = 1; S.Bersaglio = FVector(F->GetActorLocation().X, F->GetActorLocation().Y, Tz); GmuRuna(GM, S.Bersaglio, 300.f, 0.5f); GolaSfx(F, TEXT("Passo"), S.Bersaglio, 1.f, 0.5f); } break; }
-		if (S.T <= 0.f) { F->SetActorHiddenInGame(false); F->SetActorEnableCollision(true); GmuAnim(F, { TEXT("Attack2"), TEXT("Attack") }, 0.6f);
+		if (S.T <= 0.f) { F->SetActorLocation(FVector(F->GetActorLocation().X, F->GetActorLocation().Y, S.Bersaglio.Z + F->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 5.f)); F->GetCharacterMovement()->SetMovementMode(MOVE_Walking); F->SetActorHiddenInGame(false); F->SetActorEnableCollision(true); GmuAnim(F, { TEXT("Attack2"), TEXT("Attack") }, 0.6f);   /* riemerge sul pavimento */
 			GM->SpawnVFX(TEXT("Onda_Urto"), S.Bersaglio, FRotator::ZeroRotator, 0.5f, 3.4f, 0.5f); GM->SpawnVFX(TEXT("Meteora"), S.Bersaglio, FRotator::ZeroRotator, 0.6f, 1.1f, 0.5f); GolaSfx(F, TEXT("Esplosione"), S.Bersaglio, 1.1f, 0.8f); P->Kick(13.f, 0.4f);
 			if (FVector::Dist2D(S.Bersaglio, Pl) < 320.f) GmuColpisci(F, P, EGolaAtk::Onda, D.Mul, S.Bersaglio, (Pl - S.Bersaglio).GetSafeNormal2D() * 400.f + FVector(0, 0, 750.f));
 			Fine(1.1f); }
