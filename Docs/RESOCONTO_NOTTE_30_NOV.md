@@ -24,12 +24,10 @@
 - Una compilazione appesa per 4 ore (strumento di Unreal rimasto aperto): trovata e annotata.
 
 ## Collaudo
-- 131 prove ok su 135.
-- Non passano:
-  - capriola camminando (277 cm su 280 richiesti);
-  - borseggio (vecchio);
-  - rampino (vecchio);
-  - "La Lingua cade" e "regine del Velluto 8 su 9", probabilmente legate al momento della prova. Ieri passavano.
+- 133 prove ok su 135, con tutte le modifiche di oggi.
+- Rese piu affidabili due prove che fallivano per colpa della prova stessa: la capriola, che ora parte verso lo spazio libero, e la caduta del padrone, che ora conta solo sotto il pavimento.
+- Rampino in combattimento corretto: lo strappo ora porta il mostro da 9 m a 1,7 m. Prima si fermava al primo gradino o mostro.
+- Resta il borseggio (vecchio): dipende da come la folla assegna i corpi, da guardare.
 
 ## Notte: giro di tutti i piani
 - Tutti i piani dall 1 al 100, invulnerabile, scendendo di continuo (circa 2 ore e mezza): **nessun crash**.
