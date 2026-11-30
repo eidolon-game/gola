@@ -642,7 +642,7 @@ void AGolaCharacter::TestTick(float Dt) {
 		if (Once(1, 1.0f)) { Res(TEXT("Schivata (Spazio)"), FVector::Dist2D(GetActorLocation(), GT.Pos) > 60.f, FString::Printf(TEXT("%.0f cm, stamina %.0f -> %.0f; dil %.2f mondo %.2f ignoraMov %d modo %d rolling %d RollT %.2f vmax %.0f"), FVector::Dist2D(GetActorLocation(), GT.Pos), GT.Stam, Stamina, CustomTimeDilation, UGameplayStatics::GetGlobalTimeDilation(this), (GetController() && GetController()->IsMoveInputIgnored()) ? 1 : 0, (int32)GetCharacterMovement()->MovementMode.GetValue(), bRolling ? 1 : 0, RollT, GetCharacterMovement()->MaxWalkSpeed)); Stamina = MaxStamina; }   /* (29 nov) diagnosi: la schivata da ferma faceva 33 cm */
 		if (TestT > 1.0f && TestT < 2.2f) Inj(IA_Move, FVector(0, 1, 0));   /* (13 nov) capriola camminando: a terra, nella direzione del movimento; poi un'altra con l'attacco in coda = Affondo */
 		static FVector2D MiIn = FVector2D::ZeroVector; static float DCap = 0.f;
-		if (Once(2, 1.2f)) { P1 = GetActorLocation(); Z0 = P1.Z; MaxZ = Z0; bAffondo = false; MiIn = MoveInput; Press(IA_Roll); }
+		if (Once(2, 1.2f)) { { const float MzYw = FreeDir(GetActorLocation(), 400.f, nullptr).Rotation().Yaw; SetActorRotation(FRotator(0.f, MzYw, 0.f)); if (PC) PC->SetControlRotation(FRotator(-10.f, MzYw, 0.f)); }   /* (30 nov) avanti = verso lo spazio libero: prima rotolava contro l ostacolo (59-277 cm) */ P1 = GetActorLocation(); Z0 = P1.Z; MaxZ = Z0; bAffondo = false; MiIn = MoveInput; Press(IA_Roll); }
 		if (Ph == 3 && TestT < 1.85f) MaxZ = FMath::Max(MaxZ, GetActorLocation().Z);
 		if (Once(3, 1.85f)) { DCap = FVector::Dist2D(GetActorLocation(), P1); Res(TEXT("Capriola camminando (a terra, lunga)"), DCap > 280.f && MaxZ - Z0 < 45.f, FString::Printf(TEXT("%.0f cm, salto %.0f cm, direzione premuta (%.1f,%.1f)"), DCap, MaxZ - Z0, MiIn.X, MiIn.Y)); Stamina = MaxStamina; Press(IA_Roll); }
 		if (Ph == 4 && (bRolling || TestT > 2.6f)) { Ph = 5; Press(IA_Attack); }   /* (19 nov) l'attacco quando la capriola è davvero partita: con pochi fps partiva in ritardo */
@@ -1067,7 +1067,7 @@ void AGolaCharacter::TestTick(float Dt) {
 				if (!Bo) Bo = GM->ActiveBoss; else UE_LOG(LogTemp, Warning, TEXT("[TEST] %s ritrovato per nome (ActiveBoss era %s)"), *D.Name, GM->ActiveBoss ? *GM->ActiveBoss->BossName : TEXT("nessuno")); }
 			const bool bC = Bo && !Bo->bDead; if (!bC) Why += Bo ? TEXT("morto da solo ") : TEXT("mai comparso ");
 			const bool bMesh = bC && Bo->GetMesh() && Bo->GetMesh()->GetSkeletalMeshAsset(); if (bC && !bMesh) Why += TEXT("senza modello ");
-			const bool bTerra = bC && (Bo->GetActorLocation().Z - GT.Z0) > -400.f && Bo->GetVelocity().Z > -1500.f;   /* cade = finisce sotto il pavimento; in alto è un salto (Falag balza) */ if (bC && !bTerra) Why += TEXT("cade ");
+			const bool bTerra = bC && (Bo->GetActorLocation().Z - GT.Z0) > -400.f;   /* (30 nov) solo sotto il pavimento: la discesa veloce di un balzo non e una caduta (padroni piu incalzanti) */   /* cade = finisce sotto il pavimento; in alto è un salto (Falag balza) */ if (bC && !bTerra) Why += TEXT("cade ");
 			const bool bAtt = HP < GT.Stam; if (bC && !bAtt) Why += FString::Printf(TEXT("non attacca (a %.0f cm, stato %d, %s) "), FVector::Dist2D(Bo->GetActorLocation(), GetActorLocation()), (int32)Bo->Aware, *Bo->DebugStato());
 			float H0 = bC ? Bo->HP : 0.f; if (bC) { SetActorLocation(Bo->GetActorLocation() + FVector(-160, 0, 40)); DealDamage(Bo, 50.f, false); }
 			const bool bMale = bC && Bo->HP < H0; if (bC && !bMale) Why += TEXT("non si fa male ");
