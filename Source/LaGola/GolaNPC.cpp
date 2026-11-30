@@ -273,6 +273,7 @@ FGolaDialogue FGolaNpcBrain::BuildMenu(const FGolaNpcState& N, const FGolaWorldV
 	auto Ch = [&](const TCHAR* T, const TCHAR* Flag) { FGolaChoice C; C.Text = T; C.Next = -1; C.Flag = Flag; Root.Choices.Add(C); };
 	Ch(TEXT("Parliamo un po'."), TEXT("npc_talk"));
 	Ch(TEXT("Che si dice in giro?"), TEXT("npc_world"));
+	if (W.Flags.Contains("abel_visto") && !W.Flags.Contains(TEXT("abel_chiesto_") + N.Id)) Ch(TEXT("Ti ricordi di mio fratello? Di Abel?"), TEXT("npc_abel"));   /* (30 nov, spunto di Brendon) */
 	if (N.Id == "sela" && !W.Flags.Contains("quest_sale") && O > -0.3f) Ch(TEXT("Hai bisogno di qualcosa?"), TEXT("npc_quest"));
 	if (N.Id == "ghorza" && O > 0.2f && !W.Flags.Contains("ghorza_quest")) Ch(TEXT("Chi era il tuo compagno?"), TEXT("npc_quest"));
 	if (N.Id == "vedova_irma" && !W.Flags.Contains("irma_quest") && W.DeepestFloor >= 5) Ch(TEXT("Posso cercare tuo marito, laggiù."), TEXT("npc_quest"));
