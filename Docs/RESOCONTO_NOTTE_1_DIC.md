@@ -8,6 +8,11 @@
   - gli avventurieri che conobbero Elia cambiano discorso se chiedi di Abel;
   - giganti e titani restano per il prossimo gioco.
 
+## Camera e scritte (piani 10, 35, 55)
+- I massi grandi della Pietra coprivano mezzo schermo: ora spariscono anche quelli fino a 16 m.
+- Se la camera finisce dentro un mostro gigante (le Statue che Respirano al 55) lo si nasconde finché ne esce. Il nemico agganciato resta sempre visibile.
+- Le scritte in basso si sovrapponevano al nome nella barra del nemico: ora salgono quando la barra c è.
+
 ## Collaudo
 - 133 prove ok, 2 che non passano (schivata perfetta e rampino, legate ai tempi della prova).
 - Il collaudo si fermava a metà: la memoria finiva quando passava di continuo tra città e piani, perché l'app di Claude stanotte occupava 2,6 GB. Abbassata la soglia di sicurezza della prova: in partita non succede.
