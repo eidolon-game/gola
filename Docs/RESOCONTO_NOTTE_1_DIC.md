@@ -11,7 +11,7 @@
 ## Camera e scritte (piani 10, 35, 55)
 - I massi grandi della Pietra coprivano mezzo schermo: ora spariscono anche quelli fino a 16 m.
 - Se la camera finisce dentro un mostro gigante (le Statue che Respirano al 55) lo si nasconde finché ne esce. Il nemico agganciato resta sempre visibile.
-- Le scritte in basso si sovrapponevano al nome nella barra del nemico: ora salgono quando la barra c è.
+- Le scritte in basso si sovrapponevano al nome nella barra del nemico: ora salgono quando la barra c è, senza coprire il riquadro dell interazione (verificato nelle foto del Velluto).
 
 ## Mostri grossi (piani 65, 75, 85, 95)
 - Manichini e Feto di Pietra si mettevano tra la camera e il giocatore e lo coprivano del tutto: ora si nascondono mentre coprono. Il nemico agganciato e chi ti è addosso restano visibili.
