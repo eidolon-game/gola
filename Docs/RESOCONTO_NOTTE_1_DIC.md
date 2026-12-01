@@ -18,7 +18,8 @@
 - Il Feto di Pietra era molto più largo della sua capsula: il giocatore ci entrava dentro o ci saliva sopra. Ora i mostri comuni hanno la capsula larga quanto il corpo (i padroni no, per non incastrarli).
 
 ## Partita dal piano 61
-- 20 minuti dal 61 al 76: nessun crash, 107 mostri uccisi. La capsula più larga non fa incastrare i mostri più di prima: le segnalazioni di "bloccato" sono 536, contro 616 di ieri notte.
+- 20 minuti dal 61 al 76: nessun crash, 107 mostri uccisi. La capsula più larga non fa incastrare i mostri più di prima.
+- **Mostri incastrati nello scenario**: c era già un sistema anti-incastro, ma solo per i padroni. Ora c è anche per i mostri comuni: se ti inseguono e restano fermi 3 secondi, scivolano di 1,5 m verso di te in un punto libero. Le segnalazioni sono passate da 536 a 279.
 
 ## Collaudo
 - **133 prove ok su 136** (aggiunta la prova di Abel). Le 3 che non passano cambiano da un giro all altro e dipendono dai tempi della prova: cavalcatura, La Lingua spinta negli affacci, colpi leggero/pesante.
