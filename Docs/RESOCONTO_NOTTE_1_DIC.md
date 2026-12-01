@@ -17,6 +17,9 @@
 - Manichini e Feto di Pietra si mettevano tra la camera e il giocatore e lo coprivano del tutto: ora si nascondono mentre coprono. Il nemico agganciato e chi ti è addosso restano visibili.
 - Il Feto di Pietra era molto più largo della sua capsula: il giocatore ci entrava dentro o ci saliva sopra. Ora i mostri comuni hanno la capsula larga quanto il corpo (i padroni no, per non incastrarli).
 
+## Partita dal piano 61
+- 20 minuti dal 61 al 76: nessun crash, 107 mostri uccisi. La capsula più larga non fa incastrare i mostri più di prima: le segnalazioni di "bloccato" sono 536, contro 616 di ieri notte.
+
 ## Collaudo
 - **133 prove ok su 136** (aggiunta la prova di Abel). Le 3 che non passano cambiano da un giro all altro e dipendono dai tempi della prova: cavalcatura, La Lingua spinta negli affacci, colpi leggero/pesante.
 - Il collaudo si fermava a metà: la memoria finiva quando passava di continuo tra città e piani, perché l'app di Claude stanotte occupava 2,6 GB. Abbassata la soglia di sicurezza della prova: in partita non succede.
