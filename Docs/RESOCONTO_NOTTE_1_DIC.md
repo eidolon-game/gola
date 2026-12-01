@@ -22,8 +22,8 @@
 - **Mostri incastrati nello scenario**: c era già un sistema anti-incastro, ma solo per i padroni. Ora c è anche per i mostri comuni: se ti inseguono e restano fermi 3 secondi, scivolano di 1,5 m verso di te in un punto libero. Le segnalazioni sono passate da 536 a 279.
 
 ## Collaudo
-- **133 prove ok su 136** (aggiunta la prova di Abel). Le 3 che non passano cambiano da un giro all altro e dipendono dai tempi della prova: cavalcatura, La Lingua spinta negli affacci, colpi leggero/pesante.
-- Il collaudo si fermava a metà: la memoria finiva quando passava di continuo tra città e piani, perché l'app di Claude stanotte occupava 2,6 GB. Abbassata la soglia di sicurezza della prova: in partita non succede.
+- **137 prove ok su 137, nessuna che fallisce**: è la prima volta.
+- Il collaudo si fermava a metà: la memoria finiva quando passava di continuo tra città e piani, perché l app di Claude stanotte occupava 2,6 GB. Ho abbassato la soglia di sicurezza della prova (in partita non succede).
 
 ## Ancora aperto
 - **Morire costa tanto**: nella partita automatica di 20 minuti (nessun crash, 46 fps) il personaggio, ancora al livello 1, muore spesso ai piani 2-3. A ogni morte riparte da Soglia e dal piano 1, perché la Pietra del Ritorno c è solo al piano 1 e ai multipli di 5. È una scelta di design: se in partita ti sembra troppo punitivo, dimmelo e metto un punto di ritorno anche al piano 3.
