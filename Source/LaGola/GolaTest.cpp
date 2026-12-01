@@ -962,6 +962,8 @@ void AGolaCharacter::TestTick(float Dt) {
 			Res(TEXT("Fogne e caccia ai ratti del sale"), bIn && Rats >= 10 && King == 1 && bStart && bDone && bPaid, FString::Printf(TEXT("ratti %d, re %d, missione %d/%d/%d"), Rats, King, bStart, bDone, bPaid)); Next(); } break;
 	// --- famiglia: karma negativo -> la casa marcisce fino al fatto; karma positivo -> Abel e Mira spariscono ---
 	case 67: if (Once(0, 0.f) && GM) { const float On0 = GM->World.Onore; const int32 Df0 = GM->DeepestFloor; const TSet<FString> F0 = GM->Flags; const int32 D0 = GM->World.Day;
+			{ GM->FamDegrado = 0; GM->FamPath = 0; GM->FamPositive = 0; GM->Flags.Remove(TEXT("abel_visto")); GM->Flags.Remove(TEXT("fam_fatto")); GM->DeepestFloor = 0; const bool bMzVuota = GM->FamilyLine(TEXT("fam_neonato")).Contains(TEXT("vuota")); GM->DeepestFloor = 1; const bool bMzAbel = GM->FamilyLine(TEXT("fam_neonato")).Contains(TEXT("Abel")) && GM->FamilyLine(TEXT("fam_mamma")).Contains(TEXT("fratello"));   /* (1 dic) il fratello che stamattina non c era */
+			  Res(TEXT("Abel compare dopo la prima discesa"), bMzVuota && bMzAbel, FString::Printf(TEXT("culla vuota prima %d, Abel dopo %d"), (int32)bMzVuota, (int32)bMzAbel)); GM->Flags.Remove(TEXT("abel_visto")); GM->DeepestFloor = Df0; }
 			GM->FamDegrado = 0; GM->FamPath = 0; GM->FamPositive = 0; GM->World.Onore = -30.f;
 			for (int32 d = 0; d < 13; d++) { GM->DaysAwayToday = true; GM->FamilyDay(); }
 			const bool bFatto = GM->Flags.Contains(TEXT("fam_fatto")) && GM->Flags.Contains(TEXT("mira_strada")) && GM->FamStage() == 4;
