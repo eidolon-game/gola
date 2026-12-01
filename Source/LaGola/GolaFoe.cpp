@@ -368,6 +368,10 @@ void AGolaFoe::Build() {
 	if (UMaterialInstanceDynamic* HM = Head->CreateAndSetMaterialInstanceDynamic(0)) HM->SetVectorParameterValue("Color", Def.Tint * 0.6f);
 	RingMID = Ring->CreateAndSetMaterialInstanceDynamic(0);
 	SetActorScale3D(FVector(Def.Scale * (bElite ? 1.25f : 1.f)));
+	{ /* (1 dic) capsula larga quanto il corpo: con modelli tondi e larghi (Feto di Pietra all 85) il giocatore ci entrava dentro o ci saliva sopra */
+	  UPrimitiveComponent* MzVis = (bBoss || bMini) ? nullptr : bRigged ? (UPrimitiveComponent*)GetMesh() : (UPrimitiveComponent*)Body; const float MzSc = FMath::Max(0.05f, GetActorScale3D().X);
+	  if (MzVis) { const FBoxSphereBounds MzB = MzVis->CalcBounds(MzVis->GetComponentTransform()); const float MzR = FMath::Min(MzB.BoxExtent.X, MzB.BoxExtent.Y) * (bRigged ? 0.6f : 0.8f) / MzSc;
+	    if (MzR > 45.f) GetCapsuleComponent()->SetCapsuleRadius(FMath::Min(MzR, GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight())); } }
 	// placeholder shape variants (only when no FBX mesh)
 	if (Head->IsVisible() && !bRigged && !bRattoVero) switch (Def.Shape) {
 		case 1: Body->SetRelativeScale3D(FVector(1.3f, 1.3f, 1.0f)); break;             // squat beast
