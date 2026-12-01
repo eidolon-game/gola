@@ -13,4 +13,5 @@
 - Il collaudo si fermava a metà: la memoria finiva quando passava di continuo tra città e piani, perché l'app di Claude stanotte occupava 2,6 GB. Abbassata la soglia di sicurezza della prova: in partita non succede.
 
 ## Ancora aperto
-- (in aggiornamento durante la notte)
+- **Morire costa tanto**: nella partita automatica di 20 minuti (nessun crash, 46 fps) il personaggio, ancora al livello 1, muore spesso ai piani 2-3. A ogni morte riparte da Soglia e dal piano 1, perché la Pietra del Ritorno c è solo al piano 1 e ai multipli di 5. È una scelta di design: se in partita ti sembra troppo punitivo, dimmelo e metto un punto di ritorno anche al piano 3.
+- Aggiunta al collaudo la prova "Abel compare dopo la prima discesa": passa.
