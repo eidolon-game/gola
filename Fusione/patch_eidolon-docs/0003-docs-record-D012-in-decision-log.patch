@@ -1,0 +1,23 @@
+From 61055e55687ea95775deddcc9a2b3261405ad072 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 17 Dec 2026 16:46:41 +0000
+Subject: [PATCH 3/3] docs: record D012 in decision log
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_014gDnjMNWwMd6ke4THZ55xo
+---
+ production/decision-log.md | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/production/decision-log.md b/production/decision-log.md
+index def66ec..150af8b 100644
+--- a/production/decision-log.md
++++ b/production/decision-log.md
+@@ -9,3 +9,4 @@ D006: no purchases, visibility or permission changes; public source must not con
+ D007: runtime envelope direction proposed; no final ABI approval pending producer/consumer tests. D008: reserve unnamed founders and human emergence; locale keys technical convention; no canon rewrite. D009: Blender calibration accepted as generated prototype only. D010: release NO-GO; do not confuse source/standalone green with UE gate.
+ 
+ D011 (2026-12-17): La Gola merged into EIDOLON as donor project; EIDOLON canon and governance kept. Engine pinned to UE 5.8 (owner PC, the only proven toolchain), superseding D002. See production/directives/D011-gola-merge.md.
++D012 (2026-12-17): parallel-work rules — claim before starting (issue + production/claims/), 48 h heartbeat, record done work, update the plan in the same PR. See production/coordination.md.
+-- 
+2.43.0
+

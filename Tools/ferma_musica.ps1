@@ -1,0 +1,1 @@
+Get-CimInstance Win32_Process | Where-Object { ($_.Name -eq "bash.exe" -and $_.CommandLine -like ("*musica" + "_giro*")) -or ($_.Name -eq "powershell.exe" -and $_.CommandLine -like ("*musica" + ".ps1*")) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
