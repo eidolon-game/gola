@@ -614,6 +614,14 @@ void AGolaFoe::Tick(float Dt) { GOLA_PROF("Mostri");
 				if (!bOkSt) SetActorLocation(ToSt + FVector(0, 0, 60), false, nullptr, ETeleportType::TeleportPhysics);   // nessun punto libero: lo spostiamo comunque (meglio un po' dentro un muro che fermo per sempre)
 			} }
 		else { StuckT = 0.f; StuckPos = GetActorLocation(); } }
+	else if (P && !bBoss && !bMini && !bFleeing && bHostile && !bDead && Aware == EGolaAware::Allerta && Windup <= 0.f && StaggerT <= 0.f) {   /* (1 dic) ANTI-INCASTRO dei mostri comuni: "stuck and failed to move" 500-600 volte per partita. Fermo da 3 s mentre ti insegue: scivola 1,5 m verso di te in un punto libero */
+		const float DPm = FVector::Dist2D(GetActorLocation(), P->GetActorLocation()); const float RngM = Def.Attacks.Num() ? Def.Attacks[0].Range : 200.f;
+		if (DPm > RngM * 0.9f && DPm < 2500.f && FVector::Dist2D(GetActorLocation(), StuckPos) < 20.f) { StuckT += Dt;
+			if (StuckT > 3.f) { StuckT = 0.f; const FVector DirM = (P->GetActorLocation() - GetActorLocation()).GetSafeNormal2D(); FRotator RotM = GetActorRotation();
+				for (int32 k = 0; k < 5; k++) { FVector Tk = GetActorLocation() + DirM.RotateAngleAxis((k % 2 ? 1.f : -1.f) * 35.f * ((k + 1) / 2), FVector::UpVector) * 150.f + FVector(0, 0, 40.f);
+					FHitResult Gm; FCollisionQueryParams Qm; Qm.AddIgnoredActor(this); if (!GetWorld()->LineTraceSingleByChannel(Gm, Tk + FVector(0, 0, 150), Tk - FVector(0, 0, 400), ECC_WorldStatic, Qm)) continue;
+					if (GetWorld()->FindTeleportSpot(this, Tk, RotM) && TeleportTo(Tk, RotM, false, true)) { GetCharacterMovement()->Velocity = FVector::ZeroVector; break; } } } }
+		else { StuckT = 0.f; StuckPos = GetActorLocation(); } }
 	// ---- PERCEZIONE (GolaAI.cpp): vede, sente, fiuta; i pericoli dell'ambiente vengono prima di tutto ----
 	Sense(Dt, P);
 	// GUINZAGLIO: un mostro comune trascinato troppo lontano dalla sua zona, e che non ti ha più a tiro, molla e torna a casa (e si rimette un po' in sesto)
