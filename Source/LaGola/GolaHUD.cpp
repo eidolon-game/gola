@@ -1658,7 +1658,7 @@ void AGolaHUD::DrawPlay(float W, float H) {
 		if (!Pr.IsEmpty()) { const float TW = TxtW(Pr, FM(), 1.f) + 40 * S; Box(W * 0.5f - TW * 0.5f, H * 0.66f, TW, 34 * S, FLinearColor(0, 0, 0, 0.6f), CEdge); Txt(Pr, W * 0.5f, H * 0.66f + 7 * S, FM(), 1.f, FLinearColor::White, 1); }
 	}
 	// messaggi: sottotitolo in basso al centro
-	{ float Y = (!GM->BossBarName.IsEmpty() || P->LockTarget.IsValid()) ? H * 0.69f : H * 0.76f;   /* (1 dic) con la barra del nemico in basso i messaggi salgono: si sovrapponevano al suo nome */
+	{ float Y = (!GM->BossBarName.IsEmpty() || P->LockTarget.IsValid()) ? H * 0.715f : H * 0.76f;   /* (1 dic) con la barra del nemico in basso i messaggi salgono: si sovrapponevano al suo nome */
 	  extern int32 GolaArenaFase(); const bool bMzArena = GolaArenaFase() >= 2;
 	  if (GM->WorldMsgT > 0 && !GM->InDialogue() && !bMzArena) { const float A = FMath::Clamp(GM->WorldMsgT, 0.f, 1.f); const float WW = FMath::Min(W * 0.5f, TxtW(GM->WorldMsg, FM(), 1.f) + 40 * S);
 		DrawRect(FLinearColor(0, 0, 0, 0.5f * A), W * 0.5f - WW * 0.5f, Y - 6 * S, WW, 34 * S); const float MzHw = Wrap(GM->WorldMsg, W * 0.5f, Y, W * 0.48f, FM(), 1.f, FLinearColor(1.f, 0.95f, 0.85f, A), 24 * S, 1); Y += FMath::Max(40 * S, MzHw + 16 * S); }
