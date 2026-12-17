@@ -162,7 +162,8 @@ function norm(obj,h){const b=new THREE.Box3().setFromObject(obj),sz=b.getSize(ne
   const b2=new THREE.Box3().setFromObject(obj);obj.position.y-=b2.min.y;obj.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}});const g=new THREE.Group();g.add(obj);return g}
 const files=['CatacombCrawler.glb','LintelMantis.glb','OssuaryTick.glb','valdris_recruit_sword.glb','valdris_funerary_urn.glb'];
 let done=0;
-await Promise.all(files.map(f=>loader.loadAsync(f).then(g=>{M[f]=g.scene;$('load').textContent=`Modelli ${++done}/${files.length}`}).catch(()=>{M[f]=null;$('load').textContent=`Modelli ${++done}/${files.length}`})));
+const getGlb=f=>loader.loadAsync(f).catch(()=>fetch(f.replace(/\.glb$/,'.json')).then(r=>r.json()).then(j=>{const bin=Uint8Array.from(atob(j.glb_base64),c=>c.charCodeAt(0));return loader.parseAsync(bin.buffer,'')}));
+await Promise.all(files.map(f=>getGlb(f).then(g=>{M[f]=g.scene;$('load').textContent=`Modelli ${++done}/${files.length}`}).catch(()=>{M[f]=null;$('load').textContent=`Modelli ${++done}/${files.length}`})));
 
 /* urna del checkpoint */
 const cp=wc(F.checkpoint);
