@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eidolon × La Gola — Prima discesa</title>
+<meta name="claude:search" content="Anteprima giocabile nel browser di un action RPG dark fantasy in terza persona: si esplora il primo piano dell'Abisso, una catacomba buia, si combatte contro creature con spada, schivata, parata, aggancio del bersaglio ed elementi. Bisogna sconfiggere il portatore della chiave per aprire il cancello e raggiungere l'uscita. Grafica 3D in three.js con modelli originali, interfaccia scura con barre di vita e stamina.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07080a;--ink:#e9e4da;--dim:#9a938a;--acc:#d9a441;--red:#c8372d;--sta:#4f9d6a}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+canvas#c{display:block;width:100vw;height:100vh}
+h1,h2{font-family:Cinzel,serif;line-height:1.05;margin:0}
+#hud{position:fixed;inset:0;pointer-events:none}
+.bars{position:absolute;left:20px;top:18px;width:min(320px,60vw)}
+.bar{height:12px;background:#1a1a1d;border:1px solid #333;margin-bottom:6px;border-radius:2px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--red);transition:width .15s}
+.bar.s i{background:var(--sta)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.chip{font-size:13px;padding:3px 9px;border:1px solid #3a3530;border-radius:3px;background:#111a}
+.chip.on{border-color:var(--acc);color:var(--acc)}
+#obj{position:absolute;right:20px;top:18px;max-width:min(360px,40vw);text-align:right;font-size:14px;color:var(--dim)}
+#obj b{color:var(--ink);display:block;font-family:Cinzel,serif;font-size:17px;margin-bottom:2px}
+#mm{position:absolute;right:20px;bottom:20px;border:1px solid #333;background:#0009;image-rendering:pixelated}
+#msg{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);max-width:min(640px,90vw);text-align:center;font-size:18px;font-family:Cinzel,serif;text-shadow:0 2px 8px #000;opacity:0;transition:opacity .4s}
+#msg.on{opacity:1}
+#lock{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border:2px solid var(--acc);border-radius:50%;display:none}
+.dn{position:absolute;font-weight:600;font-size:16px;text-shadow:0 1px 4px #000;transform:translate(-50%,-50%);white-space:nowrap}
+#ebar{position:absolute;left:50%;top:18px;transform:translateX(-50%);width:min(360px,50vw);text-align:center;display:none}
+#ebar .bar{height:8px}
+#ebar span{font-family:Cinzel,serif;font-size:14px}
+.scr{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 40%,#2a1c12ee,#050506f5 70%);z-index:5;padding:20px;overflow:auto}
+.scr>div{max-width:620px}
+.scr h1{font-size:clamp(32px,6vw,52px);color:var(--acc)}
+.scr h2{font-size:20px;color:var(--dim);margin:8px 0 18px}
+.scr p{color:#cfc8bc;margin:0 0 12px}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px 16px;font-size:14px;color:var(--dim);margin:14px 0 20px}
+.keys b{color:var(--ink);font-weight:600}
+button{font:600 16px Inter,sans-serif;background:var(--acc);color:#120c05;border:0;padding:12px 26px;border-radius:3px;cursor:pointer;min-height:44px}
+button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+small{color:var(--dim);display:block;margin-top:14px;font-size:13px}
+#load{color:var(--dim);font-size:14px;margin-top:10px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div class="bars">
+    <div class="bar"><i id="hp"></i></div>
+    <div class="bar s"><i id="st"></i></div>
+    <div class="chips" id="els"></div>
+    <div class="chips"><span class="chip" id="kchip">Chiave: no</span><span class="chip" id="gchip">Gemme: 0</span></div>
+  </div>
+  <div id="ebar"><span id="ename"></span><div class="bar"><i id="ehp"></i></div></div>
+  <div id="obj"><b>Abisso · Piano 1</b><span id="objt"></span></div>
+  <canvas id="mm" width="160" height="70"></canvas>
+  <div id="lock"></div>
+  <div id="msg"></div>
+</div>
+<div class="scr" id="start"><div>
+  <h1>Eidolon × La Gola</h1>
+  <h2>Prima discesa · Abisso, piano 1 · Catacombe</h2>
+  <p>Kael scende per la prima volta sotto Valdris. La pianta del piano e le creature sono quelle originali dello studio EIDOLON; chiave del piano, elementi, schivata e segnali di pericolo vengono da La Gola.</p>
+  <p>Sconfiggi il portatore della chiave (bagliore dorato), apri il cancello, segui l'anomalia e raggiungi la discesa.</p>
+  <div class="keys">
+    <span><b>WASD</b> muoviti</span><span><b>Mouse</b> camera (clic per agganciarlo)</span>
+    <span><b>Clic sx / J</b> colpo</span><span><b>Clic dx / K</b> colpo pesante</span>
+    <span><b>Spazio</b> schivata</span><span><b>Shift</b> parata</span>
+    <span><b>Tab</b> aggancia bersaglio</span><span><b>1–4</b> elemento della lama</span>
+    <span><b>E</b> interagisci</span><span><b>Cerchio rosso</b> = sta per colpire</span>
+  </div>
+  <button id="go" disabled>Caricamento…</button>
+  <div id="load">Carico i modelli…</div>
+  <small>Anteprima di design nel browser (three.js), non la build Unreal. Serve tastiera e mouse.</small>
+</div></div>
+<div class="scr" id="end" hidden><div>
+  <h1 id="endt">Piano completato</h1>
+  <h2 id="ends"></h2>
+  <p id="endp"></p>
+  <button id="again">Ricomincia</button>
+</div></div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+
+/* ---- Abisso piano 1: pianta originale EIDOLON (abyss_001_authored.json) ---- */
+const F={"cells":[[0,2],[0,3],[1,2],[1,3],[2,2],[2,3],[3,2],[4,2],[5,0],[5,1],[5,2],[5,3],[5,4],[5,5],[6,0],[6,1],[6,2],[6,3],[6,4],[6,5],[6,6],[7,0],[7,1],[7,2],[7,3],[7,4],[7,5],[7,6],[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[9,0],[9,1],[9,2],[9,3],[9,4],[9,5],[10,2],[11,1],[11,2],[11,3],[12,1],[12,2],[12,3],[13,1],[13,2],[13,3],[14,2],[15,2]],"entry":[0,2],"checkpoint":[2,2],"exit":[15,2],"gate_x":10,"encounter":[7,2],"anomaly":[12,2],"secret":[6,6]};
+const C=2, H=3, cells=new Set(F.cells.map(c=>c+''));
+const wc=([x,y])=>new THREE.Vector3(x*C+C/2,0,y*C+C/2);
+
+/* ---- Elementi (La Gola): x2 debole, x0.25 resistente ---- */
+const EL=[{n:'Fuoco',c:0xff6a2a},{n:'Gelo',c:0x7fd3ff},{n:'Tuono',c:0xf4e04d},{n:'Sacro',c:0xfff2c4}];
+const KIND={
+  crawler:{name:'Catacomb Crawler',file:'CatacombCrawler.glb',h:1.1,hp:45,dmg:12,spd:2.6,reach:1.7,wind:.75,weak:0,res:1},
+  mantis:{name:'Lintel Mantis · portatore della chiave',file:'LintelMantis.glb',h:2.3,hp:110,dmg:18,spd:2.2,reach:2.2,wind:.9,weak:2,res:0},
+  tick:{name:'Ossuary Tick',file:'OssuaryTick.glb',h:.55,hp:18,dmg:6,spd:4.2,reach:1.1,wind:.45,weak:3,res:2}
+};
+
+const $=i=>document.getElementById(i);
+const R=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.15;
+const S=new THREE.Scene();S.background=new THREE.Color(0x07080a);S.fog=new THREE.FogExp2(0x0b0a0a,.075);
+const cam=new THREE.PerspectiveCamera(60,1,.1,120);
+function size(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+S.add(new THREE.HemisphereLight(0x5a6070,0x1a1210,.55));
+
+/* ---- texture di pietra procedurale ---- */
+function stoneTex(base,seed){
+  const cv=document.createElement('canvas');cv.width=cv.height=256;const g=cv.getContext('2d');
+  g.fillStyle=base;g.fillRect(0,0,256,256);let s=seed;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+  for(let i=0;i<2200;i++){const v=r()*40-20|0;g.fillStyle=`rgba(${128+v},${120+v},${110+v},.08)`;g.fillRect(r()*256,r()*256,2+r()*6,2+r()*6)}
+  g.strokeStyle='rgba(0,0,0,.45)';g.lineWidth=3;
+  for(let y=0;y<256;y+=64){g.beginPath();g.moveTo(0,y);g.lineTo(256,y);g.stroke();for(let x=(y/64%2)*64;x<256;x+=128){g.beginPath();g.moveTo(x,y);g.lineTo(x,y+64);g.stroke()}}
+  const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;return t}
+const mFloor=new THREE.MeshStandardMaterial({map:stoneTex('#3b3631',7),roughness:.95});
+const mWall=new THREE.MeshStandardMaterial({map:stoneTex('#4a443c',13),roughness:.9});
+const mCeil=new THREE.MeshStandardMaterial({color:0x151312,roughness:1});
+
+/* ---- costruzione del piano ---- */
+const torches=[];
+for(const k of cells){
+  const [x,y]=k.split(',').map(Number),p=wc([x,y]);
+  const f=new THREE.Mesh(new THREE.PlaneGeometry(C,C),mFloor);f.rotation.x=-Math.PI/2;f.position.copy(p);f.receiveShadow=true;S.add(f);
+  const ce=f.clone();ce.material=mCeil;ce.rotation.x=Math.PI/2;ce.position.y=H;S.add(ce);
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    if(cells.has([x+dx,y+dy]+''))continue;
+    const w=new THREE.Mesh(new THREE.BoxGeometry(dx?.3:C+.3,H,dx?C+.3:.3),mWall);
+    w.position.set(p.x+dx*C/2,H/2,p.z+dy*C/2);w.castShadow=w.receiveShadow=true;S.add(w);
+    if((x*7+y*3+dx+dy*2)%5===0&&torches.length<9){torches.push(new THREE.Vector3(p.x+dx*(C/2-.25),2,p.z+dy*(C/2-.25)))}
+  }
+}
+for(const t of torches){
+  const l=new THREE.PointLight(0xff8a3a,6,7,2);l.position.copy(t);S.add(l);
+  const fl=new THREE.Mesh(new THREE.SphereGeometry(.07,8,8),new THREE.MeshBasicMaterial({color:0xffb060}));fl.position.copy(t);S.add(fl);l.userData.f=Math.random()*9;
+}
+/* cancello */
+const gate=new THREE.Group(),gp=wc([F.gate_x,2]);
+for(let i=0;i<7;i++){const b=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,H,6),new THREE.MeshStandardMaterial({color:0x2b2622,metalness:.8,roughness:.4}));b.position.set(0,H/2,-C/2+.15+i*.28);gate.add(b)}
+gate.position.set(gp.x-C/2+.2,0,gp.z);S.add(gate);let gateOpen=false;
+/* uscita: scala che scende */
+const ex=wc(F.exit);const exitL=new THREE.PointLight(0x6fb0ff,4,6,2);exitL.position.set(ex.x,.6,ex.z);S.add(exitL);
+const hole=new THREE.Mesh(new THREE.CircleGeometry(.8,24),new THREE.MeshBasicMaterial({color:0x000000}));hole.rotation.x=-Math.PI/2;hole.position.set(ex.x,.01,ex.z);S.add(hole);
+/* anomalia */
+const an=wc(F.anomaly);const anomaly=new THREE.Mesh(new THREE.IcosahedronGeometry(.35,1),new THREE.MeshBasicMaterial({color:0xcfe8ff,wireframe:true}));
+anomaly.position.set(an.x,1.4,an.z);S.add(anomaly);const anL=new THREE.PointLight(0xa8d8ff,3,6,2);anL.position.copy(anomaly.position);S.add(anL);
+/* segreto */
+const se=wc(F.secret);const chest=new THREE.Mesh(new THREE.BoxGeometry(.8,.5,.5),new THREE.MeshStandardMaterial({color:0x5a3b1e,roughness:.8}));chest.position.set(se.x,.25,se.z);chest.castShadow=true;S.add(chest);
+
+const free=(x,z)=>{const cx=Math.floor(x/C),cz=Math.floor(z/C);if(!cells.has(cx+','+cz))return false;if(!gateOpen&&cx===F.gate_x)return false;return true};
+const fits=(x,z,r)=>free(x-r,z-r)&&free(x+r,z-r)&&free(x-r,z+r)&&free(x+r,z+r);
+function move(o,dx,dz,r){if(fits(o.x+dx,o.z,r))o.x+=dx;if(fits(o.x,o.z+dz,r))o.z+=dz}
+
+/* ---- caricamento modelli originali EIDOLON ---- */
+const loader=new GLTFLoader(),M={};
+function norm(obj,h){const b=new THREE.Box3().setFromObject(obj),sz=b.getSize(new THREE.Vector3()),s=h/sz.y;obj.scale.setScalar(s);
+  const b2=new THREE.Box3().setFromObject(obj);obj.position.y-=b2.min.y;obj.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}});const g=new THREE.Group();g.add(obj);return g}
+const files=['CatacombCrawler.glb','LintelMantis.glb','OssuaryTick.glb','valdris_recruit_sword.glb','valdris_funerary_urn.glb'];
+let done=0;
+await Promise.all(files.map(f=>loader.loadAsync(f).then(g=>{M[f]=g.scene;$('load').textContent=`Modelli ${++done}/${files.length}`}).catch(()=>{M[f]=null;$('load').textContent=`Modelli ${++done}/${files.length}`})));
+
+/* urna del checkpoint */
+const cp=wc(F.checkpoint);
+const urn=M['valdris_funerary_urn.glb']?norm(M['valdris_funerary_urn.glb'].clone(),1.1):new THREE.Mesh(new THREE.CylinderGeometry(.3,.25,1),mWall);
+urn.position.set(cp.x,0,cp.z-.6);S.add(urn);const cpL=new THREE.PointLight(0xffc070,3,5,2);cpL.position.set(cp.x,1.5,cp.z-.6);S.add(cpL);
+
+/* ---- Kael (provvisorio, riggabile poi: la logica non dipende dal modello) ---- */
+const P={pos:wc(F.entry).clone(),yaw:Math.PI/2,hp:100,st:100,el:0,key:false,gems:0,cp:wc(F.entry).clone(),
+  atk:0,atkT:0,heavy:false,hitDone:false,dodge:0,dir:new THREE.Vector3(),block:false,inv:0,stun:0,seen:false,dead:false,kills:0,t0:0};
+const kael=new THREE.Group();
+const cloth=new THREE.MeshStandardMaterial({color:0x2d3440,roughness:.85}),skin=new THREE.MeshStandardMaterial({color:0xc9a184,roughness:.7});
+const body=new THREE.Mesh(new THREE.CapsuleGeometry(.28,.8,4,10),cloth);body.position.y=.95;body.castShadow=true;kael.add(body);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.18,16,12),skin);head.position.y=1.68;head.castShadow=true;kael.add(head);
+const hair=new THREE.Mesh(new THREE.SphereGeometry(.19,16,12,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:0x1d1612}));hair.position.y=1.7;kael.add(hair);
+const cape=new THREE.Mesh(new THREE.ConeGeometry(.42,1.1,12,1,true),new THREE.MeshStandardMaterial({color:0x5c1d18,side:THREE.DoubleSide,roughness:.9}));cape.position.set(0,.95,-.08);kael.add(cape);
+const arm=new THREE.Group();arm.position.set(.32,1.3,0);kael.add(arm);
+const sword=M['valdris_recruit_sword.glb']?M['valdris_recruit_sword.glb'].clone():new THREE.Mesh(new THREE.BoxGeometry(.06,.9,.02),new THREE.MeshStandardMaterial({color:0xcccccc,metalness:1}));
+sword.traverse(m=>{if(m.isMesh)m.castShadow=true});sword.rotation.x=Math.PI/2;sword.position.set(0,-.35,.1);arm.add(sword);
+const glow=new THREE.PointLight(EL[0].c,1.2,3,2);glow.position.set(0,0,.8);arm.add(glow);
+const torch=new THREE.PointLight(0xffb070,5,9,1.6);torch.castShadow=true;torch.shadow.mapSize.set(512,512);S.add(torch);
+S.add(kael);
+
+/* ---- nemici ---- */
+const foes=[];
+function spawn(kind,cell,off=[0,0]){
+  const K=KIND[kind],src=M[K.file];const g=src?norm(src.clone(),K.h):new THREE.Mesh(new THREE.ConeGeometry(.4,K.h,6),new THREE.MeshStandardMaterial({color:0x553333}));
+  const o=new THREE.Group();o.add(g);const p=wc(cell);p.x+=off[0];p.z+=off[1];o.position.copy(p);S.add(o);
+  const ring=new THREE.Mesh(new THREE.RingGeometry(.1,K.reach,40),new THREE.MeshBasicMaterial({color:0xff2a1a,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));
+  ring.rotation.x=-Math.PI/2;ring.position.y=.03;o.add(ring);
+  let aura=null;if(kind==='mantis'){aura=new THREE.PointLight(0xffc44d,3,4,2);aura.position.y=1.6;o.add(aura)}
+  foes.push({kind,K,o,ring,hp:K.hp,st:'idle',t:0,hit:0,dead:false,home:p.clone()})}
+function populate(){
+  for(const f of foes)S.remove(f.o);foes.length=0;
+  spawn('crawler',[7,1]);spawn('crawler',[6,3],[.3,.4]);spawn('crawler',[8,4]);spawn('mantis',[8,2],[.4,0]);
+  spawn('tick',[6,5]);spawn('tick',[7,6],[.4,0]);spawn('tick',[12,1]);spawn('tick',[13,3]);spawn('crawler',[13,2])}
+populate();
+
+/* ---- input ---- */
+const keys={};let yaw=Math.PI/2+Math.PI,pitch=.32,lockT=null,drag=false,running=false;
+addEventListener('keydown',e=>{if(!running)return;keys[e.code]=true;
+  if(e.code==='Tab'){e.preventDefault();toggleLock()}
+  if(e.code==='Space'){e.preventDefault();dodge()}
+  if(e.code==='KeyJ')attack(false);if(e.code==='KeyK')attack(true);if(e.code==='KeyE')interact();
+  if(/^Digit[1-4]$/.test(e.code))setEl(+e.code.slice(5)-1)});
+addEventListener('keyup',e=>keys[e.code]=false);
+const cv=$('c');
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('mousedown',e=>{if(!running)return;
+  if(document.pointerLockElement!==cv){drag=true;try{const r=cv.requestPointerLock();r&&r.catch&&r.catch(()=>{})}catch(_){};return}
+  attack(e.button===2)});
+addEventListener('mouseup',()=>drag=false);
+addEventListener("mousemove",e=>{if(Math.abs(e.movementX)>250||Math.abs(e.movementY)>250)return;if(document.pointerLockElement===cv||drag){yaw-=e.movementX*.0032;pitch=Math.min(.9,Math.max(-.05,pitch+e.movementY*.0025))}});
+
+/* ---- HUD ---- */
+$('els').innerHTML=EL.map((e,i)=>`<span class="chip" id="el${i}">${i+1} ${e.n}</span>`).join('');
+function setEl(i){P.el=i;glow.color.setHex(EL[i].c);EL.forEach((_,j)=>$('el'+j).classList.toggle('on',j===i))}
+setEl(0);
+let msgT=0;function say(t,d=3.5){$('msg').textContent=t;$('msg').classList.add('on');msgT=d}
+function dmgNum(pos,txt,col){const d=document.createElement('div');d.className='dn';d.textContent=txt;d.style.color=col;$('hud').appendChild(d);
+  const p=pos.clone();p.y+=1.6;let t=0;const f=()=>{t+=.016;p.y+=.02;const s=p.clone().project(cam);d.style.left=(s.x*.5+.5)*innerWidth+'px';d.style.top=(-s.y*.5+.5)*innerHeight+'px';d.style.opacity=1-t;if(t<1)requestAnimationFrame(f);else d.remove()};f()}
+function objective(){
+  $('objt').textContent=P.key?(P.seen?'Raggiungi la discesa a est.':'Il cancello è aperto. Qualcosa brilla oltre.'):'Trova il portatore della chiave nella grande sala e sconfiggilo.';
+  $('kchip').textContent='Chiave: '+(P.key?'sì':'no');$('kchip').classList.toggle('on',P.key);$('gchip').textContent='Gemme: '+P.gems}
+objective();
+const mm=$('mm').getContext('2d');
+function minimap(){mm.clearRect(0,0,160,70);for(const k of cells){const [x,y]=k.split(',');mm.fillStyle=(+x===F.gate_x&&!gateOpen)?'#6b4a2a':'#4a4640';mm.fillRect(x*10,y*10,9,9)}
+  mm.fillStyle='#6fb0ff';mm.fillRect(F.exit[0]*10+2,F.exit[1]*10+2,5,5);
+  for(const f of foes)if(!f.dead&&f.st!=='idle'){mm.fillStyle=f.kind==='mantis'?'#ffc44d':'#c8372d';mm.fillRect(f.o.position.x*5-2,f.o.position.z*5-2,4,4)}
+  mm.fillStyle='#fff';mm.beginPath();mm.arc(P.pos.x*5,P.pos.z*5,3,0,7);mm.fill()}
+
+/* ---- azioni ---- */
+function toggleLock(){if(lockT){lockT=null;return}let best=null,bd=14;for(const f of foes){if(f.dead)continue;const d=f.o.position.distanceTo(P.pos);if(d<bd){bd=d;best=f}}lockT=best}
+function dodge(){if(P.dodge>0||P.st<22||P.dead)return;P.st-=22;P.dodge=.32;P.inv=.36;
+  const f=new THREE.Vector3();const mv=inputDir();P.dir.copy(mv.lengthSq()?mv:f.set(Math.sin(P.yaw),0,Math.cos(P.yaw))).normalize()}
+function attack(heavy){if(P.atk>0||P.dodge>0||P.dead)return;const c=heavy?24:10;if(P.st<c)return;P.st-=c;P.heavy=heavy;P.atk=heavy?.85:.42;P.atkT=P.atk;P.hitDone=false}
+function interact(){
+  if(P.pos.distanceTo(cp)<1.8){P.hp=100;P.cp.copy(cp);say('L\'urna di Valdris arde. Vita piena, punto di ritorno fissato.');return}
+  if(!chest.userData.open&&P.pos.distanceTo(new THREE.Vector3(se.x,0,se.z))<1.6){chest.userData.open=true;chest.material.color.setHex(0x2a1c10);P.gems++;objective();say('Gemma di Brace: i colpi di Fuoco fanno +40%.');return}
+  if(!gateOpen&&Math.abs(P.pos.x-(gp.x-C/2))<1.6&&Math.abs(P.pos.z-gp.z)<1.4){if(P.key){gateOpen=true;say('La chiave gira. Il cancello si alza.');objective()}else say('Il cancello è chiuso. Serve la chiave del piano.')}}
+function inputDir(){const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(-f.z,0,f.x),v=new THREE.Vector3();
+  if(keys.KeyW)v.add(f);if(keys.KeyS)v.sub(f);if(keys.KeyD)v.add(r);if(keys.KeyA)v.sub(r);return v.lengthSq()?v.normalize():v}
+function hurtFoe(f,base){
+  let m=1,tag='';if(P.el===f.K.weak){m=2;tag=' ×2'}else if(P.el===f.K.res){m=.25;tag=' ×0,25'}
+  if(P.el===0&&P.gems)m*=1.4;const d=Math.round(base*m);f.hp-=d;f.hit=.15;
+  dmgNum(f.o.position,d+tag,m>1?'#ffd25a':m<1?'#8a8a8a':'#ffffff');
+  if(f.st==='idle')f.st='chase';
+  if(f.st==='wind'&&P.heavy){f.st='chase';f.t=0;f.ring.material.opacity=0}
+  if(f.hp<=0){f.dead=true;P.kills++;f.ring.material.opacity=0;if(lockT===f)lockT=null;
+    if(f.kind==='mantis'){P.key=true;objective();say('Il portatore crolla. Hai la chiave del piano.')}}}
+function hurtPlayer(d,from){if(P.inv>0||P.dead)return;
+  if(P.block&&P.st>0){const fw=new THREE.Vector3(Math.sin(P.yaw),0,Math.cos(P.yaw)),to=from.clone().sub(P.pos).normalize();if(fw.dot(to)>.2){P.st-=d*1.4;d=Math.round(d*.2)}}
+  P.hp-=d;P.inv=.25;dmgNum(P.pos,'-'+d,'#ff6a5a');if(P.hp<=0)die()}
+function die(){P.dead=true;say('Kael cade. Ritorno all\'ultima urna…',2.5);setTimeout(()=>{P.dead=false;P.hp=100;P.st=100;P.pos.copy(P.cp);
+  for(const f of foes)if(!f.dead){f.hp=f.K.hp;f.o.position.copy(f.home);f.st='idle'}},2200)}
+
+/* ---- ciclo ---- */
+const clk=new THREE.Clock();let tt=0;
+function tick(){
+  const dt=Math.min(clk.getDelta(),.05);tt+=dt;
+  if(running&&!P.dead){
+    P.block=!!(keys.ShiftLeft||keys.ShiftRight)&&P.atk<=0;
+    P.st=Math.min(100,P.st+dt*(P.block?8:26));P.inv=Math.max(0,P.inv-dt);
+    let mv=inputDir();
+    if(P.dodge>0){P.dodge-=dt;move(P.pos,P.dir.x*13*dt,P.dir.z*13*dt,.32)}
+    else{const sp=P.atk>0?.8:P.block?1.6:4.2;move(P.pos,mv.x*sp*dt,mv.z*sp*dt,.32)}
+    if(lockT&&!lockT.dead){const d=lockT.o.position.clone().sub(P.pos);P.yaw=Math.atan2(d.x,d.z)}
+    else if(mv.lengthSq()&&P.dodge<=0)P.yaw=Math.atan2(mv.x,mv.z);
+    if(P.atk>0){P.atk-=dt;const k=1-P.atk/P.atkT;
+      arm.rotation.x=-1.9+Math.sin(Math.min(1,k*1.4)*Math.PI)*2.6;arm.rotation.z=P.heavy?-.4:.3;
+      if(!P.hitDone&&k>(P.heavy?.55:.4)){P.hitDone=true;const fw=new THREE.Vector3(Math.sin(P.yaw),0,Math.cos(P.yaw)),rch=P.heavy?2.5:2.1;
+        for(const f of foes){if(f.dead)continue;const to=f.o.position.clone().sub(P.pos);const d=to.length();if(d<rch+f.K.h*.25&&fw.dot(to.normalize())>.35)hurtFoe(f,P.heavy?26:11)}}}
+    else{arm.rotation.x+=( (P.block?-1.4:-.2)-arm.rotation.x)*Math.min(1,dt*12);arm.rotation.z=P.block?-.9:0}
+    /* zone */
+    if(!P.seen&&P.pos.distanceTo(new THREE.Vector3(an.x,0,an.z))<2){P.seen=true;objective();
+      say('Una risata di bambino, da nessuna parte. «Kael… ricorda.» Nessuno a Valdris conosce questo nome: Noah.',6)}
+    if(P.pos.distanceTo(new THREE.Vector3(ex.x,0,ex.z))<1){finish()}
+    if(P.pos.distanceTo(cp)<1.8&&msgT<=0)say('E: ravviva l\'urna',1)
+  }
+  /* nemici */
+  for(const f of foes){const o=f.o;
+    if(f.dead){o.scale.y=Math.max(.05,o.scale.y-dt*2.5);o.position.y=Math.max(-.3,o.position.y-dt*.4);if(o.scale.y<=.06)o.visible=false;continue}
+    const to=P.pos.clone().sub(o.position);to.y=0;const d=to.length();f.hit=Math.max(0,f.hit-dt);
+    o.children[0].position.x=f.hit>0?Math.sin(tt*90)*.05:0;
+    if(f.st==='idle'&&d<7.5&&running&&!P.dead)f.st='chase';
+    if(f.st==='chase'){if(P.dead){f.st='idle';continue}
+      o.rotation.y=Math.atan2(to.x,to.z);
+      if(d>f.K.reach*.85){const n=to.normalize();move(o.position,n.x*f.K.spd*dt,n.z*f.K.spd*dt,.35)}
+      else{f.st='wind';f.t=f.K.wind}}
+    else if(f.st==='wind'){f.t-=dt;const k=1-f.t/f.K.wind;f.ring.material.opacity=.15+.55*k;f.ring.scale.setScalar(.3+.7*k);
+      if(f.t<=0){f.ring.material.opacity=0;if(d<f.K.reach+.3)hurtPlayer(f.K.dmg,o.position);f.st='rec';f.t=.7}}
+    else if(f.st==='rec'){f.t-=dt;if(f.t<=0)f.st='chase'}
+    for(const g of foes){if(g===f||g.dead)continue;const s=o.position.clone().sub(g.o.position);const l=s.length();if(l<.9&&l>0){s.multiplyScalar((.9-l)/l*.5);move(o.position,s.x,s.z,.35)}}}
+  /* camera */
+  kael.position.copy(P.pos);kael.rotation.y=P.yaw;kael.visible=!(P.inv>0&&P.dodge<=0&&Math.sin(tt*60)>0);
+  body.scale.y=P.dodge>0?.7:1;cape.rotation.x=Math.min(.5,P.dodge>0?.5:.1);
+  if(lockT&&!lockT.dead){const d=lockT.o.position.clone().sub(P.pos);const want=Math.atan2(-d.x,-d.z);let df=want-yaw;df=Math.atan2(Math.sin(df),Math.cos(df));yaw+=df*Math.min(1,dt*6)}
+  if(keys.ArrowLeft)yaw+=dt*2;if(keys.ArrowRight)yaw-=dt*2;
+  const dist=4.2,tgt=P.pos.clone().add(new THREE.Vector3(0,1.5,0));
+  let cpos=tgt.clone().add(new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(dist));
+  for(let i=1;i<=12;i++){const q=tgt.clone().lerp(cpos,i/12);if(!fits(q.x,q.z,.2)){const k=Math.max(.15,(i-1.5)/12);cpos=tgt.clone().lerp(cpos,k);cpos.y+=(1-k)*1.2;break}}
+  cpos.y=Math.min(cpos.y,H-.35);cam.position.lerp(cpos,Math.min(1,dt*14));
+  {const cd=cam.position.distanceTo(tgt),op=cd<2.2?.3:1;if(op!==kael.userData.op){kael.userData.op=op;kael.traverse(m=>{if(m.isMesh){m.material.transparent=op<1;m.material.opacity=op;m.material.needsUpdate=true}})}}cam.lookAt(tgt);
+  torch.position.set(P.pos.x,2.2,P.pos.z);
+  for(const l of S.children)if(l.isPointLight&&l.userData.f!==undefined)l.intensity=3.4+Math.sin(tt*9+l.userData.f)*1.2+Math.sin(tt*23+l.userData.f)*.6;
+  anomaly.rotation.y+=dt;anomaly.rotation.x+=dt*.6;anomaly.position.y=1.4+Math.sin(tt*2)*.12;
+  gate.position.y+=((gateOpen?H-.2:0)-gate.position.y)*Math.min(1,dt*2);
+  /* HUD */
+  $('hp').style.width=Math.max(0,P.hp)+'%';$('st').style.width=Math.max(0,P.st)+'%';
+  const show=lockT&&!lockT.dead?lockT:null;$('ebar').style.display=show?'block':'none';
+  if(show){$('ename').textContent=show.K.name+' · debole a '+EL[show.K.weak].n;$('ehp').style.width=Math.max(0,show.hp/show.K.hp*100)+'%';
+    const s=show.o.position.clone().add(new THREE.Vector3(0,show.K.h*.6,0)).project(cam);$('lock').style.display='block';$('lock').style.left=(s.x*.5+.5)*innerWidth+'px';$('lock').style.top=(-s.y*.5+.5)*innerHeight+'px'}
+  else $('lock').style.display='none';
+  if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').classList.remove('on')}
+  minimap();R.render(S,cam);requestAnimationFrame(tick)}
+
+function finish(){if(!running)return;running=false;document.exitPointerLock?.();const s=Math.round(tt-P.t0);
+  $('endt').textContent='Piano 1 completato';$('ends').textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} · ${P.kills} creature · ${P.gems} gemme`;
+  $('endp').textContent=P.seen?'Sotto la scala, qualcuno ha inciso un nome che nessuno ricorda. Il piano 2 aspetta.':'Hai ignorato la luce oltre il cancello. Qualcosa ti ha guardato andare via.';$('end').hidden=false}
+function begin(){$('start').hidden=true;$('end').hidden=true;running=true;P.t0=tt;try{const r=cv.requestPointerLock();r&&r.catch&&r.catch(()=>{})}catch(_){}}
+function reset(){Object.assign(P,{hp:100,st:100,key:false,gems:0,seen:false,dead:false,kills:0});P.pos.copy(wc(F.entry));P.cp.copy(wc(F.entry));gateOpen=false;gate.position.y=0;
+  chest.userData.open=false;chest.material.color.setHex(0x5a3b1e);lockT=null;populate();objective();begin()}
+$('go').onclick=begin;$('again').onclick=reset;
+$('go').disabled=false;$('go').textContent='Scendi';$('load').textContent='Pronto.';
+window.demo={P,foes,cam,free,fits};kael.position.copy(P.pos);tick();
+</script>
+</body>
