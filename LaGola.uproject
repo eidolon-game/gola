@@ -1,6 +1,6 @@
 {
 	"FileVersion": 3,
-	"EngineAssociation": "5.8",
+	"EngineAssociation": "5.9",
 	"Category": "",
 	"Description": "La Gola - action RPG dark fantasy (C++)",
 	"Modules": [
@@ -15,6 +15,10 @@
 		}
 	],
 	"Plugins": [
+		{
+			"Name": "Cascade",
+			"Enabled": true
+		},
 		{
 			"Name": "PythonScriptPlugin",
 			"Enabled": true
