@@ -10,6 +10,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "HAL/IConsoleManager.h"
+#include "GolaPianiAutore.h"
 
 void GolaStanzeArredoAggiungi(FIntPoint T, TCHAR C);   // GolaStanze.cpp
 
@@ -57,6 +58,8 @@ uint8 GszPorte(const FGszSez& S, int32 Rot, bool bSpec)
 }
 }
 
+#include "GolaPianiAutore.inl"   /* (17 dic) piani 1-21 di Simone */
+
 bool GolaSezioniPiano(TArray<uint8>& Map, TArray<uint8>& ZoneMap, TArray<FIntRect>& Rooms, TArray<FIntRect>& ZoneRects, int32 MapN, int32 F)
 {
 	GszPunti.Reset();
@@ -64,6 +67,7 @@ bool GolaSezioniPiano(TArray<uint8>& Map, TArray<uint8>& ZoneMap, TArray<FIntRec
 	const TArray<FGszSez>* Tutte = GszPerBlocco.Find(Blocco); if (!Tutte || Tutte->Num() < 4) return false;
 	TArray<int32> Acc, Are, Aff, Usc; for (int32 i = 0; i < Tutte->Num(); i++) { const FString& Ru = (*Tutte)[i].Ruolo; (Ru == TEXT("accampamento") ? Acc : Ru == TEXT("uscita") ? Usc : Ru == TEXT("affaccio") ? Aff : Are).Add(i); }
 	if (!Acc.Num() || !Usc.Num() || !Are.Num()) return false;
+	if (GszPosaAutore(*Tutte, Acc, Usc, Map, ZoneMap, Rooms, ZoneRects, MapN, F)) return true;   /* (17 dic) piani 1-21: la pianta di Simone */
 	const int32 G = 5; const FIntPoint O(MapN / 2 - G * GszL / 2, MapN / 2 - G * GszL / 2);
 	auto ValidoBase = [&](int32 gx, int32 gy) { return gx >= 0 && gy >= 0 && gx < G && gy < G && !((gx == 0 || gx == G - 1) && (gy == 0 || gy == G - 1)); };
 	/* (24 nov) Brendon: "per un piano ne servono ad esempio 5, sembrano random ma sono combinazioni delle 100". Si accendono solo gola.SezioniPiano posti (7 =

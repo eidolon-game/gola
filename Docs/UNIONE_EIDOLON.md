@@ -1,0 +1,51 @@
+# EIDOLON — La Gola: l'unione dei due giochi
+
+Deciso da Brendon il 17 dicembre 2026: **la base è La Gola, il lavoro di Simone (Eidolon) ci si aggiunge sopra.**
+Il nome è scelto da Claude su delega di Brendon e si può cambiare.
+Differisce da D011 §1 (che teneva Eidolon come base): Simone deve esserne informato.
+
+## Chi porta cosa
+
+| Parte | Da | Stato |
+|---|---|---|
+| Città Soglia, combattimento, armi, mostri, padroni, menu, storie, piani 22-100 | La Gola | com'era |
+| Piante e nomi dei piani 1-21 | Simone | collegati al gioco, provati senza Unreal |
+| Regole dei piani e attacchi delle creature (24 file C++ senza Unreal) | Simone | copiate e provate, **non ancora usate dal gioco** |
+| Creature, missioni, salvataggio, modalità di gioco che usano Unreal | Simone | da portare |
+| 26 modelli di Simone, 8 oggetti nuovi della Prima Discesa | Simone, Claude | in `eidolon-tools`, nessuno ancora montato in Unreal |
+
+## Come funzionano i piani 1-21
+
+Accampamento della Gola → pianta di Simone ingrandita → uscita della Gola. Ai piani 10 e 20 resta la tana del padrone.
+Mostri, chiave del piano e combattimento sono quelli della Gola.
+
+- Ogni cella di Simone (2 m) diventa 4×4 caselle della Gola; al piano 17 diventa 3×3, se no non ci sta.
+- Al piano 17 il ponte girevole è una passerella sempre aperta: il meccanismo è da portare.
+- Cancelli, argani e trappole di Simone non ci sono ancora.
+- `gola.PianiAutore 0` rimette i piani della sola Gola.
+
+File: `Eidolon/piani_autore.txt` (dati), `Source/LaGola/GolaPianiAutore.h` (calcolo), `GolaPianiAutore.inl` (collegamento), chiamato da `GolaSezioni.cpp`.
+
+## Prove
+
+```powershell
+powershell -ExecutionPolicy Bypass -File Eidolon\Strumenti\prova.ps1
+```
+
+17 dicembre: 23 su 23. 21 sono di Simone, 2 nuove (i piani: tutto raggiungibile, nessuna scorciatoia, dentro la Gola, almeno 5 aree).
+
+**Non è mai stato compilato né avviato in Unreal.** Sul PC Unreal non c'è e `Content` è stata svuotata apposta da Brendon.
+Il gioco unito quindi non può ancora girare: servono Unreal 5.8, modelli e animazioni nuovi.
+Da sistemare prima di un pacchetto: la cartella `Eidolon` (come `Content_Raw/Dati`) va copiata nel gioco finito.
+
+## Aggiornare dal lavoro di Simone
+
+```powershell
+python Eidolon\Strumenti\importa_eidolon.py D:\EidolonBuild\eidolon-game
+```
+
+## Per riprendere
+
+- Cartella `D:\EidolonBuild\unione`, ramo `feature/unione-eidolon`, partito da `904d760`.
+- Sorgente di Simone: `eidolon-game` `863c0e14770bf5b4361c750bc9a2bda28c209f97`. Resta suo; qui è una copia con la provenienza in `Eidolon/ORIGINE.txt`.
+- Ultimo comando riuscito: `prova.ps1`. Prossimo, con Unreal 5.8: compilare `LaGolaEditor Win64 Development`, poi guardare i piani 1, 10, 17 e 21.

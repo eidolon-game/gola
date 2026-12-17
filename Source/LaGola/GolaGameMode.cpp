@@ -2502,6 +2502,8 @@ void AGolaGameMode::LuciTick(float Dt, AGolaCharacter* P) {
 	if (CurrentFloor > 0 && !InInterior() && ZoneMap.Num() == MapN * MapN) {   // AREA in cui sei (stile Monster Hunter)
 		const int32 x = FMath::RoundToInt(P->GetActorLocation().X / Tile) + MapN / 2, y = FMath::RandRange(0, 0) + FMath::RoundToInt(P->GetActorLocation().Y / Tile) + MapN / 2;
 		const int32 Z = (x >= 0 && y >= 0 && x < MapN && y < MapN) ? ZoneMap[y * MapN + x] : 0;
+		static int32 MzPianoDetto = 0; extern FString GolaPianoAutoreNome(int32);   /* (17 dic) al primo passo su un piano di Simone compare il suo nome */
+		if (Z > 0 && CurrentFloor != MzPianoDetto) { MzPianoDetto = CurrentFloor; const FString MzNome = GolaPianoAutoreNome(CurrentFloor); if (!MzNome.IsEmpty()) { ZonaAttuale = Z; Msg(FString::Printf(TEXT("PIANO %d — %s"), CurrentFloor, *MzNome)); } }
 		if (Z > 0 && Z != ZonaAttuale) { ZonaAttuale = Z; Msg(FString::Printf(TEXT("AREA %d — %s"), Z, *NomeZona(Z))); } }
 	const FVector PL = P->GetActorLocation(); const FVector Fw = FRotator(0, P->GetControlRotation().Yaw, 0).Vector();
 	// (12 nov, ottimizzazione) le OMBRE delle luci puntiformi costano moltissimo: in città 63 luci su 77 le proiettavano (scheda video a 25 ms).
