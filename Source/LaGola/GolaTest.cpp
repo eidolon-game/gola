@@ -32,6 +32,7 @@
 #include "Misc/App.h"
 #include "HAL/PlatformOutputDevices.h"
 #include "Misc/Paths.h"
+#include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
 #include "UnrealClient.h"
 #include "Camera/CameraActor.h"
@@ -190,6 +191,28 @@ void AGolaCharacter::PhotoTick(float Dt) {
 						for (const FName& Bo : MzOssa) if (Bo.ToString().Equals(TEXT("head"), ESearchCase::IgnoreCase) || Bo.ToString().EndsWith(TEXT("_Head"), ESearchCase::IgnoreCase)) { Tg = MzSc->GetBoneLocation(Bo); break; } } const FVector Cl = Tg + Dir * D + FVector(0.f, 0.f, MzSub == 2 ? 0.f : Hh * 0.1f); FreeCam(Cl, (Tg - Cl).Rotation()); } } }
 		const float Attesa = PhotoStep == 0 ? 10.f : 3.f;
 		if (PhotoStep > 0 && PhotoT >= Attesa && PhotoT - Dt < Attesa) Shot(*FString::Printf(TEXT("mostro_%s_%d"), *MzNomi[MzI], MzSub + 1));
+		if (PhotoT >= Attesa + 0.6f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
+		return; } }
+	// (18 dic, unione Eidolon) -foto -fotoeidolon[=Nome1,Nome2]: i modelli del GPT di Simone (/Game/Eidolon/Modelli) nel camerino, di fronte e di tre quarti; senza elenco tutti
+	{ static bool bEdFo = FParse::Param(FCommandLine::Get(), TEXT("fotoeidolon")) || FCommandLine::Get() && FCString::Strstr(FCommandLine::Get(), TEXT("fotoeidolon=")); static TArray<FString> EdNomi; static TWeakObjectPtr<AStaticMeshActor> EdMa;
+	  if (bEdFo && GM) { if (EdNomi.Num() == 0) { FString EdL; if (FParse::Value(FCommandLine::Get(), TEXT("fotoeidolon="), EdL, false)) EdL.ParseIntoArray(EdNomi, TEXT(","));
+			else { TArray<FString> EdDirs; IFileManager::Get().FindFiles(EdDirs, *(FPaths::ProjectContentDir() / TEXT("Eidolon/Modelli/*")), false, true); for (const FString& D : EdDirs) if (!D.StartsWith(TEXT("_"))) EdNomi.Add(D); EdNomi.Sort(); }
+			UE_LOG(LogTemp, Warning, TEXT("[EIDOLON] %d modelli da fotografare"), EdNomi.Num()); if (EdNomi.Num() == 0) EdNomi.Add(TEXT("-")); }
+		const int32 EdI = PhotoStep <= 0 ? 0 : (PhotoStep - 1) / 2, EdSub = PhotoStep <= 0 ? 0 : (PhotoStep - 1) % 2;
+		if (EdI >= EdNomi.Num()) { PhotoStep = -1; UE_LOG(LogTemp, Warning, TEXT("[FOTO] FINE")); PC->ConsoleCommand(TEXT("quit")); return; }
+		bGodMode = true;
+		if (!bPhotoPrepared) { bPhotoPrepared = true;
+			if (PhotoStep == 0) { if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay(); GM->CloseMenu(); if (GM->CurrentFloor > 0) GM->EnterCity(); }
+			else { const FString N = EdNomi[EdI]; const FString EdAs = N.StartsWith(TEXT("SM_")) ? N : TEXT("SM_") + N;
+				if (EdSub == 0) { EnterCreatorStage(true); SetActorHiddenInGame(true); /* il corpo di riserva (cubo) copriva i modelli */ if (EdMa.IsValid()) EdMa->Destroy();
+					UStaticMesh* EdM = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Eidolon/Modelli/%s/%s.%s"), *N, *EdAs, *EdAs), nullptr, LOAD_NoWarn | LOAD_Quiet);
+					if (AStaticMeshActor* A = EdM ? GetWorld()->SpawnActor<AStaticMeshActor>(FVector(-52000.f, -51550.f, 0.f), FRotator::ZeroRotator) : nullptr) { A->SetMobility(EComponentMobility::Movable); A->GetStaticMeshComponent()->SetStaticMesh(EdM); EdMa = A; }
+					if (EdMa.IsValid()) { const FBox EdB = EdM->GetBoundingBox(); UE_LOG(LogTemp, Warning, TEXT("[EIDOLON] %s: %.0f x %.0f x %.0f cm, %d materiali"), *N, EdB.GetSize().X, EdB.GetSize().Y, EdB.GetSize().Z, EdM->GetStaticMaterials().Num()); }
+					else UE_LOG(LogTemp, Warning, TEXT("[EIDOLON] %s: MESH MANCANTE"), *N); }
+				if (EdMa.IsValid()) { FVector Mn, Ex; EdMa->GetActorBounds(false, Mn, Ex); const float R = FMath::Max3(Ex.X, Ex.Y, Ex.Z);
+					const FVector Dir = EdSub == 0 ? FVector(0.f, -1.f, 0.25f) : FVector(0.7f, -0.7f, 0.45f); const FVector Cl = Mn + Dir.GetSafeNormal() * (R * 2.6f + 60.f); FreeCam(Cl, (Mn - Cl).Rotation()); } } }
+		const float Attesa = PhotoStep == 0 ? 10.f : 2.5f;
+		if (PhotoStep > 0 && PhotoT >= Attesa && PhotoT - Dt < Attesa) Shot(*FString::Printf(TEXT("eidolon_%s_%d"), *EdNomi[EdI], EdSub + 1));
 		if (PhotoT >= Attesa + 0.6f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
 		return; } }
 	// (24 nov) -foto -fotoanimali: gatto, corvo e maiale di Soglia da vicino (animale_0..2) e di nuovo dopo qualche secondo (animale_3..5)

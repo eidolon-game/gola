@@ -64,3 +64,4 @@ python Eidolon\Strumenti\importa_eidolon.py D:\EidolonBuild\eidolon-game
 - Le creature GPT sono mesh statiche, senza ossa né animazioni: per usarle come mostri serve il rig (chiesto a Simone).
 - Prove: compilazione 5.9 ok, foto piano 1 e 17 senza crash, nome del piano dell'autore mostrato.
 - Piani 11-20 (Bosco Rovesciato): 4 pezzi del bosco di Simone (radici, arco, tronco cavo, vasca di felci) in punti a caso, senza collisione (tag `eidolon`). Foto piano 17: caricati, nessun errore.
+- Prova `-foto -fotoeidolon[=Nome1,Nome2]`: ogni modello di Simone nel camerino (eidolon_<nome>_1/2, misure nel registro [EIDOLON]). Gli FBX dei props arrivavano bianchi: l'importatore ora preferisce i GLB (texture incluse). Da guardare: MortarLeech fuori inquadratura, braciere scuro.

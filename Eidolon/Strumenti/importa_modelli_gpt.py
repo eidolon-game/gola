@@ -1,5 +1,5 @@
 # Importa in /Game/Eidolon/Modelli i modelli buoni del GPT di Simone (D:/EidolonBuild/modelli_gpt/buoni).
-# I materiali restano dove li crea l'import (spostarli rompeva i riferimenti). Props: FBX (collisione UCX). GLB: uniti in UNA mesh (Interchange, CombineStaticMeshesBehavior=All) -> /Game/Eidolon/Modelli/<nome>/SM_<nome>.
+# I materiali restano dove li crea l'import (spostarli rompeva i riferimenti). GLB preferito all'FBX (texture incluse). GLB: uniti in UNA mesh (Interchange, CombineStaticMeshesBehavior=All) -> /Game/Eidolon/Modelli/<nome>/SM_<nome>.
 # Commandlet: UnrealEditor-Cmd.exe LaGola.uproject -run=pythonscript -script=Eidolon/Strumenti/importa_modelli_gpt.py
 import os, unreal
 AT = unreal.AssetToolsHelpers.get_asset_tools(); EAL = unreal.EditorAssetLibrary
@@ -13,7 +13,7 @@ nomi = {}
 for f in sorted(os.listdir(SRC)):
     b, ext = os.path.splitext(f)
     if ext.lower() not in (".glb", ".fbx"): continue
-    if b in nomi and ext.lower() == ".glb": continue
+    if b in nomi and ext.lower() == ".fbx": continue   # GLB preferito: ha le texture dentro (gli FBX arrivavano bianchi)
     nomi[b] = os.path.join(SRC, f)
 fatti = 0
 for b, p in nomi.items():
