@@ -1454,7 +1454,9 @@ void AGolaGameMode::EnterInterior(const FString& Kind, const FString& Label, AAc
 				InteriorActors.Add(SA); FloorActors.Add(SA); } }
 	else { AActor* Bed = Box(FVector(-350, 250, 30), FVector(200, 110, 60), FLinearColor(0.45f, 0.3f, 0.25f)); Interactables.Add({Bed, Kind, Label}); }
 	// (12 nov) ARREDO FOTOGRAFICO (Poly Haven CC0): oggetti veri per ogni edificio; se un modello non è importato quel pezzo non compare
-	{ auto Ph = [&](const TCHAR* Id, FVector L, float Yaw, float Sc = 1.f, bool bCol = false) -> AActor* { UStaticMesh* M = GolaMeshPH(Id); if (!M) return nullptr;
+	{ auto Ph = [&](const TCHAR* Id, FVector L, float Yaw, float Sc = 1.f, bool bCol = false) -> AActor* { UStaticMesh* M = GolaMeshPH(Id);
+		if (!M && FCString::Strcmp(Id, TEXT("old_bed_frame")) == 0) { M = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Eidolon/Modelli/SM_Guild_RecruitBed/SM_Guild_RecruitBed.SM_Guild_RecruitBed"), nullptr, LOAD_NoWarn | LOAD_Quiet); Sc = 1.f; }   /* (18 dic, unione Eidolon) senza il letto Poly Haven, la branda della recluta di Simone */
+		if (!M) return nullptr;
 		AActor* X = Add(Prop(M, O + L, FVector(Sc), FLinearColor(1, 1, 1, 0), bCol)); if (X) X->SetActorRotation(FRotator(0, Yaw, 0)); return X; };
 	  const float Hw = W / 2.f, Hd = D / 2.f;
 	  if (bInn) { Ph(TEXT("lantern_chandelier_01"), FVector(-W / 4.f, 0, Hh - 140), 0.f); Ph(TEXT("lantern_chandelier_01"), FVector(W / 4.f, 0, Hh - 140), 45.f);
@@ -1632,7 +1634,9 @@ void AGolaGameMode::EnterInterior(const FString& Kind, const FString& Label, AAc
 		AActor* Cage = Box(At + FVector(0, 0, 60), FVector(120, 90, 120), Wood, true);
 		Box(At + FVector(0, 0, 70), FVector(40, 40, 40), BabaColor(i), false);   // l'animale (segnaposto colorato finché non ci sono i modelli)
 		Interactables.Add({Cage, FString::Printf(TEXT("baba:%d"), i), BabaLabel(i)}); }
-	if (Kind == TEXT("casa_mia")) { AActor* Bed = Box(FVector(-W / 2 + 140, D / 2 - 130, 30), FVector(200, 110, 60), FLinearColor(0.5f, 0.35f, 0.3f)); Interactables.Add({Bed, TEXT("letto"), TEXT("Dormi fino al mattino e salva")});
+	if (Kind == TEXT("casa_mia")) { AActor* Bed = Box(FVector(-W / 2 + 140, D / 2 - 130, 30), FVector(200, 110, 60), FLinearColor(0.5f, 0.35f, 0.3f));
+		if (Bed && !GolaMeshPH(TEXT("old_bed_frame")) && LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Eidolon/Modelli/SM_Guild_RecruitBed/SM_Guild_RecruitBed.SM_Guild_RecruitBed"), nullptr, LOAD_NoWarn | LOAD_Quiet)) Bed->SetActorScale3D(FVector(0.02f));   /* (18 dic) nasconderlo non basta (gli interni rimettono visibile tutto): lo rimpicciolisco; c'è la branda di Simone: il cubo resta solo per dormire */
+		Interactables.Add({Bed, TEXT("letto"), TEXT("Dormi fino al mattino e salva")});
 		AActor* Chest = Box(FVector(-W / 2 + 60, -60, 35), FVector(90, 60, 70), Wood); Interactables.Add({Chest, TEXT("baule"), TEXT("Baule — deposito")});
 		// LA TUA FAMIGLIA: mamma, papà, tua sorella e il fratellino appena nato nella culla
 		struct FFam { const TCHAR* Id; const TCHAR* Label; const TCHAR* Asset; FVector At; float Yaw; };
