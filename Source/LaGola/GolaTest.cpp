@@ -17,6 +17,7 @@
 #include "Animation/AnimSingleNodeInstance.h"
 #include "GolaFoe.h"
 #include "GolaChest.h"
+#include "Components/CapsuleComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputAction.h"
 #include "InputActionValue.h"
@@ -113,6 +114,64 @@ void AGolaCharacter::PhotoTick(float Dt) {
 					MzS && MzS->GetStaticMesh() ? *MzS->GetStaticMesh()->GetName() : TEXT("-"), *GetNameSafe(MzM), MzM && MzM->GetMaterial() ? *MzM->GetMaterial()->GetName() : TEXT("-"), MzH.Distance / 100.f); } } };
 	auto FreeCam = [&](FVector L, FRotator R) { if (!PhotoCam) PhotoCam = GetWorld()->SpawnActor<ACameraActor>(L, R); PhotoCam->SetActorLocationAndRotation(L, R); PC->SetViewTarget(PhotoCam); };
 	auto Mine = [&]() { PC->SetViewTarget(this); };
+	// -foto -fotoarte: controllo nella citta e su una casella reale, nel salvataggio di prova.
+	if (GM && FParse::Param(FCommandLine::Get(), TEXT("fotoarte"))) {
+		static TWeakObjectPtr<AGolaChest> MzProvaCassa;
+		static TWeakObjectPtr<AGolaFoe> MzProvaMimic;
+		if (PhotoStep >= 7) { PhotoStep = -1; UE_LOG(LogTemp, Display, TEXT("[FOTO] FINE arte")); PC->ConsoleCommand(TEXT("quit")); return; }
+		bGodMode = true;
+		if (!bPhotoPrepared) {
+			bPhotoPrepared = true;
+			if (PhotoStep == 0) {
+				if (UIState == 2) CloseCreator(true); else if (UIState != 3) StartPlay();
+				GM->CloseMenu();
+				if (GM->CurrentFloor > 0) GM->EnterCity();
+			} else if (PhotoStep <= 2) {
+				extern float GolaTerrenoAltezza(float X, float Y);
+				const FVector MzCentro(-1200, 200, GolaTerrenoAltezza(-1200, 200) + 300);
+				const FVector MzDa = MzCentro + (PhotoStep == 1 ? FVector(1800, -1800, 2250) : FVector(170, -1060, -75));
+				FreeCam(MzDa, (MzCentro - MzDa).Rotation());
+			} else if (PhotoStep == 3) {
+				GM->EnterFloor(1);
+				Mine();
+			} else if (PhotoStep == 4) {
+				SetActorHiddenInGame(true);
+				const FVector MzPos = GetActorLocation() - FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+				MzProvaCassa = GetWorld()->SpawnActor<AGolaChest>(MzPos + FVector(0, 0, 40), FRotator::ZeroRotator);
+				if (MzProvaCassa.IsValid()) MzProvaCassa->Setup(true, 1, false);
+				const FVector MzDa = MzPos + FVector(105, 170, 114);
+				FreeCam(MzDa, (MzPos + FVector(0, 0, 48) - MzDa).Rotation());
+			} else if (PhotoStep == 5 && MzProvaCassa.IsValid()) {
+				MzProvaCassa->Content = EChestContent::Trap;
+				MzProvaCassa->Open(this, 2);
+			} else if (PhotoStep == 6 && MzProvaCassa.IsValid() && GM->Mobs.Num()) {
+				const FVector MzPerno = MzProvaCassa->GetActorLocation();
+				MzProvaCassa->Destroy();
+				const FTransform MzT(FRotator(0, 90, 0), MzPerno + FVector(0, 0, 50));
+				MzProvaMimic = GetWorld()->SpawnActorDeferred<AGolaFoe>(AGolaFoe::StaticClass(), MzT, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+				if (MzProvaMimic.IsValid()) {
+					FGolaMobDef MzMostro = GM->Mobs[0];
+					MzMostro.Name = TEXT("Mimic");
+					MzMostro.Scale = 1.f;
+					MzProvaMimic->Init(MzMostro, 1, false);
+					MzProvaMimic->FinishSpawning(MzT);
+					MzProvaMimic->GetCharacterMovement()->DisableMovement();
+					MzProvaMimic->SetActorEnableCollision(false);
+					MzProvaMimic->SetActorTickEnabled(false);
+					MzProvaMimic->PlayAnim(TEXT("Attack"), false, 0.6f);
+					MzProvaMimic->GetMesh()->SetPlayRate(0.35f);
+				}
+			}
+			PhotoT = 0.f;
+		}
+		const float MzAttesa = PhotoStep == 0 ? 8.f : PhotoStep == 6 ? 0.95f : PhotoStep == 3 ? 6.f : 3.f;
+		if (PhotoStep > 0 && PhotoT >= MzAttesa && PhotoT - Dt < MzAttesa) {
+			if (PhotoStep == 5 && MzProvaCassa.IsValid()) UE_LOG(LogTemp, Display, TEXT("[ARTE] angolo coperchio %.1f"), MzProvaCassa->Lid->GetAttachParent()->GetRelativeRotation().Roll);
+			Shot(*FString::Printf(TEXT("arte_%02d"), PhotoStep));
+		}
+		if (PhotoT >= MzAttesa + 0.6f) { PhotoStep++; PhotoT = 0.f; bPhotoPrepared = false; }
+		return;
+	}
 	const float Wt = 2.5f;   // attesa prima di ogni scatto (streaming, ombre)
 	// (15 nov) -foto -fotocieli: il giro dei CIELI. Per ogni strato entra in un piano a cielo aperto e scatta verso il sole e verso l'affaccio più vicino.
 	// (20 nov) -foto -fotomh: il corpo e il volto modello di MetaHuman (dal plugin) nel camerino, accanto al corpo attuale. Fronte, lato, dietro.

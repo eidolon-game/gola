@@ -60,6 +60,7 @@ void GolaCittaMateriali(TArray<AActor*>& FloorActors, UObject* Outer)
 	for (AActor* A : FloorActors) { if (!A) continue;
 		TArray<UStaticMeshComponent*> Cs; A->GetComponents(Cs);
 		for (UStaticMeshComponent* C : Cs) { const UStaticMesh* SM = C->GetStaticMesh(); if (!SM) continue;
+			if (A->ActorHasTag(TEXT("GolaEsternoCenere"))) continue;
 			const FString Mn = SM->GetName(); if (!Mn.StartsWith(TEXT("SM_Soglia")) && !Mn.StartsWith(TEXT("SM_Borgo")) && !Mn.Contains(TEXT("Casa"))) continue;   // solo i modelli del vecchio kit della città
 			for (int32 i = 0; i < C->GetNumMaterials(); i++) { UMaterialInterface* M = C->GetMaterial(i); if (!M) continue; const FString N = M->GetName().ToLower();
 				if (N.StartsWith(TEXT("materialinstancedynamic"))) continue;   // già sostituito / colorato dal codice

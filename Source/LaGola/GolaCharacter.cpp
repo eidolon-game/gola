@@ -71,8 +71,10 @@ AGolaCharacter::AGolaCharacter() {
 	ShieldMesh = CreateDefaultSubobject<UStaticMeshComponent>("ShieldMesh");
 	ShieldMesh->SetupAttachment(GetMesh(), "hand_l"); ShieldMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	MountMesh = CreateDefaultSubobject<UStaticMeshComponent>("MountMesh"); MountMesh->SetupAttachment(RootComponent); MountMesh->SetVisibility(false); MountMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Horse(TEXT("/Game/LaGola/Meshes/SM_Cavalcatura_Cavallo.SM_Cavalcatura_Cavallo"));
-	if (Horse.Succeeded()) { MountMesh->SetStaticMesh(Horse.Object); MountMesh->SetRelativeScale3D(FVector(0.7f)); /* FBX già in cm */ MountMesh->SetRelativeLocation(FVector(0,0,-150)); MountMesh->SetRelativeRotation(FRotator(0,-90,0)); }
+	if (FPackageName::DoesPackageExist(TEXT("/Game/LaGola/Meshes/SM_Cavalcatura_Cavallo"))) {
+		static ConstructorHelpers::FObjectFinder<UStaticMesh> Horse(TEXT("/Game/LaGola/Meshes/SM_Cavalcatura_Cavallo.SM_Cavalcatura_Cavallo"));
+		if (Horse.Succeeded()) { MountMesh->SetStaticMesh(Horse.Object); MountMesh->SetRelativeScale3D(FVector(0.7f)); /* FBX già in cm */ MountMesh->SetRelativeLocation(FVector(0,0,-150)); MountMesh->SetRelativeRotation(FRotator(0,-90,0)); }
+	}
 	HairMesh = CreateDefaultSubobject<UStaticMeshComponent>("HairMesh"); HairMesh->SetupAttachment(GetMesh()); HairMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	BeardMesh = CreateDefaultSubobject<UStaticMeshComponent>("BeardMesh"); BeardMesh->SetupAttachment(GetMesh()); BeardMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	HornMesh = CreateDefaultSubobject<UStaticMeshComponent>("HornMesh"); HornMesh->SetupAttachment(GetMesh()); HornMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -83,8 +85,10 @@ AGolaCharacter::AGolaCharacter() {
 	Grab->LinearDamping = 40.f; Grab->AngularDamping = 40.f; Grab->InterpolationSpeed = 30.f;
 
 	// Placeholder visuals: engine mannequin if present, else capsule stays invisible; weapon = scaled cube
-	static ConstructorHelpers::FObjectFinder<USkeletalMesh> Manny(TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny.SKM_Manny"));
-	if (Manny.Succeeded()) { GetMesh()->SetSkeletalMesh(Manny.Object); GetMesh()->SetRelativeLocation(FVector(0,0,-92)); GetMesh()->SetRelativeRotation(FRotator(0,-90,0)); }
+	if (FPackageName::DoesPackageExist(TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny"))) {
+		static ConstructorHelpers::FObjectFinder<USkeletalMesh> Manny(TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny.SKM_Manny"));
+		if (Manny.Succeeded()) { GetMesh()->SetSkeletalMesh(Manny.Object); GetMesh()->SetRelativeLocation(FVector(0,0,-92)); GetMesh()->SetRelativeRotation(FRotator(0,-90,0)); }
+	}
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	if (Cube.Succeeded()) { WeaponMesh->SetStaticMesh(Cube.Object); WeaponMesh->SetRelativeScale3D(FVector(0.06f, 0.06f, 0.9f)); WeaponMesh->SetRelativeLocation(FVector(0,0,40)); ShieldMesh->SetStaticMesh(Cube.Object); ShieldMesh->SetRelativeScale3D(FVector(0.5f, 0.08f, 0.6f)); }
 	// Input assets created by Content/Python/gola_setup.py

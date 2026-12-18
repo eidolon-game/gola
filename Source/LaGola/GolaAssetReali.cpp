@@ -4,6 +4,31 @@
 #include "CoreMinimal.h"
 #include "Engine/StaticMesh.h"
 #include "UObject/UObjectGlobals.h"
+#include "Misc/PackageName.h"
+
+// Un riferimento debole permette di liberare i modelli tra due piani.
+// I pacchetti assenti vengono cercati una sola volta nella sessione.
+UStaticMesh* GolaNuovoModello(const TCHAR* Gruppo, const TCHAR* Nome)
+{
+	if (!Gruppo || !*Gruppo || !Nome || !*Nome) return nullptr;
+	const FString Pacchetto = FCString::Strcmp(Gruppo, TEXT("Oggetti")) == 0
+		? FString::Printf(TEXT("/Game/Eidolon/Oggetti/%s/SM_%s"), Nome, Nome)
+		: FString::Printf(TEXT("/Game/Eidolon/%s/SM_%s"), Gruppo, Nome);
+	static TMap<FString, TWeakObjectPtr<UStaticMesh>> Caricati;
+	static TSet<FString> Assenti;
+	if (const auto* Gia = Caricati.Find(Pacchetto))
+		if (UStaticMesh* Attivo = Gia->Get()) return Attivo;
+	if (Assenti.Contains(Pacchetto)) return nullptr;
+	if (!FPackageName::DoesPackageExist(Pacchetto)) {
+		Assenti.Add(Pacchetto);
+		return nullptr;
+	}
+	const FString Via = Pacchetto + TEXT(".SM_") + Nome;
+	UStaticMesh* Modello = LoadObject<UStaticMesh>(nullptr, *Via, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (Modello) Caricati.Add(Pacchetto, Modello);
+	else UE_LOG(LogTemp, Warning, TEXT("[ARTE] Impossibile caricare %s"), *Via);
+	return Modello;
+}
 
 static UStaticMesh* GolaPH(const TCHAR* Id)
 {
@@ -47,6 +72,8 @@ static const TMap<FString, TArray<const TCHAR*>>& GolaSostituti()
 
 UStaticMesh* GolaEnvMesh(const FString& Nome)
 {
+	static TSet<FString> Assenti;
+	if (Assenti.Contains(Nome)) return nullptr;
 	if (const TArray<const TCHAR*>* Alt = GolaSostituti().Find(Nome))
 		for (const TCHAR* Id : *Alt) if (UStaticMesh* M = GolaPH(Id)) return M;
 	if (UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Env/SM_%s.SM_%s"), *Nome, *Nome), nullptr, LOAD_NoWarn | LOAD_Quiet)) return M;
@@ -65,6 +92,7 @@ UStaticMesh* GolaEnvMesh(const FString& Nome)
 		const FString EidCartella = bEidProp ? EidAsset : EidAsset.RightChop(3);
 		if (UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Eidolon/Modelli/%s/%s.%s"), *EidCartella, *EidN, *EidN), nullptr, LOAD_NoWarn | LOAD_Quiet)) return M;
 	}
+	Assenti.Add(Nome);
 	return nullptr;
 }
 

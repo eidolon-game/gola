@@ -33,6 +33,8 @@ UStaticMesh* GolaEnvMesh(const FString& Nome);   // GolaAssetReali.cpp: modello 
 #include "Components/BrushComponent.h"
 #include "EngineUtils.h"
 #include "Engine/DirectionalLight.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
 #include "Engine/SkyLight.h"
 #include "Components/SkyLightComponent.h"
 #include "Engine/ExponentialHeightFog.h"
@@ -72,6 +74,24 @@ bool GolaCieloAperto(int32 F) { if (F <= 0 || F == 69) return false; return (Get
 // I cieli rubati sono la luce che non hanno ancora finito di bere. Quando muoiono entrambi, la Gola torna a vedere (bLuceTornata).
 static void GolaMood(UWorld* W, int32 F, bool bLuceTornata = false) {
 	if (!W) return;
+	// La mappa minima può essere completamente vuota. I gestori del ciclo giorno/notte
+	// e dei biomi aggiornano questi attori e riutilizzano quelli delle mappe allestite.
+	if (!TActorIterator<ADirectionalLight>(W)) {
+		if (ADirectionalLight* SoleGola = W->SpawnActor<ADirectionalLight>(FVector(0, 0, 7500), FRotator(-45, 28, 0))) {
+			SoleGola->GetRootComponent()->SetMobility(EComponentMobility::Movable);
+			if (auto* ComponenteSole = Cast<UDirectionalLightComponent>(SoleGola->GetLightComponent()))
+				ComponenteSole->SetAtmosphereSunLight(true);
+		}
+	}
+	if (!TActorIterator<ASkyAtmosphere>(W)) W->SpawnActor<ASkyAtmosphere>();
+	if (!TActorIterator<ASkyLight>(W)) {
+		if (ASkyLight* CieloGola = W->SpawnActor<ASkyLight>()) {
+			CieloGola->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+			CieloGola->GetLightComponent()->SetCastShadows(false);
+		}
+	}
+	if (!TActorIterator<AExponentialHeightFog>(W)) W->SpawnActor<AExponentialHeightFog>();
+	if (!TActorIterator<APostProcessVolume>(W)) W->SpawnActor<APostProcessVolume>();
 	const bool bCity = F <= 0; const float Buio = (bCity || bLuceTornata) ? 0.f : FMath::Clamp((F - 1) / 99.f, 0.f, 1.f);
 	FLinearColor FogC(0.45f, 0.5f, 0.6f);
 	if (!bCity) {
@@ -395,6 +415,113 @@ void AGolaGameMode::BuildCity() {
 			if (Sp) if (UStaticMesh* SM = Env(Sp)) HM = SM;
 		}
 		bool bMzProcFatto = false; bool MzVillageSpeciale = false;
+		// Cenere: rotazione per rivolgere l'ingresso verso -Y e impronta delle fondamenta in cm.
+		// Il pivot di ciascun glTF e' decentrato e comprende anche gronde, scale e insegne.
+		struct FEsternoCenere { const TCHAR* Ruolo; const TCHAR* Nome; float Yaw; int32 CentroX, CentroY, Larg, Prof; };
+		static const FEsternoCenere MzEsterni[] = {
+			{TEXT("accessori"), TEXT("Accessori_Accessori"), 120.00f, 26, -3, 700, 800},
+			{TEXT("armaiolo"), TEXT("Armaiolo_Armaiolo"), 45.00f, 5, 4, 700, 800},
+			{TEXT("baba"), TEXT("Baba_Baba"), 168.00f, 3, -59, 700, 800},
+			{TEXT("bagni"), TEXT("Bagni_Bagni"), 110.00f, 4, -3, 700, 800},
+			{TEXT("ballo"), TEXT("Ballo_Ballo"), 70.00f, 9, 3, 700, 800},
+			{TEXT("banca"), TEXT("Banca_Banca"), -158.00f, -2, -34, 920, 800},
+			{TEXT("bazar"), TEXT("Bazar_Bazar"), 135.00f, 4, -5, 700, 800},
+			{TEXT("biblioteca"), TEXT("Biblioteca_Biblioteca"), -94.00f, -66, -2, 920, 800},
+			{TEXT("birrificio"), TEXT("Birrificio_Birrificio"), 118.00f, 5, -3, 700, 800},
+			{TEXT("bisca"), TEXT("Bisca_Bisca"), 40.00f, 8, 17, 700, 800},
+			{TEXT("casa_privata_0"), TEXT("Casa_01_Casa_01_lotto_01_019"), -156.34f, -3, -32, 555, 610},
+			{TEXT("casa_privata_1"), TEXT("Casa_02_Casa_02_lotto_00_013"), 172.08f, 2, -25, 613, 675},
+			{TEXT("casa_privata_2"), TEXT("Casa_03_Casa_03_lotto_00_026"), -102.91f, -5, -3, 671, 740},
+			{TEXT("casa_privata_3"), TEXT("Casa_04_Casa_04_lotto_01_010"), 155.09f, 3, -31, 729, 610},
+			{TEXT("casa_privata_4"), TEXT("Casa_05_Casa_05_lotto_00_016"), -167.63f, -2, -8, 555, 675},
+			{TEXT("casa_privata_5"), TEXT("Casa_06_Casa_06_lotto_01_024"), -124.94f, -5, -3, 613, 740},
+			{TEXT("casa_privata_6"), TEXT("Casa_07_Casa_07_lotto_00_018"), -149.48f, -3, -26, 671, 610},
+			{TEXT("casa_privata_7"), TEXT("Casa_08_Casa_08_lotto_00_007"), 135.86f, 4, -4, 729, 675},
+			{TEXT("casa_privata_8"), TEXT("Casa_09_Casa_09_lotto_01_039"), -39.57f, -4, 4, 555, 740},
+			{TEXT("casa_privata_9"), TEXT("Casa_10_Casa_10_lotto_00_009"), 146.31f, 3, -23, 613, 610},
+			{TEXT("canne"), TEXT("Casa_11_Casa_11_lotto_00_022"), -125.57f, -5, -4, 671, 675},
+			{TEXT("scuola"), TEXT("Scuola_Scuola_Scuola"), -90.00f, -49, 0, 1000, 800},
+			{TEXT("caserma"), TEXT("Caserma_Caserma"), -115.00f, -31, -3, 700, 800},
+			{TEXT("conceria"), TEXT("Conceria_Conceria"), -110.00f, -5, -2, 700, 800},
+			{TEXT("covo"), TEXT("Covo_Covo"), -70.00f, -35, 2, 700, 800},
+			{TEXT("emporio"), TEXT("Emporio_Emporio"), 30.00f, 3, 26, 700, 800},
+			{TEXT("fabbri"), TEXT("Fabbri_Fabbri"), -170.00f, -7, -17, 700, 800},
+			{TEXT("frecciaio"), TEXT("Frecciaio_Frecciaio"), 60.00f, 31, 3, 700, 800},
+			{TEXT("fumeria"), TEXT("Fumeria_Fumeria"), -40.00f, -4, 4, 700, 800},
+			{TEXT("casa_ghorza"), TEXT("Ghorza_Ghorza_Ghorza"), -180.00f, 0, -30, 600, 600},
+			{TEXT("gioielliere"), TEXT("Gioielliere_Gioielliere"), 75.00f, 55, 3, 700, 800},
+			{TEXT("guaritore"), TEXT("Guaritore_Guaritore"), -80.00f, -17, 1, 700, 800},
+			{TEXT("macelleria"), TEXT("Macelleria_Macelleria"), -139.00f, -9, -16, 700, 800},
+			{TEXT("mercenari"), TEXT("Mercenari_Mercenari"), -65.00f, -4, 3, 700, 800},
+			{TEXT("municipio"), TEXT("Municipio_Municipio"), -178.00f, -2, -49, 920, 800},
+			{TEXT("orfanotrofio"), TEXT("Orfanotrofio_Orfanotrofio"), -50.00f, -17, 8, 700, 800},
+			{TEXT("panetteria"), TEXT("Panetteria_Panetteria"), -154.00f, -3, -4, 700, 800},
+			{TEXT("pegni"), TEXT("Pegni_Pegni"), 90.00f, 46, 0, 700, 800},
+			{TEXT("guild"), TEXT("S05_S05_Gilda"), -90.00f, -49, 0, 1000, 900},
+			{TEXT("temple"), TEXT("S06_S06_Tempio_della_Fiamma_Vigile"), 0.00f, 0, 82, 1300, 2000},
+			{TEXT("casa_mia"), TEXT("S07_Casa_del_Portatore"), -34.00f, -4, 5, 920, 800},
+			{TEXT("smith"), TEXT("S08_S08_Brannock"), 90.00f, 55, 0, 800, 800},
+			{TEXT("shop"), TEXT("S09_S09_Maud"), -90.00f, -49, 0, 700, 700},
+			{TEXT("inn"), TEXT("S10_S10_Gradino"), 90.00f, 48, 0, 800, 800},
+			{TEXT("casa_sela"), TEXT("S11_S11_Sela_e_Tam"), -180.00f, 0, -30, 600, 500},
+			{TEXT("gendarmeria"), TEXT("S12_S12_Gendarmeria"), 90.00f, 48, 0, 1000, 800},
+			{TEXT("piacere"), TEXT("S13_Casa_del_Peccato"), 55.00f, 5, 3, 920, 800},
+			{TEXT("alchimista"), TEXT("S14_Alchimista"), 105.00f, 4, -2, 700, 800},
+			{TEXT("sarto"), TEXT("Sarto_Sarto"), 90.00f, 72, 0, 700, 800},
+			{TEXT("scuola_discensori"), TEXT("Scuola_Scuola_Scuola"), -90.00f, -49, 0, 1000, 800},
+			{TEXT("stable"), TEXT("Stalla_Stalla_Stalla"), -90.00f, -30, 0, 700, 1000},
+			{TEXT("stalla_grande"), TEXT("Stalla_grande_Stalla_grande"), 60.00f, 27, 3, 700, 800},
+			{TEXT("taverna"), TEXT("Taverna_Taverna"), -124.00f, -24, -3, 700, 800},
+			{TEXT("teatro"), TEXT("Teatro_Teatro"), 135.00f, 12, -13, 920, 800},
+			{TEXT("tribunale"), TEXT("Tribunale_Tribunale"), -164.00f, -2, -39, 920, 800},
+		};
+		extern UStaticMesh* GolaNuovoModello(const TCHAR*, const TCHAR*);
+		if (Kind) for (const FEsternoCenere& MzEd : MzEsterni) {
+			if (FCString::Strcmp(Kind, MzEd.Ruolo) != 0) continue;
+			UStaticMesh* MzNuovo = GolaNuovoModello(TEXT("Esterni"), MzEd.Nome);
+			if (!MzNuovo) break;
+			const FBox MzLimiti = MzNuovo->GetBoundingBox();
+			constexpr double MzFondazione = 405.0;
+			if (!MzLimiti.IsValid || MzLimiti.GetSize().Z <= MzFondazione || MzLimiti.GetSize().Z > 5000.0) break;
+
+			// Rispetta il lotto senza deformare i modelli esportati in obliquo.
+			const double MzK = FMath::Min(S.X * 100.0 / MzEd.Larg, S.Y * 100.0 / MzEd.Prof);
+			const bool MzScambia = FMath::Abs(MzEd.Yaw) == 90.f;
+			const bool MzInAsse = MzScambia || MzEd.Yaw == 0.f || FMath::Abs(MzEd.Yaw) == 180.f;
+			const double MzLarg = MzInAsse ? S.X * 100.0 : MzK * MzEd.Larg;
+			const double MzProf = MzInAsse ? S.Y * 100.0 : MzK * MzEd.Prof;
+			const double MzKL = MzLarg / MzEd.Larg, MzKP = MzProf / MzEd.Prof;
+			const FVector MzScala(MzScambia ? MzKP : MzKL, MzScambia ? MzKL : MzKP, bTemple ? 0.65 : FMath::Max(0.9, MzK));
+			const FRotator MzRot(0.f, MzEd.Yaw, 0.f);
+			const FVector MzOffset(MzEd.CentroX, MzEd.CentroY, MzLimiti.Min.Z + MzFondazione);
+			FVector MzFacciata = P + FVector(0, -S.Y * 50, 0);
+			MzFacciata.Z += GolaTerrenoAltezza(MzFacciata.X, MzFacciata.Y) + 4.f;
+			const FVector MzCentro = MzFacciata + FVector(0, MzProf * 0.5, 0);
+			const FVector MzPivot = MzCentro - MzRot.RotateVector(MzOffset * MzScala);
+			AActor* MzCasa = Prop(MzNuovo, MzPivot, MzScala, FLinearColor(1,1,1,0), false);
+			if (!MzCasa) break;
+			MzCasa->SetActorRotation(MzRot);
+			MzCasa->Tags.Add(TEXT("GolaNoTerreno"));
+			MzCasa->Tags.Add(TEXT("GolaEsternoCenere"));
+
+			// Una collisione per il corpo delle mura, senza inglobare il passaggio davanti all'anta.
+			const double MzAltezza = (MzLimiti.Max.Z - MzOffset.Z) * MzScala.Z;
+			const double MzBase = MzFondazione * MzScala.Z;
+			const FVector MzDim(MzLarg, MzProf, MzAltezza + MzBase);
+			if (AActor* MzBlocco = Prop(CubeMesh, MzCentro + FVector(0, 0, (MzAltezza - MzBase) * 0.5), MzDim / 100.0, FLinearColor(1,1,1,0), true)) {
+				MzBlocco->SetActorHiddenInGame(true);
+				MzBlocco->Tags.Add(TEXT("GolaNoTerreno"));
+			}
+			extern bool GolaCasaKit(UWorld*, TArray<AActor*>&, UObject*, UStaticMesh*, UMaterialInterface*);
+			extern void GolaCasaOccupa(const FVector&, float, float, float);
+			if (GolaCasaKit(GetWorld(), FloorActors, this, CubeMesh, BaseMat)) GolaCasaOccupa(MzCentro, 0.f, MzLarg + 100.f, MzProf + 100.f);
+			UE_LOG(LogTemp, Log, TEXT("[ESTERNI] %s = %s, facciata %s"), Kind, MzEd.Nome, *MzFacciata.ToString());
+			HM = MzNuovo;
+			bMzProcFatto = true;
+			MzVillageSpeciale = true;
+			break;
+		}
+		if (!bMzProcFatto)
 		{ /* (20 nov) gli edifici speciali con le case generate: Gilda ricca a tre piani, locanda e botteghe con tettoia, case private del popolo */
 		  extern bool GolaCasaKit(UWorld* W, TArray<AActor*>& FloorActors, UObject* Outer, UStaticMesh* Cubo, UMaterialInterface* MatBase); extern void GolaCasaProc(const FVector& P, float Yaw, float Larg, float Prof, int32 Piani, int32 Stile, uint32 Seme); extern float GolaTerrenoAltezza(float X, float Y);
 		  const FString Kp = Kind ? FString(Kind) : FString(); static IConsoleVariable* MzCvP = IConsoleManager::Get().FindConsoleVariable(TEXT("gola.CaseProc"));
@@ -788,12 +915,27 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 	UStaticMesh* KWall = Env(FString(Kit) + TEXT("_Muro")); UStaticMesh* KFloor = Env(FString(Kit) + TEXT("_Pavimento"));
 	// (12 nov) KIT FOTOGRAFICI (Fab): nelle Cripte di Sale pareti e pavimenti in pietra del kit Medieval Dungeon (serie Crypt).
 	// Le misure non si conoscono a priori: ogni pezzo viene adattato alla casella leggendone i limiti (vedi Inst). Se manca, resta il kit di Blender.
-	bool bKitFab = false;
-	if (F <= 10) { UStaticMesh* Cw = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/MedievalDungeon/Meshes/Architecture/Crypt/SM_Crypt_Wall.SM_Crypt_Wall"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	// Il generatore conserva stanze, collegamenti e collisioni. Cambia soltanto il rivestimento.
+	extern UStaticMesh* GolaNuovoModello(const TCHAR*, const TCHAR*);
+	const int32 MzIndiceKit = (F - 1) / 10 + 1;
+	auto MzPezzoBioma = [MzIndiceKit](int32 Parte) {
+		return GolaNuovoModello(TEXT("Kit"), *FString::Printf(TEXT("B%02d_%02d_A"), MzIndiceKit, Parte));
+	};
+	const bool bMzPianoComune = F >= 1 && F <= 100 && F != 69;
+	UStaticMesh* MzParete = bMzPianoComune ? MzPezzoBioma(1) : nullptr;
+	UStaticMesh* MzSuolo = MzParete ? MzPezzoBioma(4) : nullptr;
+	const bool bMzModuli = MzParete && MzSuolo;
+	bool bKitFab = bMzModuli;
+	if (bMzModuli) {
+		KWall = MzParete;
+		KFloor = MzSuolo;
+		UE_LOG(LogTemp, Log, TEXT("[ARTE] piano %d, %s e %s"), F, *KWall->GetName(), *KFloor->GetName());
+	}
+	if (!bKitFab && F <= 10) { UStaticMesh* Cw = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/MedievalDungeon/Meshes/Architecture/Crypt/SM_Crypt_Wall.SM_Crypt_Wall"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		UStaticMesh* Cf = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/MedievalDungeon/Meshes/Architecture/Crypt/SM_Crypt_Floor.SM_Crypt_Floor"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (Cw && Cf) { Cw->AddToRoot(); Cf->AddToRoot(); KWall = Cw; KFloor = Cf; bKitFab = true; } }
 	// (14 nov) KIT "ROVINATO" di Geometry Script (gola_gs_kit.py) dal piano 11 in giù: muri e pavimenti irregolari al posto delle lastre lisce di Blender
-	bool bKitGS = false; TArray<UStaticMesh*> MuriGS, PaviGS; UStaticMesh* SoffittoGS = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LaGola/GS/SM_GS_Soffitto_A.SM_GS_Soffitto_A"), nullptr, LOAD_NoWarn | LOAD_Quiet); if (SoffittoGS) SoffittoGS->AddToRoot();
+	bool bKitGS = bMzModuli && GolaRilievoAmpiezza() > 0.f; TArray<UStaticMesh*> MuriGS, PaviGS; UStaticMesh* SoffittoGS = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LaGola/GS/SM_GS_Soffitto_A.SM_GS_Soffitto_A"), nullptr, LOAD_NoWarn | LOAD_Quiet); if (SoffittoGS) SoffittoGS->AddToRoot();
 	if (!bKitFab) { for (const TCHAR* Nm : { TEXT("Muro_A"), TEXT("Muro_B"), TEXT("Muro_C") }) if (UStaticMesh* Mg = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/GS/SM_GS_%s.SM_GS_%s"), Nm, Nm), nullptr, LOAD_NoWarn | LOAD_Quiet)) { Mg->AddToRoot(); MuriGS.Add(Mg); }
 		for (const TCHAR* Nm : { TEXT("Pavimento_A"), TEXT("Pavimento_B") }) if (UStaticMesh* Mg = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/GS/SM_GS_%s.SM_GS_%s"), Nm, Nm), nullptr, LOAD_NoWarn | LOAD_Quiet)) { Mg->AddToRoot(); PaviGS.Add(Mg); }
 		if (MuriGS.Num() && PaviGS.Num() && F != 69) { KWall = MuriGS[0]; KFloor = PaviGS[0]; bKitFab = true; bKitGS = true; } }
@@ -805,7 +947,7 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 		const FBox BK = MK->GetBoundingBox(); const FVector EK = BK.GetExtent(), CtK = BK.GetCenter();
 		FTransform RK;
 		if (bMuro) { const bool bLungoY = EK.Y > EK.X; const float Lungo = FMath::Max(1.f, bLungoY ? EK.Y : EK.X), Spess = FMath::Max(1.f, bLungoY ? EK.X : EK.Y);
-			const float Sl = (Tile + 10.f) / (2.f * Lungo), Sz = 420.f / (2.f * FMath::Max(1.f, EK.Z)), Ss = bKitGS ? Sl : FMath::Clamp(Sl, 0.2f, 3.f) * FMath::Min(1.f, 40.f / (2.f * Spess * Sl));   /* il kit rovinato non va schiacciato: i rigonfiamenti sono nello spessore */
+			const float Sl = (Tile + 10.f) / (2.f * Lungo), Sz = 420.f / (2.f * FMath::Max(1.f, EK.Z)), Ss = bKitGS && !bMzModuli ? Sl : FMath::Clamp(Sl, 0.2f, 3.f) * FMath::Min(1.f, 40.f / (2.f * Spess * Sl));   /* il kit rovinato non va schiacciato: i rigonfiamenti sono nello spessore */
 			const FVector ScK = bLungoY ? FVector(Ss, Sl, Sz) : FVector(Sl, Ss, Sz);
 			RK = FTransform(FQuat::Identity, FVector(-CtK.X, -CtK.Y, -BK.Min.Z)) * FTransform(FQuat::Identity, FVector::ZeroVector, ScK) * FTransform(FRotator(0, (bLungoY ? 90.f : 0.f) + GKitFabYaw, 0).Quaternion()); }
 		else { const FVector ScK(Tile / (2.f * FMath::Max(1.f, EK.X)), Tile / (2.f * FMath::Max(1.f, EK.Y)), 1.f);
@@ -818,17 +960,21 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 	UStaticMesh* BraceFloor = Env(TEXT("Brace_Pavimento"));   // (13 nov) dichiarata prima di Inst, che la usa
 	auto Inst = [&](UStaticMesh* M, const FTransform& T) {
 		if (!M) return; const bool bMuroK = (M == KWall), bPavK = (M == KFloor);
-		static TArray<UStaticMesh*> MzCripta; if (MzCripta.Num() == 0) for (const TCHAR* Nc : { TEXT("SM_Crypt_Wall_Decorative_A"), TEXT("SM_Crypt_Wall_Decorative_B"), TEXT("SM_Crypt_Wall_Decorative_C"), TEXT("SM_Crypt_Wall_Decorative_D") }) if (UStaticMesh* Mc = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/MedievalDungeon/Meshes/Architecture/Crypt/%s.%s"), Nc, Nc), nullptr, LOAD_NoWarn | LOAD_Quiet)) { Mc->AddToRoot(); MzCripta.Add(Mc); }
-		if (bMuroK && bKitFab && !bKitGS && F <= 10 && MzCripta.Num() && FMath::FRand() < 0.5f) M = MzCripta[FMath::RandRange(0, MzCripta.Num() - 1)];   /* (22 nov) Cripte: meta dei muri sono quelli decorati della serie Crypt (prima un solo muro liscio ripetuto) */
+		static TArray<UStaticMesh*> MzCripta; static bool bMzCryptCercata = false;
+		if (bMuroK && bKitFab && !bMzModuli && !bKitGS && F <= 10 && !bMzCryptCercata) {
+			bMzCryptCercata = true;
+			for (const TCHAR* Nc : { TEXT("SM_Crypt_Wall_Decorative_A"), TEXT("SM_Crypt_Wall_Decorative_B"), TEXT("SM_Crypt_Wall_Decorative_C"), TEXT("SM_Crypt_Wall_Decorative_D") }) if (UStaticMesh* Mc = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/MedievalDungeon/Meshes/Architecture/Crypt/%s.%s"), Nc, Nc), nullptr, LOAD_NoWarn | LOAD_Quiet)) { Mc->AddToRoot(); MzCripta.Add(Mc); }
+		}
+		if (bMuroK && bKitFab && !bMzModuli && !bKitGS && F <= 10 && MzCripta.Num() && FMath::FRand() < 0.5f) M = MzCripta[FMath::RandRange(0, MzCripta.Num() - 1)];   /* (22 nov) Cripte: meta dei muri sono quelli decorati della serie Crypt (prima un solo muro liscio ripetuto) */
 		if (bKitGS && bMuroK && MuriGS.Num()) M = MuriGS[FMath::RandRange(0, MuriGS.Num() - 1)]; else if (bKitGS && bPavK && PaviGS.Num()) M = PaviGS[FMath::RandRange(0, PaviGS.Num() - 1)];   /* varianti del kit rovinato */
 		const bool bMuroVar = MzCripta.Contains(M); if (bMuroVar) { UHierarchicalInstancedStaticMeshComponent*& Cv = KitISM.FindOrAdd(M); if (!Cv) { Cv = NewObject<UHierarchicalInstancedStaticMeshComponent>(KitActor); Cv->SetMobility(EComponentMobility::Movable); Cv->SetStaticMesh(M); Cv->SetCullDistances(0, 9000); Cv->SetCollisionEnabled(ECollisionEnabled::NoCollision); Cv->SetupAttachment(KitRoot); Cv->RegisterComponent(); } Cv->AddInstance(Adatta(M, true) * T); return; }
 		UHierarchicalInstancedStaticMeshComponent*& C = KitISM.FindOrAdd(M);
 		if (!C) { C = NewObject<UHierarchicalInstancedStaticMeshComponent>(KitActor); C->SetMobility(EComponentMobility::Movable); C->SetStaticMesh(M); C->SetCullDistances(0, 9000);   // (14 nov) 90 m: oltre la nebbia del piano non si vede comunque. costruito tutto, ma oltre ~140 m non si disegna
 			 C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetupAttachment(KitRoot); C->RegisterComponent();
-			 if (bMuroK && (!bKitFab || bKitGS)) { extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta); UMaterialInterface* Tm = GolaCieloAperto(F) ? GcmPBR(KitActor, TEXT("rock_wall_10"), 520.f, (F >= 11 && F <= 20) ? FLinearColor(0.55f, 0.62f, 0.5f) : (F <= 30) ? FLinearColor(0.42f, 0.48f, 0.46f) : FLinearColor(0.75f, 0.75f, 0.7f)) : nullptr;   /* (14 nov) piani aperti: pareti di roccia, non muri di mattoni */
+			 if (bMuroK && !bMzModuli && (!bKitFab || bKitGS)) { extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta); UMaterialInterface* Tm = GolaCieloAperto(F) ? GcmPBR(KitActor, TEXT("rock_wall_10"), 520.f, (F >= 11 && F <= 20) ? FLinearColor(0.55f, 0.62f, 0.5f) : (F <= 30) ? FLinearColor(0.42f, 0.48f, 0.46f) : FLinearColor(0.75f, 0.75f, 0.7f)) : nullptr;   /* (14 nov) piani aperti: pareti di roccia, non muri di mattoni */
 			   if (!Tm) Tm = TexMatFor(KitActor, Wall, FVector(4, 1, 4), 20 + FMath::Clamp((F - 1) / 10, 0, 9)); if (Tm) for (int32 i = 0; i < C->GetNumMaterials(); i++) C->SetMaterial(i, Tm); }
 			 if (M == SoffittoGS) if (UMaterialInterface* Ts = TexMatFor(KitActor, Wall * 0.6f, FVector(4, 1, 4), 20 + FMath::Clamp((F - 1) / 10, 0, 9))) for (int32 i = 0; i < C->GetNumMaterials(); i++) C->SetMaterial(i, Ts);   /* soffitto grezzo: roccia del bioma */
-			 if (bPavK && bKitGS) { extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta);
+			 if (bPavK && !bMzModuli && bKitGS) { extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta);
 				 static const TCHAR* SuoloB[10] = { TEXT("monastery_stone_floor"), TEXT("forest_floor"), TEXT("muddy_tracks"), TEXT("dry_ground_rocks"), TEXT("rocks_ground_05"), TEXT("stony_dirt_path"), TEXT("burned_ground_01"), TEXT("dirt_floor"), TEXT("rocks_ground_05"), TEXT("burned_ground_01") };   /* (14 nov) il suolo del bioma, non il ciottolato della piazza */
 				 const FLinearColor TintaS = FMath::Lerp(FLinearColor::White, Floor * 2.2f, 0.35f);
 				 UMaterialInterface* Tp = GcmPBR(KitActor, SuoloB[FMath::Clamp((F - 1) / 10, 0, 9)], 300.f, TintaS); if (!Tp) Tp = TexMatFor(KitActor, Floor, FVector(4, 4, 0.2f));
@@ -865,6 +1011,29 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 		  for (int32 dy = -1; dy <= 1; dy++) for (int32 dx = -1; dx <= 1; dx++) { const FIntPoint Nn(P.X + dx, P.Y + dy); if (Nn.X < 0 || Nn.Y < 0 || Nn.X >= MapN || Nn.Y >= MapN || !Walk(Nn) || MzD[Nn.Y * MapN + Nn.X] != 0) continue; MzD[Nn.Y * MapN + Nn.X] = (uint8)FMath::Min(250, (int32)Dv + 1); MzQ.Add(Nn); } }
 	  GolaRilievoDistanze(MzD, MapN, Tile); }
 	TArray<FVector> CentriPav;   /* caselle del pavimento continuo (kit rovinato) */
+	UStaticMesh* MzPil = nullptr;
+	FVector MzScalaPil(1.0), MzBasePil = FVector::ZeroVector;
+	if (bKitFab && !bKitGS && F <= 10) {
+		MzPil = bMzModuli ? MzPezzoBioma(6) : LoadObject<UStaticMesh>(nullptr, TEXT("/Game/MedievalDungeon/Meshes/Architecture/Crypt/SM_Crypt_Pillar.SM_Crypt_Pillar"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (MzPil) {
+			const FBox MzB = MzPil->GetBoundingBox();
+			const FVector MzDim = MzB.GetSize();
+			const double MzAltezza = 425.0 / FMath::Max(1.0, MzDim.Z);
+			const double MzLato = FMath::Min(MzAltezza, 80.0 / FMath::Max3(1.0, MzDim.X, MzDim.Y));
+			MzScalaPil = FVector(MzLato, MzLato, MzAltezza);
+			MzBasePil = FVector(MzB.GetCenter().X, MzB.GetCenter().Y, MzB.Min.Z) * MzScalaPil;
+		}
+	}
+	UStaticMesh* MzLume = bMzModuli ? GolaNuovoModello(TEXT("Natura"), *FString::Printf(TEXT("N%02d_luce_A"), MzIndiceKit)) : nullptr;
+	UStaticMesh* MzTorcia = MzLume ? nullptr : Env(TEXT("Torcia_Muro"));
+	FVector MzPiedeLume = FVector::ZeroVector;
+	double MzScalaLume = 1.0;
+	if (MzLume) {
+		const FBox MzB = MzLume->GetBoundingBox();
+		const FVector MzDim = MzB.GetSize();
+		MzScalaLume = FMath::Min(210.0 / FMath::Max(1.0, MzDim.Z), 70.0 / FMath::Max3(1.0, MzDim.X, MzDim.Y));
+		MzPiedeLume = FVector(MzB.GetCenter().X, MzB.GetCenter().Y, MzB.Min.Z) * MzScalaLume;
+	}
 	TArray<FVector> CentriTutti;   /* (15 nov) tutte le caselle calpestabili: servono alle Cripte (alberi di sale, salamoia, colonna di sale) */
 	for (int y = 0; y < MapN; y++) for (int x = 0; x < MapN; x++) {
 		if (!Walk(FIntPoint(x, y))) continue;
@@ -873,11 +1042,11 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 		if (bKitGS) CentriPav.Add(C); CentriTutti.Add(C); if (bKitGS && FM == KFloor) {} else Inst(FM, FTransform(FRotator(0, 90.f * FMath::RandRange(0, 3), 0), C, FVector(1)));
 		if (bKitGS && SoffittoGS && !GolaCieloAperto(F) && GolaRilievoAmpiezza() <= 0.f) Inst(SoffittoGS, FTransform(FRotator(0, 90.f * FMath::RandRange(0, 3), 0), C + FVector(0, 0, 465.f), FVector(Tile / 400.f + 0.03f, Tile / 400.f + 0.03f, 1.f)));   /* (14 nov) soffitto irregolare al posto della lastra piatta */
 		if (!bKit) continue;
-		if (bKitFab && !bKitGS && F <= 10) {   /* (22 nov) Cripte: un pilastro della serie Crypt in ogni angolo interno, dove due muri si incontrano */
-			static UStaticMesh* MzPil = nullptr; static float MzPilS = 1.f, MzPilZ = 0.f; if (!MzPil) { MzPil = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/MedievalDungeon/Meshes/Architecture/Crypt/SM_Crypt_Pillar.SM_Crypt_Pillar"), nullptr, LOAD_NoWarn | LOAD_Quiet); if (MzPil) { MzPil->AddToRoot(); const FBox Bp = MzPil->GetBoundingBox(); MzPilS = 440.f / FMath::Max(1.f, (float)Bp.GetSize().Z); MzPilZ = -Bp.Min.Z * MzPilS; } }
-			if (MzPil) for (int32 sx = -1; sx <= 1; sx += 2) for (int32 sy = -1; sy <= 1; sy += 2) if (!Walk(FIntPoint(x + sx, y)) && !Walk(FIntPoint(x, y + sy))) {
+		if (MzPil) {
+			for (int32 sx = -1; sx <= 1; sx += 2) for (int32 sy = -1; sy <= 1; sy += 2) if (!Walk(FIntPoint(x + sx, y)) && !Walk(FIntPoint(x, y + sy))) {
 				UHierarchicalInstancedStaticMeshComponent*& Cp = KitISM.FindOrAdd(MzPil); if (!Cp) { Cp = NewObject<UHierarchicalInstancedStaticMeshComponent>(KitActor); Cp->SetMobility(EComponentMobility::Movable); Cp->SetStaticMesh(MzPil); Cp->SetCullDistances(0, 9000); Cp->SetCollisionEnabled(ECollisionEnabled::NoCollision); Cp->SetupAttachment(KitRoot); Cp->RegisterComponent(); }
-				Cp->AddInstance(FTransform(FRotator(0, 90.f * FMath::RandRange(0, 3), 0), C + FVector(sx * Tile * 0.5f, sy * Tile * 0.5f, MzPilZ), FVector(MzPilS))); } }
+				const FRotator MzAngolo(0, 90.f * ((x + y) % 4), 0);
+				Cp->AddInstance(FTransform(MzAngolo, C + FVector(sx * Tile * 0.5f, sy * Tile * 0.5f, 0) - MzAngolo.RotateVector(MzBasePil), MzScalaPil)); } }
 		// un muro su ogni lato che confina con roccia piena, rivolto verso il corridoio
 		const FIntPoint D4[4] = { {1,0}, {-1,0}, {0,1}, {0,-1} };
 		for (const FIntPoint& D : D4) if (!Walk(FIntPoint(x + D.X, y + D.Y))) {
@@ -889,7 +1058,18 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 				const float ScMs = FMath::FRandRange(0.8f, 1.35f) * Tile / (2.f * FMath::Max3(1.f, (float)Em.X, (float)Em.Y)); const FRotator RotMs(0, FMath::FRandRange(0.f, 360.f), 0);
 				const FVector OffMs = RotMs.RotateVector(FVector(Bm.GetCenter().X, Bm.GetCenter().Y, Bm.Min.Z) * ScMs);
 				Inst(Ms, FTransform(RotMs, C + FVector(D.X, D.Y, 0) * (Tile * 0.5f - 20.f) - FVector(OffMs.X, OffMs.Y, OffMs.Z + 15.f), FVector(ScMs))); }
-			if (FMath::FRand() < 0.09f) if (UStaticMesh* T = Env(TEXT("Torcia_Muro"))) { Inst(T, FTransform(FRotator(0, Yaw, 0), C + FVector(D.X, D.Y, 0) * (Tile * 0.5f - 15.f) + FVector(0, 0, 0), FVector(1))); Torce.Add(C + FVector(D.X, D.Y, 0) * (Tile * 0.5f - 60.f) + FVector(0, 0, 230)); }
+			if (FMath::FRand() < 0.09f && (MzLume || MzTorcia)) {
+				const FVector MzVerso(D.X, D.Y, 0);
+				const FRotator MzGiro(0, Yaw, 0);
+				if (MzLume) {
+					const FVector MzPosto = C + MzVerso * (Tile * 0.5f - 35.f);
+					Inst(MzLume, FTransform(MzGiro, MzPosto - MzGiro.RotateVector(MzPiedeLume), FVector(MzScalaLume)));
+					Torce.Add(MzPosto - MzVerso * 30.f + FVector(0, 0, MzLume->GetBoundingBox().GetSize().Z * MzScalaLume * 0.88));
+				} else {
+					Inst(MzTorcia, FTransform(MzGiro, C + MzVerso * (Tile * 0.5f - 15.f), FVector(1)));
+					Torce.Add(C + MzVerso * (Tile * 0.5f - 60.f) + FVector(0, 0, 230));
+				}
+			}
 		}
 	}
 { extern void GolaSezioniArredaBosco(UWorld*, TArray<AActor*>&, int32); GolaSezioniArredaBosco(GetWorld(), FloorActors, F); } { extern void GolaSezioniArredaLago(UWorld*, TArray<AActor*>&, int32); GolaSezioniArredaLago(GetWorld(), FloorActors, F); } { extern void GolaSezioniArredaCaldera(UWorld*, TArray<AActor*>&, int32); GolaSezioniArredaCaldera(GetWorld(), FloorActors, F); } { extern void GolaSezioniArredaMare(UWorld*, TArray<AActor*>&, int32); GolaSezioniArredaMare(GetWorld(), FloorActors, F); } { extern void GolaSezioniArredaPietra(UWorld*, TArray<AActor*>&, int32); GolaSezioniArredaPietra(GetWorld(), FloorActors, F); }   /* (22 nov) felci, radici e alberi a testa in giu dalle piante del bosco */
@@ -906,7 +1086,8 @@ if (!bKitGS && F >= 1 && F <= 10 && CentriTutti.Num()) { { extern void GolaSezio
 	if (bKitGS && CentriPav.Num()) { extern void GolaPavimentoContinuo(UWorld* W, TArray<AActor*>& FloorActors, const TArray<FVector>& Centri, float Tile, UMaterialInterface* Mat, int32 Seme, UMaterialInterface* MatSoffitto);
 		extern UMaterialInterface* GcmPBR(UObject* Outer, const TCHAR* Id, float Scala, FLinearColor Tinta);
 		static const TCHAR* SuoloP[10] = { TEXT("monastery_stone_floor"), TEXT("forest_floor"), TEXT("muddy_tracks"), TEXT("dry_ground_rocks"), TEXT("dirt_floor"), TEXT("stony_dirt_path"), TEXT("burned_ground_01"), TEXT("dirt_floor"), TEXT("muddy_tracks"), TEXT("burned_ground_01") };
-		UMaterialInterface* MzPav = GcmPBR(this, SuoloP[FMath::Clamp((F - 1) / 10, 0, 9)], (F >= 41 && F <= 50) || (F >= 81 && F <= 90) ? 520.f : 300.f, (F >= 11 && F <= 20) ? FLinearColor(0.62f, 0.66f, 0.54f) : (F >= 21 && F <= 30) ? FLinearColor(0.5f, 0.52f, 0.48f) : (F >= 41 && F <= 50) ? FLinearColor(0.85f, 0.78f, 0.64f) : (F >= 81 && F <= 90) ? FLinearColor(0.55f, 0.3f, 0.3f) : FMath::Lerp(FLinearColor::White, Floor * 2.2f, 0.35f));   /* Bosco: suolo verde muschio */ UE_LOG(LogTemp, Warning, TEXT("[Gola] materiale del pavimento: %s (%s)"), MzPav ? *MzPav->GetName() : TEXT("NESSUNO: riserva"), SuoloP[FMath::Clamp((F - 1) / 10, 0, 9)]); if (!MzPav) MzPav = TexMatFor(this, Floor, FVector(4, 4, 0.2f));
+		UMaterialInterface* MzPav = GcmPBR(this, SuoloP[FMath::Clamp((F - 1) / 10, 0, 9)], (F >= 41 && F <= 50) || (F >= 81 && F <= 90) ? 520.f : 300.f, (F >= 11 && F <= 20) ? FLinearColor(0.62f, 0.66f, 0.54f) : (F >= 21 && F <= 30) ? FLinearColor(0.5f, 0.52f, 0.48f) : (F >= 41 && F <= 50) ? FLinearColor(0.85f, 0.78f, 0.64f) : (F >= 81 && F <= 90) ? FLinearColor(0.55f, 0.3f, 0.3f) : FMath::Lerp(FLinearColor::White, Floor * 2.2f, 0.35f));   /* Bosco: suolo verde muschio */ UE_LOG(LogTemp, Warning, TEXT("[Gola] materiale del pavimento: %s (%s)"), MzPav ? *MzPav->GetName() : TEXT("NESSUNO: riserva"), SuoloP[FMath::Clamp((F - 1) / 10, 0, 9)]); if (bMzModuli && MzSuolo->GetMaterial(0)) MzPav = MzSuolo->GetMaterial(0);
+		if (!MzPav) MzPav = TexMatFor(this, Floor, FVector(4, 4, 0.2f));
 		UMaterialInterface* MzSoff = (GolaRilievoAmpiezza() > 0.f && !GolaCieloAperto(F)) ? TexMatFor(this, Wall * 0.6f, FVector(4, 1, 4), 20 + FMath::Clamp((F - 1) / 10, 0, 9)) : nullptr;
 		GolaPavimentoContinuo(GetWorld(), FloorActors, CentriPav, Tile, MzPav, F * 37, MzSoff);
 		{ extern void GolaVegetazionePiano(UWorld* W, TArray<AActor*>& FloorActors, const TArray<FVector>& Centri, float Tile, int32 F, float MezzoLato, const TArray<FBox2D>& Affacci);
@@ -1061,6 +1242,14 @@ if (!bKitGS && F >= 1 && F <= 10 && CentriTutti.Num()) { { extern void GolaSezio
 		AActor* D = Prop(CubeMesh, TileToWorld(T, 230.f), FVector(Tile / 100.f, Tile / 100.f, 4.6f), FLinearColor(0.16f, 0.12f, 0.1f)); D->Tags.Add("porta_tana");
 		Interactables.Add({D, TEXT("lair_door"), TEXT("Porta della Tana — serve la Chiave del Piano")}); }
 	AActor* Up = Prop(CubeMesh, TileToWorld(StairsUp, 30), FVector(1.6f, 1.6f, 0.6f), FLinearColor(0.7f,0.7f,0.75f));
+	extern bool GolaRivestiOggettoCripte(AActor*, const TCHAR*, double, FVector, double);
+	bool bArcoCenere = false;
+	if (F == 1 || F == 5 || F == 10) {
+		const FVector VersoMuro(IngressoDir.X, IngressoDir.Y, 0);
+		bArcoCenere = GolaRivestiOggettoCripte(Up, TEXT("Ritorno"), 240.0,
+			VersoMuro * (Tile * 0.5f - 44.f) - FVector(0, 0, 30),
+			FMath::RadiansToDegrees(FMath::Atan2((float)IngressoDir.X, -(float)IngressoDir.Y)));
+	}
 	// porte del piano modellate in Blender: l'arco con le scale che scendono (uscita) e l'arco con la porta (ingresso),
 	// addossati a un muro della loro casella come i pezzi del kit (stessa rotazione, quindi gola.KitYaw corregge anche loro)
 	{ auto Arch = [&](const FIntPoint& ArT, const TCHAR* ArN, AActor* ArMarker, FIntPoint ArD) {
@@ -1074,34 +1263,55 @@ if (!bKitGS && F >= 1 && F <= 10 && CentriTutti.Num()) { { extern void GolaSezio
 			if (Lf) { Lf->SetActorRotation(FRotator(0.f, ArYaw, 0.f)); ExitLeaf = Lf; ExitLeaf0 = Lf->GetActorLocation(); } }
 		if (UStaticMeshComponent* ArC = ArMarker->FindComponentByClass<UStaticMeshComponent>()) ArC->SetVisibility(false);
 	  };
-	  if (F % 5 == 0 || F == 1) Arch(StairsUp, TEXT("Porta_Ingresso"), Up, IngressoDir);   // la Pietra del Ritorno sta nel suo arco; negli altri piani all'arrivo non c'è porta: si torna su solo con la corda di risalita
+	  if (!bArcoCenere && (F % 5 == 0 || F == 1)) Arch(StairsUp, TEXT("Porta_Ingresso"), Up, IngressoDir);   // la Pietra del Ritorno sta nel suo arco; negli altri piani all'arrivo non c'è porta: si torna su solo con la corda di risalita
 	  if (!bScendiCorda) for (const FInteractable& ArI : Interactables) if (ArI.Kind == TEXT("stairs_down") && ArI.Actor && FVector::Dist2D(ArI.Actor->GetActorLocation(), TileToWorld(StairsDown)) < 50.f) { Arch(StairsDown, TEXT("Scale_Uscita"), ArI.Actor, NicchiaDir); break; }
 	} if (F % 5 == 0 || F == 1) Interactables.Add({Up, TEXT("return"), TEXT("Pietra del Ritorno — Torna a Soglia")});
 	else if (Up) { if (UStaticMeshComponent* UpC = Up->FindComponentByClass<UStaticMeshComponent>()) { UpC->SetVisibility(false); UpC->SetCollisionEnabled(ECollisionEnabled::NoCollision); } }
 	/* (18 dic, unione Eidolon) Pietra del Ritorno: se è ancora il cubo, il segnale d'uscita verso la superficie del GPT di Simone; il cubo resta invisibile per l'interazione */
-	if ((F % 5 == 0 || F == 1) && Up) if (UStaticMeshComponent* EidUc = Up->FindComponentByClass<UStaticMeshComponent>()) if (EidUc->IsVisible() && EidUc->GetStaticMesh() == CubeMesh)
+	if (!bArcoCenere && (F % 5 == 0 || F == 1) && Up) if (UStaticMeshComponent* EidUc = Up->FindComponentByClass<UStaticMeshComponent>()) if (EidUc->IsVisible() && EidUc->GetStaticMesh() == CubeMesh)
 		if (UStaticMesh* EidMk = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Eidolon/Modelli/SM_Abyss001_SurfaceExitMarker/SM_Abyss001_SurfaceExitMarker.SM_Abyss001_SurfaceExitMarker"), nullptr, LOAD_NoWarn | LOAD_Quiet)) {
 			EidUc->SetVisibility(false); if (AActor* EidA = Prop(EidMk, TileToWorld(StairsUp, 0), FVector(1.f), FLinearColor(1, 1, 1, 0), true)) { EidA->SetActorRotation(FRotator(0.f, FMath::RadiansToDegrees(FMath::Atan2((float)IngressoDir.Y, (float)IngressoDir.X)) + 180.f, 0.f)); EidA->Tags.Add("eidolon"); UE_LOG(LogTemp, Warning, TEXT("[EIDOLON] segnale d'uscita alla Pietra del Ritorno: X=%.0f Y=%.0f"), EidA->GetActorLocation().X, EidA->GetActorLocation().Y); } }
 	// bivacco ogni 5 piani
 	// ACCAMPAMENTO (area 1): tenda e cassa di rifornimenti; PUNTI DI RACCOLTA in ogni area (erbe, minerali, ossa), una volta per piano
+	FIntPoint CasellaFuoco = StairsUp + FIntPoint(2, 0);
 	{ auto Vicino = [&](FIntPoint Q) { for (int32 Rr = 0; Rr <= 4; Rr++) for (int32 dy = -Rr; dy <= Rr; dy++) for (int32 dx = -Rr; dx <= Rr; dx++) { const FIntPoint Z = Q + FIntPoint(dx, dy); if (Walk(Z) && Z != StairsUp && Z != StairsUp - IngressoDir) return Z; } return Q; };
+	  if (F == 5 || F == 10) CasellaFuoco = Vicino(CasellaFuoco);
 	  Prop(CubeMesh, TileToWorld(Vicino(StairsUp + FIntPoint(-3, 2)), 110), FVector(3.f, 2.2f, 2.2f), FLinearColor(0.55f, 0.48f, 0.35f));
-	  AActor* Cassa = Prop(CubeMesh, TileToWorld(Vicino(StairsUp + FIntPoint(-2, -2)), 40), FVector(1.f, 0.7f, 0.7f), FLinearColor(0.45f, 0.32f, 0.16f)); if (Cassa) Interactables.Add({Cassa, TEXT("rifornimenti"), TEXT("Cassa di rifornimenti della Gilda")});
+	  AActor* Cassa = Prop(CubeMesh, TileToWorld(Vicino(StairsUp + FIntPoint(-2, -2)), 40), FVector(1.f, 0.7f, 0.7f), FLinearColor(0.45f, 0.32f, 0.16f));
+	  if (F <= 10) GolaRivestiOggettoCripte(Cassa, TEXT("Cassone_Base"), 100.0, FVector(0, 0, -40), 0.0);
+	  if (Cassa) Interactables.Add({Cassa, TEXT("rifornimenti"), TEXT("Cassa di rifornimenti della Gilda")});
 	  static const TCHAR* Tipi[3] = { TEXT("erbe"), TEXT("minerale"), TEXT("ossa") }; static const TCHAR* Lab[3] = { TEXT("Erbe della Gola — Raccogli"), TEXT("Vena di minerale — Scava"), TEXT("Ossa antiche — Raccogli") };
 	  static const FLinearColor Cl[3] = { FLinearColor(0.3f, 0.7f, 0.3f), FLinearColor(0.5f, 0.55f, 0.65f), FLinearColor(0.85f, 0.82f, 0.72f) };
 	  for (int32 z = 1; z < ZoneRects.Num(); z++) for (int32 k = 0; k < FMath::RandRange(2, 3); k++) { const FIntRect& ZR = ZoneRects[z]; FIntPoint T(FMath::RandRange(ZR.Min.X, ZR.Max.X - 1), FMath::RandRange(ZR.Min.Y, ZR.Max.Y - 1));
 		for (int32 t = 0; t < 30 && !Walk(T); t++) T = FIntPoint(FMath::RandRange(ZR.Min.X, ZR.Max.X - 1), FMath::RandRange(ZR.Min.Y, ZR.Max.Y - 1)); if (!Walk(T)) continue;
 		const int32 Ty = FMath::RandRange(0, 2); AActor* Rc = Prop(Ty == 1 ? CubeMesh : CylMesh, TileToWorld(T, 30), Ty == 1 ? FVector(0.8f, 0.8f, 0.6f) : FVector(0.6f, 0.6f, 0.4f), Cl[Ty], false);
 		if (Rc) Interactables.Add({Rc, FString::Printf(TEXT("raccolta:%s"), Tipi[Ty]), Lab[Ty]}); } }
-	if (F % 5 == 0) { UStaticMesh* FalM = Env(TEXT("Falo_Bivacco")); AActor* Fire = FalM ? Prop(FalM, TileToWorld(StairsUp + FIntPoint(2, 0), 0), FVector(1.f), FLinearColor(1, 1, 1, 0), false) : Prop(CylMesh, TileToWorld(StairsUp + FIntPoint(2, 0), 10), FVector(1.2f, 1.2f, 0.25f), FLinearColor(1.f,0.5f,0.1f)); GolaFiammeFalo(Fire); Interactables.Add({Fire, TEXT("fire"), TEXT("Fuoco del bivacco — Riposa")}); APointLight* L = GetWorld()->SpawnActor<APointLight>(TileToWorld(StairsUp + FIntPoint(2,0), 150), FRotator::ZeroRotator); L->PointLightComponent->SetIntensity(5000); L->PointLightComponent->SetLightColor(FLinearColor(1.f,0.6f,0.25f)); FloorActors.Add(L); }
+	if (F % 5 == 0) {
+		UStaticMesh* FalM = Env(TEXT("Falo_Bivacco"));
+		AActor* Fire = FalM ? Prop(FalM, TileToWorld(CasellaFuoco, 0), FVector(1.f), FLinearColor(1, 1, 1, 0), false)
+			: Prop(CylMesh, TileToWorld(CasellaFuoco, 10), FVector(1.2f, 1.2f, 0.25f), FLinearColor(1.f,0.5f,0.1f));
+		if (F > 10 || !GolaRivestiOggettoCripte(Fire, TEXT("Bivacco"), 210.0, FVector(0, 0, FalM ? 0 : -10), 0.0))
+			GolaFiammeFalo(Fire);
+		Interactables.Add({Fire, TEXT("fire"), TEXT("Fuoco del bivacco — Riposa")});
+		if (APointLight* L = GetWorld()->SpawnActor<APointLight>(TileToWorld(CasellaFuoco, 150), FRotator::ZeroRotator)) {
+			L->PointLightComponent->SetIntensity(5000);
+			L->PointLightComponent->SetLightColor(FLinearColor(1.f,0.6f,0.25f));
+			FloorActors.Add(L);
+		}
+	}
 	// fonte benedetta ogni 3 piani (non nella Caldera: lì l'acqua è ghiaccio)
 	// PAGINE DEL DIARIO: frammenti di lore lasciati da un Discensore; si trovano in ordine, scendendo
 	{ int32 Next = 0; while (Next < LorePageCount() && Flags.Contains(FString::Printf(TEXT("pagina_%d"), Next))) Next++;
 	  if (bLoreOn && Next < LorePageCount() && F >= 1 + Next * 3 && (FMath::FRand() < 0.6f || FParse::Param(FCommandLine::Get(), TEXT("collaudo")))) { const FIntPoint T = RandomWalkable();
-		AActor* Pg = Prop(CubeMesh, TileToWorld(T, 25), FVector(0.25f, 0.18f, 0.03f), FLinearColor(0.85f, 0.78f, 0.6f), false); Pg->SetActorRotation(FRotator(0, FMath::FRandRange(0.f, 360.f), 0));
+		UStaticMesh* MzFoglio = GolaNuovoModello(TEXT("Diario"), *FString::Printf(TEXT("P%02d_A"), Next + 1));
+		AActor* Pg = MzFoglio ? Prop(MzFoglio, TileToWorld(T, 5), FVector(1), FLinearColor(1,1,1,0), false) : nullptr;
+		if (!Pg) Pg = Prop(CubeMesh, TileToWorld(T, 25), FVector(0.25f, 0.18f, 0.03f), FLinearColor(0.85f, 0.78f, 0.6f), false);
+		Pg->SetActorRotation(FRotator(0, FMath::FRandRange(0.f, 360.f), 0));
 		Interactables.Add({Pg, FString::Printf(TEXT("pagina:%d"), Next), TEXT("Pagina strappata — Leggi")});
 		APointLight* L = GetWorld()->SpawnActor<APointLight>(TileToWorld(T, 90), FRotator::ZeroRotator); L->PointLightComponent->SetIntensity(900); L->PointLightComponent->SetLightColor(FLinearColor(1.f, 0.85f, 0.55f)); L->PointLightComponent->SetAttenuationRadius(380.f); FloorActors.Add(L); } }
-	if (F % 3 == 0 && !(F >= 31 && F <= 40)) { FIntPoint T = RandomWalkable(); UStaticMesh* FM = GolaMesh(TEXT("Fonte_Benedetta")); AActor* Fonte = Prop(FM ? FM : CylMesh, TileToWorld(T, FM ? 0 : 20), FM ? FVector(1.f) : FVector(1.4f, 1.4f, 0.4f), FLinearColor(0.5f,0.8f,1.f)); Interactables.Add({Fonte, TEXT("fonte"), TEXT("Fonte benedetta — Bevi e riempi le fiasche")}); APointLight* L = GetWorld()->SpawnActor<APointLight>(TileToWorld(T, 120), FRotator::ZeroRotator); L->PointLightComponent->SetIntensity(1800); L->PointLightComponent->SetLightColor(FLinearColor(0.5f,0.8f,1.f)); FloorActors.Add(L); }
+	if (F % 3 == 0 && !(F >= 31 && F <= 40)) { FIntPoint T = RandomWalkable(); UStaticMesh* FM = GolaMesh(TEXT("Fonte_Benedetta")); AActor* Fonte = Prop(FM ? FM : CylMesh, TileToWorld(T, FM ? 0 : 20), FM ? FVector(1.f) : FVector(1.4f, 1.4f, 0.4f), FLinearColor(0.5f,0.8f,1.f));
+		if (F <= 10) GolaRivestiOggettoCripte(Fonte, TEXT("Fonte"), 140.0, FVector(0, 0, FM ? 0 : -20), 0.0);
+		Interactables.Add({Fonte, TEXT("fonte"), TEXT("Fonte benedetta — Bevi e riempi le fiasche")}); APointLight* L = GetWorld()->SpawnActor<APointLight>(TileToWorld(T, 120), FRotator::ZeroRotator); L->PointLightComponent->SetIntensity(1800); L->PointLightComponent->SetLightColor(FLinearColor(0.5f,0.8f,1.f)); FloorActors.Add(L); }
 	// torches
 	for (int i = 0; i < 10; i++) { APointLight* L = GetWorld()->SpawnActor<APointLight>(TileToWorld(RandomWalkable(), 260), FRotator::ZeroRotator); L->PointLightComponent->SetIntensity(2500 * (1.f - Grey)); L->PointLightComponent->SetLightColor(F <= 10 ? FLinearColor(1.f,0.7f,0.4f) : F <= 20 ? FLinearColor(0.5f,1.f,0.6f) : FLinearColor(0.4f,0.6f,1.f)); L->PointLightComponent->AttenuationRadius = 1400; FloorActors.Add(L); }
 	// debris props (grabbable)
@@ -1142,6 +1352,38 @@ GolaStanzeArreda(this, F, Wall);   /* (13 nov) forzieri, bracieri, altari e stat
 		if (UNavigationSystemV1* NS = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld())) { NS->OnNavigationBoundsUpdated(NB); if (!NS->GetDefaultNavDataInstance(FNavigationSystem::DontCreate)) { ANavigationData* ND = NS->GetDefaultNavDataInstance(FNavigationSystem::Create); UE_LOG(LogTemp, Warning, TEXT("[NAV] navmesh creato a runtime: %s"), ND ? *ND->GetName() : TEXT("FALLITO")); } } }
 }
 
+// Il segnaposto continua a gestire collisioni e interazione. La mesh figlia
+// segue la rotazione dei raccoglibili senza ereditare la scala del segnaposto.
+bool GolaRivestiOggettoCripte(AActor* Bersaglio, const TCHAR* Nome, double Larghezza, FVector Offset, double Yaw) {
+	if (!Bersaglio) return false;
+	UStaticMeshComponent* Segno = Cast<UStaticMeshComponent>(Bersaglio->GetRootComponent());
+	if (!Segno || !Segno->IsVisible()) return false;
+	extern UStaticMesh* GolaNuovoModello(const TCHAR* Gruppo, const TCHAR* NomeModello);
+	UStaticMesh* Modello = GolaNuovoModello(TEXT("Oggetti"), Nome);
+	if (!Modello) return false;
+	const FBox B = Modello->GetBoundingBox();
+	const double Lato = FMath::Max(B.GetSize().X, B.GetSize().Y);
+	if (Lato <= 0.01 || Segno->GetComponentScale().GetAbs().GetMin() <= 0.0001) return false;
+	const double Scala = Larghezza / Lato;
+	const FRotator Rot(0, Yaw, 0);
+	FVector Piede(B.GetCenter().X, B.GetCenter().Y, B.Min.Z);
+	// Il bivacco è asimmetrico, la luce e il punto di riposo restano sul fuoco.
+	if (FCString::Strcmp(Nome, TEXT("Bivacco")) == 0) Piede.X = Piede.Y = 0.0;
+	UStaticMeshComponent* Aspetto = NewObject<UStaticMeshComponent>(Bersaglio);
+	Aspetto->SetupAttachment(Segno);
+	Aspetto->SetAbsolute(false, false, true);
+	Aspetto->SetRelativeScale3D(FVector(Scala));
+	Aspetto->SetRelativeRotation(Rot);
+	Aspetto->SetRelativeLocation((Offset - Rot.RotateVector(Piede * Scala)) / Segno->GetComponentScale());
+	Aspetto->SetStaticMesh(Modello);
+	Aspetto->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Aspetto->SetCanEverAffectNavigation(false);
+	Aspetto->SetCullDistance(Larghezza < 120.0 ? 6000.f : 15000.f);
+	Aspetto->RegisterComponent();
+	Segno->SetVisibility(false);
+	return true;
+}
+
 static void GolaFiammeFalo(AActor* Fire) {   /* (13 nov) il braciere vero del kit MedievalDungeon con le sue fiamme (Cascade P_Pit_Fire) */
 	if (!Fire) return; UStaticMeshComponent* C = Fire->FindComponentByClass<UStaticMeshComponent>(); if (!C || !C->GetStaticMesh() || C->GetStaticMesh()->GetName() != TEXT("SM_Fire_Pit")) return;
 	static UParticleSystem* PS = nullptr; if (!PS) { PS = LoadObject<UParticleSystem>(nullptr, TEXT("/Game/MedievalDungeon/Particles/P_Pit_Fire.P_Pit_Fire"), nullptr, LOAD_NoWarn | LOAD_Quiet); if (PS) PS->AddToRoot(); }
@@ -1161,7 +1403,7 @@ void AGolaGameMode::EnterFloor(int32 F) {
 		if (RitoVitaSalvata > 0.f) { Pr->MaxHP = RitoVitaSalvata; RitoVitaSalvata = 0.f; }
 		if (F == RitoPianoPenale) { RitoVitaSalvata = Pr->MaxHP; Pr->MaxHP *= 0.5f; Pr->HP = FMath::Min(Pr->HP, Pr->MaxHP); RitoPianoPenale = -1; Msg(TEXT("Il prezzo del rito: su questo piano hai metà della tua vita.")); } } KeyHintT = 0.f; IntroFloor = -1; HuntHintT = FMath::FRandRange(HuntFirstMin, HuntFirstMax); bHuntNear = false; CurrentFloor = F; TimeOnFloor = 0; KillsByTier.Empty(); EcoT = 0; FungoT = 30.f; DeepestFloor = FMath::Max(DeepestFloor, F);
 	BuildFloorGeometry(F); QuestFloor(F); SettaPiano(F); SuccubiPiano(F);
-	{ extern void GolaRocceAiCubi(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cubo, const TSet<AActor*>& Escludi); TSet<AActor*> MzInt; for (const FInteractable& Ii : Interactables) if (Ii.Actor) MzInt.Add(Ii.Actor); GolaRocceAiCubi(GetWorld(), FloorActors, CubeMesh, MzInt); }   /* (14 nov) i blocchi-cubo visibili diventano massi veri (GolaRocceAiCubi.cpp) */
+	{ extern void GolaRocceAiCubi(UWorld* W, TArray<AActor*>& FloorActors, UStaticMesh* Cubo, const TSet<AActor*>& Escludi, int32 Piano); TSet<AActor*> MzInt; for (const FInteractable& Ii : Interactables) if (Ii.Actor) MzInt.Add(Ii.Actor); GolaRocceAiCubi(GetWorld(), FloorActors, CubeMesh, MzInt, F); }   /* (14 nov) i blocchi-cubo visibili diventano massi veri (GolaRocceAiCubi.cpp) */
 	// lastra scura sotto tutto il piano: tra le mattonelle si vedevano righe bianche (il cielo sotto il pavimento)
 	LastraConBuco(-45.f, 0.5f, FLinearColor(0.02f, 0.018f, 0.016f), false, true, true);   // aperta sotto il baratro (lì si vede il fondo) e sotto la scala d'uscita
 	GolaMood(GetWorld(), F, Flags.Contains(TEXT("coppia_morta")));
@@ -1379,6 +1621,7 @@ void AGolaGameMode::DropCoins(const FVector& At, int32 Amount) {
 }
 void AGolaGameMode::DropKey(const FVector& At) {
 	AActor* K = Prop(CubeMesh, At + FVector(0, 0, -40), FVector(0.12f, 0.35f, 0.05f), FLinearColor(1.f, 0.82f, 0.3f), false); KeyDrop = K;
+	if (CurrentFloor >= 1 && CurrentFloor <= 10) GolaRivestiOggettoCripte(K, TEXT("Chiave"), 35.0, FVector::ZeroVector, 0.0);
 	if (APointLight* L = GetWorld()->SpawnActor<APointLight>(At + FVector(0, 0, 30), FRotator::ZeroRotator)) { L->PointLightComponent->SetIntensity(2500.f); L->PointLightComponent->SetLightColor(FLinearColor(1.f, 0.8f, 0.3f)); L->PointLightComponent->SetAttenuationRadius(420.f); L->AttachToActor(K, FAttachmentTransformRules::KeepWorldTransform); FloorActors.Add(L); }
 	Msg(TEXT("Qualcosa tintinna a terra: era lui a portare la CHIAVE DEL PIANO."));
 }
@@ -1988,7 +2231,7 @@ void AGolaGameMode::TintByName(UMeshComponent* K, UMaterialInterface* Base, uint
 	const TArray<FName> Slots = K->GetMaterialSlotNames();
 	for (int32 i = 0; i < K->GetNumMaterials(); i++) {
 		UMaterialInterface* Cur = K->GetMaterial(i); FString N = (Slots.IsValidIndex(i) ? Slots[i].ToString() : FString()) + TEXT(" ") + (Cur ? Cur->GetName() : FString()); N = N.ToLower();
-		FLinearColor C; bool bSet = true;
+		FLinearColor C = Cloth; bool bSet = true;
 		const float V = (Seed % 100) / 100.f;
 		if (N.Contains(TEXT("occhi"))) { if (Base) { UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(Base, K); D->SetVectorParameterValue("Color", FLinearColor::LerpUsingHSV(FLinearColor(0.06f, 0.035f, 0.02f), FLinearColor(0.05f, 0.1f, 0.14f), FMath::Frac(V * 5.3f))); K->SetMaterial(i, D); } continue; }   // occhi scuri, castani o azzurri: si vedono
 		else if (N.Contains(TEXT("denti"))) { UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(Base, K); D->SetVectorParameterValue("Color", FLinearColor(0.75f, 0.72f, 0.62f)); K->SetMaterial(i, D); continue; }
@@ -2609,7 +2852,12 @@ void AGolaGameMode::PianoMappaEIndizi() {
 		const FIntRect& R = ZoneRects[Zona]; FIntPoint T = R.Min + (R.Max - R.Min) / 2;
 		for (int32 t = 0; t < 40 && !Walk(T); t++) T = FIntPoint(FMath::RandRange(R.Min.X, R.Max.X - 1), FMath::RandRange(R.Min.Y, R.Max.Y - 1)); if (!Walk(T)) return;
 		Prop(CylMesh, TileToWorld(T, 45.f), FVector(0.45f, 0.45f, 0.9f), FLinearColor(0.35f, 0.32f, 0.28f));   // il piedistallo
-		if (AActor* X = Prop(CubeMesh, TileToWorld(T, 100.f), Sc, C, false)) { X->Tags.Add("fluttuante"); Interactables.Add({ X, Kind, Lab }); }
+		if (AActor* X = Prop(CubeMesh, TileToWorld(T, 100.f), Sc, C, false)) {
+			if (CurrentFloor <= 10 && FCString::Strcmp(Kind, TEXT("mappa_piano")) == 0)
+				GolaRivestiOggettoCripte(X, TEXT("Mappa"), 50.0, FVector::ZeroVector, 0.0);
+			X->Tags.Add("fluttuante");
+			Interactables.Add({ X, Kind, Lab });
+		}
 		if (APointLight* L = GetWorld()->SpawnActor<APointLight>(TileToWorld(T, 160.f), FRotator::ZeroRotator)) { L->PointLightComponent->SetIntensity(1200.f); L->PointLightComponent->SetLightColor(C); L->PointLightComponent->SetAttenuationRadius(500.f); FloorActors.Add(L); } };
 	const int32 Za = FMath::RandRange(2, ZoneRects.Num() - 1); int32 Zb = FMath::RandRange(1, ZoneRects.Num() - 1); if (Zb == Za) Zb = Za > 1 ? Za - 1 : Za + 1; Zb = FMath::Clamp(Zb, 1, ZoneRects.Num() - 1);
 	Posa(Za, TEXT("mappa_piano"), TEXT("Mappa del piano — Prendi (mostra tutto: scale, padrone, casse)"), FLinearColor(0.85f, 0.75f, 0.5f), FVector(0.5f, 0.35f, 0.04f));

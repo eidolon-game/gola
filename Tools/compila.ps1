@@ -17,7 +17,7 @@ if ($pch -and (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory -gt 350
     $stream = [IO.File]::OpenRead($pch.FullName)
     try { $stream.CopyTo([IO.Stream]::Null, 8388608) } finally { $stream.Dispose() }
 }
-& $build LaGolaEditor Win64 Development "-Project=$project" -WaitMutex -NoHotReload -NoUBA -NoUBALocal "-MaxParallelActions=$Paralleli" "-Log=$log" "-UBARootDir=$root\Saved\UBA" "-UBATraceOutputFile=$log.uba"
+& $build LaGolaEditor Win64 Development "-Project=$project" -WaitMutex -NoHotReload -NoUBA -NoUBALocal "-MaxParallelActions=$Paralleli" "-Log=$log" "-UBARootDir=$root\Saved\UBA" "-UBATraceOutputFile=$root\Saved\UBA\compila.uba"
 if ($LASTEXITCODE -ne 0) { throw "Compilazione fallita. Log $log" }
 if ((Get-Item $dll).LastWriteTimeUtc -gt $before) { 'DLL NUOVA' }
 elseif (Select-String -LiteralPath $log -Pattern 'Target is up to date|Result: UpToDate' -Quiet) { 'DLL GIA AGGIORNATA' }

@@ -259,6 +259,22 @@ static FString CreatureFor(const FString& Name) {
 	// fallback: "Nome del Mostro" -> "Nome_del_Mostro" (se l'asset non esiste resta la static mesh)
 	FString A = Name.Replace(TEXT(" "), TEXT("_")).Replace(TEXT("'"), TEXT("")).Replace(TEXT("-"), TEXT("_")); return A;
 }
+// Una sola clip nel primo rig del Mimic. Il modello si abilita solo se il morso e lo scheletro coincidono.
+static bool GfMimicVivo(const AGolaFoe* F) {
+	return F->CreatureAsset == TEXT("Mimic") && F->CreatureRoot == TEXT("/Game/Eidolon/Vivi");
+}
+static USkeletalMesh* GfCaricaMimic() {
+	USkeletalMesh* MzRig = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Eidolon/Vivi/Mimic/SK_Mimic.SK_Mimic"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!MzRig || !MzRig->GetSkeleton()) return nullptr;
+	UAnimSequence* MzMorso = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Eidolon/Vivi/Mimic/A_Mimic_Morso.A_Mimic_Morso"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!MzMorso || MzMorso->GetSkeleton() != MzRig->GetSkeleton() || MzMorso->GetPlayLength() <= 0.f) return nullptr;
+#if WITH_EDITOR
+	MzMorso->WaitOnExistingCompression(true);
+	if (!MzMorso->IsCompressedDataValid()) return nullptr;
+#endif
+	if (!MzMorso->IsRooted()) MzMorso->AddToRoot();
+	return MzRig;
+}
 void GolaCaricaDopo(const FString& Package, TFunction<void(UObject*)> Fine);   /* GolaSentinella.cpp */
 void AGolaFoe::PlayAnim(const FString& Act, bool bLoop, float Lock, float StrikeIn) {
 	if (!bRigged || (Act == CurAnim && bLoop)) return;
@@ -269,7 +285,15 @@ void AGolaFoe::PlayAnim(const FString& Act, bool bLoop, float Lock, float Strike
 	static TMap<FString, TWeakObjectPtr<UAnimSequence>> Cache; static TSet<FString> Mancano; static TSet<FString> InArrivo;   /* (24 nov) le clip arrivano in sottofondo: la prima posa (Idle) subito, le altre quando il disco le ha lette */
 	auto Carica = [](const FString& Pth) -> UAnimSequence* { if (Mancano.Contains(Pth)) return nullptr; if (TWeakObjectPtr<UAnimSequence>* W = Cache.Find(Pth)) if (W->IsValid()) return W->Get();
 		UAnimSequence* A = LoadObject<UAnimSequence>(nullptr, *Pth, nullptr, LOAD_NoWarn | LOAD_Quiet); if (A) { A->AddToRoot(); Cache.Add(Pth, A); } else Mancano.Add(Pth); return A; };   // AddToRoot: il garbage collector liberava l'animazione mentre l'istanza la usava ancora -> crash in SetAnimationAsset/IsChildOf (8 nov, 3 volte)
-	const FString P = FString::Printf(TEXT("%s/%s/A_%s_%s.A_%s_%s"), *CreatureRoot, *CreatureAsset, *CreatureAsset, *Act, *CreatureAsset, *Act);
+	const bool bMzMorso = GfMimicVivo(this);
+	if (bMzMorso && !Act.StartsWith(TEXT("Attack")) && Act != TEXT("Bite")) {
+		// A riposo il forziere rimane aperto. Non cercare clip inesistenti e non ripetere il morso in ciclo.
+		CurAnim = Act;
+		if (Act == TEXT("Death")) GetMesh()->Stop();
+		return;
+	}
+	const TCHAR* MzClip = bMzMorso ? TEXT("Morso") : *Act;
+	const FString P = FString::Printf(TEXT("%s/%s/A_%s_%s.A_%s_%s"), *CreatureRoot, *CreatureAsset, *CreatureAsset, MzClip, *CreatureAsset, MzClip);
 
 	if (Act == TEXT("Idle")) for (const TCHAR* MzC : { TEXT("Walk"), TEXT("Run"), TEXT("Attack"), TEXT("Attack2"), TEXT("Attack3"), TEXT("Hurt"), TEXT("Death") }) {
 		const FString Pk = FString::Printf(TEXT("%s/%s/A_%s_%s"), *CreatureRoot, *CreatureAsset, *CreatureAsset, MzC); const FString Ob = Pk + TEXT(".") + FPaths::GetBaseFilename(Pk);
@@ -281,12 +305,12 @@ void AGolaFoe::PlayAnim(const FString& Act, bool bLoop, float Lock, float Strike
 	if (!S) return;
 	if (S->GetSkeleton() && GetMesh()->GetSkeletalMeshAsset()->GetSkeleton() && S->GetSkeleton() != GetMesh()->GetSkeletalMeshAsset()->GetSkeleton()) return;   // scheletro diverso: niente animazione, niente crash
 #if WITH_EDITOR
-	if (Act == TEXT("Idle") || Act == TEXT("Death")) S->WaitOnExistingCompression(true);   // nel gioco lanciato dall'editor le animazioni si comprimono in background: usarne una a metà compressione crashava (8 nov, partita automatica: PlayAnim -> 0xffffffffffffffff)
+	if (bMzMorso || Act == TEXT("Idle") || Act == TEXT("Death")) S->WaitOnExistingCompression(true);   // nel gioco lanciato dall'editor le animazioni si comprimono in background: usarne una a metà compressione crashava (8 nov, partita automatica: PlayAnim -> 0xffffffffffffffff)
 	if (!S->IsCompressedDataValid()) return;
 #endif
-	GetMesh()->PlayAnimation(S, bLoop); CurAnim = Act; AnimLock = Lock;
+	GetMesh()->PlayAnimation(S, bLoop && !bMzMorso); CurAnim = Act; AnimLock = Lock;
 	if (StrikeIn > 0.f) {   // il fendente dell'animazione cade quando finisce il preavviso: si schiva guardando il corpo, non solo il cerchio
-		const float Frac = Act == TEXT("Attack2") ? 0.45f : Act == TEXT("Attack3") ? 0.3f : 0.35f;
+		const float Frac = bMzMorso ? 13.f / 30.f : Act == TEXT("Attack2") ? 0.45f : Act == TEXT("Attack3") ? 0.3f : 0.35f;
 		const float Rate = FMath::Clamp(S->GetPlayLength() * Frac / StrikeIn, 0.35f, 2.5f); GetMesh()->SetPlayRate(Rate); AnimLock = FMath::Max(Lock, StrikeIn + 0.25f); }
 	else GetMesh()->SetPlayRate(1.f);
 }
@@ -297,6 +321,7 @@ static bool GfClipEsiste(const AGolaFoe* F, const TCHAR* Act) {
 	if (const bool* B = MzC.Find(K)) return *B;
 	const bool bOk = FPackageName::DoesPackageExist(FString::Printf(TEXT("%s/%s/A_%s_%s"), *F->CreatureRoot, *F->CreatureAsset, *F->CreatureAsset, Act)); MzC.Add(K, bOk); return bOk; }
 static const TCHAR* GfClipAttacco(const AGolaFoe* F, int32 Atk, bool bHeavy) {
+	if (GfMimicVivo(F)) return TEXT("Attack");   /* chiusura della mandibola al fotogramma 14 su 1-31 */
 	const bool bGrande = F->Def.Attacks.IsValidIndex(Atk) && (F->Def.Attacks[Atk].Kind == EGolaAtk::Imparabile || F->Def.Attacks[Atk].Kind == EGolaAtk::Onda);
 	if (bGrande && GfClipEsiste(F, TEXT("Special"))) return TEXT("Special");
 	static const TCHAR* MzN[4] = { TEXT("Attack"), TEXT("Attack1"), TEXT("Attack2"), TEXT("Attack3") };
@@ -337,7 +362,9 @@ void AGolaFoe::Build() {
 		// (8 nov) prima i NEMICI PROVVISORI animati (Quaternius CC0, /Game/LaGola/Nemici): si sostituiranno coi modelli veri; poi le creature di prima
 		auto LoadSK = [this](const FString& A) { USkeletalMesh* Sk = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Nemici/%s/SK_%s.SK_%s"), *A, *A, *A), nullptr, LOAD_NoWarn | LOAD_Quiet);
 			if (Sk) { CreatureRoot = TEXT("/Game/LaGola/Nemici"); return Sk; } CreatureRoot = TEXT("/Game/LaGola/Creatures"); return LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Creatures/%s/SK_%s.SK_%s"), *A, *A, *A)); };
-		USkeletalMesh* SKf = LoadSK(CreatureAsset);
+		USkeletalMesh* SKf = Def.Name == TEXT("Mimic") && CreatureAsset == TEXT("Mimic") ? GfCaricaMimic() : nullptr;
+		if (SKf) CreatureRoot = TEXT("/Game/Eidolon/Vivi");
+		else SKf = LoadSK(CreatureAsset);
 		if (!SKf && CreatureAsset != CreatureFor(Def.Name)) { CreatureAsset = CreatureFor(Def.Name); SKf = LoadSK(CreatureAsset); }   // forma evoluta senza asset: usa quella base
 		// RICOSTRUZIONE a metà partita (diventa élite mangiando, nuovo re della banda): se il modello è già quello non si tocca.
 		// Reimpostarlo e riavviare l'animazione dentro il Tick del mostro faceva crashare Unreal (partita automatica dell'8 nov: Eat -> Build -> PlayAnim, accesso a 0xffffffffffffffff)
@@ -345,12 +372,20 @@ void AGolaFoe::Build() {
 		if (USkeletalMesh* SK = bGiaFatto ? nullptr : SKf) {
 			GetMesh()->SetSkeletalMesh(SK); GetMesh()->SetVisibility(true); GetMesh()->SetAnimationMode(EAnimationMode::AnimationSingleNode);
 			GetMesh()->SetRelativeLocation(FVector(0, 0, -GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight())); GetMesh()->SetRelativeRotation(FRotator(0, -90, 0));
-			{ /* (23 nov) creature scaricate da Fab (materiali MI_Fab o figli di M_Gola_Creatura): hanno la loro misura vera, diversa dai provvisori. Si portano a 1,9 m e poi vale Def.Scale */
+			if (GfMimicVivo(this)) {
+				// Larghezza della cassa grande, base sul terreno. La lingua sporge in avanti.
+				const FBoxSphereBounds MzIngombro = SK->GetBounds();
+				const float MzScalaCassa = 110.f / FMath::Max(1.f, float(MzIngombro.BoxExtent.X * 2.0));
+				GetMesh()->SetRelativeScale3D(FVector(MzScalaCassa));
+				GetMesh()->SetRelativeLocation(FVector(0, 0, -GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() - (MzIngombro.Origin.Z - MzIngombro.BoxExtent.Z) * MzScalaCassa));
+				UE_LOG(LogTemp, Log, TEXT("[MIMIC] rig e morso caricati, scala %.3f"), MzScalaCassa);
+			}
+			else { /* (23 nov) creature scaricate da Fab (materiali MI_Fab o figli di M_Gola_Creatura): hanno la loro misura vera, diversa dai provvisori. Si portano a 1,9 m e poi vale Def.Scale */
 			  bool bMzFab = false; for (const FSkeletalMaterial& Sm : SK->GetMaterials()) { UMaterialInterface* Mi = Sm.MaterialInterface; if (Mi && (Mi->GetName().StartsWith(TEXT("MI_Fab_")) || (Mi->GetBaseMaterial() && Mi->GetBaseMaterial()->GetName() == TEXT("M_Gola_Creatura")) || (!Mi->GetPathName().StartsWith(TEXT("/Game/LaGola/")) && !Mi->GetPathName().StartsWith(TEXT("/Engine/")) && !Mi->GetPathName().StartsWith(TEXT("/InterchangeAssets/"))))) bMzFab = true; }   /* anche i pacchetti Fab in formato Unreal (Whisper, Vampyr, Kraken...) */
 			  float MzRel = 1.f; if (bMzFab) { const FBoxSphereBounds Bs = SK->GetBounds(); const float Hs = FMath::Max(0.5f, (float)Bs.BoxExtent.Z * 2.f); MzRel = 190.f / Hs;
 				GetMesh()->SetRelativeLocation(FVector(0, 0, -GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() - (Bs.Origin.Z - Bs.BoxExtent.Z) * MzRel)); }
 			  GetMesh()->SetRelativeScale3D(FVector(MzRel)); if (MzRel > 5.f) GetMesh()->SetBoundsScale(MzRel); }   /* (24 nov) modelli in metri ingranditi: senza, il motore li crede sempre lontani e usa il LOD piu povero (faccette) */
-			{ /* (24 nov) PARTI separate dei pacchetti Fab (criniera e coda del Barghest...): SK_<Nome>_Parte1..4 nella stessa cartella, attaccate al corpo e guidate dalle sue ossa (leader pose) */
+			if (!GfMimicVivo(this)) { /* (24 nov) PARTI separate dei pacchetti Fab (criniera e coda del Barghest...): SK_<Nome>_Parte1..4 nella stessa cartella, attaccate al corpo e guidate dalle sue ossa (leader pose) */
 			  for (int32 MzPi = 1; MzPi <= 4; MzPi++) {
 				USkeletalMesh* MzPs = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Nemici/%s/SK_%s_Parte%d.SK_%s_Parte%d"), *CreatureAsset, *CreatureAsset, MzPi, *CreatureAsset, MzPi), nullptr, LOAD_NoWarn | LOAD_Quiet);
 				if (!MzPs) break;
@@ -361,7 +396,7 @@ void AGolaFoe::Build() {
 	}
 	if (!bRigged && !bRattoVero) if (UStaticMesh* SM = MeshFor(BossName.IsEmpty() ? Def.Name : (bEvolved ? BossName : Def.Name))) { Body->SetStaticMesh(SM); Body->SetRelativeScale3D(FVector(0.6f)); /* FBX da Blender già in cm */ Body->SetRelativeLocation(FVector(0,0,-90)); Head->SetVisibility(false); }
 	const bool bVelluto = CreatureAsset.StartsWith(TEXT("Succube")) || CreatureAsset.StartsWith(TEXT("Regina_")) || CreatureAsset.StartsWith(TEXT("Cortigiana_")) || CreatureAsset == TEXT("Morrigan") || CreatureAsset == TEXT("Marito") || CreatureAsset == TEXT("Matrona_Velluto");
-	if (bRigged) if (AGolaGameMode* GMt = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) {
+	if (bRigged && !GfMimicVivo(this)) if (AGolaGameMode* GMt = Cast<AGolaGameMode>(UGameplayStatics::GetGameMode(this))) {
 		AGolaGameMode::TexturizeCreature(GetMesh(), GMt->BaseMat, Def.Tint, bVelluto); }   // trama vera su pelle, ossa, stracci (anche sui modelli provvisori: prendono la tinta del mostro)
 	BodyMID = (bRigged || bRattoVero) ? nullptr : Body->CreateAndSetMaterialInstanceDynamic(0);   /* il ratto vero tiene i suoi materiali fotografici */
 	if (BodyMID) BodyMID->SetVectorParameterValue("Color", Def.Tint);
