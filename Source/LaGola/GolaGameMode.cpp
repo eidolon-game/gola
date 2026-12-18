@@ -1,6 +1,7 @@
 #include "GolaGameMode.h"
 float GolaTerrenoAltezza(float X, float Y);   /* GolaTerreno.cpp */
-UStaticMesh* GolaMeshPH(const FString& Id);   // GolaAssetReali.cpp: modello Poly Haven per nome (nullptr se non importato)
+UStaticMesh* GolaMeshPH(const FString& Id);
+FVector GEidolonPrimo = FVector::ZeroVector;   /* (18 dic) primo modello di Simone posato nel piano: -fotozona=EID lo inquadra */   // GolaAssetReali.cpp: modello Poly Haven per nome (nullptr se non importato)
 UStaticMesh* GolaEnvMesh(const FString& Nome);   // GolaAssetReali.cpp: modello fotografico Poly Haven se c'è, altrimenti il vecchio kit
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -1098,9 +1099,10 @@ if (!FMesh && !bCrystal) { static const TCHAR* MzSassi[] = { TEXT("SM_Rockfall01
 	  if (F >= 11) for (int i = 0; i < 2 + F / 15; i++) { const FIntPoint T = RandomWalkable(); UStaticMesh* MzCarn = GolaMeshPH(TEXT("anthurium_botany_01")); AActor* C = MzCarn ? Prop(MzCarn, TileToWorld(T, 0), FVector(1.6f), FLinearColor(1, 1, 1, 0), false) : Prop(SphereMesh, TileToWorld(T, 40), FVector(0.9f, 0.9f, 0.5f), FLinearColor(0.35f, 0.08f, 0.1f), false);   /* (23 nov) pianta vera al posto della sfera */ C->Tags.Add("pianta_carnivora"); }
 	  if (F >= 6) for (int i = 0; i < 1 + F / 12; i++) { const FIntPoint T = RandomWalkable(); AActor* Fu = Prop(CylMesh, TileToWorld(T, 20), FVector(0.5f, 0.5f, 0.3f), FLinearColor(0.4f, 0.35f, 0.55f), false); Fu->Tags.Add("fungo"); APointLight* L = GetWorld()->SpawnActor<APointLight>(TileToWorld(T, 80), FRotator::ZeroRotator); L->PointLightComponent->SetIntensity(400); L->PointLightComponent->SetLightColor(FLinearColor(0.5f, 0.3f, 0.8f)); L->PointLightComponent->AttenuationRadius = 400; FloorActors.Add(L); }
 	  /* (18 dic, unione Eidolon) Bosco Rovesciato 11-20: pochi pezzi del bosco del GPT di Simone, senza collisione (non bloccano i percorsi) */
-  if (F >= 11 && F <= 20) { static const TCHAR* EidBosco[] = { TEXT("riftroot_tangle"), TEXT("buried_forest_root_arch_refined"), TEXT("hollow_trunk_pin"), TEXT("fern_basin_handwheel") };
-    for (int i = 0; i < 4; i++) { const FString EidN = EidBosco[i]; UStaticMesh* EidM = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Eidolon/Modelli/%s/SM_%s.SM_%s"), *EidN, *EidN, *EidN), nullptr, LOAD_NoWarn | LOAD_Quiet);
-      if (!EidM) continue; const FIntPoint T = RandomWalkable(); if (AActor* EidA = Prop(EidM, TileToWorld(T, 0), FVector(1.f), FLinearColor(1, 1, 1, 0), false)) { EidA->SetActorRotation(FRotator(0, FMath::FRandRange(0.f, 360.f), 0)); EidA->Tags.Add("eidolon"); } } }
+  if (F >= 1 && F <= 20) { static const TCHAR* EidBosco[] = { TEXT("riftroot_tangle"), TEXT("buried_forest_root_arch_refined"), TEXT("hollow_trunk_pin"), TEXT("fern_basin_handwheel") };
+    static const TCHAR* EidMiniera[] = { TEXT("QuarryTimberSet"), TEXT("QuarryRailSection"), TEXT("QuarryTimberSet"), TEXT("QuarryRailSection") };   /* MineBorer è una creatura, non un attrezzo */   /* (18 dic) Cripte di Sale: "il Concilio dice che la Gola è solo una miniera" -> attrezzi di miniera di Simone */
+    for (int i = 0; i < 4; i++) { const FString EidN = F <= 10 ? EidMiniera[i] : EidBosco[i]; UStaticMesh* EidM = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Eidolon/Modelli/%s/SM_%s.SM_%s"), *EidN, *EidN, *EidN), nullptr, LOAD_NoWarn | LOAD_Quiet);
+      if (!EidM) continue; const FIntPoint T = RandomWalkable(); if (AActor* EidA = Prop(EidM, TileToWorld(T, 0), FVector(1.f), FLinearColor(1, 1, 1, 0), false)) { EidA->SetActorRotation(FRotator(0, FMath::FRandRange(0.f, 360.f), 0)); EidA->Tags.Add("eidolon"); { extern FVector GEidolonPrimo; if (i == 0) GEidolonPrimo = EidA->GetActorLocation(); } UE_LOG(LogTemp, Warning, TEXT("[EIDOLON] %s a X=%.0f Y=%.0f"), *EidN, EidA->GetActorLocation().X, EidA->GetActorLocation().Y); } } }
   if (F >= 11) for (int i = 0; i < 6 + F / 3; i++) { const FIntPoint T = RandomWalkable(); UStaticMesh* PM = GolaMeshPH(TEXT("shrub_04")); AActor* Pl = PM ? Prop(PM, TileToWorld(T, 0), FVector(FMath::FRandRange(0.9f, 1.3f)), FLinearColor(1, 1, 1, 0), false) : Prop(CylMesh, TileToWorld(T, 300), FVector(0.08f, 0.08f, 2.4f), FLinearColor(0.15f,0.3f,0.12f), false); if (PM) Pl->SetActorRotation(FRotator(0, FMath::FRandRange(0.f, 360.f), 0));   /* (23 nov) cespuglio vero al posto della pianta di Blender (sfere verdi) */ Pl->Tags.Add("pianta_su"); Pl->Tags.Add("cibo"); } }
 	// chests: 1 key chest (big, forced) + small chests + big chests
 	{ const int32 NSmall = 16 + F / 2, NBig = 10 + F / 4;
