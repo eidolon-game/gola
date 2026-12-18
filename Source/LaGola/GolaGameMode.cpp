@@ -741,6 +741,29 @@ void AGolaGameMode::BuildFloorGeometry(int32 F) {
 			for (const FIntPoint& Dd : D4c) if (IsVoid(T + Dd) && Walk(T - Dd)) { const float D = FVector2D(T - StairsUp).Size(); if (D > Bd) { Bd = D; Bt = T; BtDir = Dd; } break; } }
 		if (Bt.X >= 0) { StairsDown = Bt; NicchiaDir = BtDir; } else bScendiCorda = false; }
 	if (!bScendiCorda && F < BoccaStart) { FIntPoint Dd; const FIntPoint Dn2 = CasellaAlMuro(StairsDown, bLairFloor ? 6 : 16, true, Dd); if (Dn2.X >= 0) { StairsDown = Dn2; NicchiaDir = Dd; NicchiaUscita = Dn2 + Dd; } }
+	if (FParse::Param(FCommandLine::Get(), TEXT("verificapiano"))) {
+		/* Verifica sulla griglia finale, dopo affacci, tana ed eventuale spostamento della corda. */
+		TArray<int32> MzPassi;
+		MzPassi.Init(-1, MapN * MapN);
+		TArray<FIntPoint> MzFila;
+		auto MzIndice = [&](const FIntPoint& MzCasella) { return MzCasella.Y * MapN + MzCasella.X; };
+		if (Walk(StairsUp)) {
+			MzFila.Add(StairsUp);
+			MzPassi[MzIndice(StairsUp)] = 0;
+		}
+		const FIntPoint MzDirezioni[] = {{1,0}, {-1,0}, {0,1}, {0,-1}};
+		for (int32 MzTesta = 0; MzTesta < MzFila.Num(); ++MzTesta) {
+			const FIntPoint MzDa = MzFila[MzTesta];
+			for (const FIntPoint& MzDelta : MzDirezioni) {
+				const FIntPoint MzA = MzDa + MzDelta;
+				if (!Walk(MzA) || MzPassi[MzIndice(MzA)] >= 0) continue;
+				MzPassi[MzIndice(MzA)] = MzPassi[MzIndice(MzDa)] + 1;
+				MzFila.Add(MzA);
+			}
+		}
+		const int32 MzDistanza = Walk(StairsDown) ? MzPassi[MzIndice(StairsDown)] : -1;
+		UE_LOG(LogTemp, Display, TEXT("[PERCORSO_GOLA] piano=%d passi=%d raggiunte=%d"), F, MzDistanza, MzFila.Num());
+	}
 	// la CORDA DI RISALITA: cala dopo 10 minuti di gioco in un punto a caso, lontano dall'arrivo (va cercata). Nei piani della Pietra del Ritorno non serve.
 	CordaSu = FIntPoint(-1, -1); CordaSuAttore = nullptr; bPortaAperta = false;
 	if (!(F % 5 == 0 || F == 1)) { float Bd = 0.f; for (int32 t = 0; t < 120; t++) { const FIntPoint Q(FMath::RandRange(2, MapN - 3), FMath::RandRange(2, MapN - 3)); if (!Walk(Q)) continue;
@@ -2103,6 +2126,12 @@ bool AGolaGameMode::CurrentObjective(AGolaCharacter* P, FString& Text, FVector& 
 	if (CurrentFloor == 0) {
 		if (InInterior() && (Flags.Contains("obj_gilda") || InteriorKind != TEXT("guild"))) { Text = TEXT("Esci dall'edificio"); Sub = TEXT("La porta alle tue spalle"); if (AActor* A = Find(TEXT("exit"))) { Where = A->GetActorLocation(); return true; } return true; }
 		if (!Flags.Contains("obj_gilda")) { Text = TEXT("Registrati alla Gilda dei Discensori"); Sub = TEXT("Il grande edificio a ovest della piazza"); if (AActor* A = Find(TEXT("guild"))) { Where = A->GetActorLocation(); Sub = TEXT("Parla con Orwen al bancone"); return true; } if (AActor* A = Find(TEXT("door:guild"))) { Where = A->GetActorLocation(); return true; } return false; }
+		if (Flags.Contains(TEXT("visita_casa_dovuta")) && !FParse::Param(FCommandLine::Get(), TEXT("collaudo")) && !FParse::Param(FCommandLine::Get(), TEXT("partita"))) {
+			Text = TEXT("Passa da casa prima di scendere");
+			Sub = TEXT("La tua famiglia ti aspetta vicino alla piazza");
+			if (AActor* MzCasa = Find(TEXT("door:casa_mia"))) Where = MzCasa->GetActorLocation();
+			return true;
+		}
 		Text = TEXT("Scendi nella Gola con l'Argano"); Sub = TEXT("A nord della piazza, oltre la staccionata"); if (AActor* A = Find(TEXT("stairs_down"))) { Where = A->GetActorLocation(); return true; } return false;
 	}
 	if (!P->bHasFloorKey) {

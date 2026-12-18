@@ -1,5 +1,5 @@
 // Incluso da GolaSezioni.cpp (dopo GszCella/GszPorte) e, con finti tipi Unreal, da Eidolon/Prove/prova_innesto.cpp.
-// (17 dic) UNIONE CON EIDOLON: ai piani 1-21 la pianta e quella disegnata da Simone (Eidolon/piani_autore.txt), tra l accampamento e l uscita della Gola.
+// (17 dic) UNIONE CON EIDOLON: solo per confronto, ai piani 1-21 la pianta e quella disegnata da Simone (Eidolon/piani_autore.txt), tra l accampamento e l uscita della Gola.
 // Mostri, chiave, padroni e combattimento restano quelli della Gola. gola.PianiAutore 0 = solo le sezioni della Gola. Spiegazione in Docs/UNIONE_EIDOLON.md.
 static const std::vector<GolaAutore::FPiano>& GszAutore()
 {
@@ -10,7 +10,7 @@ static const std::vector<GolaAutore::FPiano>& GszAutore()
 }
 static const GolaAutore::FPiano* GszAutorePiano(int32 F)
 {
-	static IConsoleVariable* GszAutCv = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.PianiAutore"), 1, TEXT("1 = piani 1-21 disegnati da Simone (Eidolon), 0 = solo sezioni della Gola"), ECVF_Default);
+	static IConsoleVariable* GszAutCv = IConsoleManager::Get().RegisterConsoleVariable(TEXT("gola.PianiAutore"), 0, TEXT("0 = ricombina le sezioni della Gola a ogni ingresso, 1 = confronta le vecchie piante fisse 1-21"), ECVF_Default);
 	if (!GszAutCv->GetInt()) return nullptr;
 	for (const GolaAutore::FPiano& P : GszAutore()) if (P.Numero == F) return &P;
 	return nullptr;

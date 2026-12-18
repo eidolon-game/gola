@@ -1,5 +1,5 @@
 // (22 nov) IL DUNGEON A SEZIONI — Brendon (21 nov): "tante sezioni diverse disegnate prima e incollate tra loro, compatibili o con intermezzi naturali".
-// Progetto in Docs\DUNGEON_SEZIONI.md, sezioni in Content_Raw\Dati\sezioni_<bioma>.txt (oggi solo le Cripte di Sale, piani 1-10).
+// Progetto in Docs\DUNGEON_SEZIONI.md, sezioni in Content_Raw\Dati\sezioni_<bioma>.txt.
 // Il piano diventa una griglia 5x5 (senza gli angoli: 21 posti) di sezioni da 20x20 caselle disegnate a mano:
 //  - in alto al centro l'accampamento, in basso al centro l'uscita, due affacci, il resto aree; ogni sezione in una delle 8 varianti (rotazione x specchio);
 //  - le porte stanno in posizioni fisse sui bordi (caselle 8-11): si sceglie la variante con più porte che combaciano con i vicini;
@@ -67,7 +67,7 @@ bool GolaSezioniPiano(TArray<uint8>& Map, TArray<uint8>& ZoneMap, TArray<FIntRec
 	const TArray<FGszSez>* Tutte = GszPerBlocco.Find(Blocco); if (!Tutte || Tutte->Num() < 4) return false;
 	TArray<int32> Acc, Are, Aff, Usc; for (int32 i = 0; i < Tutte->Num(); i++) { const FString& Ru = (*Tutte)[i].Ruolo; (Ru == TEXT("accampamento") ? Acc : Ru == TEXT("uscita") ? Usc : Ru == TEXT("affaccio") ? Aff : Are).Add(i); }
 	if (!Acc.Num() || !Usc.Num() || !Are.Num()) return false;
-	if (GszPosaAutore(*Tutte, Acc, Usc, Map, ZoneMap, Rooms, ZoneRects, MapN, F)) return true;   /* (17 dic) piani 1-21: la pianta di Simone */
+	if (GszPosaAutore(*Tutte, Acc, Usc, Map, ZoneMap, Rooms, ZoneRects, MapN, F)) return true;   /* Solo con gola.PianiAutore 1 per confronto. */
 	const int32 G = 5; const FIntPoint O(MapN / 2 - G * GszL / 2, MapN / 2 - G * GszL / 2);
 	auto ValidoBase = [&](int32 gx, int32 gy) { return gx >= 0 && gy >= 0 && gx < G && gy < G && !((gx == 0 || gx == G - 1) && (gy == 0 || gy == G - 1)); };
 	/* (24 nov) Brendon: "per un piano ne servono ad esempio 5, sembrano random ma sono combinazioni delle 100". Si accendono solo gola.SezioniPiano posti (7 =
@@ -92,6 +92,7 @@ bool GolaSezioniPiano(TArray<uint8>& Map, TArray<uint8>& ZoneMap, TArray<FIntRec
 	// ordine di posa: dall'accampamento a onde
 	TArray<FIntPoint> Ordine; Ordine.Add(Start); for (int32 i = 0; i < Ordine.Num(); i++) { static const FIntPoint Dd[4] = { {0,-1},{1,0},{0,1},{-1,0} };
 		for (const FIntPoint& D : Dd) { const FIntPoint N = Ordine[i] + D; if (Valido(N.X, N.Y) && !Ordine.Contains(N)) Ordine.Add(N); } }
+	if (!Ordine.Contains(Fine)) return false;   /* Nessuna scrittura parziale se il percorso non arriva in fondo. */
 	struct FPosto { int32 S = -1, Rot = 0; bool bSpec = false; uint8 Porte = 0; };
 	TMap<FIntPoint, FPosto> Posti; TMap<int32, int32> Usate;
 	static const FIntPoint DirV[4] = { {0,-1},{1,0},{0,1},{-1,0} };
@@ -127,7 +128,7 @@ bool GolaSezioniPiano(TArray<uint8>& Map, TArray<uint8>& ZoneMap, TArray<FIntRec
 	auto Aperto = [&](const FIntPoint& A, int32 d) { const FIntPoint N = A + DirV[d]; const FPosto* Pa = Posti.Find(A); const FPosto* Pn = Posti.Find(N); return Pa && Pn && ((Pa->Porte >> d) & 1) && ((Pn->Porte >> ((d + 2) % 4)) & 1); };
 	auto Porta = [&](const FIntPoint& Q, int32 d) -> FIntPoint { const FIntPoint Bo = Orig[Q]; switch (d) { case 0: return Bo + FIntPoint(9, 0); case 1: return Bo + FIntPoint(GszL - 1, 9); case 2: return Bo + FIntPoint(9, GszL - 1); default: return Bo + FIntPoint(0, 9); } };
 	auto Pen = [&](const FIntPoint& C) { for (int32 a = 0; a < 2; a++) for (int32 b = 0; b < 2; b++) { const int32 x = C.X + a, y = C.Y + b; if (x > 0 && y > 0 && x < MapN - 1 && y < MapN - 1) Map[Ix(x, y)] = 1; } };
-	auto Dentro = [&](const FIntPoint& Q, int32 d) { FIntPoint C = Porta(Q, d); for (int32 s = 0; s < GszL / 2; s++) { if (s > 1 && Map[Ix(C.X, C.Y)]) break; Pen(C); C -= DirV[d]; } };   // dalla porta verso l interno finche si trova il pavimento
+	auto Dentro = [&](const FIntPoint& Q, int32 d) { FIntPoint C = Porta(Q, d); for (int32 s = 0; s < GszL / 2; s++) { if (s > 1 && ZoneMap[Ix(C.X, C.Y)] != 0) break; Pen(C); C -= DirV[d]; } };   // ZoneMap distingue il pavimento della stanza dal passaggio appena scavato
 	auto Scava = [&](const FIntPoint& A, int32 d) {   // un passaggio largo 2 da porta a porta, attraverso la fascia di roccia tra le due sezioni
 		const FIntPoint N = A + DirV[d]; Dentro(A, d); Dentro(N, (d + 2) % 4); FIntPoint C = Porta(A, d); const FIntPoint Pb = Porta(N, (d + 2) % 4);
 		for (int32 n = 0; n < 200 && C != Pb; n++) { const bool bAsseX = (d == 1 || d == 3);
@@ -144,7 +145,7 @@ bool GolaSezioniPiano(TArray<uint8>& Map, TArray<uint8>& ZoneMap, TArray<FIntRec
 	// anelli: qualche strettoia in piu tra vicini gia raggiungibili ma non collegati, per non avere un percorso unico
 	for (int32 k = 0; k < 2; k++) { const FIntPoint A = Ordine[FMath::RandRange(0, Ordine.Num() - 1)]; const int32 d = FMath::RandRange(0, 3); const FIntPoint N = A + DirV[d];
 		if (Valido(N.X, N.Y) && !Aperto(A, d)) { Scava(A, d); Posti[A].Porte |= (1 << d); Posti[N].Porte |= (1 << ((d + 2) % 4)); Scavati++; } }
-	FString Nomi; for (const FIntPoint& Q : Seq) Nomi += (*Tutte)[Posti[Q].S].Nome + TEXT(" / ");
+	FString Nomi; for (const FIntPoint& Q : Seq) Nomi += FString::Printf(TEXT("%s (%d,%d) / "), *(*Tutte)[Posti[Q].S].Nome, Orig[Q].X, Orig[Q].Y);
 	UE_LOG(LogTemp, Log, TEXT("[SEZIONI] piano %d: %d sezioni, %d strettoie scavate: %s"), F, Seq.Num(), Scavati, *Nomi);
 	return true;
 }
