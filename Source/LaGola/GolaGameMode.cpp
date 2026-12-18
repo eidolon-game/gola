@@ -424,7 +424,7 @@ void AGolaGameMode::BuildCity() {
 		if (Kind) Interactables.Add({Door, bEnterable ? TEXT("door:") + KS : KS, bEnterable ? FString(TEXT("Entra — ")) + Label : FString(Label)});
 		if (bEnterable && HM && !MzVillageSpeciale) {   // (13 nov) una PORTA VERA dove prima c'era solo il segnaposto invisibile: legno fotografico 1,4 x 2,4 m sulla facciata
 			const FVector DoorAt = P + FVector(0, -S.Y * 50 - 6, 0);
-			if (UStaticMesh* DM = GolaMeshPH(TEXT("large_castle_door"))) {
+			if (UStaticMesh* DM = GolaMeshPH(TEXT("large_castle_door")) ? GolaMeshPH(TEXT("large_castle_door")) : LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Eidolon/Modelli/SM_Veyr_HouseDoor_Leaf/SM_Veyr_HouseDoor_Leaf.SM_Veyr_HouseDoor_Leaf"), nullptr, LOAD_NoWarn | LOAD_Quiet)) {   /* (18 dic) senza la porta Poly Haven, l'anta della casa di Veyr di Simone */
 				const FBox Bd = DM->GetBoundingBox(); const FVector Ed = Bd.GetExtent(); const bool bSottileX = Ed.X < Ed.Y;   // la faccia larga della porta deve stare lungo X (facciata a -Y)
 				const float Larg = FMath::Max(1.f, (float)(bSottileX ? Ed.Y : Ed.X)), Alt = FMath::Max(1.f, (float)Ed.Z);
 				const FVector ScD(140.f / (2.f * Larg), 140.f / (2.f * Larg), 240.f / (2.f * Alt));
