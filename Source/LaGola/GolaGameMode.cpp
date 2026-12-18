@@ -1053,6 +1053,10 @@ if (!bKitGS && F >= 1 && F <= 10 && CentriTutti.Num()) { { extern void GolaSezio
 	  if (!bScendiCorda) for (const FInteractable& ArI : Interactables) if (ArI.Kind == TEXT("stairs_down") && ArI.Actor && FVector::Dist2D(ArI.Actor->GetActorLocation(), TileToWorld(StairsDown)) < 50.f) { Arch(StairsDown, TEXT("Scale_Uscita"), ArI.Actor, NicchiaDir); break; }
 	} if (F % 5 == 0 || F == 1) Interactables.Add({Up, TEXT("return"), TEXT("Pietra del Ritorno — Torna a Soglia")});
 	else if (Up) { if (UStaticMeshComponent* UpC = Up->FindComponentByClass<UStaticMeshComponent>()) { UpC->SetVisibility(false); UpC->SetCollisionEnabled(ECollisionEnabled::NoCollision); } }
+	/* (18 dic, unione Eidolon) Pietra del Ritorno: se è ancora il cubo, il segnale d'uscita verso la superficie del GPT di Simone; il cubo resta invisibile per l'interazione */
+	if ((F % 5 == 0 || F == 1) && Up) if (UStaticMeshComponent* EidUc = Up->FindComponentByClass<UStaticMeshComponent>()) if (EidUc->IsVisible() && EidUc->GetStaticMesh() == CubeMesh)
+		if (UStaticMesh* EidMk = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Eidolon/Modelli/SM_Abyss001_SurfaceExitMarker/SM_Abyss001_SurfaceExitMarker.SM_Abyss001_SurfaceExitMarker"), nullptr, LOAD_NoWarn | LOAD_Quiet)) {
+			EidUc->SetVisibility(false); if (AActor* EidA = Prop(EidMk, TileToWorld(StairsUp, 0), FVector(1.f), FLinearColor(1, 1, 1, 0), true)) { EidA->SetActorRotation(FRotator(0.f, FMath::RadiansToDegrees(FMath::Atan2((float)IngressoDir.Y, (float)IngressoDir.X)) + 180.f, 0.f)); EidA->Tags.Add("eidolon"); } }
 	// bivacco ogni 5 piani
 	// ACCAMPAMENTO (area 1): tenda e cassa di rifornimenti; PUNTI DI RACCOLTA in ogni area (erbe, minerali, ossa), una volta per piano
 	{ auto Vicino = [&](FIntPoint Q) { for (int32 Rr = 0; Rr <= 4; Rr++) for (int32 dy = -Rr; dy <= Rr; dy++) for (int32 dx = -Rr; dx <= Rr; dx++) { const FIntPoint Z = Q + FIntPoint(dx, dy); if (Walk(Z) && Z != StairsUp && Z != StairsUp - IngressoDir) return Z; } return Q; };
