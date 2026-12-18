@@ -63,3 +63,4 @@ python Eidolon\Strumenti\importa_eidolon.py D:\EidolonBuild\eidolon-game
 - `GolaEnvMesh` (GolaAssetReali.cpp): se il pezzo della Gola manca usa il modello GPT come riserva (falò/braciere → CheckpointBrazier, cancello del padrone → CombatGate, ossario → urna di Valdris, tavolo grande → banco della Gilda). La Gola ha sempre la precedenza.
 - Le creature GPT sono mesh statiche, senza ossa né animazioni: per usarle come mostri serve il rig (chiesto a Simone).
 - Prove: compilazione 5.9 ok, foto piano 1 e 17 senza crash, nome del piano dell'autore mostrato.
+- Piani 11-20 (Bosco Rovesciato): 4 pezzi del bosco di Simone (radici, arco, tronco cavo, vasca di felci) in punti a caso, senza collisione (tag `eidolon`). Foto piano 17: caricati, nessun errore.
