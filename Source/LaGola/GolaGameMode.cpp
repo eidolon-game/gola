@@ -941,7 +941,8 @@ if (!bKitGS && F >= 1 && F <= 10 && CentriTutti.Num()) { { extern void GolaSezio
 		// il cancello sigillato nel muro di fondo, dietro il trono: la via verso il blocco successivo (stessa rotazione dei muri del kit)
 		if (UStaticMesh* Gt = Env(TEXT("Cancello_Boss"))) { const FIntPoint GT(Lair.X, Lair.Y - 7); const FIntPoint GD(0, -1);
 			const float GYaw = FMath::RadiansToDegrees(FMath::Atan2(-(float)GD.X, (float)GD.Y)) + GKitYaw;
-			Inst(Gt, FTransform(FRotator(0.f, GYaw, 0.f), TileToWorld(GT, 0.f) + FVector(GD.X, GD.Y, 0) * (Tile * 0.5f - 30.f), FVector(1.f))); }
+			Inst(Gt, FTransform(FRotator(0.f, GYaw, 0.f), TileToWorld(GT, 0.f) + FVector(GD.X, GD.Y, 0) * (Tile * 0.5f - 30.f), FVector(1.f)));
+			UE_LOG(LogTemp, Warning, TEXT("[EIDOLON] cancello della tana (%s): X=%.0f Y=%.0f"), *Gt->GetName(), TileToWorld(GT, 0.f).X, TileToWorld(GT, 0.f).Y); }
 		if (UStaticMesh* Os = Env(TEXT("Ossario"))) for (const FIntPoint& O : { FIntPoint(-5, 2), FIntPoint(5, 2), FIntPoint(-3, 5), FIntPoint(4, -4) }) if (Walk(Lair + O)) Inst(Os, FTransform(FRotator(0.f, 37.f * O.X + 11.f * O.Y, 0.f), TileToWorld(Lair + O, 0.f), FVector(1.f)));   // ossa sempre negli stessi punti
 	}
 	BuildTraps(F, Rooms);
