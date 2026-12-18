@@ -56,3 +56,10 @@ python Eidolon\Strumenti\importa_eidolon.py D:\EidolonBuild\eidolon-game
 - Cartella `D:\EidolonBuild\unione`, ramo `feature/unione-eidolon`, partito da `904d760`.
 - Sorgente di Simone: `eidolon-game` `863c0e14770bf5b4361c750bc9a2bda28c209f97`. Resta suo; qui è una copia con la provenienza in `Eidolon/ORIGINE.txt`.
 - Ultimo comando riuscito: `prova.ps1`. Prossimo, con Unreal 5.8: compilare `LaGolaEditor Win64 Development`, poi guardare i piani 1, 10, 17 e 21.
+
+## 18 dic, notte
+- Mappa minima: `Eidolon/Strumenti/crea_mappa_minima.py` crea `/Game/LaGola/Maps/Gola` vuota (il Content della Gola è vuoto, senza mappa il gioco esce con MapNotFound). Il borgo e i piani li costruisce il codice.
+- Modelli GPT: i GLB arrivano in decine di pezzi; l'importatore ora li unisce in UNA mesh (`/Game/Eidolon/Modelli/<nome>/SM_<nome>`). I materiali restano dove li crea l'import (spostarli rompeva i riferimenti).
+- `GolaEnvMesh` (GolaAssetReali.cpp): se il pezzo della Gola manca usa il modello GPT come riserva (falò/braciere → CheckpointBrazier, cancello del padrone → CombatGate, ossario → urna di Valdris, tavolo grande → banco della Gilda). La Gola ha sempre la precedenza.
+- Le creature GPT sono mesh statiche, senza ossa né animazioni: per usarle come mostri serve il rig (chiesto a Simone).
+- Prove: compilazione 5.9 ok, foto piano 1 e 17 senza crash, nome del piano dell'autore mostrato.

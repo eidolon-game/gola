@@ -49,7 +49,23 @@ UStaticMesh* GolaEnvMesh(const FString& Nome)
 {
 	if (const TArray<const TCHAR*>* Alt = GolaSostituti().Find(Nome))
 		for (const TCHAR* Id : *Alt) if (UStaticMesh* M = GolaPH(Id)) return M;
-	return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Env/SM_%s.SM_%s"), *Nome, *Nome), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/LaGola/Env/SM_%s.SM_%s"), *Nome, *Nome), nullptr, LOAD_NoWarn | LOAD_Quiet)) return M;
+	/* (18 dic) unione Eidolon: se il pezzo della Gola manca, il modello provvisorio del GPT di Simone (/Game/Eidolon/Modelli, Eidolon/Strumenti/importa_modelli_gpt.py) */
+	static const TMap<FString, const TCHAR*> EidRiserva = {
+		{ TEXT("Falo_Bivacco"),  TEXT("SM_Abyss001_CheckpointBrazier") },
+		{ TEXT("Braciere"),      TEXT("SM_Abyss001_CheckpointBrazier") },
+		{ TEXT("Cancello_Boss"), TEXT("SM_Abyss001_CombatGate") },
+		{ TEXT("Ossario"),       TEXT("SM_valdris_funerary_urn") },
+		{ TEXT("Gend_Table_Large"), TEXT("SM_Guild_RegistrationDesk") },
+	};
+	if (const TCHAR* const* EidN = EidRiserva.Find(Nome)) {
+		/* gli FBX dei props stanno in <nome>/<nome>; i GLB uniti in <nome senza SM_>/SM_<nome> */
+		const FString EidAsset(*EidN);
+		const bool bEidProp = EidAsset.StartsWith(TEXT("SM_Abyss")) || EidAsset.StartsWith(TEXT("SM_Guild")) || EidAsset.StartsWith(TEXT("SM_Veyr"));
+		const FString EidCartella = bEidProp ? EidAsset : EidAsset.RightChop(3);
+		if (UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Eidolon/Modelli/%s/%s.%s"), *EidCartella, *EidN, *EidN), nullptr, LOAD_NoWarn | LOAD_Quiet)) return M;
+	}
+	return nullptr;
 }
 
 // un modello Poly Haven qualsiasi per nome (per l'arredo nuovo); nullptr se non importato
