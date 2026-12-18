@@ -1426,7 +1426,13 @@ void AGolaGameMode::EnterInterior(const FString& Kind, const FString& Label, AAc
 	Interactables.Add({Ex, TEXT("exit"), FString(TEXT("Esci — ")) + Label});
 	// bancone del servizio, contro la parete nord: è qui che si parla con chi lavora nell'edificio
 	if (!bHome) { AActor* Ct = Box(FVector(0, D / 2 - 170, 55), FVector(bTemple ? 260 : 420, 70, 110), bTemple ? StoneC : Wood);
-		Box(FVector(0, D / 2 - 170, 112), FVector(bTemple ? 280 : 440, 84, 8), Plank, false);
+		AActor* CtTop = Box(FVector(0, D / 2 - 170, 112), FVector(bTemple ? 280 : 440, 84, 8), Plank, false);
+		/* (18 dic, unione Eidolon) Gilda: il banco di registrazione e il registro del GPT di Simone al posto del cubo; il cubo resta invisibile per collisione e interazione */
+		if (bGuild) if (UStaticMesh* EidDesk = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Eidolon/Modelli/SM_Guild_RegistrationDesk/SM_Guild_RegistrationDesk.SM_Guild_RegistrationDesk"), nullptr, LOAD_NoWarn | LOAD_Quiet)) {
+			Ct->SetActorHiddenInGame(true); if (CtTop) CtTop->SetActorHiddenInGame(true);
+			for (int32 EidK = -1; EidK <= 1; EidK += 2) if (AActor* EidA = Add(Prop(EidDesk, O + FVector(EidK * 121.f, D / 2 - 170, 0), FVector(1.f, 1.1f, 0.85f), FLinearColor(1, 1, 1, 0), false))) EidA->SetActorRotation(FRotator(0, 180.f, 0));
+			if (UStaticMesh* EidLed = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Eidolon/Modelli/SM_Guild_Ledger/SM_Guild_Ledger.SM_Guild_Ledger"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+				if (AActor* EidL = Add(Prop(EidLed, O + FVector(60.f, D / 2 - 190, 134.f * 0.85f), FVector(1.f), FLinearColor(1, 1, 1, 0), false))) EidL->SetActorRotation(FRotator(0, 170.f, 0)); }
 		const FString CL = bGuild ? FString(TEXT("Bancone della Gilda — Orwen")) : bSmith ? FString(TEXT("Incudine di Brannock")) : bShop ? FString(TEXT("Bancone dell'erborista")) : bInn ? FString(TEXT("Bancone della locanda — Garin")) : Kind == TEXT("taverna") ? FString(TEXT("Bancone della taverna — ordina")) : bTemple ? FString(TEXT("Altare del Concilio")) : FString(TEXT("Bancone — ")) + Label;
 		Interactables.Add({Ct, Kind, CL});
 		if (bInn || bPiacere) for (int32 Bv = 0; Bv < 3; Bv++) {   // ALCOL solo nei locali dove ha senso bere (Locanda, Casa del Peccato; la taverna ha il suo menu): bottiglie sul bancone
