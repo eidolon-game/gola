@@ -34,7 +34,14 @@ powershell -ExecutionPolicy Bypass -File Eidolon\Strumenti\prova.ps1
 
 17 dicembre: 23 su 23. 21 sono di Simone, 2 nuove (i piani: tutto raggiungibile, nessuna scorciatoia, dentro la Gola, almeno 5 aree).
 
-**Non è mai stato compilato né avviato in Unreal.** Sul PC Unreal non c'è e `Content` è stata svuotata apposta da Brendon.
+**18 dic: compila con Unreal 5.9** (`D:\UE_5.9`, commit `e6b867a`). In 5.9 Cascade è un plugin: aggiunti il modulo `CascadeRuntime` e il plugin `Cascade`.
+`Content` della Gola resta vuota per scelta di Brendon: il gioco parte senza materiali, input né modelli della Gola, quindi una partita vera non si può ancora fare.
+
+**Modelli del GPT di Simone** (Brendon: "tieni solo quelli buoni generati da GPT"):
+- 34 modelli buoni in `D:\EidolonBuild\modelli_gpt\buoni`: le versioni migliorate (art-fidelity), gli 8 oggetti della Prima Discesa in FBX con collisione e i 4 della miniera.
+- Le versioni vecchie e i doppioni sono in `D:\EidolonBuild\_to_delete`.
+- Importati in `/Game/Eidolon/Modelli/<nome>` con `Eidolon/Strumenti/importa_modelli_gpt.py` (commandlet, 34/34, 707 MB, non in git).
+- Regola: quando un modello GPT sostituisce un provvisorio, il vecchio si toglie.
 Il gioco unito quindi non può ancora girare: servono Unreal 5.8, modelli e animazioni nuovi.
 Da sistemare prima di un pacchetto: la cartella `Eidolon` (come `Content_Raw/Dati`) va copiata nel gioco finito.
 
